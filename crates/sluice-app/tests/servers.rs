@@ -1,0 +1,100 @@
+//! Managing saved servers.
+
+mod common;
+
+use common::World;
+use gpui_kit::TestAppContext;
+
+const SITEMANAGER: &str = r#"<FileZilla3><Servers>
+  <Server><Host>a.test</Host><Protocol>1</Protocol><User>a</User><Logontype>1</Logontype>
+    <Pass encoding="base64">b25l</Pass><Name>A</Name></Server>
+  <Server><Host>b.test</Host><Protocol>1</Protocol><User>b</User><Logontype>1</Logontype>
+    <Pass encoding="base64">dHdv</Pass><Name>B</Name></Server>
+</Servers></FileZilla3>"#;
+
+#[gpui_kit::test]
+fn only_the_ticked_servers_are_taken_from_filezilla(cx: &mut TestAppContext) {
+    let world = World::new();
+    world.seed("sitemanager.xml", SITEMANAGER);
+    let mut app = world.start(cx);
+
+    app.click("pick-import");
+    app.click(("import", 1_usize));
+    app.click("dialog-confirm");
+
+    let saved = world.saved("servers.json");
+    assert!(saved.contains("a.test") && !saved.contains("b.test"));
+    assert_eq!(world.secrets.values(), ["one"]);
+    assert_eq!(world.saved("sitemanager.xml"), SITEMANAGER);
+    assert!(app.has("pick-import"), "the other one is still offered");
+}
+
+#[gpui_kit::test]
+fn removing_a_server_also_forgets_its_password(cx: &mut TestAppContext) {
+    let world = World::new();
+    world.seed_server();
+    let mut app = world.start(cx);
+
+    app.click(("edit-server", 0_usize));
+    app.click("remove");
+    app.click("dialog-confirm");
+
+    assert!(!app.has(("server", 0_usize)));
+    assert!(!world.saved("servers.json").contains("web.test"));
+    assert_eq!(world.secrets.values(), [""; 0]);
+}
+
+#[gpui_kit::test]
+fn editing_keeps_the_saved_password(cx: &mut TestAppContext) {
+    let world = World::new();
+    world.seed_server();
+    let mut app = world.start(cx);
+
+    app.click(("edit-server", 0_usize));
+    app.fill("name", " (neu)");
+    app.click("submit");
+
+    assert!(world.saved("servers.json").contains("(neu)"));
+    assert_eq!(world.secrets.values(), [common::PASSWORD]);
+}
+
+#[gpui_kit::test]
+fn an_incomplete_form_saves_nothing(cx: &mut TestAppContext) {
+    let world = World::new();
+    let mut app = world.start(cx);
+
+    app.click("submit");
+
+    assert_eq!(world.saved("servers.json"), "");
+}
+
+#[gpui_kit::test]
+fn a_damaged_server_list_is_not_overwritten(cx: &mut TestAppContext) {
+    let world = World::new();
+    world.seed("servers.json", "{broken");
+    let mut app = world.start(cx);
+
+    app.fill("host", "web.test");
+    app.fill("user", "deploy");
+    app.click("submit");
+
+    assert_eq!(world.saved("servers.json"), "{broken");
+}
+
+#[gpui_kit::test]
+fn escape_closes_the_dialogs_of_the_server_page(cx: &mut TestAppContext) {
+    let world = World::new();
+    world.seed_server();
+    world.seed("sitemanager.xml", SITEMANAGER);
+    let mut app = world.start(cx);
+
+    app.click("pick-import");
+    app.press("escape");
+    assert!(!app.has("dialog-confirm"), "import dialog");
+
+    app.click(("edit-server", 0_usize));
+    app.click("remove");
+    app.press("escape");
+    assert!(!app.has("dialog-confirm"), "remove dialog");
+    assert!(world.saved("servers.json").contains("web.test"));
+}

@@ -1,6 +1,20 @@
 # Changelog
 
-## 0.1.0 (in development)
+## 0.2.0 (in development)
+
+Connect and browse (milestone 1).
+
+- Server list with add, change and remove.
+- Login with password, key file (OpenSSH and PuTTY) or a question every time. Passwords are kept
+  in the Windows Credential Manager.
+- A new server key has to be confirmed. A changed one blocks the connection before anything is
+  sent.
+- Import from FileZilla. Its file is only read.
+- Local and server folder side by side, with sorting and hidden files.
+- FTP and FTPS servers are listed, but connecting to them comes later.
+- The component showcase is now the "Bausteine" page. The sample file view is gone.
+
+## 0.1.0
 
 Project setup (milestone 0).
 

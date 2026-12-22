@@ -20,6 +20,14 @@ pub enum AvatarTint {
     Teal,
 }
 
+impl AvatarTint {
+    /// The color number `index`, repeating after the last.
+    #[must_use]
+    pub fn number(index: u8) -> Self {
+        [Self::Blue, Self::Orange, Self::Violet, Self::Teal][usize::from(index % 4)]
+    }
+}
+
 /// The first letter of `name` on a colored square.
 pub fn avatar(name: &str, tint: AvatarTint, cx: &App) -> AnyElement {
     let c = &theme::current(cx).colors;

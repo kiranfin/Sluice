@@ -15,16 +15,19 @@ driver = ["gpui-kit/driver"]
 
 [dependencies]
 sluice-core.workspace = true
+sluice-remote.workspace = true
 gpui-kit.workspace = true
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
-tracing = "0.1"
+jiff.workspace = true
+keyring.workspace = true
+secrecy.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
 tracing-subscriber = "0.3"
 
 [dev-dependencies]
 # Used by the terminal risk test until milestone 4 builds the real terminal.
 alacritty_terminal.workspace = true
-secrecy.workspace = true
-sluice-remote.workspace = true
 tokio.workspace = true
 gpui-kit = { workspace = true, features = ["test-support"] }

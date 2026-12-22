@@ -1,0 +1,149 @@
+//! The saved servers, trusted keys and settings, and their files.
+
+use gpui_kit::{Context, SharedString};
+use serde::Serialize;
+use sluice_core::{HostKey, KnownHosts, ServerId, ServerProfile, Settings, Store, Trust};
+
+use crate::strings;
+
+const SERVERS: &str = "servers.json";
+const KNOWN_HOSTS: &str = "known_hosts.json";
+const SETTINGS: &str = "settings.json";
+
+/// Everything Sluice remembers. A file that could not be read is never overwritten.
+pub struct Catalog {
+    store: Store,
+    servers: Vec<ServerProfile>,
+    known_hosts: KnownHosts,
+    settings: Settings,
+    damaged: Vec<&'static str>,
+    problem: Option<SharedString>,
+}
+
+impl Catalog {
+    /// Reads the data folder.
+    #[must_use]
+    pub fn load(store: Store) -> Self {
+        let mut damaged = Vec::new();
+        let servers = read(&store, SERVERS, &mut damaged);
+        let known_hosts = read(&store, KNOWN_HOSTS, &mut damaged);
+        let settings = read(&store, SETTINGS, &mut damaged);
+        let problem = damaged.first().map(|file| strings::unreadable(file).into());
+        Self {
+            store,
+            servers,
+            known_hosts,
+            settings,
+            damaged,
+            problem,
+        }
+    }
+
+    /// The saved servers in the order they were added.
+    #[must_use]
+    pub fn servers(&self) -> &[ServerProfile] {
+        &self.servers
+    }
+
+    /// One saved server.
+    #[must_use]
+    pub fn server(&self, id: &ServerId) -> Option<&ServerProfile> {
+        self.servers.iter().find(|server| server.id == *id)
+    }
+
+    /// The current settings.
+    #[must_use]
+    pub fn settings(&self) -> &Settings {
+        &self.settings
+    }
+
+    /// The last thing that went wrong with a data file, for the user.
+    #[must_use]
+    pub fn problem(&self) -> Option<&SharedString> {
+        self.problem.as_ref()
+    }
+
+    /// Tells the user about something that went wrong while saving.
+    pub fn warn(&mut self, problem: impl Into<SharedString>, cx: &mut Context<Self>) {
+        self.problem = Some(problem.into());
+        cx.notify();
+    }
+
+    /// Adds `server` or replaces the one with the same id.
+    pub fn save_server(&mut self, server: ServerProfile, cx: &mut Context<Self>) {
+        match self.servers.iter_mut().find(|known| known.id == server.id) {
+            Some(known) => *known = server,
+            None => self.servers.push(server),
+        }
+        self.write_servers(cx);
+    }
+
+    /// Forgets a server.
+    pub fn remove_server(&mut self, id: &ServerId, cx: &mut Context<Self>) {
+        self.servers.retain(|server| server.id != *id);
+        self.write_servers(cx);
+    }
+
+    /// Records a successful login.
+    pub fn touch(&mut self, id: &ServerId, now: i64, cx: &mut Context<Self>) {
+        if let Some(server) = self.servers.iter_mut().find(|server| server.id == *id) {
+            server.last_connected = Some(now);
+            self.write_servers(cx);
+        }
+    }
+
+    /// What to think of the key a server presents, or `None` if the trusted keys could not
+    /// be read and therefore nothing can be checked.
+    #[must_use]
+    pub fn check_key(&self, host: &str, port: u16, key: &HostKey) -> Option<Trust> {
+        (!self.damaged.contains(&KNOWN_HOSTS)).then(|| self.known_hosts.check(host, port, key))
+    }
+
+    /// Remembers the key of a server.
+    pub fn trust(&mut self, host: &str, port: u16, key: HostKey, now: i64, cx: &mut Context<Self>) {
+        self.known_hosts.trust(host, port, key, now);
+        let written = self.write(KNOWN_HOSTS, &self.known_hosts);
+        self.report(written, cx);
+    }
+
+    /// Changes and saves the settings.
+    pub fn change_settings(&mut self, change: impl FnOnce(&mut Settings), cx: &mut Context<Self>) {
+        change(&mut self.settings);
+        let written = self.write(SETTINGS, &self.settings);
+        self.report(written, cx);
+    }
+
+    fn write_servers(&mut self, cx: &mut Context<Self>) {
+        let written = self.write(SERVERS, &self.servers);
+        self.report(written, cx);
+    }
+
+    fn write<T: Serialize>(&self, file: &'static str, value: &T) -> Result<(), SharedString> {
+        if self.damaged.contains(&file) {
+            return Err(strings::unreadable(file).into());
+        }
+        self.store.save(file, value).map_err(|error| {
+            tracing::error!(%error, "saving failed");
+            strings::unsaved(file).into()
+        })
+    }
+
+    fn report(&mut self, written: Result<(), SharedString>, cx: &mut Context<Self>) {
+        if let Err(problem) = written {
+            self.problem = Some(problem);
+        }
+        cx.notify();
+    }
+}
+
+fn read<T: serde::de::DeserializeOwned + Default>(
+    store: &Store,
+    file: &'static str,
+    damaged: &mut Vec<&'static str>,
+) -> T {
+    store.load(file).unwrap_or_else(|error| {
+        tracing::error!(%error, "loading failed");
+        damaged.push(file);
+        T::default()
+    })
+}

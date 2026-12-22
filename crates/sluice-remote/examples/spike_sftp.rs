@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 use secrecy::SecretString;
 use sha2::{Digest, Sha256};
 use sluice_remote::russh_sftp::client::SftpSession;
-use sluice_remote::ssh::{Connection, Credential, Target, probe_fingerprint};
+use sluice_remote::ssh::{Connection, Credential, Target, probe_host_key};
 use tokio::fs::File;
 use tokio::io::{AsyncReadExt, AsyncWriteExt, BufReader, BufWriter};
 
@@ -30,14 +30,14 @@ async fn main() -> Result<(), Box<dyn Error>> {
         .next()
         .map_or_else(|| source.with_extension("downloaded"), PathBuf::from);
 
-    let fingerprint = probe_fingerprint(test_server::HOST, test_server::SSH_PORT).await?;
+    let host_key = probe_host_key(test_server::HOST, test_server::SSH_PORT).await?;
     let target = Target {
         host: test_server::HOST.into(),
         port: test_server::SSH_PORT,
         user: test_server::USER.into(),
     };
     let credential = Credential::Password(SecretString::from(test_server::PASSWORD.to_owned()));
-    let connection = Connection::open(&target, &fingerprint, &credential).await?;
+    let connection = Connection::open(&target, &host_key, &credential).await?;
     let sftp = connection.sftp().await?;
 
     let started = Instant::now();

@@ -20,7 +20,9 @@ Approved mockup: `docs/mockup/` (behaviour and German texts come from there).
 - Dependencies: `cargo audit` and `cargo deny check`
 - Screenshots: `cargo build -p sluice-app --features driver`, then pipe driver commands into the
   program with `GPUI_KIT_DRIVER=stdin` (for example `click label:Bausteine`,
-  `resize 1100 760`, `screenshot artifacts/x.png`, `quit`).
+  `resize 1100 760`, `screenshot artifacts/x.png`, `quit`). Point `SLUICE_DATA_DIR`, `APPDATA`
+  and `USERPROFILE` at a scratch folder, so that no real data appears or changes. `cargo test`
+  rebuilds the program without the driver, so build it again afterwards.
 - Scroll benchmark: `cargo run --release -p sluice-app --example scroll_bench`
 
 ## Layout
@@ -34,7 +36,7 @@ Approved mockup: `docs/mockup/` (behaviour and German texts come from there).
 
 - Plans, markdown, code, comments, identifiers and commit messages are in English.
 - Conversation with the user follows the user's language.
-- Texts in the app are German and live in `crates/sluice-app/src/strings.rs`.
+- Texts in the app are German and live in `crates/sluice-app/src/strings.rs` and `strings/`.
 
 ## Commit messages
 

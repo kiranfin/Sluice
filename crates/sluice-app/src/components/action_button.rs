@@ -19,6 +19,8 @@ pub enum ButtonKind {
     QuietDanger,
     /// Filled, without competing with the main action.
     Subtle,
+    /// The main action, when it destroys something.
+    Danger,
 }
 
 type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
@@ -30,6 +32,7 @@ pub struct ActionButton {
     label: SharedString,
     kind: ButtonKind,
     held: bool,
+    enabled: bool,
     on_click: Option<ClickHandler>,
 }
 
@@ -41,6 +44,7 @@ impl ActionButton {
             label: label.into(),
             kind,
             held: false,
+            enabled: true,
             on_click: None,
         }
     }
@@ -49,6 +53,13 @@ impl ActionButton {
     #[must_use]
     pub fn held(mut self, held: bool) -> Self {
         self.held = held;
+        self
+    }
+
+    /// A disabled button is dimmed and ignores clicks.
+    #[must_use]
+    pub fn enabled(mut self, enabled: bool) -> Self {
+        self.enabled = enabled;
         self
     }
 
@@ -71,8 +82,9 @@ impl RenderOnce for ActionButton {
             ButtonKind::Quiet => (self.held.then_some(c.nav_selected), c.text),
             ButtonKind::QuietDanger => (None, c.bad),
             ButtonKind::Subtle => (Some(c.raised), c.text),
+            ButtonKind::Danger => (Some(c.bad), c.panel),
         };
-        let primary = self.kind == ButtonKind::Primary;
+        let primary = matches!(self.kind, ButtonKind::Primary | ButtonKind::Danger);
         let (hover, accent) = (c.raised, c.accent);
 
         Button::new(self.id)
@@ -84,7 +96,14 @@ impl RenderOnce for ActionButton {
             .border_2()
             .border_color(gpui_kit::transparent_black())
             .focus_visible(move |style| style.border_color(accent))
-            .cursor_pointer()
+            .disabled(!self.enabled)
+            .map(|this| {
+                if self.enabled {
+                    this.cursor_pointer()
+                } else {
+                    this.opacity(0.45)
+                }
+            })
             .text_color(text)
             .font_weight(if primary {
                 FontWeight::SEMIBOLD
@@ -93,10 +112,12 @@ impl RenderOnce for ActionButton {
             })
             .when_some(background, Styled::bg)
             .map(|this| {
-                if primary {
+                if primary && self.enabled {
                     this.hover(|style| style.opacity(0.9))
-                } else {
+                } else if self.enabled {
                     this.hover(move |style| style.bg(hover))
+                } else {
+                    this
                 }
             })
             .when_some(self.on_click, Button::on_click)

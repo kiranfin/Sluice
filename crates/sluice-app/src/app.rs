@@ -1,27 +1,57 @@
-//! Application start: fonts, theme and the main window.
+//! Application start: log, fonts, theme and the main window.
+
+use std::{fs, sync::Mutex};
 
 use gpui_kit::{
     App, AppContext as _, Bounds, TitlebarOptions, WindowBounds, WindowOptions, px, size,
 };
 use sluice_core::Appearance;
 
-use crate::{assets, strings, theme, views::showcase::Showcase};
+use crate::{assets, services, strings, theme, views::Shell};
 
 /// Window size on first start.
 const DEFAULT_SIZE: (f32, f32) = (1440., 900.);
 /// Smallest size the layout is designed for.
 const MINIMUM_SIZE: (f32, f32) = (1100., 760.);
 
+/// Writes to `logs/sluice.log` in the data folder, or to the console if that fails.
+fn start_log() {
+    let folder = services::data_folder().join("logs");
+    let file = fs::create_dir_all(&folder).and_then(|()| {
+        fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(folder.join("sluice.log"))
+    });
+    match file {
+        Ok(file) => tracing_subscriber::fmt()
+            .with_ansi(false)
+            .with_writer(Mutex::new(file))
+            .init(),
+        Err(error) => {
+            tracing_subscriber::fmt()
+                .with_writer(std::io::stderr)
+                .init();
+            tracing::warn!(%error, "no log file");
+        }
+    }
+}
+
 /// Runs the app until its window is closed.
 pub fn run() {
-    tracing_subscriber::fmt()
-        .with_writer(std::io::stderr)
-        .init();
+    start_log();
+    let services = match services::Services::system() {
+        Ok(services) => services,
+        Err(error) => {
+            tracing::error!(%error, "the network cannot be started");
+            return;
+        }
+    };
     gpui_kit::application()
         .with_assets(assets::Assets)
         .run(|cx| {
             init(cx);
-            open_main_window(cx);
+            open_main_window(services, cx);
             cx.on_window_closed(|cx, _| cx.quit()).detach();
             cx.activate(true);
         });
@@ -34,7 +64,7 @@ pub fn init(cx: &mut App) {
     theme::apply(Appearance::default(), cx);
 }
 
-fn open_main_window(cx: &mut App) {
+fn open_main_window(services: services::Services, cx: &mut App) {
     let bounds = Bounds::centered(None, size(px(DEFAULT_SIZE.0), px(DEFAULT_SIZE.1)), cx);
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
@@ -47,5 +77,8 @@ fn open_main_window(cx: &mut App) {
         }),
         ..WindowOptions::default()
     };
-    gpui_kit::open_window(options, cx, |_, cx| cx.new(Showcase::new)).detach();
+    gpui_kit::open_window(options, cx, |window, cx| {
+        cx.new(|cx| Shell::new(services, window, cx))
+    })
+    .detach();
 }

@@ -7,18 +7,33 @@ use gpui_kit::{
 
 use crate::theme;
 
-/// `title` with the current folder below it, then `body` in the remaining space.
+/// `title` with an optional `action` beside it, `below` it and `body` in the remaining
+/// space.
 pub fn panel(
     id: &'static str,
     title: impl Into<SharedString>,
-    path: impl Into<SharedString>,
+    action: Option<AnyElement>,
+    below: impl IntoElement,
     body: impl IntoElement,
     cx: &App,
 ) -> AnyElement {
     let c = &theme::current(cx).colors;
+    let heading = div()
+        .flex()
+        .justify_between()
+        .items_center()
+        .gap(px(10.))
+        .h(px(28.))
+        .child(
+            div()
+                .text_size(px(16.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(title.into()),
+        )
+        .children(action);
     div()
         .id(id)
-        .flex_1()
+        .size_full()
         .min_w_0()
         .min_h_0()
         .flex()
@@ -29,15 +44,10 @@ pub fn panel(
         .child(
             div()
                 .px(px(20.))
-                .pt(px(18.))
+                .pt(px(14.))
                 .pb(px(10.))
-                .child(
-                    div()
-                        .text_size(px(16.))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child(title.into()),
-                )
-                .child(div().truncate().text_color(c.muted).child(path.into())),
+                .child(heading)
+                .child(below),
         )
         .child(div().flex_1().min_h_0().px(px(10.)).child(body))
         .into_any_element()

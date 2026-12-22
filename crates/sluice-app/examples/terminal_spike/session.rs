@@ -1,7 +1,8 @@
 //! The SSH side: runs a program on the test server and passes its output on.
 
 use secrecy::SecretString;
-use sluice_remote::ssh::{Connection, Credential, Error, Target, probe_fingerprint};
+use sluice_remote::RemoteError;
+use sluice_remote::ssh::{Connection, Credential, Target, probe_host_key};
 use tokio::sync::mpsc;
 
 use crate::test_server;
@@ -26,16 +27,16 @@ async fn forward(
     columns: u16,
     rows: u16,
     sender: mpsc::Sender<Vec<u8>>,
-) -> Result<(), Error> {
+) -> Result<(), RemoteError> {
     let (host, port) = (test_server::HOST, test_server::SSH_PORT);
-    let fingerprint = probe_fingerprint(host, port).await?;
+    let host_key = probe_host_key(host, port).await?;
     let target = Target {
         host: host.into(),
         port,
         user: test_server::USER.into(),
     };
     let password = Credential::Password(SecretString::from(test_server::PASSWORD.to_owned()));
-    let connection = Connection::open(&target, &fingerprint, &password).await?;
+    let connection = Connection::open(&target, &host_key, &password).await?;
     let mut terminal = connection.run_in_terminal(command, columns, rows).await?;
     while let Some(bytes) = terminal.next_output().await {
         if sender.send(bytes).await.is_err() {

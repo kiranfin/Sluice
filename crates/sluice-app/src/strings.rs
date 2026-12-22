@@ -1,13 +1,15 @@
 //! Every text the user can read, in one place.
 
+mod connect;
+mod files;
+mod servers;
+
+pub use connect::*;
+pub use files::*;
+pub use servers::*;
+
 /// Name of the app.
 pub const APP_NAME: &str = "Sluice";
-/// The search entry of the navigation.
-pub const SEARCH: &str = "Suchen";
-/// Shortcut shown next to it.
-pub const SEARCH_KEYS: &str = "Strg K";
-/// Navigation entry for the file view.
-pub const PAGE_FILES: &str = "Dateien";
 /// Navigation entry for the component gallery.
 pub const PAGE_GALLERY: &str = "Bausteine";
 
@@ -20,10 +22,6 @@ pub const CLOSE: &str = "Schließen";
 
 /// Shown next to the server name.
 pub const CONNECTED_SAFELY: &str = "Sicher verbunden";
-/// Header button that shows the terminal.
-pub const TERMINAL: &str = "Terminal";
-/// Header button that shows the transfers.
-pub const TRANSFERS: &str = "Übertragungen";
 
 /// Heading of the local file list.
 pub const THIS_PC: &str = "Dieser PC";
@@ -45,10 +43,6 @@ pub const DELETE: &str = "Löschen";
 pub const EDIT: &str = "Bearbeiten";
 /// Action bar button.
 pub const UPLOAD: &str = "Hochladen";
-/// Action bar button.
-pub const DOWNLOAD: &str = "Herunterladen";
-/// Action bar button.
-pub const UPLOAD_ALL: &str = "Alle hochladen";
 
 /// Setting name and explanation.
 pub const SCHEME: (&str, &str) = ("Farbschema", "Gilt sofort für die ganze App.");
@@ -82,13 +76,3 @@ pub const DENSITY_AIRY: &str = "Luftig";
 pub const GALLERY_PARTS: &str = "Bausteine";
 /// Gallery heading.
 pub const GALLERY_FINGERPRINT: &str = "Fingerabdruck (ED25519)";
-
-/// Summary above the upload button.
-#[must_use]
-pub fn changed_files(count: usize) -> String {
-    if count == 1 {
-        "1 Datei ist neu oder geändert".to_owned()
-    } else {
-        format!("{count} Dateien sind neu oder geändert")
-    }
-}

@@ -1,0 +1,157 @@
+//! What is typed into the server form, and the profile it becomes.
+
+use std::path::PathBuf;
+
+use sluice_core::{Login, Protocol, ServerId, ServerProfile};
+
+use crate::strings;
+
+/// How the form says to log in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(super) enum LoginChoice {
+    #[default]
+    Password,
+    KeyFile,
+}
+
+/// The raw content of the form.
+#[derive(Debug, Clone, Default)]
+pub(super) struct Draft {
+    pub(super) name: String,
+    pub(super) host: String,
+    pub(super) port: String,
+    pub(super) user: String,
+    pub(super) login: LoginChoice,
+    pub(super) ask: bool,
+    pub(super) key: Option<PathBuf>,
+    pub(super) local_dir: Option<PathBuf>,
+    pub(super) remote_dir: String,
+}
+
+impl Draft {
+    /// The content of the form for a saved server.
+    pub(super) fn of(server: &ServerProfile) -> Self {
+        let (login, key) = match &server.login {
+            Login::KeyFile { path } => (LoginChoice::KeyFile, Some(path.clone())),
+            Login::Password | Login::Ask => (LoginChoice::Password, None),
+        };
+        Self {
+            name: server.name.clone(),
+            host: server.host.clone(),
+            port: server.port.to_string(),
+            user: server.user.clone(),
+            login,
+            ask: server.login == Login::Ask,
+            key,
+            local_dir: server.local_dir.clone(),
+            remote_dir: server.remote_dir.clone().unwrap_or_default(),
+        }
+    }
+
+    fn login(&self) -> Result<Login, &'static str> {
+        Ok(match (self.login, &self.key) {
+            (LoginChoice::KeyFile, Some(path)) => Login::KeyFile { path: path.clone() },
+            (LoginChoice::KeyFile, None) => return Err(strings::NEED_KEY),
+            (LoginChoice::Password, _) if self.ask => Login::Ask,
+            (LoginChoice::Password, _) => Login::Password,
+        })
+    }
+
+    /// The profile to save, replacing `old` if given, or why the form is not complete.
+    pub(super) fn profile(
+        &self,
+        old: Option<&ServerProfile>,
+        color: u8,
+    ) -> Result<ServerProfile, &'static str> {
+        let protocol = old.map_or(Protocol::Sftp, |server| server.protocol);
+        let host = self.host.trim();
+        if host.is_empty() {
+            return Err(strings::NEED_HOST);
+        }
+        let port = match self.port.trim() {
+            "" => protocol.default_port(),
+            text => text
+                .parse()
+                .ok()
+                .filter(|port| *port > 0)
+                .ok_or(strings::NEED_PORT)?,
+        };
+        let user = self.user.trim();
+        if user.is_empty() {
+            return Err(strings::NEED_USER);
+        }
+        let name = match self.name.trim() {
+            "" => host,
+            name => name,
+        };
+        let remote_dir = self.remote_dir.trim();
+        Ok(ServerProfile {
+            id: old.map_or_else(ServerId::new, |server| server.id.clone()),
+            name: name.to_owned(),
+            protocol,
+            host: host.to_owned(),
+            port,
+            user: user.to_owned(),
+            login: self.login()?,
+            local_dir: self.local_dir.clone(),
+            remote_dir: (!remote_dir.is_empty()).then(|| remote_dir.to_owned()),
+            color: old.map_or(color, |server| server.color),
+            last_connected: old.and_then(|server| server.last_connected),
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn filled() -> Draft {
+        Draft {
+            host: " web.example.net ".into(),
+            user: "deploy".into(),
+            ..Draft::default()
+        }
+    }
+
+    #[test]
+    fn a_missing_name_and_port_get_defaults() {
+        let profile = filled().profile(None, 2).unwrap();
+        assert_eq!(profile.name, "web.example.net");
+        assert_eq!(profile.port, 22);
+        assert_eq!(profile.color, 2);
+        assert_eq!(profile.login, Login::Password);
+        assert_eq!(profile.remote_dir, None);
+    }
+
+    #[test]
+    fn says_what_is_missing() {
+        let without = |change: fn(&mut Draft)| {
+            let mut draft = filled();
+            change(&mut draft);
+            draft.profile(None, 0).err()
+        };
+        assert_eq!(without(|d| d.host.clear()), Some(strings::NEED_HOST));
+        assert_eq!(without(|d| d.user.clear()), Some(strings::NEED_USER));
+        assert_eq!(without(|d| d.port = "0".into()), Some(strings::NEED_PORT));
+        assert_eq!(
+            without(|d| d.port = "70000".into()),
+            Some(strings::NEED_PORT)
+        );
+        let key = without(|d| d.login = LoginChoice::KeyFile);
+        assert_eq!(key, Some(strings::NEED_KEY));
+    }
+
+    #[test]
+    fn editing_keeps_identity_color_and_history() {
+        let mut saved = filled().profile(None, 3).unwrap();
+        saved.last_connected = Some(5);
+        let mut draft = Draft::of(&saved);
+        draft.ask = true;
+
+        let changed = draft.profile(Some(&saved), 0).unwrap();
+
+        assert_eq!(changed.id, saved.id);
+        assert_eq!((changed.color, changed.last_connected), (3, Some(5)));
+        assert_eq!(changed.login, Login::Ask);
+    }
+}
