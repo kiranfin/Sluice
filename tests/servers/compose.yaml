@@ -1,0 +1,36 @@
+# Local test servers for Sluice. Ports are bound to 127.0.0.1 only, the
+# credentials below are throwaway values for these containers.
+name: sluice-test-servers
+
+x-credentials: &credentials
+  SLUICE_TEST_USER: sluice
+  SLUICE_TEST_PASSWORD: sluice-test-password-7f3a
+
+services:
+  openssh:
+    build: ./openssh
+    environment: *credentials
+    volumes:
+      - ./generated:/generated
+    ports:
+      - "127.0.0.1:2222:22"
+
+  vsftpd:
+    build: ./vsftpd
+    # vsftpd must not be process 1: it crashes when it has to reap processes it did not start.
+    init: true
+    environment: *credentials
+    volumes:
+      - ./generated:/generated
+    ports:
+      - "127.0.0.1:2121:21"
+      - "127.0.0.1:21100-21110:21100-21110"
+
+  proftpd:
+    build: ./proftpd
+    environment: *credentials
+    volumes:
+      - ./generated:/generated
+    ports:
+      - "127.0.0.1:2122:21"
+      - "127.0.0.1:21200-21210:21200-21210"

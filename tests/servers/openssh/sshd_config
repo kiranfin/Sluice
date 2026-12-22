@@ -1,0 +1,10 @@
+Port 22
+PasswordAuthentication yes
+PubkeyAuthentication yes
+PermitRootLogin no
+UsePAM no
+# The tests fail logins on purpose, which must not lock them out.
+PerSourcePenalties no
+PrintMotd no
+AcceptEnv LANG LC_*
+Subsystem sftp internal-sftp

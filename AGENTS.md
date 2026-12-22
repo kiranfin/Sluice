@@ -1,0 +1,87 @@
+# Sluice
+
+A fast, calm SFTP, FTPS and FTP client for Windows 11, built for a single user. It shows the
+local and the remote folder side by side, uploads what changed, edits server files and has an
+SSH terminal.
+
+Product brief: `docs/product-brief.md`. Risk test results: `docs/milestone-0-results.md`.
+Approved mockup: `docs/mockup/` (behaviour and German texts come from there).
+
+## Stack and commands
+
+- Stack: Rust (toolchain pinned in `rust-toolchain.toml`), GPUI with GPUI Kit, russh and
+  russh-sftp, suppaftp, alacritty_terminal. No web view, no JavaScript.
+- Run: `cargo run -p sluice-app`
+- Format: `cargo fmt --all --check`
+- Lint: `cargo clippy --workspace --all-targets --all-features -- -D warnings`
+- Tests (unit and UI): `cargo nextest run --workspace`
+- Tests against servers: `docker compose -f tests/servers/compose.yaml up -d --build`, then
+  `cargo nextest run --workspace --run-ignored all`. See `tests/servers/README.md`.
+- Dependencies: `cargo audit` and `cargo deny check`
+- Screenshots: `cargo build -p sluice-app --features driver`, then pipe driver commands into the
+  program with `GPUI_KIT_DRIVER=stdin` (for example `click label:Bausteine`,
+  `resize 1100 760`, `screenshot artifacts/x.png`, `quit`).
+- Scroll benchmark: `cargo run --release -p sluice-app --example scroll_bench`
+
+## Layout
+
+- `crates/sluice-core`: models and rules. No UI, no network.
+- `crates/sluice-remote`: connections and transfers. No UI.
+- `crates/sluice-app`: the GPUI app. Crates only depend downwards.
+- `tests/servers`: Docker test servers. Tests never touch real servers.
+
+## Language
+
+- Plans, markdown, code, comments, identifiers and commit messages are in English.
+- Conversation with the user follows the user's language.
+- Texts in the app are German and live in `crates/sluice-app/src/strings.rs`.
+
+## Commit messages
+
+The user always commits. Never run `git commit`, `git push` or stage changes. At the end of
+every answer, provide a pasteable commit message in a code block, always in this form:
+
+    (short summary, one sentence)
+
+    - detail1
+    - detail2
+    - detail3
+
+English, hyphens as bullets, at most three of them.
+
+## Versioning
+
+Semantic versioning, starting at `0.1.0`. The version lives in `Cargo.toml`
+(`workspace.package.version`) and `CHANGELOG.md`. Each milestone in the product brief has its
+agreed version. `1.0.0` only on the user's word. PATCH bumps within a milestone are fine without
+asking.
+
+## Code rules
+
+- Clean code: files under about 300 lines, functions under about 40, one job each.
+- No dead code, no unused dependencies. Ask before adding a dependency that is not in the brief.
+- No `unsafe`. No `unwrap` or `expect` outside tests unless a comment says why it cannot fail.
+- Public items have a short doc comment that says why, not what.
+- Unit tests for every rule, UI tests for critical flows, a regression test for every bug fix.
+- No silent catches. Show a human message and log the technical detail with `tracing`.
+- Secrets use `secrecy` types and never appear in logs or files.
+- Names and data from a server are untrusted input.
+
+## Design system and UI
+
+- Design system: https://claude.ai/artifact/MbsSPAJfKGaDgxsvCBkESJ (source of truth for tokens
+  and components).
+- Tokens in code: `crates/sluice-app/themes/*.json`. Components:
+  `crates/sluice-app/src/components`. Showcase: the "Bausteine" page of the app.
+- Views use only our components, never the GPUI Kit widgets directly. No colors in views that
+  do not come from the theme.
+- When tokens or components change, update the design system artifact too.
+- UI checks replace the web-only design tools: driver screenshots of every view in all three
+  themes at 1440x900 and 1100x760, compared with the mockup.
+- Every data driven screen has loading, empty, error and success states.
+- Look and feel: calm, precise, safe by default.
+
+## Definition of done
+
+Format, lint, tests, `cargo audit` and `cargo deny check` pass (report the results), no dead
+code is left, docs are current, the changelog is updated and a commit message is provided.

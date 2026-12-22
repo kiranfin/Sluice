@@ -1,0 +1,12 @@
+/target
+/artifacts
+*.rs.bk
+.env
+.env.*
+
+# Local data of a development run
+/.sluice-data
+
+# Keys and certificates generated for the Docker test servers
+/tests/servers/generated
+/.idea
