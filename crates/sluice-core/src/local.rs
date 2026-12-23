@@ -10,6 +10,7 @@ use std::{
 use crate::{Entry, EntryKind};
 
 /// Windows marks hidden files with this attribute bit.
+#[cfg(windows)]
 const HIDDEN_ATTRIBUTE: u32 = 0x2;
 
 /// Everything directly inside `folder`, in no particular order.
