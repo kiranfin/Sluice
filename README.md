@@ -11,6 +11,13 @@ commands. It can import your servers from FileZilla. Server
 files can be edited in your editor, and every save is uploaded. SFTP tabs have an SSH terminal
 below or beside the files, or in a window of its own.
 
+## Install
+
+Every release on GitHub has `Sluice-<version>-setup.exe`, which installs for the current user
+without administrator rights, and `Sluice-<version>-portable.exe`, which runs as it is. Neither is
+signed, so Windows SmartScreen asks before the first start ("Weitere Informationen", "Trotzdem
+ausführen").
+
 ## Run
 
     cargo run -p sluice-app

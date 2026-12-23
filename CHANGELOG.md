@@ -32,6 +32,8 @@ Layout, terminal placement and look.
 - Icon and color of each server can be chosen under "Server verwalten": 59 icons and seven colors
   of the theme. The icons take one row; the arrow behind it folds out all of them. A new server
   still gets a color by itself until you pick one.
+- Every push to `main` publishes a release with an installer and a portable program.
+- Development: GitHub runs format, lint, all tests and the dependency checks on every push.
 
 ## 0.7.0 (in development)
 

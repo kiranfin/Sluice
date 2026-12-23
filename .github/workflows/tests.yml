@@ -1,0 +1,78 @@
+name: Tests
+
+# Every branch runs these on push. `main` runs them through release.yml, so that
+# nothing is released that did not pass.
+on:
+  push:
+    branches-ignore: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+# A newer push to a branch makes the run of the older one pointless. Runs for
+# `main` are never cancelled, each of them belongs to a release.
+concurrency:
+  group: tests-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  windows:
+    name: Format, lint, tests and dependencies
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      # Reads the version and the components from rust-toolchain.toml.
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest,cargo-audit,cargo-deny
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+      - run: cargo nextest run --workspace --locked
+      - run: cargo audit
+      - run: cargo deny check
+
+  # The test servers are Linux containers, which GitHub's Windows machines cannot
+  # run. These tests therefore use the connection crate on Linux.
+  servers:
+    name: Tests against servers
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest
+      - name: Start the test servers
+        run: |
+          wait_for() {
+            for _ in $(seq 60); do
+              banner=$(timeout 2 bash -c "exec 3<>/dev/tcp/127.0.0.1/$1 && head -c 3 <&3" || true)
+              [ -n "$banner" ] && return 0
+              sleep 1
+            done
+            echo "No server answers on port $1" >&2
+            return 1
+          }
+          mkdir -p tests/servers/generated
+          ssh-keygen -t ed25519 -N "" -f tests/servers/generated/id_ed25519
+          compose="docker compose -f tests/servers/compose.yaml"
+          # Both FTP servers create the shared certificate if it is missing, so
+          # proftpd only starts once vsftpd has written it.
+          $compose up -d --build openssh vsftpd
+          wait_for 2222
+          wait_for 2121
+          $compose up -d --build proftpd
+          wait_for 2122
+      - run: cargo nextest run -p sluice-remote --locked --run-ignored only
+      - name: Show the server logs
+        if: failure()
+        run: docker compose -f tests/servers/compose.yaml logs

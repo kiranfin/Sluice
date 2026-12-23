@@ -65,6 +65,14 @@ Semantic versioning, starting at `0.1.0`. The version lives in `Cargo.toml`
 agreed version. `1.0.0` only on the user's word. PATCH bumps within a milestone are fine without
 asking.
 
+## CI and releases
+
+- `.github/workflows/tests.yml` runs on every push: format, lint, tests, `cargo audit` and
+  `cargo deny check` on Windows, the tests against servers on Linux.
+- `.github/workflows/release.yml` runs on every push to `main`: the same checks, then the release
+  with `installer/sluice.iss`. The tag is `v<version>`, or `v<version>-build.<run>` if that
+  version was released before. Release notes are the changelog section of the version.
+
 ## Code rules
 
 - Clean code: files under about 300 lines, functions under about 40, one job each.
