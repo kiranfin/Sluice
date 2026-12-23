@@ -3,7 +3,7 @@
 
 use std::path::{Component, Path, PathBuf};
 
-use crate::{RemotePath, ServerProfile, check_name};
+use crate::{RemotePath, ServerProfile};
 
 /// A linked folder pair.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -34,18 +34,6 @@ impl Link {
             })
     }
 
-    /// The folder of this PC that belongs to `remote`, if that lies in the linked folder.
-    #[must_use]
-    pub fn local_for(&self, remote: &RemotePath) -> Option<PathBuf> {
-        let (parts, base) = (remote.parts(), self.remote.parts());
-        let below = parts.strip_prefix(base.as_slice())?;
-        below.iter().try_fold(self.local.clone(), |folder, name| {
-            // The names come from the server.
-            check_name(name).ok()?;
-            Some(folder.join(name))
-        })
-    }
-
     /// Whether both folders sit at the same place below the pair.
     #[must_use]
     pub fn joins(&self, local: &Path, remote: &RemotePath) -> bool {
@@ -71,22 +59,11 @@ mod tests {
         assert!(link().joins(Path::new(r"C:\site\assets"), &remote));
         assert!(!link().joins(Path::new(r"C:\site"), &remote));
         assert!(!link().joins(Path::new(r"C:\other\assets"), &remote));
-        assert_eq!(
-            link().local_for(&remote),
-            Some(PathBuf::from(r"C:\site\assets"))
-        );
     }
 
     #[test]
     fn folders_outside_the_pair_have_no_counterpart() {
         assert_eq!(link().remote_for(Path::new(r"C:\")), None);
-        assert_eq!(link().local_for(&RemotePath::parse("/var")), None);
-    }
-
-    #[test]
-    fn a_server_name_cannot_lead_out_of_the_local_folder() {
-        let hostile = RemotePath::parse("/var/www").join(r"..\..\Windows");
-        assert_eq!(link().local_for(&hostile.unwrap()), None);
     }
 
     #[test]

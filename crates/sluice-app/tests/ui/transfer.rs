@@ -188,14 +188,23 @@ fn a_new_folder_appears_where_it_was_asked_for(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn the_other_column_follows_into_a_folder(cx: &mut TestAppContext) {
+fn going_into_a_folder_leaves_the_other_column_where_it_is(cx: &mut TestAppContext) {
     let world = world();
+    fs::create_dir_all(world.site().join("drafts")).unwrap();
     let mut app = connected(&world, cx);
+    let (assets, drafts) = (0_usize, 1_usize);
 
-    app.double_click(("local-files", ASSETS));
+    // Only this PC has it.
+    app.double_click(("local-files", drafts));
+    assert!(app.has(("remote-files", INDEX)), "the server stayed");
+    app.press("backspace");
 
-    assert!(app.has(("remote-files", 0_usize)), "logo.svg");
-    assert!(!app.has(("remote-files", 1_usize)));
+    app.double_click(("remote-files", assets));
+    assert!(app.has(("local-files", NEW)), "this PC stayed");
+    assert!(!app.offers("upload-all"), "these are not the same place");
+
+    app.double_click(("local-files", assets));
+    assert!(!app.has(("local-files", 0_usize)), "assets here is empty");
 }
 
 #[gpui_kit::test]

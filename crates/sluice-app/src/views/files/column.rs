@@ -2,7 +2,8 @@
 
 use gpui_kit::{
     AnyElement, Context, Entity, EventEmitter, FocusHandle, InteractiveElement as _, IntoElement,
-    MouseButton, MouseDownEvent, ParentElement as _, Render, Styled as _, Window, div,
+    MouseButton, MouseDownEvent, NavigationDirection, ParentElement as _, Render, Styled as _,
+    Window, div,
 };
 
 use super::{
@@ -107,6 +108,11 @@ impl Render for ColumnView {
             .track_focus(&self.focus)
             .on_key_down(cx.listener(|this, event, window, cx| this.key(event, window, cx)))
             .capture_any_mouse_down(cx.listener(|this, _, window, cx| this.press(window, cx)))
+            // The side button of the mouse leaves the folder under the pointer.
+            .on_mouse_down(
+                MouseButton::Navigate(NavigationDirection::Back),
+                cx.listener(|this, _, _, cx| this.model.update(cx, Column::up)),
+            )
             // The rows take the right button before this does.
             .on_mouse_down(
                 MouseButton::Right,

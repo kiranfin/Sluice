@@ -4,6 +4,10 @@
 
 Layout, terminal placement and look.
 
+- The two file lists move on their own. Going into a folder on one side no longer moves the other
+  side along, which also opened folders there that do not exist. "Neu" and "Geändert" show while
+  both sides are at the same place below the linked folders.
+- The back button of the mouse goes one folder up in the list under the pointer, as in FileZilla.
 - Sluice has an app icon, two offset arrows on blue, which Windows shows in the taskbar, Alt+Tab,
   Explorer and Task Manager. The logo in the title bar has the same shape in the main color of the
   theme. It also shows under "Über Sluice" and before the first server is saved.

@@ -38,6 +38,23 @@ fn a_double_click_opens_a_folder_and_backspace_leaves_it(cx: &mut TestAppContext
 }
 
 #[gpui_kit::test]
+fn the_back_button_of_the_mouse_leaves_the_folder_under_the_pointer(cx: &mut TestAppContext) {
+    let world = World::new();
+    std::fs::create_dir_all(world.folder.0.join("home/projects")).unwrap();
+    let mut app = connected(&world, cx);
+    app.double_click(("local-files", 0_usize));
+    app.double_click(("remote-files", 0_usize));
+    assert!(!app.has(("local-files", 0_usize)), "projects is empty");
+
+    app.press_back("remote-up");
+    assert!(app.has(("remote-files", 1_usize)), "the server is one up");
+    assert!(!app.has(("local-files", 0_usize)), "this PC stayed");
+
+    app.press_back("local-up");
+    assert!(app.has(("local-files", 0_usize)));
+}
+
+#[gpui_kit::test]
 fn the_local_side_shows_this_pc(cx: &mut TestAppContext) {
     let world = World::new();
     std::fs::create_dir_all(world.folder.0.join("home/projects")).unwrap();

@@ -172,8 +172,7 @@ impl ColumnView {
             None => None,
         };
         if let Some(place) = place {
-            self.model
-                .update(cx, |column, cx| column.navigate(place, cx));
+            self.model.update(cx, |column, cx| column.open(place, cx));
         }
     }
 
@@ -193,7 +192,7 @@ impl ColumnView {
             let Some(folder) = paths.pop() else { return };
             this.update(cx, |this, cx| {
                 this.model.update(cx, |column, cx| {
-                    column.navigate(Place::Local(folder), cx);
+                    column.open(Place::Local(folder), cx);
                 });
             })
             .ok();

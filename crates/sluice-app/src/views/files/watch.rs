@@ -77,7 +77,6 @@ impl Files {
                 self.activate(side, cx);
                 self.column(side.other(), cx).update(cx, Column::deselect);
             }
-            ColumnEvent::Navigated { from } => self.follow_navigation(side, from.as_ref(), cx),
             ColumnEvent::Unopened { place, reason } => {
                 self.tell_unopened(place, reason.clone(), cx);
             }

@@ -17,11 +17,6 @@ use super::{
 /// What the user did in a column.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ColumnEvent {
-    /// Went to another folder; `from` is where they were.
-    Navigated {
-        /// The folder before.
-        from: Option<Place>,
-    },
     /// Selected or deselected something.
     Selected,
     /// A typed folder cannot be opened.

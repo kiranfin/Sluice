@@ -1,4 +1,4 @@
-//! The linked folders: comparing them and keeping the two columns together.
+//! The linked folders: comparing what is in them.
 
 use std::{
     collections::{HashMap, HashSet},
@@ -11,15 +11,6 @@ use sluice_remote::Job;
 
 use super::{Files, side::Side};
 use crate::model::{Listing, Place};
-
-/// Whether two folders, one of each side, sit at the same place below the pair.
-fn together(link: &Link, one: &Place, other: &Place) -> bool {
-    match (one, other) {
-        (Place::Local(local), Place::Remote(remote))
-        | (Place::Remote(remote), Place::Local(local)) => link.joins(local, remote),
-        _ => false,
-    }
-}
 
 impl Files {
     fn link(&self, cx: &App) -> Option<Link> {
@@ -117,34 +108,6 @@ impl Files {
             .shown()
             .iter()
             .any(|entry| entry.kind == EntryKind::Folder && local.mark(&entry.name).is_none())
-    }
-
-    /// Keeps the other column at the counterpart of the folder the user goes to.
-    pub(super) fn follow_navigation(
-        &mut self,
-        side: Side,
-        from: Option<&Place>,
-        cx: &mut Context<Self>,
-    ) {
-        let (Some(link), Some(from), Some(other), Some(to)) = (
-            self.link(cx),
-            from,
-            self.place(side.other(), cx),
-            self.place(side, cx),
-        ) else {
-            return;
-        };
-        if !together(&link, from, &other) {
-            return;
-        }
-        let counterpart = match &to {
-            Place::Local(folder) => link.remote_for(folder).map(Place::Remote),
-            Place::Remote(folder) => link.local_for(folder).map(Place::Local),
-        };
-        if let Some(counterpart) = counterpart {
-            self.column(side.other(), cx)
-                .update(cx, |column, cx| column.open(counterpart, cx));
-        }
     }
 
     /// The two folders on screen, if the server has no pair yet and these make sense as one.

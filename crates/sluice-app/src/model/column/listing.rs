@@ -35,22 +35,15 @@ impl Column {
             .any(|entry| entry.name == name && entry.kind == EntryKind::Folder);
         let child = self.place.as_ref().and_then(|place| place.child(name));
         if let Some(child) = child.filter(|_| is_folder) {
-            self.navigate(child, cx);
+            self.open(child, cx);
         }
     }
 
     /// Goes to the folder above.
     pub fn up(&mut self, cx: &mut Context<Self>) {
         if let Some(parent) = self.place.as_ref().and_then(Place::parent) {
-            self.navigate(parent, cx);
+            self.open(parent, cx);
         }
-    }
-
-    /// Goes to `place` because the user asked for it.
-    pub fn navigate(&mut self, place: Place, cx: &mut Context<Self>) {
-        let from = self.place.clone();
-        self.open(place, cx);
-        cx.emit(ColumnEvent::Navigated { from });
     }
 
     /// Goes to a folder somebody typed. It may not exist, so the list only changes once
@@ -87,14 +80,13 @@ impl Column {
 
     /// Shows a folder that has already been read.
     fn arrive(&mut self, place: Place, entries: Vec<Entry>, cx: &mut Context<Self>) {
-        let from = self.place.replace(place);
+        self.place = Some(place);
         self.request += 1;
         self.selected.clear();
         self.scroll.scroll_to_item(0, gpui_kit::ScrollStrategy::Top);
         self.entries = entries;
         self.listing = Listing::Ready;
         self.arrange(cx);
-        cx.emit(ColumnEvent::Navigated { from });
     }
 
     /// Reads `place` and shows it once it arrives.

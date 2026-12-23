@@ -59,8 +59,11 @@ editor, jump hosts, port forwarding, SSH agent.
 
 - Each server profile links one local and one remote folder. Only the folder pair on screen is
   compared, by size and modified time (2 second tolerance). The pair means these two folders
-  and everything at the same place below them: going into a folder in one column takes the other
-  along. A server without a pair offers to link the two folders on screen.
+  and everything at the same place below them. The two columns move on their own: going into a
+  folder in one never moves the other, and the comparison shows while both are at the same
+  place. A server without a pair offers to link the two folders on screen.
+- The back button of the mouse goes one folder up in the column under the pointer, like
+  Backspace does in the active one.
 - Uploads and downloads keep the file time. Where a server cannot set times, Sluice remembers
   the result of its last transfer.
 - If the server file is newer it gets its own mark ("Server neuer") and is never part of

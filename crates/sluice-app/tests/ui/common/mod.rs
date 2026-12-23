@@ -11,7 +11,8 @@ use std::{fs, path::PathBuf, sync::Arc, time::Duration};
 use desktop::{FakeBin, FakeEditor};
 pub use fakes::{FakeConnector, MemorySecrets};
 use gpui_kit::{
-    AppContext as _, ExternalPaths, FileDropEvent, Modifiers, TestAppContext, VisualTestContext,
+    AppContext as _, ExternalPaths, FileDropEvent, Modifiers, MouseButton, NavigationDirection,
+    TestAppContext, VisualTestContext,
     base::Root,
     point, px, size,
     test::{ClickOptions, TestWindowExt},
@@ -251,6 +252,19 @@ impl App<'_> {
         self.cx.update(|window, cx| {
             window.click_with_options(id, ClickOptions::new().with_count(2), cx);
         });
+        self.settle();
+    }
+
+    /// Presses the back button of the mouse over `id`.
+    pub fn press_back(&mut self, id: impl Into<gpui_kit::ElementId>) {
+        let id = id.into();
+        let position = self
+            .cx
+            .update(|window, _| window.find(id).bounds().center());
+        let back = MouseButton::Navigate(NavigationDirection::Back);
+        self.cx
+            .simulate_mouse_down(position, back, Modifiers::none());
+        self.cx.simulate_mouse_up(position, back, Modifiers::none());
         self.settle();
     }
 
