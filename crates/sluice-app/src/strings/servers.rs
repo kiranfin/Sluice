@@ -1,6 +1,6 @@
 //! Texts of the server management, the import and dates.
 
-use sluice_core::Protocol;
+use sluice_core::{Protocol, ServerIcon};
 
 /// Status bar: an unencrypted connection.
 pub const HOW_FTP: &str = "FTP, unverschlüsselt";
@@ -17,6 +17,29 @@ pub const IMPORT: &str = "Aus FileZilla übernehmen …";
 pub const FIELD_NAME: &str = "Name";
 /// Field hint.
 pub const NAME_HINT: &str = "Sonst die Adresse";
+/// Field label.
+pub const FIELD_ICON: &str = "Symbol";
+/// The name of an icon a server can have.
+#[must_use]
+pub fn server_icon_name(icon: ServerIcon) -> &'static str {
+    match icon {
+        ServerIcon::Server => "Server",
+        ServerIcon::Globe => "Weltkugel",
+        ServerIcon::Cloud => "Wolke",
+        ServerIcon::Database => "Datenbank",
+        ServerIcon::Home => "Haus",
+        ServerIcon::Computer => "Computer",
+        ServerIcon::Terminal => "Terminal",
+        ServerIcon::Code => "Code",
+        ServerIcon::Cart => "Einkaufswagen",
+        ServerIcon::Star => "Stern",
+    }
+}
+/// Field label.
+pub const FIELD_COLOR: &str = "Farbe";
+/// The colors of a server, in the order of their numbers.
+pub const SERVER_COLOR_NAMES: [&str; 7] =
+    ["Blau", "Orange", "Lila", "Türkis", "Gelb", "Rot", "Grau"];
 /// Field label.
 pub const FIELD_PROTOCOL: &str = "Protokoll";
 /// The protocols as offered in the form.

@@ -62,6 +62,24 @@ fn editing_keeps_the_saved_password(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn the_icon_and_color_of_a_server_can_be_changed(cx: &mut TestAppContext) {
+    let world = World::new();
+    world.seed_server();
+    let mut app = world.start(cx);
+
+    app.click("nav-servers");
+    app.click(("server-icon", 2_usize));
+    app.click(("server-color", 5_usize));
+    app.click("save");
+
+    let saved = world.saved("servers.json");
+    let servers: serde_json::Value = serde_json::from_str(&saved).unwrap();
+    assert_eq!(servers[0]["icon"], "cloud", "{saved}");
+    assert_eq!(servers[0]["color"], 5, "{saved}");
+    assert!(!app.has("save"), "nothing is left to save");
+}
+
+#[gpui_kit::test]
 fn an_incomplete_form_saves_nothing(cx: &mut TestAppContext) {
     let world = World::new();
     let mut app = world.start(cx);

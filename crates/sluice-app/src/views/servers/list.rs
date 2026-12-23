@@ -25,7 +25,7 @@ impl Servers {
             .enumerate()
             .map(|(index, server)| {
                 let shown = self.form.editing.as_ref() == Some(&server.id);
-                let mark = server_icon(server.color, cx);
+                let mark = server_icon(server.icon, server.color, cx);
                 let pick = cx.listener(move |this, _, window, cx| {
                     this.go(Next::Show(Some(server.id.clone())), window, cx);
                 });

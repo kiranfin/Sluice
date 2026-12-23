@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use sluice_core::{IgnoreRules, Login, Protocol, ServerId, ServerProfile};
+use sluice_core::{IgnoreRules, Login, Protocol, ServerIcon, ServerId, ServerProfile};
 
 use crate::strings;
 
@@ -18,6 +18,9 @@ pub(super) enum LoginChoice {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Draft {
     pub(super) name: String,
+    pub(super) icon: ServerIcon,
+    /// `None` until one is chosen for a new server, which then gets the next in line.
+    pub(super) color: Option<u8>,
     pub(super) protocol: Protocol,
     pub(super) host: String,
     pub(super) port: String,
@@ -35,6 +38,8 @@ impl Default for Draft {
     fn default() -> Self {
         Self {
             name: String::new(),
+            icon: ServerIcon::default(),
+            color: None,
             protocol: Protocol::Sftp,
             host: String::new(),
             port: String::new(),
@@ -61,6 +66,8 @@ impl Draft {
         };
         Self {
             name: server.name.clone(),
+            icon: server.icon,
+            color: Some(server.color),
             protocol: server.protocol,
             host: server.host.clone(),
             port: server.port.to_string(),
@@ -95,10 +102,11 @@ impl Draft {
     }
 
     /// The profile to save, replacing `old` if given, or why the form is not complete.
+    /// `next_color` is for a new server without a chosen one.
     pub(super) fn profile(
         &self,
         old: Option<&ServerProfile>,
-        color: u8,
+        next_color: u8,
     ) -> Result<ServerProfile, &'static str> {
         let protocol = self.protocol;
         let host = self.host.trim();
@@ -133,7 +141,8 @@ impl Draft {
             local_dir: self.local_dir.clone(),
             remote_dir: (!remote_dir.is_empty()).then(|| remote_dir.to_owned()),
             ignore: IgnoreRules::parse(&self.ignore),
-            color: old.map_or(color, |server| server.color),
+            icon: self.icon,
+            color: self.color.unwrap_or(next_color),
             last_connected: old.and_then(|server| server.last_connected),
         })
     }
@@ -195,7 +204,7 @@ mod tests {
     }
 
     #[test]
-    fn editing_keeps_identity_color_and_history() {
+    fn editing_keeps_identity_look_and_history() {
         let mut saved = filled().profile(None, 3).unwrap();
         saved.last_connected = Some(5);
         let mut draft = Draft::of(&saved);
@@ -206,5 +215,17 @@ mod tests {
         assert_eq!(changed.id, saved.id);
         assert_eq!((changed.color, changed.last_connected), (3, Some(5)));
         assert_eq!(changed.login, Login::Ask);
+    }
+
+    #[test]
+    fn a_chosen_look_replaces_the_old_one() {
+        let saved = filled().profile(None, 3).unwrap();
+        let mut draft = Draft::of(&saved);
+        draft.icon = ServerIcon::Cloud;
+        draft.color = Some(5);
+
+        let changed = draft.profile(Some(&saved), 0).unwrap();
+
+        assert_eq!((changed.icon, changed.color), (ServerIcon::Cloud, 5));
     }
 }

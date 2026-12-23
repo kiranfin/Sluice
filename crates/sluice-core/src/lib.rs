@@ -36,7 +36,7 @@ pub use layout::{ColumnWidths, Layout, Panes, TerminalPlace};
 pub use link::Link;
 pub use local::list_folder;
 pub use names::{NameError, check_name};
-pub use profile::{Login, Protocol, ServerId, ServerProfile, unique_id};
+pub use profile::{Login, Protocol, ServerIcon, ServerId, ServerProfile, unique_id};
 pub use remote_path::RemotePath;
 pub use retry::{PARALLEL_TRANSFERS, retry_delay};
 pub use search::search;

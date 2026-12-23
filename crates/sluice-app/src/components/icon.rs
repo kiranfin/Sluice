@@ -4,7 +4,7 @@ use gpui_kit::{
     AnyView, App, Rgba, SharedString, Styled as _, Svg, Window, component::tooltip::Tooltip, px,
     svg,
 };
-use sluice_core::FileKind;
+use sluice_core::{FileKind, ServerIcon};
 
 use crate::theme;
 
@@ -31,11 +31,36 @@ pub fn file_icon(kind: FileKind, cx: &App) -> Svg {
     icon(name, color)
 }
 
-/// The icon of a server in the color number `color`, repeating after the last.
-pub fn server_icon(color: u8, cx: &App) -> Svg {
+/// The colors a server can have. The saved number counts into them, so only append.
+pub fn server_colors(cx: &App) -> [Rgba; 7] {
     let c = &theme::current(cx).colors;
-    let colors = [c.kind_folder, c.kind_code, c.kind_image, c.kind_config];
-    icon("server", colors[usize::from(color) % colors.len()])
+    [
+        c.kind_folder,
+        c.kind_code,
+        c.kind_image,
+        c.kind_config,
+        c.status_changed,
+        c.bad,
+        c.kind_text,
+    ]
+}
+
+/// The icon of a server in the color number `color`, repeating after the last.
+pub fn server_icon(picture: ServerIcon, color: u8, cx: &App) -> Svg {
+    let colors = server_colors(cx);
+    let name = match picture {
+        ServerIcon::Server => "server",
+        ServerIcon::Globe => "globe",
+        ServerIcon::Cloud => "cloud",
+        ServerIcon::Database => "database",
+        ServerIcon::Home => "home",
+        ServerIcon::Computer => "pc",
+        ServerIcon::Terminal => "term",
+        ServerIcon::Code => "code",
+        ServerIcon::Cart => "cart",
+        ServerIcon::Star => "star",
+    };
+    icon(name, colors[usize::from(color) % colors.len()])
 }
 
 /// A tooltip saying `text`.

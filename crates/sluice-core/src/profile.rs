@@ -50,6 +50,49 @@ pub enum Login {
     Ask,
 }
 
+/// The picture of a server in the lists, to tell servers apart at a glance.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ServerIcon {
+    /// A rack, for a server of no particular kind.
+    #[default]
+    Server,
+    /// A website.
+    Globe,
+    /// Hosted somewhere.
+    Cloud,
+    /// Holds data.
+    Database,
+    /// At home.
+    Home,
+    /// Another computer.
+    Computer,
+    /// Worked on in the shell.
+    Terminal,
+    /// Holds source code.
+    Code,
+    /// A shop.
+    Cart,
+    /// A favourite.
+    Star,
+}
+
+impl ServerIcon {
+    /// Every icon, in the order they are offered.
+    pub const ALL: [Self; 10] = [
+        Self::Server,
+        Self::Globe,
+        Self::Cloud,
+        Self::Database,
+        Self::Home,
+        Self::Computer,
+        Self::Terminal,
+        Self::Code,
+        Self::Cart,
+        Self::Star,
+    ];
+}
+
 /// A text that has not been handed out before, for ids and temporary file names.
 #[must_use]
 pub fn unique_id() -> String {
@@ -107,7 +150,10 @@ pub struct ServerProfile {
     /// Names that are neither compared nor uploaded with a folder.
     #[serde(default)]
     pub ignore: IgnoreRules,
-    /// Picks one of the avatar colors.
+    /// The picture in the lists.
+    #[serde(default)]
+    pub icon: ServerIcon,
+    /// Number of the color of that picture.
     #[serde(default)]
     pub color: u8,
     /// Last successful login in seconds since 1970.
@@ -157,6 +203,7 @@ pub(crate) mod tests {
             local_dir: None,
             remote_dir: None,
             ignore: IgnoreRules::default(),
+            icon: ServerIcon::default(),
             color: 0,
             last_connected: None,
         }
@@ -175,6 +222,14 @@ pub(crate) mod tests {
         assert_eq!(server.address(), "deploy@example.net:2222");
         server.user.clear();
         assert_eq!(server.address(), "example.net:2222");
+    }
+
+    #[test]
+    fn a_server_saved_without_an_icon_gets_the_usual_one() {
+        let mut saved = serde_json::to_value(profile("example.net")).unwrap();
+        saved.as_object_mut().unwrap().remove("icon");
+        let loaded: ServerProfile = serde_json::from_value(saved).unwrap();
+        assert_eq!(loaded.icon, ServerIcon::Server);
     }
 
     #[test]

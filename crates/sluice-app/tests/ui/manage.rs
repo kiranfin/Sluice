@@ -102,7 +102,7 @@ fn tab_does_not_leave_the_dialog(cx: &mut TestAppContext) {
 
     // More steps than the dialog has stops, so that it has to start over.
     let mut came_round = 0;
-    for _ in 0..60 {
+    for _ in 0..100 {
         app.press("tab");
         assert!(!app.has_keyboard("menu-file"), "behind the dialog");
         assert!(!app.has_keyboard("nav-servers"), "behind the dialog");

@@ -38,7 +38,7 @@ impl Shell {
                     session.chosen() == Some(&server.id)
                         && matches!(session.phase(), Phase::Connected(_))
                 });
-                let mark = server_icon(server.color, cx);
+                let mark = server_icon(server.icon, server.color, cx);
                 let (id, menu_id) = (server.id.clone(), server.id);
                 let open = cx.listener(move |this, _, window, cx| {
                     this.connect(id.clone(), false, window, cx);

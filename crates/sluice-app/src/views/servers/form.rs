@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use gpui_kit::{Context, Entity, Subscription, Window};
-use sluice_core::{Protocol, ServerId, ServerProfile};
+use sluice_core::{Protocol, ServerIcon, ServerId, ServerProfile};
 
 use super::{
     Servers,
@@ -23,6 +23,8 @@ pub(super) struct Form {
     pub(super) password: Entity<FieldState>,
     pub(super) remote_dir: Entity<FieldState>,
     pub(super) ignore: Entity<FieldState>,
+    pub(super) icon: ServerIcon,
+    pub(super) color: Option<u8>,
     pub(super) protocol: Protocol,
     pub(super) protocols: Choice<Protocol>,
     pub(super) login: LoginChoice,
@@ -68,6 +70,8 @@ impl Form {
             password,
             remote_dir,
             ignore,
+            icon: ServerIcon::default(),
+            color: None,
             protocol: Protocol::default(),
             protocols: protocol_choice(Protocol::default(), window, cx),
             login: LoginChoice::default(),
@@ -91,6 +95,8 @@ impl Form {
         let text = |state: &Entity<FieldState>| state.read(cx).value().to_string();
         Draft {
             name: text(&self.name),
+            icon: self.icon,
+            color: self.color,
             protocol: self.protocol,
             host: text(&self.host),
             port: text(&self.port),
@@ -122,6 +128,8 @@ impl Form {
         for (state, value) in values {
             state.update(cx, |state, cx| state.set_value(value, window, cx));
         }
+        self.icon = draft.icon;
+        self.color = draft.color;
         self.login = draft.login;
         self.ask = draft.ask;
         self.key = draft.key;

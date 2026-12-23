@@ -8,6 +8,7 @@ mod form;
 mod form_view;
 mod import;
 mod list;
+mod look;
 mod store;
 
 use std::collections::HashSet;
@@ -25,7 +26,7 @@ use form::Form;
 /// Width of the dialog.
 const WIDTH: f32 = 740.;
 /// Height of the list and the form, so that the dialog does not jump between servers.
-const HEIGHT: f32 = 450.;
+const HEIGHT: f32 = 540.;
 
 /// What the dialog asks of its owner.
 pub(crate) enum ServersEvent {

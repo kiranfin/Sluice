@@ -18,8 +18,8 @@ impl Servers {
             .as_ref()
             .and_then(|id| catalog.server(id))
             .cloned();
-        let color = u8::try_from(catalog.servers().len() % 4).unwrap_or(0);
-        let profile = match self.form.draft(cx).profile(old.as_ref(), color) {
+        let next = self.next_color(cx);
+        let profile = match self.form.draft(cx).profile(old.as_ref(), next) {
             Ok(profile) => profile,
             Err(error) => {
                 self.form.error = Some(error);
@@ -33,6 +33,11 @@ impl Servers {
             .update(cx, |catalog, cx| catalog.save_server(profile, cx));
         self.show(Some(&id), window, cx);
         Some(id)
+    }
+
+    /// The color a new server gets if none is chosen, so that neighbours differ.
+    pub(super) fn next_color(&self, cx: &gpui_kit::App) -> u8 {
+        u8::try_from(self.catalog.read(cx).servers().len() % 4).unwrap_or(0)
     }
 
     /// Brings the Credential Manager in line with what the form says.

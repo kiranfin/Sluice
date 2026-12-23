@@ -75,7 +75,7 @@ impl Shell {
             .map(|server| Candidate {
                 label: server.name.clone().into(),
                 place: strings::HIT_SERVER.into(),
-                picture: Picture::Server(server.color),
+                picture: Picture::Server(server.icon, server.color),
                 target: Target::Server(server.id.clone()),
             })
             .collect()

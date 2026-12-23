@@ -167,6 +167,7 @@ impl Servers {
             .gap(px(9.))
             .py(px(1.))
             .child(TextField::new("name", strings::FIELD_NAME, &form.name).in_row())
+            .children(self.look_rows(cx))
             .child(form_row(
                 strings::FIELD_PROTOCOL,
                 form.protocols.element("protocol"),

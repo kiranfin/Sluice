@@ -6,7 +6,7 @@ use gpui_kit::{
     Keystroke, ParentElement as _, Render, ScrollHandle, SharedString, Styled as _, Subscription,
     Window, div,
 };
-use sluice_core::{FileKind, ServerId, search};
+use sluice_core::{FileKind, ServerIcon, ServerId, search};
 
 use super::{
     files::{Command, Side},
@@ -37,7 +37,7 @@ pub(crate) enum Target {
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum Picture {
     File(FileKind),
-    Server(u8),
+    Server(ServerIcon, u8),
     Tool(&'static str),
 }
 
@@ -178,7 +178,7 @@ impl SearchDialog {
             .map(|one| Hit {
                 icon: match one.picture {
                     Picture::File(kind) => file_icon(kind, cx),
-                    Picture::Server(color) => server_icon(color, cx),
+                    Picture::Server(picture, color) => server_icon(picture, color, cx),
                     Picture::Tool(name) => icon(name, muted),
                 },
                 label: one.label.clone(),
