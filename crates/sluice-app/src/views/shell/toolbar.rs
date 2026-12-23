@@ -1,35 +1,21 @@
 //! The toolbar below the title line.
 
 use gpui_kit::{
-    AnyElement, App, Context, IntoElement as _, ParentElement as _, Styled as _, Window, div, px,
+    AnyElement, App, Context, IntoElement as _, ParentElement as _, Pixels, Styled as _, Window,
+    div, px,
 };
 
 use super::{Page, Shell};
 use crate::{
-    components::{ToolButton, tool_separator},
+    components::{ToolButton, search_button, tool_separator},
     strings,
-    views::{
-        files::Command,
-        keys::{Action, Keys},
-    },
+    views::{files::Command, keys::Action},
 };
 
-/// Below this window width the less used tools lose their labels.
-const LABELS_FROM: f32 = 1320.;
-
-/// The icon of a command in the toolbar.
-fn icon(command: Command) -> &'static str {
-    match command {
-        Command::UploadAll => "upload-all",
-        Command::Upload => "upload",
-        Command::Download => "download",
-        Command::Edit => "edit",
-        Command::Rename => "rename",
-        Command::Delete => "trash",
-        Command::NewFolder => "new-folder",
-        _ => "retry",
-    }
-}
+/// Below this window width the less used tools lose their labels, so that the search fits.
+const LABELS_FROM: f32 = 1440.;
+/// The transfers are named only from here: the mockup has no such button to make room for.
+const TRANSFERS_LABEL_FROM: f32 = 1600.;
 
 impl Shell {
     /// Whether the file lists are on screen, and not a question about the server.
@@ -47,20 +33,41 @@ impl Shell {
             let files = &this.tabs.front().files;
             files.update(cx, |files, cx| files.run(command, window, cx));
         });
-        ToolButton::new(command.id(), icon(command), command.label(), run)
-            .keys(command.keys().map(Keys::label))
+        ToolButton::new(command.id(), command.icon(), command.label(), run)
+            .keys(command.written(cx))
             .enabled(self.can(command, cx))
     }
 
+    /// What stands at the right end: the transfers and the search.
+    fn end_tools(&self, width: Pixels, cx: &mut Context<Self>) -> (ToolButton, AnyElement) {
+        let queue = ToolButton::new(
+            "queue",
+            "transfers",
+            strings::TRANSFERS,
+            cx.listener(|this, _, window, cx| this.toggle_queue(window, cx)),
+        )
+        .switched_on(self.queue_shown(cx))
+        .enabled(self.page == Page::Files)
+        .icon_only(width < px(TRANSFERS_LABEL_FROM));
+        let search = search_button(
+            "nav-search",
+            strings::SEARCH,
+            Action::Search.written(cx),
+            cx.listener(|this, _, window, cx| this.open_search(window, cx)),
+        );
+        (queue, search)
+    }
+
     pub(super) fn toolbar(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
-        let narrow = window.viewport_size().width < px(LABELS_FROM);
+        let width = window.viewport_size().width;
+        let narrow = width < px(LABELS_FROM);
         let servers = ToolButton::new(
             "nav-servers",
             "server",
             strings::SERVER,
             cx.listener(|this, _, window, cx| this.manage_chosen(window, cx)),
         )
-        .keys(Some(Action::Servers.keys().label()))
+        .keys(Action::Servers.written(cx))
         .switched_on(self.managing);
         let pending = self.tabs.front().files.read(cx).pending_count(cx);
         let upload_all = self.tool(Command::UploadAll, cx).main(pending);
@@ -79,17 +86,10 @@ impl Shell {
             strings::TERMINAL,
             cx.listener(|this, _, window, cx| this.toggle_terminal(window, cx)),
         )
-        .keys(Some(Action::Terminal.keys().label()))
+        .keys(Action::Terminal.written(cx))
         .switched_on(self.terminal_shown(cx))
         .enabled(self.can_terminal(cx));
-        let queue = ToolButton::new(
-            "queue",
-            "transfers",
-            strings::TRANSFERS,
-            cx.listener(|this, _, window, cx| this.toggle_queue(window, cx)),
-        )
-        .switched_on(self.queue_shown(cx))
-        .enabled(self.page == Page::Files);
+        let (queue, search) = self.end_tools(width, cx);
         div()
             .h(px(42.))
             .flex_shrink_0()
@@ -107,6 +107,7 @@ impl Shell {
             .children(self.offers_terminal(cx).then_some(terminal))
             .child(div().flex_1())
             .child(queue)
+            .child(search)
             .into_any_element()
     }
 }

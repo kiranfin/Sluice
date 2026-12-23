@@ -2,21 +2,27 @@
 //! saved, so there is nothing to confirm.
 
 mod editor;
+mod keys;
 mod options;
 mod pages;
+mod schemes;
+
+use std::sync::Arc;
 
 use gpui_kit::{
-    AnyElement, Context, Entity, FocusHandle, IntoElement, ParentElement as _, Render, Styled as _,
-    Window, div,
+    AnyElement, Context, Entity, FocusHandle, InteractiveElement as _, IntoElement,
+    ParentElement as _, Render, Styled as _, Window, div,
 };
 use sluice_core::Settings;
 
 use crate::{
     components::{ActionButton, ButtonKind, Dialog},
     model::{Catalog, Transfers},
+    services::Editor,
     strings, theme,
 };
-pub(crate) use options::{DENSITIES, SCHEMES};
+use keys::Listening;
+pub(crate) use options::{DENSITIES, schemes};
 use pages::Choices;
 
 const SETTINGS_WIDTH: f32 = 620.;
@@ -44,16 +50,21 @@ enum Open {
 pub(crate) struct SettingsDialog {
     catalog: Entity<Catalog>,
     transfers: Entity<Transfers>,
+    /// Opens a new color scheme.
+    editor: Arc<dyn Editor>,
     open: Option<Open>,
     focus: FocusHandle,
     /// Where the keyboard was before.
     back: Option<FocusHandle>,
+    /// The page of the shortcuts waiting for keys.
+    listening: Listening,
 }
 
 impl SettingsDialog {
     pub(crate) fn new(
         catalog: Entity<Catalog>,
         transfers: Entity<Transfers>,
+        editor: Arc<dyn Editor>,
         cx: &mut Context<Self>,
     ) -> Self {
         cx.observe(&catalog, |_, _, cx| cx.notify()).detach();
@@ -61,9 +72,11 @@ impl SettingsDialog {
         Self {
             catalog,
             transfers,
+            editor,
             open: None,
             focus: cx.focus_handle(),
             back: None,
+            listening: Listening::default(),
         }
     }
 
@@ -71,7 +84,14 @@ impl SettingsDialog {
         self.open.is_some()
     }
 
+    /// Whether the next key is chosen as a shortcut and means nothing else.
+    pub(crate) fn is_capturing(&self) -> bool {
+        self.listening.to.is_some()
+    }
+
     pub(crate) fn show(&mut self, page: SettingsPage, window: &mut Window, cx: &mut Context<Self>) {
+        // A scheme may have been added or changed since the last time.
+        self.catalog.update(cx, Catalog::reload_schemes);
         let choices = Box::new(Choices::new(&self.catalog, window, cx));
         self.enter(Open::Settings { page, choices }, window, cx);
     }
@@ -85,14 +105,26 @@ impl SettingsDialog {
             self.back = window.focused(cx);
         }
         self.open = Some(open);
+        self.listening = Listening::default();
         let focus = self.focus.clone();
         // After this frame, so that a closing menu does not take the keyboard back.
         window.defer(cx, move |window, cx| focus.focus(window, cx));
         cx.notify();
     }
 
+    /// Escape and the cross: first give up waiting for keys, then close.
+    fn cancel(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.is_capturing() {
+            self.listening = Listening::default();
+            cx.notify();
+        } else {
+            self.close(window, cx);
+        }
+    }
+
     fn close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.open = None;
+        self.listening = Listening::default();
         if let Some(back) = self.back.take() {
             back.focus(window, cx);
         }
@@ -117,7 +149,7 @@ impl SettingsDialog {
         let close = ActionButton::new(id, label, kind)
             .on_click(cx.listener(|this, _, window, cx| this.close(window, cx)));
         Dialog::new(title, &self.focus, move |window, cx| {
-            view.update(cx, |this, cx| this.close(window, cx));
+            view.update(cx, |this, cx| this.cancel(window, cx));
         })
         .width(width)
         .buttons([close])
@@ -145,6 +177,16 @@ impl Render for SettingsDialog {
                 Some(dialog.child(body).into_any_element())
             }
         };
-        div().absolute().inset_0().children(dialog)
+        div()
+            .absolute()
+            .inset_0()
+            // A click anywhere ends the waiting for keys; one on keys starts it again.
+            .capture_any_mouse_down(cx.listener(|this, _, _, cx| {
+                if this.is_capturing() {
+                    this.listening = Listening::default();
+                    cx.notify();
+                }
+            }))
+            .children(dialog)
     }
 }

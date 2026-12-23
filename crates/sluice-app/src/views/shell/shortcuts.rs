@@ -2,16 +2,17 @@
 //! sees them.
 
 use gpui_kit::{Context, Keystroke, Window};
+use sluice_core::Chord;
 
 use super::{Page, Shell, closing::Leave};
 use crate::views::{
     files::Command,
-    keys::{Action, Keys},
+    keys::{self, Action},
     settings::SettingsPage,
 };
 
 /// Goes through the tabs the other way round.
-const PREVIOUS_TAB: Keys = Keys::ctrl_shift("tab");
+const PREVIOUS_TAB: Chord = Chord::ctrl_shift("tab");
 
 impl Shell {
     /// Whether a dialog is in front, which has to be answered first.
@@ -29,8 +30,26 @@ impl Shell {
         self.managing
             || self.closing.is_some()
             || self.settings.read(cx).is_open()
+            || self.search.read(cx).is_open()
             || tab.terminal.read(cx).asks()
             || about_tab
+    }
+
+    /// The keys that a dialog takes before anything else: the one that is being chosen in
+    /// the settings, and those that move through the search. Escape is left to the dialogs.
+    fn taken_by_dialog(
+        &mut self,
+        stroke: &Keystroke,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if self.settings.read(cx).is_capturing() && stroke.key != "escape" {
+            self.settings
+                .update(cx, |settings, cx| settings.capture(stroke, cx));
+            return true;
+        }
+        self.search
+            .update(cx, |search, cx| search.take_key(stroke, window, cx))
     }
 
     pub(super) fn shortcut(
@@ -39,13 +58,17 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.taken_by_dialog(stroke, window, cx) {
+            cx.stop_propagation();
+            return;
+        }
         if self.terminal_has_keyboard(window, cx) && !self.asks(cx) {
             return self.terminal_shortcut(stroke, window, cx);
         }
-        let back = PREVIOUS_TAB.matches(stroke);
+        let back = keys::matches(&PREVIOUS_TAB, stroke);
         let action = Action::ALL
             .into_iter()
-            .find(|action| action.keys().matches(stroke))
+            .find(|action| action.takes(stroke, cx))
             .or(back.then_some(Action::NextTab));
         if let Some(action) = action {
             cx.stop_propagation();
@@ -54,9 +77,9 @@ impl Shell {
             }
             return;
         }
-        let command = Command::ALL.into_iter().find(|command| {
-            command.works_everywhere() && command.keys().is_some_and(|keys| keys.matches(stroke))
-        });
+        let command = Command::ALL
+            .into_iter()
+            .find(|command| command.works_everywhere(cx) && command.takes(stroke, cx));
         let files = self.tabs.front().files.clone();
         // A field being typed in keeps the keys it is typed with.
         if let Some(command) = command
@@ -77,10 +100,10 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let back = PREVIOUS_TAB.matches(stroke);
+        let back = keys::matches(&PREVIOUS_TAB, stroke);
         let own = [Action::NextTab, Action::Terminal]
             .into_iter()
-            .find(|action| action.keys().matches(stroke))
+            .find(|action| action.takes(stroke, cx))
             .or(back.then_some(Action::NextTab));
         if let Some(action) = own {
             cx.stop_propagation();
@@ -109,7 +132,10 @@ impl Shell {
                 let step = if back { count - 1 } else { 1 };
                 self.show_tab((front + step) % count, window, cx);
             }
+            Action::Search => self.open_search(window, cx),
             Action::Servers => self.manage_chosen(window, cx),
+            Action::NewServer => self.manage(None, window, cx),
+            Action::Import => self.import(window, cx),
             Action::Settings => self.settings.update(cx, |settings, cx| {
                 settings.show(SettingsPage::Look, window, cx);
             }),

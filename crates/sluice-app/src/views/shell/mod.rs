@@ -8,7 +8,9 @@ mod edit_dialog;
 mod editing;
 mod lines;
 mod menus;
+mod overlays;
 mod queue;
+mod search;
 mod shortcuts;
 mod sidebar;
 mod status_bar;
@@ -25,6 +27,8 @@ use sluice_core::ServerId;
 
 use super::{
     gallery::Gallery,
+    keys,
+    search::SearchDialog,
     servers::{Servers, ServersEvent},
     settings::SettingsDialog,
 };
@@ -62,6 +66,7 @@ pub struct Shell {
     gallery: Entity<Gallery>,
     /// The settings and about dialogs.
     settings: Entity<SettingsDialog>,
+    search: Entity<SearchDialog>,
     /// The open menu of the title line.
     menu: Option<(Menu, OpenMenu)>,
     /// The menu that was open when the button went down on a menu title.
@@ -84,16 +89,18 @@ impl Shell {
     pub fn new(services: Services, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let catalog = cx.new(|_| Catalog::load(services.store.clone()));
         // Before the first frame, so that nothing jumps.
-        theme::apply(catalog.read(cx).settings().appearance, cx);
+        let loaded = catalog.read(cx);
+        let look = loaded.settings().appearance.clone();
+        theme::apply(look.clone(), loaded.schemes().palette(&look), cx);
+        keys::follow(catalog.read(cx).settings().shortcuts.clone(), cx);
         let transfers = cx.new(|cx| Transfers::new(catalog.clone(), cx));
-        let settings = cx.new(|cx| SettingsDialog::new(catalog.clone(), transfers.clone(), cx));
-        cx.observe(&settings, |_, _, cx| cx.notify()).detach();
+        let (settings, search) = Self::dialogs(&services, &catalog, &transfers, window, cx);
         let servers = cx.new(|cx| Servers::new(services.clone(), catalog.clone(), window, cx));
         cx.observe(&transfers, |_, _, cx| cx.notify()).detach();
         let edits = cx.new(|_| Edits::new(services.clone(), catalog.clone()));
         cx.observe(&edits, |_, _, cx| cx.notify()).detach();
         cx.observe_in(&catalog, window, |this, _, window, cx| {
-            this.follow_look(cx);
+            this.follow_settings(cx);
             this.forget_removed(window, cx);
             cx.notify();
         })
@@ -120,6 +127,7 @@ impl Shell {
             servers,
             gallery: cx.new(|cx| Gallery::new(window, cx)),
             settings,
+            search,
             menu: None,
             pressed_menu: None,
             context: None,
@@ -136,11 +144,16 @@ impl Shell {
         this
     }
 
-    /// Puts a changed color scheme, row height or font on screen.
-    fn follow_look(&self, cx: &mut Context<Self>) {
-        let look = self.catalog.read(cx).settings().appearance;
-        if look != theme::current(cx).appearance {
-            theme::apply(look, cx);
+    /// Puts changed keys, a changed color scheme, row height or font in force.
+    fn follow_settings(&self, cx: &mut Context<Self>) {
+        keys::follow(self.catalog.read(cx).settings().shortcuts.clone(), cx);
+        let catalog = self.catalog.read(cx);
+        let look = catalog.settings().appearance.clone();
+        // The colors also change when the file of an own scheme is read again.
+        let colors = catalog.schemes().palette(&look);
+        let shown = theme::current(cx);
+        if look != shown.appearance || colors != shown.colors {
+            theme::apply(look, colors, cx);
         }
     }
 
@@ -173,6 +186,14 @@ impl Shell {
         cx.notify();
     }
 
+    /// Opens the server management with the import from `FileZilla`.
+    fn import(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.managing = true;
+        self.servers
+            .update(cx, |servers, cx| servers.open_with_import(window, cx));
+        cx.notify();
+    }
+
     /// Whether the front tab is for this server.
     fn chosen_in_front(&self, id: &ServerId, cx: &gpui_kit::App) -> bool {
         self.tabs.front().session.read(cx).chosen() == Some(id)
@@ -182,16 +203,6 @@ impl Shell {
     fn live(&self, cx: &gpui_kit::App) -> bool {
         let session = self.tabs.front().session.read(cx);
         matches!(session.phase(), Phase::Connected(_))
-    }
-}
-
-impl Shell {
-    /// The question before something is pasted into the shell of the front tab.
-    fn paste_dialog(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let terminal = self.tabs.front().terminal.clone();
-        self.terminal_shown(cx)
-            .then(|| terminal.update(cx, |terminal, cx| terminal.dialog(cx)))
-            .flatten()
     }
 
     /// A data file that could not be read or written.
@@ -206,21 +217,11 @@ impl Render for Shell {
         let theme = theme::current(cx);
         let (bg, text) = (theme.colors.bg, theme.colors.text);
         let family = theme.appearance.typeface.family();
-        let on_files = self.page == Page::Files;
         let content = match self.page {
             Page::Files => self.tabs.front().files.clone().into_any_element(),
             Page::Gallery => self.gallery.clone().into_any_element(),
         };
-        // Questions about the connection lie above everything else.
-        let manager = self.managing.then(|| self.servers.clone());
-        let tab = self.tabs.front();
-        let question = on_files
-            .then(|| tab.files.update(cx, |files, cx| files.dialog(window, cx)))
-            .flatten();
-        let keys = on_files.then(|| tab.keys.clone());
-        let prompt = on_files.then(|| tab.prompt.clone());
-        let edit_question = self.edit_dialog(window, cx);
-        let settings = self.settings.read(cx).is_open();
+        let dialogs = self.over_the_page(window, cx);
         let sidebar = self.catalog.read(cx).settings().layout.sidebar;
         let page = div()
             .flex_1()
@@ -255,14 +256,7 @@ impl Render for Shell {
                     .child(page),
             )
             .child(self.status_bar(cx))
-            .children(manager)
-            .children(settings.then(|| self.settings.clone()))
-            .children(question)
-            .children(keys)
-            .children(prompt)
-            .children(edit_question)
-            .children(self.paste_dialog(cx))
-            .children(self.closing_dialog(cx))
+            .children(dialogs)
             .children(self.context.as_ref().map(OpenMenu::element))
     }
 }

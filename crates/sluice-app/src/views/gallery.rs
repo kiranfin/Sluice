@@ -138,6 +138,7 @@ impl Render for Gallery {
             .child(samples::tabs(cx))
             .child(parts(cx))
             .child(samples::dialog_parts(cx))
+            .child(samples::search_parts(cx))
             .child(
                 div()
                     .mt(px(16.))

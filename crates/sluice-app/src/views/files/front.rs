@@ -4,7 +4,7 @@
 use std::{path::PathBuf, time::Duration};
 
 use gpui_kit::{Context, Window};
-use sluice_core::{RemotePath, ServerId};
+use sluice_core::{Entry, RemotePath, ServerId};
 use sluice_remote::Job;
 
 use super::{Files, side::Side};
@@ -60,6 +60,32 @@ impl Files {
     /// Opens these folders with the next connection instead of the saved ones.
     pub(crate) fn resume_at(&mut self, folders: Option<(PathBuf, RemotePath)>) {
         self.resume = folders;
+    }
+
+    /// What the lists on screen show, for the search.
+    pub(crate) fn entries_on_screen(&self, cx: &gpui_kit::App) -> Vec<(Side, Entry)> {
+        let sides = self.visible_sides(cx).iter();
+        sides
+            .flat_map(|&side| {
+                let shown = self.column(side, cx).read(cx).shown();
+                let entries: Vec<_> = shown.iter().map(|entry| (side, entry.clone())).collect();
+                entries
+            })
+            .collect()
+    }
+
+    /// Selects `name`, scrolls to it and gives its column the keyboard.
+    pub(crate) fn reveal(
+        &mut self,
+        side: Side,
+        name: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.column(side, cx)
+            .update(cx, |column, cx| column.reveal(name, cx));
+        self.activate(side, cx);
+        self.take_keyboard(window, cx);
     }
 
     /// Reads both folders again.

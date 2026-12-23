@@ -4,6 +4,7 @@ mod files;
 mod gallery;
 mod keys;
 mod prompt;
+mod search;
 mod servers;
 mod settings;
 mod shell;

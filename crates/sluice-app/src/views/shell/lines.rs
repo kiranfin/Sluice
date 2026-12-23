@@ -11,7 +11,7 @@ use crate::{
     views::{
         files::Command,
         keys::Action,
-        settings::{DENSITIES, SCHEMES, SettingsPage},
+        settings::{DENSITIES, SettingsPage, schemes},
     },
 };
 
@@ -32,7 +32,7 @@ impl Shell {
 
     /// The menu line of something done with the files of the front tab.
     fn command_line(&self, command: Command, cx: &Context<Self>) -> MenuLine {
-        command.line(&self.tabs.front().files, self.can(command, cx))
+        command.line(&self.tabs.front().files, self.can(command, cx), cx)
     }
 
     /// An entry for what also has keys of its own.
@@ -40,19 +40,10 @@ impl Shell {
         let run = move |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
             this.act(action, false, window, cx);
         };
-        Self::item(action.label(), run, cx).shortcut(Some(action.keys().label()))
+        Self::item(action.label(), run, cx).shortcut(action.written(cx))
     }
 
     fn file_lines(&self, cx: &mut Context<Self>) -> Vec<MenuLine> {
-        let new_server = |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
-            this.manage(None, window, cx);
-        };
-        let import = |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
-            this.managing = true;
-            this.servers
-                .update(cx, |servers, cx| servers.open_with_import(window, cx));
-            cx.notify();
-        };
         let quit = MenuItem::new(strings::QUIT, |_, cx| cx.quit());
         let settings = Self::action_item(Action::Settings, cx);
         vec![
@@ -62,8 +53,8 @@ impl Shell {
             self.command_line(Command::TypePath, cx),
             MenuLine::Separator,
             MenuLine::Item(Self::action_item(Action::Servers, cx)),
-            MenuLine::Item(Self::item(strings::NEW_SERVER, new_server, cx)),
-            MenuLine::Item(Self::item(strings::IMPORT, import, cx)),
+            MenuLine::Item(Self::action_item(Action::NewServer, cx)),
+            MenuLine::Item(Self::action_item(Action::Import, cx)),
             MenuLine::Separator,
             MenuLine::Item(settings),
             MenuLine::Separator,
@@ -81,12 +72,14 @@ impl Shell {
             MenuLine::Separator,
             line(Command::SelectAll),
             line(Command::Deselect),
+            MenuLine::Separator,
+            MenuLine::Item(Self::action_item(Action::Search, cx)),
         ]
     }
 
     /// An entry with a tick that changes a setting.
     fn setting_item(
-        label: &'static str,
+        label: impl Into<SharedString>,
         ticked: bool,
         change: impl Fn(&mut Settings) + 'static,
         cx: &Context<Self>,
@@ -99,11 +92,14 @@ impl Shell {
     }
 
     fn look_lines(&self, cx: &Context<Self>) -> Vec<MenuLine> {
-        let look = self.catalog.read(cx).settings().appearance;
+        let catalog = self.catalog.read(cx);
+        let look = catalog.settings().appearance.clone();
+        let offered = schemes(catalog.schemes());
         let mut lines = vec![MenuLine::Heading(strings::SCHEME.into())];
-        lines.extend(SCHEMES.map(|(scheme, label)| {
-            let change = move |settings: &mut Settings| settings.appearance.scheme = scheme;
-            MenuLine::Item(Self::setting_item(label, look.scheme == scheme, change, cx))
+        lines.extend(offered.into_iter().map(|(scheme, label)| {
+            let chosen = look.scheme == scheme;
+            let change = move |settings: &mut Settings| settings.appearance.scheme = scheme.clone();
+            MenuLine::Item(Self::setting_item(label, chosen, change, cx))
         }));
         lines.push(MenuLine::Separator);
         lines.push(MenuLine::Heading(strings::DENSITY.into()));
@@ -125,7 +121,7 @@ impl Shell {
             .checked(self.queue_shown(cx))
             .enabled(self.page == Page::Files);
         let terminal = Self::item(strings::TERMINAL, Self::toggle_terminal, cx)
-            .shortcut(Some(Action::Terminal.keys().label()))
+            .shortcut(Action::Terminal.written(cx))
             .checked(self.terminal_shown(cx))
             .enabled(self.can_terminal(cx));
         [queue, terminal]

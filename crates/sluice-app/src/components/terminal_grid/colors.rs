@@ -111,7 +111,7 @@ mod tests {
             ColorScheme::Hell,
         ];
         for scheme in schemes {
-            let theme = Palette::load(scheme, Accent::Neutral);
+            let theme = Palette::load(&scheme, Accent::Neutral);
             for ink in 0..16 {
                 let drawn = cell(CellColor::Indexed(ink), CellColor::Background);
                 let (ink_color, _) = of(&drawn, &theme);
@@ -129,7 +129,7 @@ mod tests {
             ColorScheme::Hell,
         ];
         for scheme in schemes {
-            let theme = Palette::load(scheme, Accent::Neutral);
+            let theme = Palette::load(&scheme, Accent::Neutral);
             for fill in 0..16 {
                 let drawn = cell(CellColor::Text, CellColor::Indexed(fill));
                 let (ink, behind) = of(&drawn, &theme);
@@ -144,14 +144,14 @@ mod tests {
 
     #[test]
     fn the_numbered_colors_beyond_the_named_ones_are_exact() {
-        let theme = Palette::load(ColorScheme::Graphit, Accent::Neutral);
+        let theme = Palette::load(&ColorScheme::Graphit, Accent::Neutral);
         assert_eq!(color(CellColor::Indexed(196), &theme), rgb(0x00ff_0000));
         assert_eq!(color(CellColor::Indexed(1), &theme), theme.ansi[1]);
     }
 
     #[test]
     fn hidden_text_stays_hidden() {
-        let theme = Palette::load(ColorScheme::Graphit, Accent::Neutral);
+        let theme = Palette::load(&ColorScheme::Graphit, Accent::Neutral);
         let (ink, _) = of(&cell(CellColor::Background, CellColor::Background), &theme);
         assert_eq!(ink, theme.panel);
     }

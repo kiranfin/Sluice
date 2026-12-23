@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.7.0 (in development)
+
+Search and customising (milestone 6).
+
+- A search, opened with Strg+K, the field in the toolbar or "Bearbeiten". It finds the files of
+  the two folders on screen, the saved servers and the commands. Arrow keys choose, Enter does it.
+- Shortcuts can be changed in the settings under "Tastenkürzel": click on the keys and press
+  others. A key that was in use moves over, and Sluice says from whom. "Alle zurücksetzen" brings
+  back the built-in keys. Strg+A, Esc and copy and paste stay as they are.
+- "Neuer Server" and "Aus FileZilla übernehmen" can be given keys too.
+- Color schemes of your own: one JSON file each in `themes` below the data folder. A file starts
+  from a built-in scheme and only has to name the colors that differ. "Neu aus diesem" in the
+  settings writes a copy of the current scheme and opens it in the editor, "Neu laden" reads the
+  files again. A file that cannot be used is named in the window.
+- To make room for the search, "Übertragungen" shows its name only from a window width of
+  1600 px, and the tools for changing files only from 1440 px.
+
 ## 0.6.0 (in development)
 
 FTPS and FTP (milestone 5).

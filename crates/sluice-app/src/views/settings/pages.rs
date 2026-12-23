@@ -1,27 +1,22 @@
 //! The list of pages in the settings and what is on them.
 
 use gpui_kit::{
-    AnyElement, Context, Entity, IntoElement, ParentElement as _, Rgba, SharedString, Styled as _,
-    Window, div, px,
+    AnyElement, Context, Entity, IntoElement as _, ParentElement as _, Styled as _, Window, div, px,
 };
 use sluice_core::{Accent, ColorScheme, Density, Panes, Typeface};
 
 use super::{
-    Open, SettingsDialog, SettingsPage,
-    options::{ACCENTS, DENSITIES, PANES, SCHEMES},
+    Listening, Open, SettingsDialog, SettingsPage,
+    options::{ACCENTS, DENSITIES, PANES, schemes},
 };
 use crate::{
     components::{CheckRow, Choice, Segmented, form_row},
     model::Catalog,
-    strings, theme,
-    views::{
-        files::Command,
-        keys::{Action, Keys, TerminalKey},
-    },
+    strings,
 };
 
 /// Every page has this height, so that the dialog does not jump.
-const HEIGHT: f32 = 260.;
+const HEIGHT: f32 = 330.;
 const PAGES_WIDTH: f32 = 150.;
 
 /// The select fields, which live as long as the dialog is open.
@@ -39,8 +34,10 @@ impl Choices {
         window: &mut Window,
         cx: &mut Context<SettingsDialog>,
     ) -> Self {
-        let settings = catalog.read(cx).settings();
-        let (look, panes) = (settings.appearance, settings.layout.panes);
+        let catalog = catalog.read(cx);
+        let settings = catalog.settings();
+        let (look, panes) = (settings.appearance.clone(), settings.layout.panes);
+        let schemes = schemes(catalog.schemes());
         macro_rules! choice {
             ($options:expr, $chosen:expr, $($field:ident).+) => {
                 Choice::new(
@@ -57,7 +54,7 @@ impl Choices {
         let typefaces = [Typeface::Geist, Typeface::SegoeUi, Typeface::Figtree]
             .map(|face| (face, face.family()));
         Self {
-            scheme: choice!(SCHEMES, look.scheme, appearance.scheme),
+            scheme: choice!(schemes, look.scheme, appearance.scheme),
             accent: choice!(ACCENTS, look.accent, appearance.accent),
             typeface: choice!(typefaces, look.typeface, appearance.typeface),
             density: choice!(DENSITIES, look.density, appearance.density),
@@ -85,16 +82,17 @@ impl SettingsDialog {
             view.update(cx, |this, cx| {
                 if let Some(Open::Settings { page, .. }) = &mut this.open {
                     *page = picked;
+                    this.listening = Listening::default();
                     cx.notify();
                 }
             });
         })
         .vertical();
         let content = match page {
-            SettingsPage::Look => Self::look(choices),
+            SettingsPage::Look => Self::look(choices, cx),
             SettingsPage::Layout => self.layout(choices, cx),
             SettingsPage::Editor => self.editor(cx),
-            SettingsPage::Keys => Self::keys(cx),
+            SettingsPage::Keys => self.keys(cx),
         };
         div()
             .h(px(HEIGHT))
@@ -105,7 +103,7 @@ impl SettingsDialog {
             .into_any_element()
     }
 
-    fn look(choices: &Choices) -> AnyElement {
+    fn look(choices: &Choices, cx: &mut Context<Self>) -> AnyElement {
         column([
             form_row(strings::SCHEME, choices.scheme.element("choice-scheme")),
             form_row(strings::ACCENT, choices.accent.element("choice-accent")),
@@ -114,6 +112,7 @@ impl SettingsDialog {
                 choices.typeface.element("choice-typeface"),
             ),
             form_row(strings::DENSITY, choices.density.element("choice-density")),
+            Self::own_schemes(cx),
         ])
     }
 
@@ -154,40 +153,6 @@ impl SettingsDialog {
             hidden.into_any_element(),
         ])
     }
-
-    /// Every key: what the window does on the left, the files on the right.
-    fn keys(cx: &mut Context<Self>) -> AnyElement {
-        let muted = theme::current(cx).colors.muted;
-        let window = Action::ALL
-            .into_iter()
-            .map(|action| (action.label(), action.keys()));
-        let terminal = TerminalKey::ALL
-            .into_iter()
-            .map(|key| (key.label(), key.keys()));
-        let files = Command::ALL
-            .into_iter()
-            .filter_map(|command| Some((command.label(), command.keys()?)));
-        div()
-            .flex()
-            .gap(px(20.))
-            .child(key_column(window.chain(terminal), muted))
-            .child(key_column(files, muted))
-            .into_any_element()
-    }
-}
-
-fn key_column(keys: impl Iterator<Item = (&'static str, Keys)>, muted: Rgba) -> impl IntoElement {
-    let lines = keys.map(|(label, keys)| {
-        let label: SharedString = label.trim_end_matches(" …").to_owned().into();
-        div()
-            .flex()
-            .justify_between()
-            .gap(px(8.))
-            .py(px(2.))
-            .child(div().min_w_0().truncate().child(label))
-            .child(div().flex_shrink_0().text_color(muted).child(keys.label()))
-    });
-    div().flex_1().min_w_0().text_size(px(12.)).children(lines)
 }
 
 fn column<const N: usize>(rows: [AnyElement; N]) -> AnyElement {

@@ -1,15 +1,15 @@
 //! Everything that can be done with the files on screen. The toolbar, the menus and the keys
 //! all go through here, so that they always agree on what is possible.
 
-use gpui_kit::{App, Context, Entity, Window};
-use sluice_core::EntryKind;
+use gpui_kit::{App, Context, Entity, Keystroke, SharedString, Window};
+use sluice_core::{Binding, Chord, EntryKind, Reach};
 
 use super::{Files, column::ColumnView, side::Side};
 use crate::{
     components::{MenuItem, MenuLine},
     model::{Column, Listing, Place},
     strings,
-    views::keys::Keys,
+    views::keys,
 };
 
 /// Something the user can do.
@@ -85,37 +85,83 @@ impl Command {
         }
     }
 
-    pub(crate) const fn keys(self) -> Option<Keys> {
+    const fn default_keys(self) -> Option<Chord> {
         match self {
-            Self::UploadAll => Some(Keys::ctrl_shift("u")),
-            Self::Upload => Some(Keys::ctrl("u")),
-            Self::Download => Some(Keys::ctrl("d")),
-            Self::Edit => Some(Keys::plain("f4")),
-            Self::Rename => Some(Keys::plain("f2")),
-            Self::Delete => Some(Keys::plain("delete")),
-            Self::NewFolder => Some(Keys::ctrl_shift("n")),
-            Self::TypePath => Some(Keys::ctrl("l")),
-            Self::SelectAll => Some(Keys::ctrl("a")),
-            Self::Deselect => Some(Keys::plain("escape")),
-            Self::Refresh => Some(Keys::plain("f5")),
+            Self::UploadAll => Some(Chord::ctrl_shift("u")),
+            Self::Upload => Some(Chord::ctrl("u")),
+            Self::Download => Some(Chord::ctrl("d")),
+            Self::Edit => Some(Chord::plain("f4")),
+            Self::Rename => Some(Chord::plain("f2")),
+            Self::Delete => Some(Chord::plain("delete")),
+            Self::NewFolder => Some(Chord::ctrl_shift("n")),
+            Self::TypePath => Some(Chord::ctrl("l")),
+            Self::SelectAll => Some(Chord::ctrl("a")),
+            Self::Deselect => Some(Chord::plain("escape")),
+            Self::Refresh => Some(Chord::plain("f5")),
             Self::ChooseFolder | Self::LinkFolders => None,
         }
     }
 
+    /// Whether its keys stay as they are, because Windows uses them everywhere for this.
+    pub(crate) fn has_fixed_keys(self) -> bool {
+        matches!(self, Self::SelectAll | Self::Deselect)
+    }
+
+    pub(crate) fn binding(self) -> Binding {
+        Binding {
+            id: self.id(),
+            reach: Reach::Files,
+            default: self.default_keys(),
+        }
+    }
+
+    pub(crate) fn keys(self, cx: &App) -> Option<Chord> {
+        keys::keys_of(&self.binding(), cx)
+    }
+
+    /// Its keys as text, for menus and tooltips.
+    pub(crate) fn written(self, cx: &App) -> Option<SharedString> {
+        self.keys(cx).map(|chord| keys::label(&chord))
+    }
+
+    /// Whether the keystroke asks for it.
+    pub(crate) fn takes(self, stroke: &Keystroke, cx: &App) -> bool {
+        self.keys(cx)
+            .is_some_and(|chord| keys::matches(&chord, stroke))
+    }
+
     /// Whether its keys work wherever the keyboard is. The others belong to the file list,
     /// where Ctrl+A in a text field keeps its own meaning.
-    pub(crate) fn works_everywhere(self) -> bool {
-        self != Self::SelectAll && self.keys().is_some_and(Keys::holds_control)
+    pub(crate) fn works_everywhere(self, cx: &App) -> bool {
+        self != Self::SelectAll && self.keys(cx).is_some_and(|chord| chord.control())
+    }
+
+    /// The icon in the toolbar and in the search.
+    pub(crate) fn icon(self) -> &'static str {
+        match self {
+            Self::UploadAll => "upload-all",
+            Self::Upload => "upload",
+            Self::Download => "download",
+            Self::Edit | Self::TypePath => "edit",
+            Self::Rename => "rename",
+            Self::Delete => "trash",
+            Self::NewFolder => "new-folder",
+            Self::ChooseFolder => "folder",
+            Self::LinkFolders => "transfers",
+            Self::SelectAll => "check",
+            Self::Deselect => "close",
+            Self::Refresh => "retry",
+        }
     }
 
     /// Its line in a menu.
-    pub(crate) fn line(self, files: &Entity<Files>, enabled: bool) -> MenuLine {
+    pub(crate) fn line(self, files: &Entity<Files>, enabled: bool, cx: &App) -> MenuLine {
         let files = files.clone();
         let run = move |window: &mut Window, cx: &mut App| {
             files.update(cx, |files, cx| files.run(self, window, cx));
         };
         let item = MenuItem::new(self.label(), run)
-            .shortcut(self.keys().map(Keys::label))
+            .shortcut(self.written(cx))
             .enabled(enabled);
         MenuLine::Item(item)
     }
@@ -217,7 +263,7 @@ impl Files {
             Side::Remote => Command::Download,
         };
         let view = cx.entity();
-        let line = |command: Command| command.line(&view, self.can(command, cx));
+        let line = |command: Command| command.line(&view, self.can(command, cx), cx);
         let mut lines = vec![line(send)];
         if self.active == Side::Remote {
             lines.push(line(Command::Edit));

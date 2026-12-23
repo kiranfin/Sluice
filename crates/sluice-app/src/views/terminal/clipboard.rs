@@ -12,7 +12,7 @@ use crate::{
     components::{ActionButton, ButtonKind, Dialog, MenuItem, MenuLine, OpenMenu, mono_box},
     model::{Screen, ShellStatus},
     strings, theme,
-    views::keys::TerminalKey,
+    views::keys::{self, TerminalKey},
 };
 
 /// How many pasted lines the question shows before it only counts the rest.
@@ -113,7 +113,7 @@ impl TerminalView {
         MenuItem::new(key.label(), move |window, cx| {
             view.update(cx, |this, cx| run(this, window, cx));
         })
-        .shortcut(Some(key.keys().label()))
+        .shortcut(Some(keys::label(&key.keys())))
     }
 
     /// The menu of the right mouse button.

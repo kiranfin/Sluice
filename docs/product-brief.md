@@ -41,6 +41,15 @@ editor, jump hosts, port forwarding, SSH agent.
   when asked to.
 - File rows are 26 px high unless changed in the settings.
 
+### Search, shortcuts and color schemes
+
+- Strg+K searches the files of the two folders on screen, the saved servers and the commands.
+  Every typed word has to be in the name; names that begin like the query come first.
+- Shortcuts can be changed. Keys that move through the app (Esc, Enter, arrows), those of text
+  fields and copy and paste stay as they are. A letter only counts together with Ctrl.
+- A color scheme of one's own is a file in `themes/` that starts from a built-in one and names
+  the colors that differ. A file with an unknown name in it is not used and is reported.
+
 ### Comparison ("Neu", "Geändert")
 
 - Each server profile links one local and one remote folder. Only the folder pair on screen is

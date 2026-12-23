@@ -7804,7 +7804,7 @@ dependencies = [
 
 [[package]]
 name = "sluice-app"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "alacritty_terminal",
  "gpui-kit",
@@ -7824,7 +7824,7 @@ dependencies = [
 
 [[package]]
 name = "sluice-core"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "base64 0.23.1",
  "quick-xml",
@@ -7836,7 +7836,7 @@ dependencies = [
 
 [[package]]
 name = "sluice-remote"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "aws-lc-rs",
  "jiff 1.1.1",

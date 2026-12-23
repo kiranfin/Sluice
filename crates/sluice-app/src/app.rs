@@ -64,7 +64,9 @@ pub fn run() {
 pub fn init(cx: &mut App) {
     gpui_kit::init(cx);
     assets::load_fonts(cx);
-    theme::apply(Appearance::default(), cx);
+    let look = Appearance::default();
+    let colors = theme::Palette::load(&look.scheme, look.accent);
+    theme::apply(look, colors, cx);
 }
 
 fn open_main_window(services: services::Services, cx: &mut App) {

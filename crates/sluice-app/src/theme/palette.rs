@@ -8,10 +8,18 @@ const GRAPHIT: &str = include_str!("../../themes/graphit.json");
 const AUBERGINE: &str = include_str!("../../themes/aubergine.json");
 const HELL: &str = include_str!("../../themes/hell.json");
 
+/// The schemes that come with Sluice: how a file of the user names them, and their colors.
+/// Graphit is first, as the one to fall back to.
+pub(super) const BUILT_IN: [(&str, ColorScheme, &str); 3] = [
+    ("graphit", ColorScheme::Graphit, GRAPHIT),
+    ("aubergine", ColorScheme::Aubergine, AUBERGINE),
+    ("hell", ColorScheme::Hell, HELL),
+];
+
 macro_rules! palette {
     ($($(#[$doc:meta])* $name:ident),+ $(,)?) => {
         /// All colors of one look, named like the design system tokens.
-        #[derive(Debug, Clone, Deserialize)]
+        #[derive(Debug, Clone, PartialEq, Deserialize)]
         #[serde(rename_all = "kebab-case")]
         pub struct Palette {
             $($(#[$doc])* pub $name: Rgba,)+
@@ -79,13 +87,13 @@ palette! {
     status_changed,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 struct Accents {
     blue: AccentColors,
     peach: AccentColors,
 }
 
-#[derive(Debug, Clone, Copy, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 struct AccentColors {
     primary: Rgba,
@@ -103,30 +111,39 @@ impl Palette {
         }
     }
 
-    /// Reads the colors of a scheme and lays the accent over them.
+    /// Reads the colors of a built-in scheme and lays the accent over them. The user's own
+    /// schemes come from [`super::OwnSchemes`]; here they look like Graphit.
     ///
     /// # Panics
     ///
     /// Only if a built-in theme file is broken, which a test rules out.
     #[must_use]
-    pub fn load(scheme: ColorScheme, accent: Accent) -> Self {
-        let source = match scheme {
-            ColorScheme::Graphit => GRAPHIT,
-            ColorScheme::Aubergine => AUBERGINE,
-            ColorScheme::Hell => HELL,
-        };
+    pub fn load(scheme: &ColorScheme, accent: Accent) -> Self {
+        let built_in = BUILT_IN.iter().find(|(_, known, _)| known == scheme);
+        let (.., source) = built_in.unwrap_or(&BUILT_IN[0]);
         // The files are part of the program and a test reads every one of them.
         #[allow(clippy::expect_used)]
         let mut palette: Self = serde_json::from_str(source).expect("built-in theme file");
-        let colors = match accent {
-            Accent::Neutral => return palette,
-            Accent::Blue => palette.accents.blue,
-            Accent::Peach => palette.accents.peach,
-        };
-        palette.primary = colors.primary;
-        palette.primary_ink = colors.primary_ink;
-        palette.accent = colors.accent;
+        palette.apply(accent);
         palette
+    }
+
+    /// Lays `accent` over the colors.
+    pub(super) fn apply(&mut self, accent: Accent) {
+        let colors = match accent {
+            Accent::Neutral => return,
+            Accent::Blue => self.accents.blue,
+            Accent::Peach => self.accents.peach,
+        };
+        self.primary = colors.primary;
+        self.primary_ink = colors.primary_ink;
+        self.accent = colors.accent;
+    }
+
+    /// Whether the background is bright, which the toolkit's own parts have to know.
+    pub(super) fn is_light(&self) -> bool {
+        let Rgba { r, g, b, .. } = self.bg;
+        0.2126 * r + 0.7152 * g + 0.0722 * b > 0.5
     }
 }
 
@@ -143,16 +160,21 @@ mod tests {
     #[test]
     fn every_scheme_file_provides_every_token() {
         for scheme in SCHEMES {
-            let palette = Palette::load(scheme, Accent::Neutral);
+            let palette = Palette::load(&scheme, Accent::Neutral);
             assert_ne!(palette.text, palette.bg, "{scheme:?}");
+            assert_eq!(
+                palette.is_light(),
+                scheme == ColorScheme::Hell,
+                "{scheme:?}"
+            );
         }
     }
 
     #[test]
     fn an_accent_replaces_the_main_button_colors() {
         for scheme in SCHEMES {
-            let neutral = Palette::load(scheme, Accent::Neutral);
-            let blue = Palette::load(scheme, Accent::Blue);
+            let neutral = Palette::load(&scheme, Accent::Neutral);
+            let blue = Palette::load(&scheme, Accent::Blue);
             assert_ne!(neutral.primary, blue.primary, "{scheme:?}");
             assert_eq!(neutral.bg, blue.bg, "{scheme:?}");
         }

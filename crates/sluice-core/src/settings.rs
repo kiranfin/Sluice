@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Appearance, Layout, SortOrder};
+use crate::{Appearance, Layout, Shortcuts, SortOrder};
 
 /// Everything in `settings.json`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -22,6 +22,8 @@ pub struct Settings {
     pub layout: Layout,
     /// The program server files are edited with; without one Sluice decides by the file.
     pub editor: Option<PathBuf>,
+    /// The keys the user changed.
+    pub shortcuts: Shortcuts,
 }
 
 #[cfg(test)]

@@ -136,6 +136,16 @@ impl Column {
         cx.notify();
     }
 
+    /// Selects only `name` and scrolls to it, if the list still shows it.
+    pub fn reveal(&mut self, name: &str, cx: &mut Context<Self>) {
+        let Some(index) = self.shown.iter().position(|entry| entry.name == name) else {
+            return;
+        };
+        self.scroll
+            .scroll_to_item(index, gpui_kit::ScrollStrategy::Center);
+        self.pick(name, Pick::Only, cx);
+    }
+
     /// Selects the entry below or above and scrolls to it.
     pub fn step(&mut self, down: bool, extend: bool, cx: &mut Context<Self>) {
         if let Some(index) = self.selected.step(down, extend, &self.shown) {

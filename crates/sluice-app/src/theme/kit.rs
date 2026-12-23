@@ -4,7 +4,6 @@ use std::rc::Rc;
 
 use gpui_kit::{App, component::ThemeConfig};
 use serde_json::json;
-use sluice_core::ColorScheme;
 
 use super::Theme;
 
@@ -13,11 +12,7 @@ const RADIUS: u8 = 11;
 
 pub(super) fn apply(theme: &Theme, cx: &mut App) {
     let c = &theme.colors;
-    let mode = if theme.appearance.scheme == ColorScheme::Hell {
-        "light"
-    } else {
-        "dark"
-    };
+    let mode = if c.is_light() { "light" } else { "dark" };
     let config = json!({
         "name": "Sluice",
         "mode": mode,

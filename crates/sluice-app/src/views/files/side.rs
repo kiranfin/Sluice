@@ -2,14 +2,14 @@
 
 use std::path::PathBuf;
 
-use gpui_kit::{Pixels, Point};
+use gpui_kit::{Pixels, Point, SharedString};
 use sluice_core::{Entry, RemotePath, ServerId};
 
-use crate::model::Place;
+use crate::{model::Place, strings};
 
 /// Which of the two columns.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Side {
+pub(crate) enum Side {
     Local,
     Remote,
 }
@@ -26,6 +26,14 @@ impl Side {
         match place {
             Place::Local(_) => Self::Local,
             Place::Remote(_) => Self::Remote,
+        }
+    }
+
+    /// What the column is called: this PC, or the server it shows.
+    pub(crate) fn name_or(self, server: &SharedString) -> SharedString {
+        match self {
+            Self::Local => strings::THIS_PC.into(),
+            Self::Remote => server.clone(),
         }
     }
 

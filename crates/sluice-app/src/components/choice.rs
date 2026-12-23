@@ -41,7 +41,7 @@ pub struct Choice<T: Clone + PartialEq + 'static> {
 impl<T: Clone + PartialEq + 'static> Choice<T> {
     /// Shows `chosen`; `on_pick` receives what the user picks instead.
     pub fn new<V: 'static>(
-        options: &[(T, &'static str)],
+        options: &[(T, impl Into<SharedString> + Clone)],
         chosen: &T,
         on_pick: impl Fn(&mut V, T, &mut Window, &mut Context<V>) + 'static,
         window: &mut Window,
@@ -53,7 +53,7 @@ impl<T: Clone + PartialEq + 'static> Choice<T> {
             .iter()
             .map(|(value, label)| Choosable {
                 value: value.clone(),
-                label: (*label).into(),
+                label: label.clone().into(),
             })
             .collect();
         let state = cx.new(|cx| SelectState::new(items, index, window, cx));

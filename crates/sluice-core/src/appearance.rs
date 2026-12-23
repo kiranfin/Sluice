@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 /// Color scheme of the whole app.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum ColorScheme {
     /// Neutral dark.
     #[default]
@@ -12,6 +12,8 @@ pub enum ColorScheme {
     Aubergine,
     /// Light.
     Hell,
+    /// One of the user's own, by the name of its file.
+    Own(String),
 }
 
 /// Color of main buttons and progress bars.
@@ -75,7 +77,7 @@ impl Typeface {
 }
 
 /// All look settings together.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Appearance {
     /// Color scheme.

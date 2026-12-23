@@ -3,12 +3,13 @@
 use gpui_kit::{
     AnyElement, App, IntoElement as _, ParentElement as _, ScrollHandle, Styled as _, div, px,
 };
-use sluice_core::{Cell, CellColor, Cursor, CursorKind, Screenful, Style};
+use sluice_core::{Cell, CellColor, Cursor, CursorKind, FileKind, Screenful, Style};
 
 use crate::{
     components::{
-        DockTab, GridContent, MessageKind, TabActions, TabItem, TabSign, dock, form_row, message,
-        path_box, tab_strip, terminal_grid,
+        DockTab, GridContent, Hit, KeyState, MessageKind, TabActions, TabItem, TabSign, dock,
+        file_icon, form_row, hit_list, key_row, message, path_box, search_button, server_icon,
+        tab_strip, terminal_grid,
     },
     strings, theme,
 };
@@ -143,5 +144,67 @@ pub(super) fn dialog_parts(cx: &App) -> AnyElement {
         .child(folder)
         .child(question)
         .child(warning)
+        .into_any_element()
+}
+
+/// The field that opens the search, what it finds and the lines of the shortcuts.
+pub(super) fn search_parts(cx: &App) -> AnyElement {
+    let hit = |icon, label: &'static str, place: &'static str| Hit {
+        icon,
+        label: label.into(),
+        place: place.into(),
+    };
+    let hits = vec![
+        hit(
+            file_icon(FileKind::Code, cx),
+            "index.html",
+            strings::THIS_PC,
+        ),
+        hit(server_icon(1, cx), "web-01", strings::HIT_SERVER),
+    ];
+    let button = search_button(
+        "sample-search",
+        strings::SEARCH,
+        Some("Strg+K".into()),
+        |_, _, _| {},
+    );
+    let found = hit_list(
+        hits,
+        0,
+        &ScrollHandle::new(),
+        strings::SEARCH_EMPTY,
+        |_, _, _| {},
+        cx,
+    );
+    let states = [
+        (strings::UPLOAD, KeyState::Set("Strg+U".into())),
+        (
+            strings::DOWNLOAD,
+            KeyState::Listening(strings::PRESS_KEYS.into()),
+        ),
+        (strings::IMPORT, KeyState::Unset(strings::NO_KEYS.into())),
+        (strings::SELECT_ALL, KeyState::Fixed("Strg+A".into())),
+    ];
+    let keys = states
+        .into_iter()
+        .enumerate()
+        .map(|(index, (label, state))| {
+            key_row(("sample-key", index), label, state, |_, _, _| {}, cx)
+        });
+    let panel = theme::current(cx).colors.panel;
+    div()
+        .mt(px(16.))
+        .flex()
+        .gap(px(16.))
+        .child(
+            div()
+                .w(px(360.))
+                .flex()
+                .flex_col()
+                .gap(px(8.))
+                .child(div().flex().child(button))
+                .child(found),
+        )
+        .child(div().flex_1().min_w_0().bg(panel).children(keys))
         .into_any_element()
 }

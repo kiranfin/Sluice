@@ -1,15 +1,16 @@
 //! The saved servers, trusted keys and settings, and their files.
 
-use std::{collections::HashSet, time::Duration};
+use std::{collections::HashSet, path::PathBuf, time::Duration};
 
 use gpui_kit::{Context, SharedString};
 use serde::Serialize;
 use sluice_core::{
-    HostKey, KnownHosts, RemotePath, ServerId, ServerProfile, Settings, Stamp, Store, Synced, Trust,
+    ColorScheme, HostKey, KnownHosts, RemotePath, ServerId, ServerProfile, Settings, Stamp, Store,
+    Synced, Trust,
 };
 
 use super::SavedTabs;
-use crate::strings;
+use crate::{strings, theme::OwnSchemes};
 
 const SERVERS: &str = "servers.json";
 const KNOWN_HOSTS: &str = "known_hosts.json";
@@ -28,6 +29,7 @@ pub struct Catalog {
     settings: Settings,
     synced: Synced,
     tabs: SavedTabs,
+    schemes: OwnSchemes,
     /// Files whose write is already on its way.
     pending: HashSet<&'static str>,
     damaged: Vec<&'static str>,
@@ -44,8 +46,11 @@ impl Catalog {
         let settings = read(&store, SETTINGS, &mut damaged);
         let synced = read(&store, SYNCED, &mut damaged);
         let tabs = read(&store, TABS, &mut damaged);
-        let problem = damaged.first().map(|file| strings::unreadable(file).into());
+        let (schemes, broken) = OwnSchemes::read(store.folder());
+        let file_problem = damaged.first().map(|file| strings::unreadable(file).into());
+        let problem = file_problem.or_else(|| scheme_problem(&schemes, &broken, &settings));
         Self {
+            schemes,
             store,
             servers,
             known_hosts,
@@ -74,6 +79,41 @@ impl Catalog {
     #[must_use]
     pub fn settings(&self) -> &Settings {
         &self.settings
+    }
+
+    /// The user's own color schemes.
+    #[must_use]
+    pub fn schemes(&self) -> &OwnSchemes {
+        &self.schemes
+    }
+
+    /// Reads the color schemes again, after their files may have changed.
+    pub fn reload_schemes(&mut self, cx: &mut Context<Self>) {
+        let (schemes, broken) = OwnSchemes::read(self.store.folder());
+        self.problem = scheme_problem(&schemes, &broken, &self.settings).or(self.problem.take());
+        self.schemes = schemes;
+        cx.notify();
+    }
+
+    /// Writes a new color scheme that looks like the chosen one, chooses it and returns its
+    /// file.
+    pub fn new_scheme(&mut self, cx: &mut Context<Self>) -> Option<PathBuf> {
+        let chosen = &self.settings.appearance.scheme;
+        match self.schemes.create(self.store.folder(), chosen) {
+            Ok((name, path)) => {
+                self.reload_schemes(cx);
+                self.change_settings(
+                    |settings| settings.appearance.scheme = ColorScheme::Own(name),
+                    cx,
+                );
+                Some(path)
+            }
+            Err(error) => {
+                tracing::error!(%error, "a color scheme cannot be written");
+                self.warn(strings::SCHEME_NOT_CREATED, cx);
+                None
+            }
+        }
     }
 
     /// The last thing that went wrong with a data file, for the user.
@@ -223,6 +263,23 @@ impl Catalog {
             self.problem = Some(problem);
         }
         cx.notify();
+    }
+}
+
+/// What to say about color schemes that cannot be used.
+fn scheme_problem(
+    schemes: &OwnSchemes,
+    broken: &[String],
+    settings: &Settings,
+) -> Option<SharedString> {
+    if let Some(name) = broken.first() {
+        return Some(strings::scheme_unreadable(name).into());
+    }
+    match &settings.appearance.scheme {
+        ColorScheme::Own(name) if !schemes.has(&settings.appearance.scheme) => {
+            Some(strings::scheme_missing(name).into())
+        }
+        _ => None,
     }
 }
 

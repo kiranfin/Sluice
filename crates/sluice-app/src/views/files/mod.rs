@@ -38,7 +38,7 @@ use crate::{
 use column::ColumnView;
 pub(crate) use command::Command;
 use dialogs::Question;
-use side::Side;
+pub(crate) use side::Side;
 
 /// How narrow a column can be dragged.
 const COLUMN_MIN: f32 = 260.;
@@ -208,12 +208,9 @@ impl Files {
             return;
         }
         // What works everywhere is caught by the window before it gets here.
-        let command = Command::ALL.into_iter().find(|command| {
-            !command.works_everywhere()
-                && command
-                    .keys()
-                    .is_some_and(|keys| keys.matches(&event.keystroke))
-        });
+        let command = Command::ALL
+            .into_iter()
+            .find(|command| !command.works_everywhere(cx) && command.takes(&event.keystroke, cx));
         if let Some(command) = command {
             self.run(command, window, cx);
         }

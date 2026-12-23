@@ -1,0 +1,119 @@
+//! What the search can find in this window, and what happens with the hit that is chosen.
+
+use gpui_kit::{Context, SharedString, Window};
+use sluice_core::{EntryKind, FileKind};
+
+use super::{Page, Shell};
+use crate::{
+    strings,
+    views::{
+        files::Command,
+        keys::Action,
+        search::{Candidate, Picture, Target},
+    },
+};
+
+/// The commands the search offers, if they would do something right now.
+const COMMANDS: [Command; 9] = [
+    Command::UploadAll,
+    Command::Upload,
+    Command::Download,
+    Command::Edit,
+    Command::Rename,
+    Command::Delete,
+    Command::NewFolder,
+    Command::ChooseFolder,
+    Command::Refresh,
+];
+
+/// The window actions the search offers, with their icon.
+const ACTIONS: [(Action, &str); 7] = [
+    (Action::NewTab, "plus"),
+    (Action::Servers, "server"),
+    (Action::NewServer, "plus"),
+    (Action::Import, "download"),
+    (Action::Settings, "config"),
+    (Action::ShowHidden, "check"),
+    (Action::Terminal, "term"),
+];
+
+/// A name without the ellipsis of the menus.
+fn plain(label: &'static str) -> SharedString {
+    label.trim_end_matches(" …").into()
+}
+
+impl Shell {
+    pub(super) fn open_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let mut candidates = self.file_candidates(cx);
+        candidates.extend(self.server_candidates(cx));
+        candidates.extend(self.command_candidates(cx));
+        self.search
+            .update(cx, |search, cx| search.show(candidates, window, cx));
+        cx.notify();
+    }
+
+    fn file_candidates(&self, cx: &Context<Self>) -> Vec<Candidate> {
+        let tab = self.tabs.front();
+        let server = tab.session.read(cx).server(cx);
+        let server: SharedString =
+            server.map_or_else(SharedString::default, |server| server.name.clone().into());
+        let entries = tab.files.read(cx).entries_on_screen(cx);
+        entries
+            .into_iter()
+            .map(|(side, entry)| Candidate {
+                label: entry.name.clone().into(),
+                place: side.name_or(&server),
+                picture: Picture::File(FileKind::of(&entry.name, entry.kind == EntryKind::Folder)),
+                target: Target::File(side, entry.name),
+            })
+            .collect()
+    }
+
+    fn server_candidates(&self, cx: &Context<Self>) -> Vec<Candidate> {
+        let servers = self.catalog.read(cx).servers().iter();
+        servers
+            .map(|server| Candidate {
+                label: server.name.clone().into(),
+                place: strings::HIT_SERVER.into(),
+                picture: Picture::Server(server.color),
+                target: Target::Server(server.id.clone()),
+            })
+            .collect()
+    }
+
+    fn command_candidates(&self, cx: &Context<Self>) -> Vec<Candidate> {
+        let command = |label, icon, target| Candidate {
+            label,
+            place: strings::HIT_COMMAND.into(),
+            picture: Picture::Tool(icon),
+            target,
+        };
+        let commands = COMMANDS
+            .into_iter()
+            .filter(|&one| self.can(one, cx))
+            .map(|one| command(plain(one.label()), one.icon(), Target::Command(one)));
+        let actions = ACTIONS
+            .into_iter()
+            .filter(|&(one, _)| one != Action::Terminal || self.can_terminal(cx))
+            .map(|(one, icon)| command(plain(one.label()), icon, Target::Action(one)));
+        commands.chain(actions).collect()
+    }
+
+    /// Does what the chosen hit stands for.
+    pub(super) fn found(&mut self, target: &Target, window: &mut Window, cx: &mut Context<Self>) {
+        match target {
+            Target::File(side, name) => {
+                self.page = Page::Files;
+                let files = self.tabs.front().files.clone();
+                files.update(cx, |files, cx| files.reveal(*side, name, window, cx));
+            }
+            Target::Server(id) => self.connect(id.clone(), false, window, cx),
+            Target::Command(command) => {
+                let files = self.tabs.front().files.clone();
+                files.update(cx, |files, cx| files.run(*command, window, cx));
+            }
+            Target::Action(action) => self.act(*action, false, window, cx),
+        }
+        cx.notify();
+    }
+}
