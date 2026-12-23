@@ -1,0 +1,92 @@
+//! One transfer from start to end, across lost connections.
+
+use sluice_core::{RemotePath, retry_delay};
+
+use super::{Control, Phase, Pool, Receipt, Task};
+use crate::{
+    RemoteError,
+    wire::{Dialer, Wire},
+};
+
+pub(super) async fn run<D: Dialer, T: Task<D::Wire>>(
+    pool: &Pool<D>,
+    mut task: T,
+    control: &Control,
+) -> Result<Receipt, RemoteError> {
+    let _turn = control.guard(pool.turn()).await??;
+    control.enter(Phase::Running);
+    let outcome = attempts(pool, &mut task, control).await;
+    if outcome.is_err()
+        && task.has_leftover()
+        && let Ok(wire) = pool.take().await
+    {
+        task.discard(&wire).await;
+        pool.give_back(wire);
+    }
+    outcome
+}
+
+/// Tries until it works, the failure is final or the patience is used up.
+async fn attempts<D: Dialer, T: Task<D::Wire>>(
+    pool: &Pool<D>,
+    task: &mut T,
+    control: &Control,
+) -> Result<Receipt, RemoteError> {
+    let mut retry = 0;
+    loop {
+        let failure = match control.guard(pool.take()).await? {
+            Err(error) => error,
+            Ok(wire) => match attempt(&wire, task, control).await {
+                Ok(receipt) => {
+                    pool.give_back(wire);
+                    return Ok(receipt);
+                }
+                Err(error) if broken(&wire, &error).await => error,
+                Err(error) => {
+                    pool.give_back(wire);
+                    return Err(error);
+                }
+            },
+        };
+        if !matches!(
+            failure,
+            RemoteError::Unreachable(_) | RemoteError::Disconnected | RemoteError::Protocol(_)
+        ) {
+            return Err(failure);
+        }
+        retry += 1;
+        let Some(pause) = retry_delay(retry) else {
+            return Err(failure);
+        };
+        tracing::warn!(error = %failure, retry, "transfer interrupted");
+        control.enter(Phase::Retrying);
+        control.guard(tokio::time::sleep(pause)).await?;
+        control.enter(Phase::Running);
+    }
+}
+
+async fn attempt<W: Wire, T: Task<W>>(
+    wire: &W,
+    task: &mut T,
+    control: &Control,
+) -> Result<Receipt, RemoteError> {
+    // Cancelling stops the copying, never the step that puts the copy in place.
+    let sent = control.guard(task.send(wire, control)).await??;
+    task.commit(wire, sent).await
+}
+
+/// Whether the connection is to blame, so that a new one may help.
+async fn broken<W: Wire>(wire: &W, error: &RemoteError) -> bool {
+    match error {
+        RemoteError::Disconnected | RemoteError::Unreachable(_) => true,
+        // The message does not tell, so the connection is asked.
+        RemoteError::Protocol(_) => {
+            !wire.is_alive()
+                || matches!(
+                    wire.stat(&RemotePath::root()).await,
+                    Err(RemoteError::Disconnected | RemoteError::Protocol(_))
+                )
+        }
+        _ => false,
+    }
+}

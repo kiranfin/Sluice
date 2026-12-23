@@ -6,7 +6,7 @@ mod palette;
 use gpui_kit::{App, Global};
 use sluice_core::Appearance;
 
-pub use palette::{Palette, Tint};
+pub use palette::Palette;
 
 /// What the app currently looks like.
 #[derive(Debug, Clone)]

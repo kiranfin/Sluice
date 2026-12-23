@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sluice Desktop Mockup</title>
+<meta name="claude:search" content="Clickable mockup of a Windows desktop SFTP client in the style of a classic two pane file manager. Has one slim title bar with the menus and one tab per open connection in it, a toolbar, rounded panels, server list, local and remote file lists, a transfer panel, a terminal and dialogs. Dense and calm, with a dark, an aubergine and a light theme. All data is sample data.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&family=Geist:wght@400;600&display=swap">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="win t-dark" id="win">
+  <header class="title">
+    <svg class="logo" viewBox="0 0 22 22" aria-hidden="true"><rect width="22" height="22" rx="5" fill="var(--pri)"/><path d="M6 7.5h7.5M11 5l2.5 2.5L11 10M16 14.500H8.500M11 12l-2.500 2.500L11 17" fill="none" stroke="var(--ink)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <nav class="menubar" id="menubar" role="menubar" aria-label="Menü"></nav>
+    <span class="sep"></span>
+    <div class="stabs" id="tabs" role="tablist" aria-label="Sitzungen"></div>
+    <button class="ib" data-cmd="newTab" aria-label="Neuer Tab" title="Neuer Tab (Strg+T)"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.500v9M3.500 8h9"/></svg></button>
+    <div class="caps">
+      <button aria-label="Minimieren" tabindex="-1"><svg viewBox="0 0 10 10"><path d="M0 5.500h10"/></svg></button>
+      <button aria-label="Maximieren" tabindex="-1"><svg viewBox="0 0 10 10"><rect x=".5" y=".5" width="9" height="9" rx="1"/></svg></button>
+      <button class="x" aria-label="Schließen" tabindex="-1"><svg viewBox="0 0 10 10"><path d="M.5.5l9 9M9.500.5l-9 9"/></svg></button>
+    </div>
+  </header>
+  <div class="tools" id="tools" role="toolbar" aria-label="Werkzeuge"></div>
+  <main id="body">
+    <aside id="servers" aria-label="Server"></aside>
+    <div class="work">
+      <div class="panes" id="panes">
+        <section class="pane" id="pc" aria-label="Dieser PC"></section>
+        <div class="split v" data-drag="split" aria-hidden="true"></div>
+        <section class="pane" id="srv" aria-label="Server"></section>
+      </div>
+      <div class="split h" data-drag="dock" aria-hidden="true"></div>
+      <section class="dock" id="dock" aria-label="Übertragungen und Terminal"></section>
+    </div>
+  </main>
+  <footer class="status" id="status" role="status"></footer>
+  <div id="layer"></div>
+  <div id="modal"></div>
+</div>
+<script src="data.js"></script>
+<script src="ui.js"></script>
+<script src="files.js"></script>
+<script src="dialogs.js"></script>
+<script src="tabs.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -26,6 +26,33 @@ pub struct Entry {
     pub modified: Option<i64>,
     /// Only shown on request.
     pub hidden: bool,
+    /// A symbolic link or junction. Its kind and size are those of what it points to, but
+    /// deleting it must not touch that.
+    pub link: bool,
+}
+
+impl Entry {
+    /// A plain file, as most entries are.
+    #[must_use]
+    pub fn file(name: &str, size: u64, modified: Option<i64>) -> Self {
+        Self {
+            name: name.to_owned(),
+            kind: EntryKind::File,
+            size,
+            modified,
+            hidden: name.starts_with('.'),
+            link: false,
+        }
+    }
+
+    /// A plain folder.
+    #[must_use]
+    pub fn folder(name: &str) -> Self {
+        Self {
+            kind: EntryKind::Folder,
+            ..Self::file(name, 0, None)
+        }
+    }
 }
 
 /// The column a list is sorted by.
@@ -99,11 +126,8 @@ mod tests {
 
     fn entry(name: &str, kind: EntryKind, size: u64, modified: i64) -> Entry {
         Entry {
-            name: name.into(),
             kind,
-            size,
-            modified: Some(modified),
-            hidden: name.starts_with('.'),
+            ..Entry::file(name, size, Some(modified))
         }
     }
 

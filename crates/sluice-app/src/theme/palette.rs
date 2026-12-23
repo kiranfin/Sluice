@@ -8,15 +8,6 @@ const GRAPHIT: &str = include_str!("../../themes/graphit.json");
 const AUBERGINE: &str = include_str!("../../themes/aubergine.json");
 const HELL: &str = include_str!("../../themes/hell.json");
 
-/// A background color and the color of text or icons on it.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Tint {
-    /// Background.
-    pub fill: Rgba,
-    /// Text and icons.
-    pub ink: Rgba,
-}
-
 macro_rules! palette {
     ($($(#[$doc:meta])* $name:ident),+ $(,)?) => {
         /// All colors of one look, named like the design system tokens.
@@ -32,14 +23,19 @@ macro_rules! palette {
 palette! {
     /// Window background.
     bg,
-    /// Panels and cards.
+    /// Panels and dialogs.
     panel,
-    /// Raised areas and hovered rows.
-    raised,
-    /// Floating surfaces such as the action bar.
+    /// Menus and what is dragged.
     float,
-    /// Borders.
+    /// Tint of secondary buttons, hovered rows and path fields. Translucent, so that it
+    /// works on every surface.
+    control,
+    /// The same, under the pointer.
+    control_hover,
+    /// Borders of fields and menus.
     line,
+    /// Borders that have to be seen, such as those of checkboxes.
+    line_strong,
     /// Main text.
     text,
     /// Secondary text.
@@ -48,46 +44,34 @@ palette! {
     selection,
     /// Success.
     ok,
-    /// Errors and destructive actions.
+    /// Error texts.
     bad,
     /// Main buttons.
     primary,
     /// Text on main buttons.
     primary_ink,
-    /// Focus rings and progress.
+    /// Buttons that destroy something.
+    danger,
+    /// Text on those.
+    danger_ink,
+    /// Focus rings, progress and switched on tools.
     accent,
     /// Shadow of floating surfaces.
     shadow,
-    /// The current entry in the navigation.
-    nav_selected,
-    /// Folder tile.
-    kind_folder,
     /// Folder icon.
-    kind_folder_ink,
-    /// Code tile.
-    kind_code,
+    kind_folder,
     /// Code icon.
-    kind_code_ink,
-    /// Picture tile.
+    kind_code,
+    /// Picture icon, also files that are newer on the server.
     kind_image,
-    /// Picture icon.
-    kind_image_ink,
-    /// Text tile.
-    kind_text,
     /// Text icon.
-    kind_text_ink,
-    /// Configuration tile.
-    kind_config,
+    kind_text,
     /// Configuration icon.
-    kind_config_ink,
-    /// Tag of a new file.
-    tag_new,
-    /// Text of that tag.
-    tag_new_ink,
-    /// Tag of a changed file.
-    tag_changed,
-    /// Text of that tag.
-    tag_changed_ink,
+    kind_config,
+    /// Status of a new file.
+    status_new,
+    /// Status of a changed file.
+    status_changed,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -105,6 +89,15 @@ struct AccentColors {
 }
 
 impl Palette {
+    /// Background of a tool that is switched on.
+    #[must_use]
+    pub fn switched_on(&self) -> Rgba {
+        Rgba {
+            a: 0.2,
+            ..self.accent
+        }
+    }
+
     /// Reads the colors of a scheme and lays the accent over them.
     ///
     /// # Panics

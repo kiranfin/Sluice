@@ -1,23 +1,35 @@
 //! Core of Sluice: models and rules without any user interface or network code.
 
 mod appearance;
+mod compare;
 mod entry;
 mod file_kind;
 mod filezilla;
+mod ignore;
 mod known_hosts;
+mod link;
 mod local;
+mod names;
 mod profile;
 mod remote_path;
+mod retry;
 mod settings;
 mod store;
+mod synced;
 
 pub use appearance::{Accent, Appearance, ColorScheme, Density, Typeface};
+pub use compare::{Mark, Stamp, compare};
 pub use entry::{Entry, EntryKind, SortKey, SortOrder, visible};
 pub use file_kind::FileKind;
 pub use filezilla::{Import, ImportError, ImportedServer, parse_sitemanager};
+pub use ignore::IgnoreRules;
 pub use known_hosts::{HostKey, KnownHost, KnownHosts, Trust};
+pub use link::Link;
 pub use local::list_folder;
-pub use profile::{Login, Protocol, ServerId, ServerProfile};
+pub use names::{NameError, check_name};
+pub use profile::{Login, Protocol, ServerId, ServerProfile, unique_id};
 pub use remote_path::RemotePath;
+pub use retry::{PARALLEL_TRANSFERS, retry_delay};
 pub use settings::Settings;
 pub use store::{Store, StoreError};
+pub use synced::Synced;

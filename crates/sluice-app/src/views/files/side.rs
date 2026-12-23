@@ -1,0 +1,72 @@
+//! The two columns: which is which, and what passes between them.
+
+use std::path::PathBuf;
+
+use gpui_kit::{Pixels, Point};
+use sluice_core::{Entry, RemotePath};
+
+use crate::model::Place;
+
+/// Which of the two columns.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Side {
+    Local,
+    Remote,
+}
+
+impl Side {
+    pub(super) fn other(self) -> Self {
+        match self {
+            Self::Local => Self::Remote,
+            Self::Remote => Self::Local,
+        }
+    }
+
+    pub(super) fn of(place: &Place) -> Self {
+        match place {
+            Place::Local(_) => Self::Local,
+            Place::Remote(_) => Self::Remote,
+        }
+    }
+
+    pub(super) fn list_id(self) -> &'static str {
+        match self {
+            Self::Local => "local-files",
+            Self::Remote => "remote-files",
+        }
+    }
+
+    /// The id of one of the column's parts.
+    pub(super) fn id(self, local: &'static str, remote: &'static str) -> &'static str {
+        match self {
+            Self::Local => local,
+            Self::Remote => remote,
+        }
+    }
+}
+
+/// What is dragged out of a column.
+#[derive(Debug, Clone)]
+pub(super) struct Dragged {
+    pub(super) from: Place,
+    pub(super) entries: Vec<Entry>,
+}
+
+/// Something the user asks for in a column that concerns the whole view.
+pub(super) enum Request {
+    /// Copy entries of the other column into a folder of this one.
+    Copy {
+        from: Place,
+        entries: Vec<Entry>,
+        into: Place,
+    },
+    /// Upload files that came from the Explorer.
+    Upload {
+        paths: Vec<PathBuf>,
+        into: RemotePath,
+    },
+    /// Menus and keys apply to this column from now on.
+    Activate(Side),
+    /// Show the menu of the right mouse button here.
+    Menu(Point<Pixels>),
+}

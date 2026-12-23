@@ -57,19 +57,23 @@ impl RenderOnce for CheckRow {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let c = theme::current(cx).colors.clone();
         let mark = div()
-            .size(px(22.))
+            .size(px(17.))
             .flex_shrink_0()
             .flex()
             .items_center()
             .justify_center()
-            .rounded(px(7.))
+            .rounded(px(5.))
             .border_1()
-            .border_color(if self.checked { c.primary } else { c.muted });
+            .border_color(if self.checked {
+                c.primary
+            } else {
+                c.line_strong
+            });
         let mark = if self.checked {
             mark.bg(c.primary).child(
                 svg()
                     .path("icons/check.svg")
-                    .size(px(16.))
+                    .size(px(13.))
                     .text_color(c.primary_ink),
             )
         } else {
@@ -87,18 +91,18 @@ impl RenderOnce for CheckRow {
             .accessibility_label(self.title)
             .selected(self.checked)
             .w_full()
-            .min_h(px(48.))
-            .py(px(6.))
-            .px(px(10.))
+            .min_h(px(28.))
+            .py(px(4.))
+            .px(px(6.))
             .justify_start()
-            .gap(px(12.))
-            .rounded(px(11.))
-            .border_2()
+            .gap(px(9.))
+            .rounded(px(7.))
+            .border_1()
             .border_color(gpui_kit::transparent_black())
             .focus_visible(move |style| style.border_color(c.accent))
-            .cursor_pointer()
             .text_color(c.text)
-            .hover(move |style| style.bg(c.raised))
+            .hover(move |style| style.bg(c.control))
+            .line_height(px(18.))
             .on_click(self.on_click)
             .child(mark)
             .child(text)

@@ -1,15 +1,15 @@
 //! The look settings and every building block on one page.
 
 use gpui_kit::{
-    AnyElement, App, Context, ElementId, FontWeight, InteractiveElement as _, IntoElement,
-    ParentElement as _, Render, StatefulInteractiveElement as _, Styled as _, Window, div, px,
+    AnyElement, App, Context, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
+    Render, StatefulInteractiveElement as _, Styled as _, Window, div, px,
 };
 use sluice_core::{Accent, Appearance, ColorScheme, Density, FileKind, Typeface};
 
 use crate::{
     components::{
-        ActionButton, AvatarTint, ButtonKind, FileEntry, FileRow, Segmented, Status, Transfer,
-        avatar, file_tile, fingerprint_box, status_tag, transfer_popover,
+        ActionButton, ButtonKind, FileEntry, FileRow, Segmented, Status, ToolButton, Transfer,
+        TransferState, file_icon, fingerprint_box, server_icon, status_text, transfer_panel,
     },
     strings, theme,
 };
@@ -44,25 +44,32 @@ fn preview_rows() -> impl Iterator<Item = FileRow> {
                 size: "8,4 KB".into(),
                 date: "Heute, 18:55".into(),
                 status,
+                hidden: false,
             };
-            FileRow::new(("preview", index), entry, index == 1, |_, _, _| {})
+            FileRow::new(("preview", index), entry, index == 1, |_, _, _| {}).with_status(true)
         })
 }
 
-fn transfers() -> Vec<Transfer> {
-    [
-        ("vorschau.jpg", "62 % von 1,8 MB", 62),
-        ("leistungen.html", "Wartet", 0),
-        ("index.html", "Hochgeladen", 100),
-    ]
-    .into_iter()
-    .map(|(name, info, percent)| Transfer {
-        name: name.into(),
-        kind: FileKind::of(name, false),
-        info: info.into(),
-        percent,
-    })
-    .collect()
+const TRANSFERS: [(&str, &str, u8, TransferState); 3] = [
+    ("vorschau.jpg", strings::UPLOADING, 62, TransferState::Busy),
+    ("leistungen.html", strings::WAITING, 0, TransferState::Busy),
+    ("index.html", strings::UPLOADED, 100, TransferState::Done),
+];
+
+fn transfers(range: std::ops::Range<usize>) -> Vec<Transfer> {
+    TRANSFERS[range]
+        .iter()
+        .map(|&(name, status, percent, state)| Transfer {
+            name: name.into(),
+            kind: FileKind::of(name, false),
+            target: "/var/www/portfolio".into(),
+            size: "1,8 MB".into(),
+            status: status.into(),
+            percent,
+            state,
+            action: None,
+        })
+        .collect()
 }
 
 fn setting(
@@ -76,10 +83,10 @@ fn setting(
         .items_center()
         .justify_between()
         .gap(px(24.))
-        .min_h(px(78.))
+        .min_h(px(48.))
         .child(
             div()
-                .child(div().font_weight(FontWeight::SEMIBOLD).child(name))
+                .child(div().font_weight(FontWeight::MEDIUM).child(name))
                 .child(div().text_color(muted).child(info)),
         )
         .child(control)
@@ -138,37 +145,55 @@ fn settings(cx: &mut Context<Gallery>) -> [AnyElement; 4] {
     ]
 }
 
+fn tools() -> [ToolButton; 5] {
+    let tool = |id, icon, label| ToolButton::new(id, icon, label, |_, _, _| {});
+    [
+        tool("tool-main", "upload-all", strings::UPLOAD_ALL).main(5),
+        tool("tool", "upload", strings::UPLOAD),
+        tool("tool-off", "rename", strings::RENAME).enabled(false),
+        tool("tool-on", "transfers", strings::TRANSFERS).switched_on(true),
+        tool("tool-icon", "trash", strings::DELETE).icon_only(true),
+    ]
+}
+
 fn parts(cx: &App) -> AnyElement {
     let buttons = [
-        (strings::UPLOAD, ButtonKind::Primary),
-        (strings::RENAME, ButtonKind::Quiet),
-        (strings::DELETE, ButtonKind::QuietDanger),
-        (strings::EDIT, ButtonKind::Subtle),
-        (strings::REMOVE, ButtonKind::Danger),
+        ("button", strings::CONNECT, ButtonKind::Primary),
+        ("button-secondary", strings::CANCEL, ButtonKind::Secondary),
+        (
+            "button-remove",
+            strings::REMOVE,
+            ButtonKind::SecondaryDanger,
+        ),
+        ("button-danger", strings::OVERWRITE, ButtonKind::Danger),
     ]
-    .map(|(label, kind)| ActionButton::new(ElementId::Name(label.into()), label, kind));
-    let tags = [Status::New, Status::Changed, Status::Open].map(|status| status_tag(status, cx));
-    let tiles = [
+    .map(|(id, label, kind)| ActionButton::new(id, label, kind));
+    let words = [
+        Status::New,
+        Status::Changed,
+        Status::Open,
+        Status::ServerNewer,
+    ]
+    .map(|status| status_text(status, cx));
+    let files = [
         FileKind::Folder,
         FileKind::Code,
         FileKind::Image,
         FileKind::Text,
         FileKind::Config,
     ]
-    .map(|kind| file_tile(kind, cx));
-    let avatars = ["web-01", "staging", "nas-keller", "drucker"]
-        .into_iter()
-        .zip(0..)
-        .map(|(name, number)| avatar(name, AvatarTint::number(number), cx));
+    .map(|kind| file_icon(kind, cx));
+    let servers = [0, 1, 2, 3].map(|color| server_icon(color, cx));
+    let row = || div().flex().items_center().gap(px(8.));
     div()
         .mt(px(12.))
         .flex()
         .flex_col()
         .gap(px(14.))
-        .child(div().flex().gap(px(8.)).children(buttons))
-        .child(div().flex().gap(px(8.)).children(tags))
-        .child(div().flex().gap(px(8.)).children(tiles))
-        .child(div().flex().gap(px(8.)).children(avatars))
+        .child(row().children(tools()))
+        .child(row().children(buttons))
+        .child(row().gap(px(16.)).children(words))
+        .child(row().children(files).children(servers))
         .into_any_element()
 }
 
@@ -186,8 +211,8 @@ impl Render for Gallery {
             .child(
                 div()
                     .mt(px(16.))
-                    .p(px(10.))
-                    .rounded(px(18.))
+                    .p(px(6.))
+                    .rounded(px(11.))
                     .bg(c.bg)
                     .children(preview_rows()),
             )
@@ -204,15 +229,20 @@ impl Render for Gallery {
                     )
                     .child(fingerprint_box(FINGERPRINT, cx)),
             )
-            .child(div().mt(px(16.)).child(transfer_popover(&transfers(), cx)));
+            .child(div().mt(px(16.)).child(transfer_panel(
+                TRANSFERS.len(),
+                |range, _, _| transfers(range),
+                Vec::new(),
+                cx,
+            )));
         div()
             .id("gallery")
             .size_full()
             .overflow_y_scroll()
-            .rounded(px(20.))
+            .rounded(px(11.))
             .bg(c.panel)
-            .px(px(32.))
-            .py(px(24.))
+            .px(px(24.))
+            .py(px(16.))
             .child(content)
     }
 }

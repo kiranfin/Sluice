@@ -22,6 +22,7 @@ pub(super) struct Form {
     pub(super) user: Entity<FieldState>,
     pub(super) password: Entity<FieldState>,
     pub(super) remote_dir: Entity<FieldState>,
+    pub(super) ignore: Entity<FieldState>,
     pub(super) login: LoginChoice,
     pub(super) ask: bool,
     pub(super) key: Option<PathBuf>,
@@ -43,7 +44,11 @@ impl Form {
         let user = field("", false);
         let password = field("", true);
         let remote_dir = field(strings::REMOTE_DIR_HINT, false);
-        let enter = [&name, &host, &port, &user, &password, &remote_dir]
+        let ignore = field("", false);
+        ignore.update(cx, |state, cx| {
+            state.set_value(Draft::default().ignore, window, cx);
+        });
+        let enter = [&name, &host, &port, &user, &password, &remote_dir, &ignore]
             .map(|state| {
                 cx.subscribe_in(state, window, |this, _, event, window, cx| {
                     if matches!(event, FieldEvent::PressEnter { .. }) {
@@ -59,6 +64,7 @@ impl Form {
             user,
             password,
             remote_dir,
+            ignore,
             login: LoginChoice::default(),
             ask: false,
             key: None,
@@ -83,6 +89,7 @@ impl Form {
             key: self.key.clone(),
             local_dir: self.local_dir.clone(),
             remote_dir: text(&self.remote_dir),
+            ignore: text(&self.ignore),
         }
     }
 
@@ -98,6 +105,7 @@ impl Form {
             (&self.user, draft.user),
             (&self.password, String::new()),
             (&self.remote_dir, draft.remote_dir),
+            (&self.ignore, draft.ignore),
         ];
         for (state, value) in values {
             state.update(cx, |state, cx| state.set_value(value, window, cx));

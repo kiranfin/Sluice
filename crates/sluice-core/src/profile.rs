@@ -8,6 +8,8 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
+use crate::IgnoreRules;
+
 /// How files travel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -48,6 +50,17 @@ pub enum Login {
     Ask,
 }
 
+/// A text that has not been handed out before, for ids and temporary file names.
+#[must_use]
+pub fn unique_id() -> String {
+    static COUNTER: AtomicU32 = AtomicU32::new(0);
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |since| since.as_nanos());
+    let count = COUNTER.fetch_add(1, Ordering::Relaxed);
+    format!("{nanos:x}-{count:x}")
+}
+
 /// Names a saved server, also in the Credential Manager.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct ServerId(pub String);
@@ -56,12 +69,7 @@ impl ServerId {
     /// An id no other server has had.
     #[must_use]
     pub fn new() -> Self {
-        static COUNTER: AtomicU32 = AtomicU32::new(0);
-        let nanos = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_or(0, |since| since.as_nanos());
-        let count = COUNTER.fetch_add(1, Ordering::Relaxed);
-        Self(format!("{nanos:x}-{count:x}"))
+        Self(unique_id())
     }
 }
 
@@ -96,6 +104,9 @@ pub struct ServerProfile {
     /// Folder of the server that opens first.
     #[serde(default)]
     pub remote_dir: Option<String>,
+    /// Names that are neither compared nor uploaded with a folder.
+    #[serde(default)]
+    pub ignore: IgnoreRules,
     /// Picks one of the avatar colors.
     #[serde(default)]
     pub color: u8,
@@ -145,6 +156,7 @@ pub(crate) mod tests {
             login: Login::Password,
             local_dir: None,
             remote_dir: None,
+            ignore: IgnoreRules::default(),
             color: 0,
             last_connected: None,
         }

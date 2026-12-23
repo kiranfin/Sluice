@@ -1,59 +1,26 @@
 //! One file list: where it looks, what it found and what is selected.
 
-use std::{path::PathBuf, rc::Rc, sync::Arc};
+use std::{collections::HashMap, rc::Rc};
 
-use gpui_kit::{Context, Entity, SharedString, UniformListScrollHandle};
-use sluice_core::{Entry, EntryKind, RemotePath, SortKey, list_folder, visible};
-use sluice_remote::RemoteFs;
+use gpui_kit::{Context, Entity, EventEmitter, UniformListScrollHandle};
+use sluice_core::{Entry, EntryKind, Mark, SortKey, SortOrder, visible};
 
-use super::Catalog;
-use crate::strings;
+use super::{
+    Catalog,
+    place::{Found, Listing, Place, Source, read},
+    selection::{Pick, Selection},
+};
 
-/// A folder of this PC or of the server.
+/// What the user did in a column.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Place {
-    /// On this PC.
-    Local(PathBuf),
-    /// On the server.
-    Remote(RemotePath),
-}
-
-impl Place {
-    fn child(&self, name: &str) -> Option<Self> {
-        match self {
-            Self::Local(folder) => Some(Self::Local(folder.join(name))),
-            Self::Remote(folder) => folder.join(name).map(Self::Remote),
-        }
-    }
-
-    fn parent(&self) -> Option<Self> {
-        match self {
-            Self::Local(folder) => folder.parent().map(|up| Self::Local(up.to_owned())),
-            Self::Remote(folder) => folder.parent().map(Self::Remote),
-        }
-    }
-}
-
-/// Where a column reads from.
-#[derive(Clone)]
-pub enum Source {
-    /// The disks of this PC.
-    Local,
-    /// A connected server.
-    Remote(Arc<dyn RemoteFs>),
-}
-
-/// State of the listing.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Listing {
-    /// Nothing to show, for example before a connection.
-    Idle,
-    /// Asked, not yet answered.
-    Loading,
-    /// The entries are current.
-    Ready,
-    /// The folder could not be read; the text is for the user.
-    Failed(SharedString),
+pub enum ColumnEvent {
+    /// Went to another folder; `from` is where they were.
+    Navigated {
+        /// The folder before.
+        from: Option<Place>,
+    },
+    /// Selected or deselected something.
+    Selected,
 }
 
 /// The model of one column.
@@ -64,11 +31,14 @@ pub struct Column {
     listing: Listing,
     entries: Vec<Entry>,
     shown: Rc<Vec<Entry>>,
-    selected: Option<String>,
+    selected: Selection,
+    marks: Rc<HashMap<String, Mark>>,
     request: u64,
     /// Scroll position of the list.
     pub scroll: UniformListScrollHandle,
 }
+
+impl EventEmitter<ColumnEvent> for Column {}
 
 impl Column {
     /// An empty column that reads from this PC until told otherwise.
@@ -83,7 +53,8 @@ impl Column {
             listing: Listing::Idle,
             entries: Vec::new(),
             shown: Rc::default(),
-            selected: None,
+            selected: Selection::default(),
+            marks: Rc::default(),
             request: 0,
             scroll: UniformListScrollHandle::new(),
         }
@@ -113,16 +84,72 @@ impl Column {
         Rc::clone(&self.shown)
     }
 
-    /// Name of the selected entry.
+    /// Everything in the folder, hidden entries included.
     #[must_use]
-    pub fn selected(&self) -> Option<&str> {
-        self.selected.as_deref()
+    pub fn entries(&self) -> &[Entry] {
+        &self.entries
     }
 
-    /// Selects one entry by name.
-    pub fn select(&mut self, name: &str, cx: &mut Context<Self>) {
-        self.selected = Some(name.to_owned());
+    /// Whether the entry of that name is selected.
+    #[must_use]
+    pub fn is_selected(&self, name: &str) -> bool {
+        self.selected.contains(name)
+    }
+
+    /// The selected entries in the order they are shown.
+    #[must_use]
+    pub fn selection(&self) -> Vec<Entry> {
+        self.shown
+            .iter()
+            .filter(|entry| self.selected.contains(&entry.name))
+            .cloned()
+            .collect()
+    }
+
+    /// How an entry differs from the server.
+    #[must_use]
+    pub fn mark(&self, name: &str) -> Option<Mark> {
+        self.marks.get(name).copied()
+    }
+
+    /// Shows the result of a comparison.
+    pub fn set_marks(&mut self, marks: HashMap<String, Mark>, cx: &mut Context<Self>) {
+        if *self.marks != marks {
+            self.marks = Rc::new(marks);
+            cx.notify();
+        }
+    }
+
+    /// Changes the selection by a click on `name`.
+    pub fn pick(&mut self, name: &str, how: Pick, cx: &mut Context<Self>) {
+        self.selected.pick(name, how, &self.shown);
+        cx.emit(ColumnEvent::Selected);
         cx.notify();
+    }
+
+    /// Selects the entry below or above and scrolls to it.
+    pub fn step(&mut self, down: bool, extend: bool, cx: &mut Context<Self>) {
+        if let Some(index) = self.selected.step(down, extend, &self.shown) {
+            self.scroll
+                .scroll_to_item(index, gpui_kit::ScrollStrategy::Nearest);
+            cx.emit(ColumnEvent::Selected);
+            cx.notify();
+        }
+    }
+
+    /// Selects everything on screen.
+    pub fn select_all(&mut self, cx: &mut Context<Self>) {
+        self.selected.all(&self.shown);
+        cx.emit(ColumnEvent::Selected);
+        cx.notify();
+    }
+
+    /// Selects nothing.
+    pub fn deselect(&mut self, cx: &mut Context<Self>) {
+        if !self.selected.is_empty() {
+            self.selected.clear();
+            cx.notify();
+        }
     }
 
     /// Shows `place`, read from `source`.
@@ -136,6 +163,7 @@ impl Column {
         self.request += 1;
         self.place = None;
         self.entries.clear();
+        self.selected.clear();
         self.listing = listing;
         self.arrange(cx);
     }
@@ -148,35 +176,51 @@ impl Column {
             .any(|entry| entry.name == name && entry.kind == EntryKind::Folder);
         let child = self.place.as_ref().and_then(|place| place.child(name));
         if let Some(child) = child.filter(|_| is_folder) {
-            self.open(child, cx);
+            self.navigate(child, cx);
         }
     }
 
     /// Goes to the folder above.
     pub fn up(&mut self, cx: &mut Context<Self>) {
         if let Some(parent) = self.place.as_ref().and_then(Place::parent) {
-            self.open(parent, cx);
+            self.navigate(parent, cx);
         }
     }
 
-    /// Reads the current folder again.
-    pub fn reload(&mut self, cx: &mut Context<Self>) {
-        if let Some(place) = self.place.clone() {
-            self.open(place, cx);
-        }
+    /// Goes to `place` because the user asked for it.
+    pub fn navigate(&mut self, place: Place, cx: &mut Context<Self>) {
+        let from = self.place.clone();
+        self.open(place, cx);
+        cx.emit(ColumnEvent::Navigated { from });
     }
 
     /// Reads `place` and shows it once it arrives.
     pub fn open(&mut self, place: Place, cx: &mut Context<Self>) {
-        self.request += 1;
-        let request = self.request;
-        self.place = Some(place.clone());
+        self.place = Some(place);
         self.listing = Listing::Loading;
         self.entries.clear();
-        self.selected = None;
+        self.selected.clear();
         self.scroll.scroll_to_item(0, gpui_kit::ScrollStrategy::Top);
         self.arrange(cx);
-        let found = self.read(place, cx);
+        self.fetch(cx);
+    }
+
+    /// Reads the folder again, keeping what is on screen until the answer is there.
+    pub fn refresh(&mut self, cx: &mut Context<Self>) {
+        if self.listing != Listing::Idle {
+            self.fetch(cx);
+        }
+    }
+
+    fn fetch(&mut self, cx: &mut Context<Self>) {
+        let Some(place) = self.place.clone() else {
+            return;
+        };
+        self.request += 1;
+        let request = self.request;
+        let found = cx
+            .background_executor()
+            .spawn(read(self.source.clone(), place));
         cx.spawn(async move |this, cx| {
             let found = found.await;
             // The column is gone when the window closes; then nobody waits for this.
@@ -186,48 +230,28 @@ impl Column {
         .detach();
     }
 
-    fn read(
-        &self,
-        place: Place,
-        cx: &Context<Self>,
-    ) -> gpui_kit::Task<Result<Vec<Entry>, SharedString>> {
-        let source = self.source.clone();
-        cx.background_executor().spawn(async move {
-            match (source, place) {
-                (Source::Local, Place::Local(folder)) => {
-                    list_folder(&folder).map_err(|error| strings::local_error(&error))
-                }
-                (Source::Remote(files), Place::Remote(folder)) => files
-                    .list(folder)
-                    .await
-                    .map_err(|error| strings::remote_error(&error)),
-                _ => Err(strings::FOLDER_FAILED.into()),
-            }
-        })
-    }
-
-    fn receive(
-        &mut self,
-        request: u64,
-        found: Result<Vec<Entry>, SharedString>,
-        cx: &mut Context<Self>,
-    ) {
+    fn receive(&mut self, request: u64, found: Found, cx: &mut Context<Self>) {
         if request != self.request {
             return;
         }
         match found {
             Ok(entries) => {
+                self.selected.retain(&entries);
                 self.entries = entries;
                 self.listing = Listing::Ready;
             }
-            Err(message) => self.listing = Listing::Failed(message),
+            Err(listing) => {
+                self.entries.clear();
+                self.selected.clear();
+                self.listing = listing;
+            }
         }
         self.arrange(cx);
     }
 
     /// The sort order this column uses.
     #[must_use]
-    pub fn sort(&self, cx: &gpui_kit::App) -> sluice_core::SortOrder {
+    pub fn sort(&self, cx: &gpui_kit::App) -> SortOrder {
         let settings = self.catalog.read(cx).settings();
         if self.is_remote() {
             settings.remote_sort
@@ -257,6 +281,8 @@ impl Column {
     fn arrange(&mut self, cx: &mut Context<Self>) {
         let show_hidden = self.catalog.read(cx).settings().show_hidden;
         self.shown = Rc::new(visible(&self.entries, show_hidden, self.sort(cx)));
+        // What cannot be seen cannot be deleted or copied either.
+        self.selected.retain(&self.shown);
         cx.notify();
     }
 }

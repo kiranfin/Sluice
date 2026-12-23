@@ -131,3 +131,8 @@ pub const MONTHS: [&str; 12] = [
     "November",
     "Dezember",
 ];
+
+/// Server form field.
+pub const FIELD_IGNORE: &str = "Nicht hochladen";
+/// Server form note.
+pub const IGNORE_NOTE: &str = "Namen mit Komma getrennt, * steht für beliebigen Text.";

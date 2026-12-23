@@ -62,6 +62,12 @@ impl RemotePath {
         (depth > 0).then(|| self.ancestor(depth - 1))
     }
 
+    /// The name of the file or folder, empty for the top folder.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        self.0.rsplit('/').next().unwrap_or_default()
+    }
+
     /// The path as the server expects it.
     #[must_use]
     pub fn as_str(&self) -> &str {
@@ -93,6 +99,7 @@ mod tests {
     fn walking_up_ends_at_the_top() {
         let folder = RemotePath::parse("/var/www");
         assert_eq!(folder.parts(), ["var", "www"]);
+        assert_eq!((folder.name(), RemotePath::root().name()), ("www", ""));
         assert_eq!(folder.parent(), Some(RemotePath::parse("/var")));
         assert_eq!(RemotePath::root().parent(), None);
         assert_eq!(folder.ancestor(0), RemotePath::root());

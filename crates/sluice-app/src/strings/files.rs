@@ -4,8 +4,6 @@ use std::io;
 
 use sluice_remote::RemoteError;
 
-/// Navigation and page title of the server list.
-pub const ALL_SERVERS: &str = "Alle Server";
 /// Shown while logging in.
 pub const CONNECTING: &str = "Verbindet …";
 /// Shown when the connection did not work.
@@ -17,6 +15,22 @@ pub const COLUMN_NAME: &str = "Name";
 pub const COLUMN_MODIFIED: &str = "Geändert";
 /// Column heading and sort button.
 pub const COLUMN_SIZE: &str = "Größe";
+/// Column heading.
+pub const COLUMN_STATUS: &str = "Status";
+/// Button above a column.
+pub const PARENT_FOLDER: &str = "Übergeordneter Ordner";
+/// Menu entry.
+pub const CHOOSE_LOCAL_FOLDER: &str = "Ordner auf diesem PC wählen …";
+/// Menu entry.
+pub const SELECT_ALL: &str = "Alles auswählen";
+/// Menu entry.
+pub const DESELECT: &str = "Auswahl aufheben";
+/// Toolbar button and menu entry.
+pub const REFRESH: &str = "Aktualisieren";
+/// Name of the Delete key.
+pub const KEY_DELETE: &str = "Entf";
+/// Shortcut as written in menus.
+pub const KEY_SELECT_ALL: &str = "Strg+A";
 /// Toggle for dot files and Windows hidden files.
 pub const SHOW_HIDDEN: &str = "Versteckte Dateien";
 /// Picks another local folder.
@@ -62,6 +76,13 @@ pub fn remote_error(error: &RemoteError) -> gpui_kit::SharedString {
         RemoteError::PermissionDenied => "Du hast keinen Zugriff auf diesen Ordner.".into(),
         RemoteError::NotFound => "Diesen Ordner gibt es nicht.".into(),
         RemoteError::Disconnected => "Die Verbindung wurde getrennt.".into(),
+        RemoteError::AlreadyExists => "Dort gibt es schon etwas mit diesem Namen.".into(),
+        RemoteError::NeedsDirectWrite => "Der Ordner erlaubt keine Zwischendatei.".into(),
+        RemoteError::Cancelled => "Abgebrochen.".into(),
+        RemoteError::Incomplete { .. } => "Die Kopie ist unvollständig.".into(),
+        RemoteError::Local(message) => {
+            format!("Die Datei auf diesem PC macht Probleme: {message}").into()
+        }
         RemoteError::Protocol(message) => format!("Der Server meldet: {message}").into(),
     }
 }

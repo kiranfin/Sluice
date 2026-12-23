@@ -135,7 +135,7 @@ impl Render for Prompt {
             SecretKind::Passphrase => strings::passphrase_title(&name),
         };
         let body = self.body(request, cx);
-        let cancel = ActionButton::new("dialog-cancel", strings::CANCEL, ButtonKind::Quiet)
+        let cancel = ActionButton::new("dialog-cancel", strings::CANCEL, ButtonKind::Secondary)
             .on_click(cx.listener(|_, _, _, cx| cx.emit(Cancelled)));
         let confirm = ActionButton::new("dialog-confirm", strings::CONNECT, ButtonKind::Primary)
             .on_click(cx.listener(|this, _, window, cx| this.submit(window, cx)));

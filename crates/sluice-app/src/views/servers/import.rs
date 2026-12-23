@@ -175,7 +175,7 @@ impl Servers {
             .chain(why)
             .chain(note)
             .collect();
-        let cancel = ActionButton::new("dialog-cancel", strings::CANCEL, ButtonKind::Quiet)
+        let cancel = ActionButton::new("dialog-cancel", strings::CANCEL, ButtonKind::Secondary)
             .on_click(cx.listener(|this, _, _, cx| this.close_import(cx)));
         let confirm = ActionButton::new(
             "dialog-confirm",

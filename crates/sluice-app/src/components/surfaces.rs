@@ -7,18 +7,18 @@ use gpui_kit::{
 
 use crate::theme;
 
-/// The raised surface of the action bar, popovers and dialogs.
+/// The raised surface of dialogs and of what is dragged.
 pub fn floating(cx: &App) -> Div {
     let c = &theme::current(cx).colors;
     div()
-        .bg(c.float)
+        .bg(c.panel)
         .border_1()
         .border_color(c.line)
-        .rounded(px(18.))
+        .rounded(px(14.))
         .shadow(vec![BoxShadow {
             color: c.shadow.into(),
-            offset: point(px(0.), px(18.)),
-            blur_radius: px(44.),
+            offset: point(px(0.), px(14.)),
+            blur_radius: px(40.),
             spread_radius: px(0.),
             inset: false,
         }])
@@ -30,12 +30,11 @@ pub fn fingerprint_box(fingerprint: impl Into<SharedString>, cx: &App) -> AnyEle
     let c = &theme::current(cx).colors;
     div()
         .w_full()
-        .px(px(18.))
-        .py(px(16.))
-        .rounded(px(14.))
+        .px(px(12.))
+        .py(px(10.))
+        .rounded(px(9.))
         .bg(c.bg)
         .font_family("Geist Mono")
-        .text_size(px(13.))
         .child(fingerprint.into())
         .into_any_element()
 }

@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use base64::Engine as _;
 use secrecy::SecretString;
 
-use crate::{Login, Protocol, ServerId, ServerProfile};
+use crate::{IgnoreRules, Login, Protocol, ServerId, ServerProfile};
 
 /// A server found in `FileZilla`.
 #[derive(Debug)]
@@ -83,6 +83,7 @@ fn server(fields: &xml::Fields) -> Option<ImportedServer> {
             .filter(|dir| !dir.is_empty())
             .map(PathBuf::from),
         remote_dir: remote_dir::decode(fields.get("RemoteDir")),
+        ignore: IgnoreRules::default(),
         color: 0,
         last_connected: None,
         host,

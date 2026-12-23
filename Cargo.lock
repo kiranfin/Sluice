@@ -7804,7 +7804,7 @@ dependencies = [
 
 [[package]]
 name = "sluice-app"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "alacritty_terminal",
  "gpui-kit",
@@ -7819,11 +7819,12 @@ dependencies = [
  "tokio",
  "tracing",
  "tracing-subscriber",
+ "trash",
 ]
 
 [[package]]
 name = "sluice-core"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base64 0.23.1",
  "quick-xml",
@@ -7835,7 +7836,7 @@ dependencies = [
 
 [[package]]
 name = "sluice-remote"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "aws-lc-rs",
  "russh",
@@ -7848,6 +7849,7 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "tokio-rustls",
+ "tracing",
 ]
 
 [[package]]
@@ -8695,6 +8697,18 @@ dependencies = [
  "thread_local",
  "tracing-core",
  "tracing-log",
+]
+
+[[package]]
+name = "trash"
+version = "5.4.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9e1720ba5e47e99caccf9c4ffa27fff6721ef3739be724bca9f1cff22e6a4e79"
+dependencies = [
+ "log",
+ "objc2 0.6.5",
+ "objc2-foundation 0.3.2",
+ "windows 0.62.2",
 ]
 
 [[package]]

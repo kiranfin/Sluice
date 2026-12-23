@@ -37,7 +37,9 @@ editor, jump hosts, port forwarding, SSH agent.
 ### Comparison ("Neu", "Geändert")
 
 - Each server profile links one local and one remote folder. Only the folder pair on screen is
-  compared, by size and modified time (2 second tolerance).
+  compared, by size and modified time (2 second tolerance). The pair means these two folders
+  and everything at the same place below them: going into a folder in one column takes the other
+  along. A server without a pair offers to link the two folders on screen.
 - Uploads and downloads keep the file time. Where a server cannot set times, Sluice remembers
   the result of its last transfer.
 - If the server file is newer it gets its own mark ("Server neuer") and is never part of
@@ -78,7 +80,8 @@ editor, jump hosts, port forwarding, SSH agent.
 ## Data
 
 Everything lives in `%APPDATA%\Sluice`: `settings.json`, `servers.json`, `known_hosts.json`,
-`themes/`, `logs/`. `SLUICE_DATA_DIR` overrides the folder for tests.
+`synced.json` (past transfers, for servers that do not keep file times), `themes/`, `logs/`.
+`SLUICE_DATA_DIR` overrides the folder for tests.
 
 ## Milestones
 

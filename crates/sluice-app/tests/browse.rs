@@ -1,9 +1,11 @@
 //! Moving through folders.
 
+#![allow(clippy::unwrap_used, reason = "a failing step fails the test")]
+
 mod common;
 
 use common::{App, World};
-use gpui_kit::TestAppContext;
+use gpui_kit::{Modifiers, TestAppContext};
 
 fn connected<'a>(world: &World, cx: &'a mut TestAppContext) -> App<'a> {
     world.seed_server();
@@ -20,7 +22,8 @@ fn folders_come_first_and_hidden_files_on_request(cx: &mut TestAppContext) {
     assert!(app.has(("remote-files", 1_usize)));
     assert!(!app.has(("remote-files", 2_usize)), ".env is hidden");
 
-    app.click("show-hidden");
+    app.click("menu-view");
+    app.choose("Versteckte Dateien");
 
     assert!(app.has(("remote-files", 2_usize)));
     assert!(world.saved("settings.json").contains("true"));
@@ -59,4 +62,68 @@ fn a_long_folder_only_builds_the_rows_on_screen(cx: &mut TestAppContext) {
 
     assert!(app.has(("local-files", 0_usize)));
     assert!(!app.has(("local-files", 250_usize)));
+}
+
+fn with_three_files(world: &World) {
+    for name in ["a.txt", "b.txt", "c.txt"] {
+        std::fs::write(world.folder.0.join("home").join(name), "").unwrap();
+    }
+}
+
+#[gpui_kit::test]
+fn clicks_select_as_in_the_explorer(cx: &mut TestAppContext) {
+    let world = World::new();
+    with_three_files(&world);
+    let mut app = connected(&world, cx);
+
+    app.click(("local-files", 0_usize));
+    app.click(("local-files", 1_usize));
+    assert!(app.offers("rename"), "a plain click selects one file");
+
+    app.click_with(("local-files", 2_usize), Modifiers::shift());
+    assert!(!app.offers("rename") && app.offers("delete"));
+
+    app.press("escape");
+    assert!(!app.offers("delete"), "escape selects nothing");
+}
+
+#[gpui_kit::test]
+fn the_keyboard_moves_through_the_list(cx: &mut TestAppContext) {
+    let world = World::new();
+    let mut app = connected(&world, cx);
+
+    app.click(("remote-files", 1_usize));
+    app.press("up");
+    app.press("enter");
+    assert!(!app.has(("remote-files", 1_usize)), "assets is open");
+
+    app.press("ctrl-a");
+    assert!(app.offers("download"));
+}
+
+#[gpui_kit::test]
+fn a_menu_opens_switches_and_closes(cx: &mut TestAppContext) {
+    let world = World::new();
+    let mut app = connected(&world, cx);
+
+    app.click("menu-file");
+    assert!(app.has("popup-menu"));
+    app.click("menu-file");
+    assert!(!app.has("popup-menu"), "the second click closes it");
+
+    app.click("menu-edit");
+    app.press("escape");
+    assert!(!app.has("popup-menu"));
+}
+
+#[gpui_kit::test]
+fn the_menu_disconnects(cx: &mut TestAppContext) {
+    let world = World::new();
+    let mut app = connected(&world, cx);
+
+    app.click("menu-server");
+    app.choose("Verbindung trennen");
+
+    assert!(app.has(("server", 0_usize)), "back on the server page");
+    assert!(!app.offers("refresh"));
 }

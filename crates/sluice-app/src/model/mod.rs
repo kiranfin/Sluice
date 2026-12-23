@@ -2,11 +2,17 @@
 
 mod catalog;
 mod column;
+mod place;
+mod selection;
 mod session;
+mod transfers;
 
 pub use catalog::Catalog;
-pub use column::{Column, Listing, Place, Source};
+pub use column::{Column, ColumnEvent};
+pub use place::{Listing, Place, Source};
+pub use selection::Pick;
 pub use session::{Phase, SecretKind, SecretRequest, Session};
+pub use transfers::{Arrived, Outcome, TransferItem, Transfers};
 
 /// The current time in seconds since 1970.
 pub(crate) fn now() -> i64 {

@@ -25,6 +25,7 @@ serde_json.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 tracing-subscriber = "0.3"
+trash.workspace = true
 
 [dev-dependencies]
 # Used by the terminal risk test until milestone 4 builds the real terminal.

@@ -27,10 +27,10 @@ pub enum Accent {
 /// How tightly file lists are packed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Density {
-    /// Most files on screen.
-    Compact,
-    /// The default.
+    /// Most files on screen, as in other desktop programs.
     #[default]
+    Compact,
+    /// In between.
     Normal,
     /// Most room per file.
     Airy,
@@ -41,19 +41,9 @@ impl Density {
     #[must_use]
     pub const fn row_height(self) -> u16 {
         match self {
-            Self::Compact => 36,
-            Self::Normal => 46,
-            Self::Airy => 56,
-        }
-    }
-
-    /// Edge length of the file type tile in pixels.
-    #[must_use]
-    pub const fn tile_size(self) -> u16 {
-        match self {
-            Self::Compact => 24,
-            Self::Normal => 30,
-            Self::Airy => 34,
+            Self::Compact => 26,
+            Self::Normal => 32,
+            Self::Airy => 38,
         }
     }
 }
@@ -100,17 +90,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn denser_lists_have_lower_rows_and_smaller_tiles() {
+    fn denser_lists_have_lower_rows() {
         let densities = [Density::Compact, Density::Normal, Density::Airy];
-        assert!(densities.windows(2).all(|pair| {
-            pair[0].row_height() < pair[1].row_height() && pair[0].tile_size() < pair[1].tile_size()
-        }));
-    }
-
-    #[test]
-    fn tiles_fit_into_their_rows() {
-        for density in [Density::Compact, Density::Normal, Density::Airy] {
-            assert!(density.tile_size() < density.row_height());
-        }
+        assert!(densities.is_sorted_by_key(|density| density.row_height()));
     }
 }

@@ -1,14 +1,22 @@
 //! The saved servers, trusted keys and settings, and their files.
 
+use std::time::Duration;
+
 use gpui_kit::{Context, SharedString};
 use serde::Serialize;
-use sluice_core::{HostKey, KnownHosts, ServerId, ServerProfile, Settings, Store, Trust};
+use sluice_core::{
+    HostKey, KnownHosts, RemotePath, ServerId, ServerProfile, Settings, Stamp, Store, Synced, Trust,
+};
 
 use crate::strings;
 
 const SERVERS: &str = "servers.json";
 const KNOWN_HOSTS: &str = "known_hosts.json";
 const SETTINGS: &str = "settings.json";
+const SYNCED: &str = "synced.json";
+/// Records of transfers are collected this long, so that many small files do not rewrite
+/// the whole file one by one.
+const SYNCED_DELAY: Duration = Duration::from_millis(500);
 
 /// Everything Sluice remembers. A file that could not be read is never overwritten.
 pub struct Catalog {
@@ -16,6 +24,9 @@ pub struct Catalog {
     servers: Vec<ServerProfile>,
     known_hosts: KnownHosts,
     settings: Settings,
+    synced: Synced,
+    /// Whether a write of `synced` is already on its way.
+    saving_synced: bool,
     damaged: Vec<&'static str>,
     problem: Option<SharedString>,
 }
@@ -28,12 +39,15 @@ impl Catalog {
         let servers = read(&store, SERVERS, &mut damaged);
         let known_hosts = read(&store, KNOWN_HOSTS, &mut damaged);
         let settings = read(&store, SETTINGS, &mut damaged);
+        let synced = read(&store, SYNCED, &mut damaged);
         let problem = damaged.first().map(|file| strings::unreadable(file).into());
         Self {
             store,
             servers,
             known_hosts,
             settings,
+            synced,
+            saving_synced: false,
             damaged,
             problem,
         }
@@ -104,6 +118,41 @@ impl Catalog {
         self.known_hosts.trust(host, port, key, now);
         let written = self.write(KNOWN_HOSTS, &self.known_hosts);
         self.report(written, cx);
+    }
+
+    /// What earlier transfers left behind, for comparing.
+    #[must_use]
+    pub fn synced(&self) -> &Synced {
+        &self.synced
+    }
+
+    /// Records a finished transfer, for servers that do not keep file times.
+    pub fn record_transfer(
+        &mut self,
+        server: &ServerId,
+        path: &RemotePath,
+        (local, remote): (Stamp, Stamp),
+        cx: &mut Context<Self>,
+    ) {
+        if !self.synced.record(server, path, local, remote) {
+            return;
+        }
+        cx.notify();
+        if std::mem::replace(&mut self.saving_synced, true) {
+            return;
+        }
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(SYNCED_DELAY).await;
+            // The catalog is gone when the window closes; then the records are lost, which
+            // only costs a mark that says "changed".
+            this.update(cx, |this, cx| {
+                this.saving_synced = false;
+                let written = this.write(SYNCED, &this.synced);
+                this.report(written, cx);
+            })
+            .ok();
+        })
+        .detach();
     }
 
     /// Changes and saves the settings.

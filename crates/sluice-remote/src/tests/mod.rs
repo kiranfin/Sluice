@@ -1,0 +1,92 @@
+//! Transfers, folder changes and planning against a server in memory.
+
+mod memory;
+mod ops;
+mod plan;
+mod transfer;
+
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    sync::Arc,
+};
+
+use sluice_core::RemotePath;
+use tokio::runtime::Handle;
+
+use crate::{Control, Job, Receipt, RemoteError, RemoteFs, files::Files};
+use memory::{Memory, MemoryDialer};
+
+/// A folder below the system temp folder, removed when dropped.
+struct TempFolder(PathBuf);
+
+impl TempFolder {
+    fn new() -> Self {
+        let path = std::env::temp_dir().join(format!("sluice-remote-{}", sluice_core::unique_id()));
+        fs::create_dir_all(&path).unwrap();
+        Self(path)
+    }
+
+    fn file(&self, name: &str, data: &[u8]) -> PathBuf {
+        let path = self.0.join(name);
+        fs::create_dir_all(path.parent().unwrap_or(Path::new("."))).unwrap();
+        fs::write(&path, data).unwrap();
+        path
+    }
+
+    fn names(&self) -> Vec<String> {
+        let mut names: Vec<String> = fs::read_dir(&self.0)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        names.sort();
+        names
+    }
+}
+
+impl Drop for TempFolder {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+/// A connected account on `server`.
+fn files(server: &Memory) -> Files<MemoryDialer> {
+    Files::new(
+        Handle::current(),
+        server.wire(),
+        MemoryDialer(server.clone()),
+    )
+}
+
+fn path(text: &str) -> RemotePath {
+    RemotePath::parse(text)
+}
+
+/// Content that shows when bytes end up in the wrong place.
+fn pattern(length: usize) -> Vec<u8> {
+    (0..length)
+        .map(|index| u8::try_from(index % 251).unwrap_or(0))
+        .collect()
+}
+
+async fn run(server: &Memory, job: Job) -> Result<Receipt, RemoteError> {
+    files(server)
+        .transfer(job, Arc::new(Control::default()))
+        .await
+}
+
+fn upload(from: &Path, to: &str) -> Job {
+    Job::Upload {
+        from: from.to_owned(),
+        to: path(to),
+        direct: false,
+    }
+}
+
+fn download(from: &str, to: &Path) -> Job {
+    Job::Download {
+        from: path(from),
+        to: to.to_owned(),
+    }
+}

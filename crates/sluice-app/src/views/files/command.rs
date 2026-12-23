@@ -1,0 +1,190 @@
+//! Everything that can be done with the files on screen. The toolbar, the menus and the keys
+//! all go through here, so that they always agree on what is possible.
+
+use gpui_kit::{App, Context, Entity};
+use sluice_core::EntryKind;
+
+use super::{Files, column::ColumnView, side::Side};
+use crate::{
+    components::{MenuItem, MenuLine},
+    model::{Column, Listing, Place},
+    strings,
+};
+
+/// Something the user can do.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Command {
+    UploadAll,
+    Upload,
+    Download,
+    Rename,
+    Delete,
+    NewFolder,
+    ChooseFolder,
+    LinkFolders,
+    SelectAll,
+    Deselect,
+    Refresh,
+}
+
+impl Command {
+    /// Name of its button for tests and scripts.
+    pub(crate) fn id(self) -> &'static str {
+        match self {
+            Self::UploadAll => "upload-all",
+            Self::Upload => "upload",
+            Self::Download => "download",
+            Self::Rename => "rename",
+            Self::Delete => "delete",
+            Self::NewFolder => "new-folder",
+            Self::ChooseFolder => "choose-folder",
+            Self::LinkFolders => "link-folders",
+            Self::SelectAll => "select-all",
+            Self::Deselect => "deselect",
+            Self::Refresh => "refresh",
+        }
+    }
+
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            Self::UploadAll => strings::UPLOAD_ALL,
+            Self::Upload => strings::UPLOAD,
+            Self::Download => strings::DOWNLOAD,
+            Self::Rename => strings::RENAME,
+            Self::Delete => strings::DELETE,
+            Self::NewFolder => strings::NEW_FOLDER,
+            Self::ChooseFolder => strings::CHOOSE_LOCAL_FOLDER,
+            Self::LinkFolders => strings::LINK_FOLDERS,
+            Self::SelectAll => strings::SELECT_ALL,
+            Self::Deselect => strings::DESELECT,
+            Self::Refresh => strings::REFRESH,
+        }
+    }
+
+    fn shortcut(self) -> Option<&'static str> {
+        match self {
+            Self::Rename => Some("F2"),
+            Self::Delete => Some(strings::KEY_DELETE),
+            Self::SelectAll => Some(strings::KEY_SELECT_ALL),
+            Self::Deselect => Some("Esc"),
+            Self::Refresh => Some("F5"),
+            _ => None,
+        }
+    }
+
+    /// Its line in a menu.
+    pub(crate) fn line(self, files: &Entity<Files>, enabled: bool) -> MenuLine {
+        let files = files.clone();
+        let run = move |_: &mut gpui_kit::Window, cx: &mut App| {
+            files.update(cx, |files, cx| files.run(self, cx));
+        };
+        let item = MenuItem::new(self.label(), run)
+            .shortcut(self.shortcut())
+            .enabled(enabled);
+        MenuLine::Item(item)
+    }
+}
+
+impl Files {
+    /// Whether a command would do something right now.
+    pub(crate) fn can(&self, command: Command, cx: &App) -> bool {
+        let column = self.column(self.active, cx).read(cx);
+        let selection = self.selection(cx);
+        let selected = selection
+            .as_ref()
+            .map_or(0, |(_, _, entries)| entries.len());
+        let from = selection.map(|(side, ..)| side);
+        match command {
+            Command::Refresh | Command::ChooseFolder => true,
+            Command::SelectAll => !column.shown().is_empty(),
+            Command::Deselect => selected > 0,
+            // One change after the other.
+            _ if self.busy.is_some() => false,
+            Command::UploadAll => self.pending_count(cx) > 0,
+            Command::Upload => from == Some(Side::Local) && self.can_send(Side::Remote, cx),
+            Command::Download => from == Some(Side::Remote) && self.can_send(Side::Local, cx),
+            Command::Rename => selected == 1,
+            Command::Delete => selected > 0,
+            Command::NewFolder => {
+                matches!(column.listing(), Listing::Ready | Listing::Missing)
+            }
+            Command::LinkFolders => self.linkable(cx).is_some(),
+        }
+    }
+
+    fn can_send(&self, to: Side, cx: &App) -> bool {
+        self.connection(cx).is_some() && self.place(to, cx).is_some()
+    }
+
+    /// How many entries "upload all" would send.
+    pub(crate) fn pending_count(&self, cx: &App) -> usize {
+        self.joined(cx).map_or(0, |_| self.pending(cx).len())
+    }
+
+    /// Does it, unless it is not possible right now.
+    pub(crate) fn run(&mut self, command: Command, cx: &mut Context<Self>) {
+        if !self.can(command, cx) {
+            return;
+        }
+        match command {
+            Command::UploadAll => self.upload_all(cx),
+            Command::Upload | Command::Download => self.send_selection(cx),
+            Command::Rename => self.ask_rename(cx),
+            Command::Delete => self.ask_delete(cx),
+            Command::NewFolder => self.ask_folder(self.active, cx),
+            Command::ChooseFolder => self.local.update(cx, |_, cx| ColumnView::choose_folder(cx)),
+            Command::LinkFolders => self.link_folders(cx),
+            Command::SelectAll => self.column(self.active, cx).update(cx, Column::select_all),
+            Command::Deselect => self.deselect(cx),
+            Command::Refresh => self.refresh(cx),
+        }
+    }
+
+    fn upload_all(&mut self, cx: &mut Context<Self>) {
+        let pending = self.pending(cx);
+        if let Some((from, into)) = self.joined(cx) {
+            self.copy(&Place::Local(from), pending, &Place::Remote(into), cx);
+        }
+    }
+
+    fn send_selection(&mut self, cx: &mut Context<Self>) {
+        if let Some((side, from, entries)) = self.selection(cx)
+            && let Some(into) = self.place(side.other(), cx)
+        {
+            self.copy(&from, entries, &into, cx);
+        }
+    }
+
+    pub(super) fn deselect(&mut self, cx: &mut Context<Self>) {
+        for side in [Side::Local, Side::Remote] {
+            self.column(side, cx).update(cx, Column::deselect);
+        }
+    }
+
+    /// The menu of the right mouse button, for the selection in the active column.
+    pub(super) fn context_menu(&self, cx: &mut Context<Self>) -> Vec<MenuLine> {
+        let send = match self.active {
+            Side::Local => Command::Upload,
+            Side::Remote => Command::Download,
+        };
+        let view = cx.entity();
+        let line = |command: Command| command.line(&view, self.can(command, cx));
+        vec![
+            line(send),
+            MenuLine::Separator,
+            line(Command::Rename),
+            line(Command::Delete),
+            MenuLine::Separator,
+            line(Command::NewFolder),
+            line(Command::SelectAll),
+            line(Command::Refresh),
+        ]
+    }
+
+    /// Whether everything that differs is a file, for the wording.
+    pub(super) fn only_files_pending(&self, cx: &App) -> bool {
+        self.pending(cx)
+            .iter()
+            .all(|entry| entry.kind != EntryKind::Folder)
+    }
+}

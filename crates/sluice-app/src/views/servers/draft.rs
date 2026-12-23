@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use sluice_core::{Login, Protocol, ServerId, ServerProfile};
+use sluice_core::{IgnoreRules, Login, Protocol, ServerId, ServerProfile};
 
 use crate::strings;
 
@@ -15,7 +15,7 @@ pub(super) enum LoginChoice {
 }
 
 /// The raw content of the form.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub(super) struct Draft {
     pub(super) name: String,
     pub(super) host: String,
@@ -26,6 +26,25 @@ pub(super) struct Draft {
     pub(super) key: Option<PathBuf>,
     pub(super) local_dir: Option<PathBuf>,
     pub(super) remote_dir: String,
+    pub(super) ignore: String,
+}
+
+/// The empty form for a new server.
+impl Default for Draft {
+    fn default() -> Self {
+        Self {
+            name: String::new(),
+            host: String::new(),
+            port: String::new(),
+            user: String::new(),
+            login: LoginChoice::default(),
+            ask: false,
+            key: None,
+            local_dir: None,
+            remote_dir: String::new(),
+            ignore: IgnoreRules::default().to_text(),
+        }
+    }
 }
 
 impl Draft {
@@ -45,6 +64,7 @@ impl Draft {
             key,
             local_dir: server.local_dir.clone(),
             remote_dir: server.remote_dir.clone().unwrap_or_default(),
+            ignore: server.ignore.to_text(),
         }
     }
 
@@ -95,6 +115,7 @@ impl Draft {
             login: self.login()?,
             local_dir: self.local_dir.clone(),
             remote_dir: (!remote_dir.is_empty()).then(|| remote_dir.to_owned()),
+            ignore: IgnoreRules::parse(&self.ignore),
             color: old.map_or(color, |server| server.color),
             last_connected: old.and_then(|server| server.last_connected),
         })

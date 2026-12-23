@@ -44,6 +44,7 @@ fn entry(item: &DirEntry) -> Option<Entry> {
         size: shown.len(),
         modified: modified(shown),
         hidden: name.starts_with('.') || has_hidden_attribute(&own),
+        link: own.is_symlink(),
         name,
     })
 }

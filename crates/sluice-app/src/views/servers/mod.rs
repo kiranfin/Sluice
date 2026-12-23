@@ -155,8 +155,8 @@ impl Render for Servers {
         div()
             .size_full()
             .flex()
-            .gap(px(14.))
+            .gap(px(8.))
             .child(div().flex_1().min_w_0().child(self.list(cx)))
-            .child(div().w(px(350.)).flex_shrink_0().child(self.form(cx)))
+            .child(div().w(px(340.)).flex_shrink_0().child(self.form(cx)))
     }
 }

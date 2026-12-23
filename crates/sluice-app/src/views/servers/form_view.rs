@@ -22,7 +22,7 @@ fn path_picker(
     cx: &Context<Servers>,
 ) -> AnyElement {
     let muted = theme::current(cx).colors.muted;
-    let button = ActionButton::new(id, label, ButtonKind::Subtle).on_click(on_click);
+    let button = ActionButton::new(id, label, ButtonKind::Secondary).on_click(on_click);
     div()
         .flex()
         .flex_col()
@@ -31,7 +31,7 @@ fn path_picker(
         .child(button)
         .children(chosen.map(|path| {
             div()
-                .text_size(px(13.))
+                .text_size(px(12.))
                 .text_color(muted)
                 .child(path.display().to_string())
         }))
@@ -121,7 +121,7 @@ impl Servers {
             .flex()
             .flex_col()
             .flex_shrink_0()
-            .gap(px(7.))
+            .gap(px(5.))
             .child(
                 div()
                     .font_weight(FontWeight::MEDIUM)
@@ -147,7 +147,7 @@ impl Servers {
             ActionButton::new("submit", label, ButtonKind::Primary)
                 .on_click(cx.listener(|this, _, window, cx| this.submit(window, cx)))
         };
-        let row = div().flex().flex_shrink_0().gap(px(8.)).mt(px(6.));
+        let row = div().flex().flex_shrink_0().gap(px(8.)).mt(px(4.));
         if self.form.editing.is_none() {
             return row
                 .child(
@@ -159,12 +159,11 @@ impl Servers {
                 )
                 .into_any_element();
         }
-        let cancel = ActionButton::new("cancel-edit", strings::CANCEL, ButtonKind::Quiet).on_click(
-            cx.listener(|this, _, window, cx| {
+        let cancel = ActionButton::new("cancel-edit", strings::CANCEL, ButtonKind::Secondary)
+            .on_click(cx.listener(|this, _, window, cx| {
                 this.form.reset(window, cx);
                 cx.notify();
-            }),
-        );
+            }));
         row.child(submit(strings::SAVE))
             .child(cancel)
             .into_any_element()
@@ -179,13 +178,13 @@ impl Servers {
             strings::NEW_CONNECTION
         };
         let remove = editing.then(|| {
-            ActionButton::new("remove", strings::REMOVE, ButtonKind::QuietDanger).on_click(
-                cx.listener(|this, _, window, cx| {
+            ActionButton::new("remove", strings::REMOVE, ButtonKind::SecondaryDanger)
+                .small()
+                .on_click(cx.listener(|this, _, window, cx| {
                     this.removing = true;
                     this.dialog_focus.focus(window, cx);
                     cx.notify();
-                }),
-            )
+                }))
         });
         // The line keeps the height of the text, the button reaches beyond it.
         div()
@@ -196,7 +195,7 @@ impl Servers {
             .justify_between()
             .child(
                 div()
-                    .text_size(px(16.))
+                    .text_size(px(15.))
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(heading),
             )
@@ -218,7 +217,7 @@ impl Servers {
             )))
             .child(
                 div()
-                    .w(px(78.))
+                    .w(px(72.))
                     .child(TextField::new("port", strings::FIELD_PORT, &form.port)),
             );
         let error = form.error.map(|error| div().text_color(c.bad).child(error));
@@ -226,18 +225,23 @@ impl Servers {
             .id("server-form")
             .size_full()
             .overflow_y_scroll()
-            .rounded(px(20.))
+            .rounded(px(11.))
             .bg(c.panel)
-            .p(px(22.))
+            .px(px(18.))
+            .py(px(16.))
             .flex()
             .flex_col()
-            .gap(px(16.))
+            .gap(px(13.))
             .child(self.form_heading(cx))
             .child(TextField::new("name", strings::FIELD_NAME, &form.name))
             .child(address)
             .child(TextField::new("user", strings::FIELD_USER, &form.user))
             .children(self.login_fields(cx))
             .children(self.folder_fields(cx))
+            .child(
+                TextField::new("ignore", strings::FIELD_IGNORE, &form.ignore)
+                    .note(strings::IGNORE_NOTE),
+            )
             .children(error)
             .child(self.form_buttons(cx))
             .into_any_element()
@@ -251,7 +255,7 @@ impl Servers {
             .text_color(muted)
             .child(strings::REMOVE_BODY)
             .into_any_element();
-        let cancel = ActionButton::new("dialog-cancel", strings::CANCEL, ButtonKind::Quiet)
+        let cancel = ActionButton::new("dialog-cancel", strings::CANCEL, ButtonKind::Secondary)
             .on_click(cx.listener(|this, _, _, cx| {
                 this.removing = false;
                 cx.notify();

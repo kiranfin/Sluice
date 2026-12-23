@@ -1,9 +1,9 @@
 //! A saved server in the server list.
 
 use gpui_kit::{
-    AnyElement, App, ClickEvent, Div, FontWeight, InteractiveElement as _, IntoElement,
-    ParentElement as _, RenderOnce, SharedString, Styled, Window, base::Button, div,
-    prelude::FluentBuilder as _, px,
+    App, ClickEvent, Div, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
+    RenderOnce, SharedString, Styled, Svg, Window, base::Button, div, prelude::FluentBuilder as _,
+    px,
 };
 
 use super::{ActionButton, ButtonKind};
@@ -32,7 +32,7 @@ pub struct ServerSummary {
 #[derive(IntoElement)]
 pub struct ServerRow {
     index: usize,
-    avatar: AnyElement,
+    icon: Svg,
     summary: ServerSummary,
     on_connect: ClickHandler,
     on_edit: ClickHandler,
@@ -42,14 +42,14 @@ impl ServerRow {
     /// The row number `index` of the list.
     pub fn new(
         index: usize,
-        avatar: AnyElement,
+        icon: Svg,
         summary: ServerSummary,
         on_connect: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
         on_edit: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     ) -> Self {
         Self {
             index,
-            avatar,
+            icon,
             summary,
             on_connect: Box::new(on_connect),
             on_edit: Box::new(on_edit),
@@ -68,7 +68,7 @@ fn columns(summary: ServerSummary, stacked: bool, c: &Palette) -> Vec<Div> {
         .child(
             div()
                 .truncate()
-                .font_weight(FontWeight::SEMIBOLD)
+                .font_weight(FontWeight::MEDIUM)
                 .child(summary.name.clone()),
         )
         .child(div().truncate().text_color(c.muted).child(summary.address));
@@ -112,30 +112,32 @@ impl RenderOnce for ServerRow {
             .accessibility_label(self.summary.name.clone())
             .flex_1()
             .min_w_0()
-            .h(px(66.))
-            .px(px(14.))
+            .h(px(46.))
+            .px(px(10.))
             .justify_start()
-            .gap(px(14.))
-            .rounded(px(11.))
-            .border_2()
+            .gap(px(12.))
+            .rounded(px(8.))
+            .border_1()
             .border_color(gpui_kit::transparent_black())
             .focus_visible(move |style| style.border_color(c.accent))
-            .cursor_pointer()
-            .hover(move |style| style.bg(c.raised))
+            .hover(move |style| style.bg(c.control))
+            .line_height(px(17.))
             .on_click(self.on_connect)
-            .child(self.avatar)
+            .child(self.icon)
             .children(columns(self.summary, stacked, &c));
         let edit = ActionButton::new(
             ("edit-server", self.index),
             strings::CHANGE,
-            ButtonKind::Quiet,
+            ButtonKind::Secondary,
         )
+        .small()
         .on_click(self.on_edit);
         div()
             .flex()
             .flex_shrink_0()
             .items_center()
-            .gap(px(4.))
+            .gap(px(6.))
+            .pr(px(8.))
             .child(connect)
             .child(edit)
     }

@@ -64,11 +64,11 @@ impl RenderOnce for TextField {
         let focused = gpui_kit::Focusable::focus_handle(self.state.read(cx), cx).is_focused(window);
         let input = div()
             .id(self.id)
-            .h(px(44.))
-            .px(px(5.))
+            .h(px(30.))
+            .px(px(2.))
             .flex()
             .items_center()
-            .rounded(px(12.))
+            .rounded(px(8.))
             .border_1()
             .border_color(if focused { c.accent } else { c.line })
             .bg(c.bg)
@@ -77,11 +77,11 @@ impl RenderOnce for TextField {
             .flex()
             .flex_col()
             .flex_shrink_0()
-            .gap(px(7.))
+            .gap(px(5.))
             .child(div().font_weight(FontWeight::MEDIUM).child(self.label))
             .child(input)
             .when_some(self.note, |this, note| {
-                this.child(div().text_size(px(13.)).text_color(c.muted).child(note))
+                this.child(div().text_size(px(12.)).text_color(c.muted).child(note))
             })
     }
 }

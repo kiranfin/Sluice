@@ -9,7 +9,7 @@ use sluice_core::{Login, Protocol, ServerProfile};
 
 use super::{Servers, ServersEvent};
 use crate::{
-    components::{ActionButton, AvatarTint, ButtonKind, ServerRow, ServerSummary, avatar, notice},
+    components::{ActionButton, ButtonKind, ServerRow, ServerSummary, notice, server_icon},
     format, strings, theme,
 };
 
@@ -36,7 +36,7 @@ impl Servers {
                 |time| format::date(time, now, &zone).into(),
             ),
         };
-        let mark = avatar(&server.name, AvatarTint::number(server.color), cx);
+        let mark = server_icon(server.color, cx);
         let (connect, edit) = (server.id.clone(), server.id.clone());
         ServerRow::new(
             index,
@@ -51,14 +51,15 @@ impl Servers {
         let c = theme::current(cx).colors.clone();
         let banner = div()
             .flex_shrink_0()
-            .m(px(10.))
-            .px(px(20.))
-            .py(px(18.))
-            .rounded(px(16.))
-            .bg(c.raised)
+            .mt(px(6.))
+            .pl(px(14.))
+            .pr(px(10.))
+            .py(px(10.))
+            .rounded(px(8.))
+            .bg(c.control)
             .flex()
             .items_center()
-            .gap(px(20.));
+            .gap(px(14.));
         if self.filezilla_failed {
             let text = div().text_color(c.bad).child(strings::IMPORT_FAILED);
             return Some(banner.child(text).into_any_element());
@@ -90,7 +91,7 @@ impl Servers {
             .collect();
         let empty = rows.is_empty().then(|| {
             div()
-                .h(px(160.))
+                .h(px(120.))
                 .child(notice(strings::NO_SERVERS, false, None, cx))
         });
         div()
@@ -98,10 +99,9 @@ impl Servers {
             .flex()
             .flex_col()
             .overflow_hidden()
-            .rounded(px(20.))
+            .rounded(px(11.))
             .bg(c.panel)
-            .px(px(10.))
-            .py(px(14.))
+            .p(px(8.))
             .child(
                 div()
                     .id("servers")

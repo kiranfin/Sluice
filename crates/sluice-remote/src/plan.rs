@@ -1,0 +1,75 @@
+//! What copying a selection of files and folders comes down to: the folders to create, the
+//! files to copy, and what is left out.
+
+mod download;
+mod upload;
+
+use std::path::PathBuf;
+
+use sluice_core::RemotePath;
+
+use crate::Job;
+
+pub use download::plan_download;
+pub use upload::plan_upload;
+
+/// A folder that has to exist before the files are copied.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Folder {
+    /// On this PC.
+    Local(PathBuf),
+    /// On the server.
+    Server(RemotePath),
+}
+
+/// One file of a plan.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PlannedFile {
+    /// What to copy.
+    pub job: Job,
+    /// File name, for the user.
+    pub name: String,
+    /// Size of the source in bytes.
+    pub size: u64,
+    /// The copy would replace a file that is newer than its source.
+    pub replaces_newer: bool,
+}
+
+/// Why something was not planned.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Skip {
+    /// The name could lead somewhere else than the chosen folder.
+    UnsafeName,
+    /// A link to a folder inside a copied folder, which could go round in circles.
+    LinkedFolder,
+    /// A file is where a folder has to go, or the other way round, or two names differ only
+    /// in upper and lower case.
+    Clash,
+    /// It could not be read.
+    Unreadable,
+}
+
+/// The result of planning.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Plan {
+    /// Folders to create, every parent before its children.
+    pub folders: Vec<Folder>,
+    /// Files to copy.
+    pub files: Vec<PlannedFile>,
+    /// Names that are left out.
+    pub skipped: Vec<(String, Skip)>,
+}
+
+impl Plan {
+    /// Names of the files whose newer copy would be overwritten.
+    pub fn newer_targets(&self) -> impl Iterator<Item = &str> {
+        self.files
+            .iter()
+            .filter(|file| file.replaces_newer)
+            .map(|file| file.name.as_str())
+    }
+
+    fn skip(&mut self, name: &str, why: Skip) {
+        self.skipped.push((name.to_owned(), why));
+    }
+}

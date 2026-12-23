@@ -3,25 +3,29 @@
 #![allow(dead_code, reason = "each test file uses a part of the helpers")]
 #![allow(clippy::unwrap_used, reason = "a failing helper fails the test")]
 
+pub mod server;
+
 use std::{
     collections::HashMap,
     fs,
     path::PathBuf,
     sync::{Arc, Mutex},
+    time::Duration,
 };
 
 use gpui_kit::{
-    Entity, TestAppContext, VisualTestContext,
+    Entity, ExternalPaths, FileDropEvent, Modifiers, TestAppContext, VisualTestContext,
     test::{ClickOptions, TestWindowExt},
 };
 use secrecy::{ExposeSecret as _, SecretString};
+use server::{FakeBin, FakeFiles, FakeServer};
 use sluice_app::{
     app,
     secrets::{SecretError, SecretStore},
     services::Services,
     views::Shell,
 };
-use sluice_core::{Entry, EntryKind, HostKey, RemotePath, ServerId, Store};
+use sluice_core::{HostKey, ServerId, Store};
 use sluice_remote::{
     Connector, Pending, RemoteError, RemoteFs,
     ssh::{Credential, Target},
@@ -74,43 +78,11 @@ impl SecretStore for MemorySecrets {
     }
 }
 
-fn entry(name: &str, kind: EntryKind) -> Entry {
-    Entry {
-        name: name.into(),
-        kind,
-        size: 100,
-        modified: Some(1_790_000_000),
-        hidden: name.starts_with('.'),
-    }
-}
-
-/// `/srv` holds a folder, a file and a hidden file; the folder holds one file.
-struct FakeFiles;
-
-impl RemoteFs for FakeFiles {
-    fn home(&self) -> Pending<RemotePath> {
-        Box::pin(async { Ok(RemotePath::parse("/srv")) })
-    }
-
-    fn list(&self, folder: RemotePath) -> Pending<Vec<Entry>> {
-        Box::pin(async move {
-            match folder.as_str() {
-                "/srv" => Ok(vec![
-                    entry("index.html", EntryKind::File),
-                    entry("assets", EntryKind::Folder),
-                    entry(".env", EntryKind::File),
-                ]),
-                "/srv/assets" => Ok(vec![entry("logo.svg", EntryKind::File)]),
-                _ => Err(RemoteError::NotFound),
-            }
-        })
-    }
-}
-
 /// Accepts [`PASSWORD`] and presents [`FINGERPRINT`].
 #[derive(Default)]
 pub struct FakeConnector {
     pub logins: Mutex<usize>,
+    pub server: Arc<FakeServer>,
 }
 
 impl Connector for FakeConnector {
@@ -129,9 +101,10 @@ impl Connector for FakeConnector {
             credential,
             Credential::Password(password) if password.expose_secret() == PASSWORD
         );
+        let files = FakeFiles(self.server.clone());
         Box::pin(async move {
             if accepted {
-                Ok(Arc::new(FakeFiles) as Arc<dyn RemoteFs>)
+                Ok(Arc::new(files) as Arc<dyn RemoteFs>)
             } else {
                 Err(RemoteError::AuthRejected)
             }
@@ -144,6 +117,7 @@ pub struct World {
     pub folder: TempFolder,
     pub secrets: Arc<MemorySecrets>,
     pub connector: Arc<FakeConnector>,
+    pub bin: Arc<FakeBin>,
 }
 
 impl World {
@@ -154,7 +128,34 @@ impl World {
             folder,
             secrets: Arc::default(),
             connector: Arc::default(),
+            bin: Arc::default(),
         }
+    }
+
+    pub fn server(&self) -> &FakeServer {
+        &self.connector.server
+    }
+
+    /// The local folder of the linked pair.
+    pub fn site(&self) -> PathBuf {
+        self.folder.0.join("home").join("site")
+    }
+
+    /// Writes a file into the local folder of the pair.
+    pub fn write_local(&self, name: &str, content: &str) {
+        fs::create_dir_all(self.site()).unwrap();
+        fs::write(self.site().join(name), content).unwrap();
+    }
+
+    /// One saved server whose folder `site` belongs to `/srv`.
+    pub fn seed_linked_server(&self) {
+        self.seed_server();
+        fs::create_dir_all(self.site()).unwrap();
+        let mut servers: serde_json::Value =
+            serde_json::from_str(&self.saved("servers.json")).unwrap();
+        servers[0]["local_dir"] = self.site().to_string_lossy().into_owned().into();
+        servers[0]["remote_dir"] = "/srv".into();
+        self.seed("servers.json", &servers.to_string());
     }
 
     /// Writes a file of the data folder before the app starts.
@@ -191,6 +192,7 @@ impl World {
         let services = Services {
             connector: self.connector.clone(),
             secrets: self.secrets.clone(),
+            bin: self.bin.clone(),
             store: Store::new(self.folder.0.clone()),
             filezilla: Some(self.folder.0.join("sitemanager.xml")),
             home: self.folder.0.join("home"),
@@ -218,6 +220,45 @@ impl App<'_> {
         self.cx.update(TestWindowExt::render_frame);
     }
 
+    /// Lets the delays pass that collect arrivals and redraws.
+    pub fn wait(&mut self) {
+        self.cx.executor().advance_clock(Duration::from_secs(1));
+        self.settle();
+    }
+
+    pub fn drag(
+        &mut self,
+        from: impl Into<gpui_kit::ElementId>,
+        to: impl Into<gpui_kit::ElementId>,
+    ) {
+        self.cx.update(|window, cx| window.drag_to(from, to, cx));
+        self.settle();
+    }
+
+    /// Drags files in from the Explorer and lets them go over `to`.
+    pub fn drop_from_explorer(&mut self, paths: &[PathBuf], to: impl Into<gpui_kit::ElementId>) {
+        let to = to.into();
+        let position = self
+            .cx
+            .update(|window, _| window.try_find(to).unwrap().bounds().center());
+        let paths = ExternalPaths(paths.iter().cloned().collect());
+        self.cx
+            .simulate_event(FileDropEvent::Entered { position, paths });
+        self.settle();
+        self.cx.simulate_event(FileDropEvent::Submit { position });
+        self.settle();
+    }
+
+    /// Replaces what a field holds.
+    pub fn retype(&mut self, field: &'static str, text: &str) {
+        self.cx
+            .update(|window, cx| window.within(field).click("input-state", cx));
+        self.settle();
+        self.press("ctrl-a");
+        self.cx.update(|window, cx| window.input(text, cx));
+        self.settle();
+    }
+
     pub fn click(&mut self, id: impl Into<gpui_kit::ElementId>) {
         self.cx.update(|window, cx| window.click(id, cx));
         self.settle();
@@ -242,6 +283,37 @@ impl App<'_> {
         self.settle();
         self.cx.update(|window, cx| window.input(text, cx));
         self.settle();
+    }
+
+    /// Clicks with Ctrl or Shift held.
+    pub fn click_with(&mut self, id: impl Into<gpui_kit::ElementId>, modifiers: Modifiers) {
+        self.cx
+            .update(|window, cx| window.click_with_modifiers(id, modifiers, cx));
+        self.settle();
+    }
+
+    pub fn right_click(&mut self, id: impl Into<gpui_kit::ElementId>) {
+        self.cx.update(|window, cx| window.right_click(id, cx));
+        self.settle();
+    }
+
+    /// Chooses the entry `label` of the open menu.
+    pub fn choose(&mut self, label: &str) {
+        let position = self.cx.update(|window, _| {
+            let menu = window.within("popup-menu");
+            menu.find_by_label(label).bounds().center()
+        });
+        self.cx.simulate_click(position, Modifiers::default());
+        self.settle();
+    }
+
+    /// Whether a tool is there and can be clicked.
+    pub fn offers(&mut self, id: impl Into<gpui_kit::ElementId>) -> bool {
+        self.cx.update(|window, _| {
+            window
+                .try_find(id)
+                .is_some_and(|tool| tool.disabled() != Some(true))
+        })
     }
 
     /// Whether the dialog that asks for a secret is open.

@@ -20,14 +20,25 @@ const ICONS: &[(&str, &[u8])] = embedded!(
     "code.svg",
     "config.svg",
     "down.svg",
+    "download.svg",
     "folder.svg",
     "image.svg",
     "logo.svg",
     "maximize.svg",
     "minimize.svg",
+    "new-folder.svg",
+    "parent.svg",
+    "pc.svg",
     "plus.svg",
+    "rename.svg",
+    "retry.svg",
+    "server.svg",
     "text.svg",
-    "up.svg"
+    "transfers.svg",
+    "trash.svg",
+    "up.svg",
+    "upload-all.svg",
+    "upload.svg"
 );
 
 const FONTS: &[(&str, &[u8])] = embedded!(

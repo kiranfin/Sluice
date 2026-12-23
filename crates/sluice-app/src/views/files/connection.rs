@@ -1,0 +1,112 @@
+//! Pointing the columns at the folders of the server, and away again.
+
+use std::sync::Arc;
+
+use gpui_kit::Context;
+use sluice_core::{RemotePath, ServerProfile};
+use sluice_remote::RemoteFs;
+
+use super::{Files, side::Side};
+use crate::model::{Listing, Phase, Place, Source};
+
+impl Files {
+    /// Keeps the columns in step with the connection.
+    pub(super) fn follow(&mut self, cx: &mut Context<Self>) {
+        let session = self.session.read(cx);
+        let (attempt, phase) = (session.attempt(), session.phase().clone());
+        let server = session.server(cx).cloned();
+        match phase {
+            Phase::Connected(files) if self.shown != Some(attempt) => {
+                self.shown = Some(attempt);
+                if let Some(server) = server {
+                    self.open_folders(&server, files, cx);
+                }
+            }
+            Phase::Connected(_) => {}
+            other => {
+                self.shown = None;
+                self.forget_work();
+                self.wait(&other, cx);
+            }
+        }
+        cx.notify();
+    }
+
+    fn open_folders(
+        &self,
+        server: &ServerProfile,
+        files: Arc<dyn RemoteFs>,
+        cx: &mut Context<Self>,
+    ) {
+        let folder = server
+            .local_dir
+            .clone()
+            .unwrap_or_else(|| self.services.home.clone());
+        self.column(Side::Local, cx).update(cx, |column, cx| {
+            column.show(Source::Local, Place::Local(folder), cx);
+        });
+        let remote = self.column(Side::Remote, cx);
+        if let Some(folder) = &server.remote_dir {
+            let place = Place::Remote(RemotePath::parse(folder));
+            remote.update(cx, |column, cx| {
+                column.show(Source::Remote(files), place, cx);
+            });
+            return;
+        }
+        // Without a saved folder the server says where the account starts.
+        let home = files.home();
+        let session = self.session.clone();
+        let attempt = session.read(cx).attempt();
+        cx.spawn(async move |_, cx| {
+            let home = home.await.unwrap_or_else(|error| {
+                tracing::warn!(%error, "no start folder, using the top folder");
+                RemotePath::root()
+            });
+            cx.update(|cx| {
+                if session.read(cx).attempt() == attempt {
+                    remote.update(cx, |column, cx| {
+                        column.show(Source::Remote(files), Place::Remote(home), cx);
+                    });
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// No connection: this PC stays, the server side says why it is empty.
+    fn wait(&self, phase: &Phase, cx: &mut Context<Self>) {
+        let listing = match phase {
+            Phase::Connecting => Listing::Loading,
+            Phase::Failed(message) => Listing::Failed(message.clone()),
+            _ => Listing::Idle,
+        };
+        self.column(Side::Remote, cx)
+            .update(cx, |column, cx| column.clear(listing, cx));
+        let server = self.session.read(cx).server(cx);
+        let folder = server
+            .and_then(|server| server.local_dir.clone())
+            .unwrap_or_else(|| self.services.home.clone());
+        self.column(Side::Local, cx).update(cx, |column, cx| {
+            if column.place().is_none() {
+                column.show(Source::Local, Place::Local(folder), cx);
+            }
+        });
+    }
+
+    /// Drops what only made sense for the connection that is gone.
+    fn forget_work(&mut self) {
+        self.busy = None;
+        self.note = None;
+        self.question = None;
+    }
+
+    /// Forgets the folders, so that the next server starts with its own.
+    pub(crate) fn reset(&mut self, cx: &mut Context<Self>) {
+        for side in [Side::Local, Side::Remote] {
+            self.column(side, cx)
+                .update(cx, |column, cx| column.clear(Listing::Idle, cx));
+        }
+        self.shown = None;
+        self.forget_work();
+    }
+}

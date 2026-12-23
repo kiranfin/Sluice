@@ -20,9 +20,9 @@ pub fn notice(
         .flex_col()
         .items_center()
         .justify_center()
-        .gap(px(14.))
+        .gap(px(10.))
         .px(px(24.))
-        .pb(px(60.))
+        .pb(px(40.))
         .text_center()
         .child(
             div()

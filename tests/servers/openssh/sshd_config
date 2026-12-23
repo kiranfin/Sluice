@@ -5,6 +5,8 @@ PermitRootLogin no
 UsePAM no
 # The tests fail logins on purpose, which must not lock them out.
 PerSourcePenalties no
+# The tests connect all at once, which the default limit answers by dropping some.
+MaxStartups 100
 PrintMotd no
 AcceptEnv LANG LC_*
 Subsystem sftp internal-sftp

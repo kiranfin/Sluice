@@ -38,7 +38,34 @@ pub enum RemoteError {
     /// The connection is gone.
     #[error("the connection was lost")]
     Disconnected,
+    /// Something of that name is already there.
+    #[error("something of that name is already there")]
+    AlreadyExists,
+    /// The folder takes no temporary file. Writing into the file itself would work.
+    #[error("the folder takes no temporary file")]
+    NeedsDirectWrite,
+    /// The user stopped it.
+    #[error("cancelled")]
+    Cancelled,
+    /// The copy is not as long as its source.
+    #[error("incomplete: {actual} of {expected} bytes")]
+    Incomplete {
+        /// Size of the source.
+        expected: u64,
+        /// Size of the copy.
+        actual: u64,
+    },
+    /// A file of this PC could not be read or written.
+    #[error("local file: {0}")]
+    Local(String),
     /// Anything else the server or the protocol reported.
     #[error("{0}")]
     Protocol(String),
+}
+
+impl RemoteError {
+    /// A failure of a file of this PC.
+    pub(crate) fn local(error: impl std::fmt::Display) -> Self {
+        Self::Local(error.to_string())
+    }
 }

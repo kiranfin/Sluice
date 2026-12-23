@@ -53,7 +53,7 @@ fn page(heading: AnyElement, content: Vec<AnyElement>, cx: &App) -> AnyElement {
         .id("trust")
         .size_full()
         .overflow_y_scroll()
-        .rounded(px(20.))
+        .rounded(px(11.))
         .bg(c.panel)
         .p(px(32.))
         .flex()
@@ -61,10 +61,10 @@ fn page(heading: AnyElement, content: Vec<AnyElement>, cx: &App) -> AnyElement {
         .items_center()
         .child(
             div()
-                .w(px(560.))
+                .w(px(520.))
                 .flex()
                 .flex_col()
-                .gap(px(20.))
+                .gap(px(16.))
                 .child(heading)
                 .children(content),
         )
@@ -74,7 +74,7 @@ fn page(heading: AnyElement, content: Vec<AnyElement>, cx: &App) -> AnyElement {
 fn heading(text: String, bad: bool, cx: &App) -> AnyElement {
     let c = &theme::current(cx).colors;
     div()
-        .text_size(px(26.))
+        .text_size(px(18.))
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(if bad { c.bad } else { c.text })
         .child(text)
@@ -86,7 +86,7 @@ fn fingerprint(label: String, value: &str, cx: &App) -> AnyElement {
     div()
         .flex()
         .flex_col()
-        .gap(px(8.))
+        .gap(px(6.))
         .child(div().text_color(muted).child(label))
         .child(fingerprint_box(value.to_owned(), cx))
         .into_any_element()
@@ -110,7 +110,6 @@ fn unknown(
 ) -> AnyElement {
     let muted = theme::current(cx).colors.muted;
     let body = div()
-        .text_size(px(15.))
         .text_color(muted)
         .child(strings::UNKNOWN_BODY)
         .into_any_element();
@@ -121,7 +120,7 @@ fn unknown(
     );
     let trust = ActionButton::new("trust", strings::TRUST_AND_CONNECT, ButtonKind::Primary)
         .on_click(move |_, _, cx| session.update(cx, Session::trust));
-    let cancel = ActionButton::new("leave", strings::CANCEL, ButtonKind::Quiet)
+    let cancel = ActionButton::new("leave", strings::CANCEL, ButtonKind::Secondary)
         .on_click(move |_, window, cx| leave(window, cx));
     page(
         heading(strings::unknown_title(name), false, cx),
@@ -137,10 +136,7 @@ fn changed(
     leave: Leave,
     cx: &App,
 ) -> AnyElement {
-    let body = div()
-        .text_size(px(15.))
-        .child(strings::CHANGED_BODY)
-        .into_any_element();
+    let body = div().child(strings::CHANGED_BODY).into_any_element();
     let since = format::day(known.since, crate::model::now(), &TimeZone::system());
     let old = fingerprint(strings::known_since(&since), &known.key.fingerprint, cx);
     let new = fingerprint(strings::REPORTED_NOW.to_owned(), &presented.fingerprint, cx);
@@ -154,7 +150,7 @@ fn changed(
     .into_any_element();
     let stay = ActionButton::new("leave", strings::STAY_DISCONNECTED, ButtonKind::Primary)
         .on_click(move |_, window, cx| leave(window, cx));
-    let accept = ActionButton::new("trust", strings::ACCEPT_NEW_KEY, ButtonKind::Quiet)
+    let accept = ActionButton::new("trust", strings::ACCEPT_NEW_KEY, ButtonKind::Secondary)
         .enabled(confirmed)
         .on_click(move |_, _, cx| session.update(cx, Session::trust));
     page(

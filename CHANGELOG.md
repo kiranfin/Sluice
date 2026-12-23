@@ -1,6 +1,24 @@
 # Changelog
 
-## 0.2.0 (in development)
+## 0.3.0 (in development)
+
+Transfer (milestone 2). SFTP only.
+
+- Upload and download files and folders, by button or by dragging between the columns. Files can
+  also be dragged in from the Explorer.
+- A queue with three transfers at once, progress, cancel and retry. A lost connection is retried
+  and continued where it stopped.
+- Uploads go to a temporary file first and replace the target only when complete. Where a folder
+  does not allow that, Sluice asks before writing into the file itself.
+- The linked folders are compared and marked "Neu", "Geändert" or "Server neuer". "Alle
+  hochladen" sends what is new or changed and never replaces a newer server file.
+- Each server has a list of names that are not uploaded: `.git`, `node_modules` and `.env*`
+  unless changed.
+- Delete (on this PC into the recycle bin), rename and new folder on both sides. A newer file is
+  only overwritten after a question.
+- Dragging from Sluice into the Explorer is not possible yet.
+
+## 0.2.0
 
 Connect and browse (milestone 1).
 
