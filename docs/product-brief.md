@@ -74,6 +74,13 @@ editor, jump hosts, port forwarding, SSH agent.
 - An edit belongs to its server, not to a tab. Closing or disconnecting the last tab of that
   server asks first and then stops uploading.
 
+### Terminal
+
+- One shell per tab, below the files, sharing that area with the transfers. It starts when first
+  opened, in the home folder of the account, and runs on while another tab is in front.
+- With the keyboard in it, everything goes to the shell except Ctrl Tab, Ctrl Ö (to the terminal
+  and away) and Ctrl Shift C and V.
+
 ### Security
 
 - Unknown host key: ask. Changed key: block, and nothing is sent before the check. FTPS
@@ -104,7 +111,7 @@ files being edited), `themes/`, `logs/`.
 | 2a Tabs | 0.3.1 | Several connections side by side |
 | 2b Operation and settings | 0.3.2 | Resizable areas, typed paths, inline rename, settings |
 | 3 Edit | 0.4.0 | Open in editor, upload on save, conflict question, recovery |
-| 4 Terminal | 0.5.0 | Shell below or right, colours, resize, scrollback, copy and paste |
+| 4 Terminal | 0.5.0 | Shell below the files, colours, resize, scrollback, copy and paste |
 | 5 FTPS and FTP | 0.6.0 | Same features without terminal, certificate dialog, plain FTP warning |
 | 6 Customise and search | 0.7.0 | Own themes, shortcut editor, Ctrl K |
 | 7 Hardening | 1.0.0 (on Kiran's word) | Connection loss, large folders and files, UX and security review |

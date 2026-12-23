@@ -3,10 +3,10 @@
 
 use std::future::Future;
 
-use sluice_core::{Entry, RemotePath};
+use sluice_core::{Entry, RemotePath, TerminalSize};
 use tokio::io::{AsyncRead, AsyncWrite};
 
-use crate::RemoteError;
+use crate::{RemoteError, Shell};
 
 /// What a path leads to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -85,4 +85,7 @@ pub(crate) trait Dialer: Send + Sync + 'static {
     type Wire: Wire;
 
     fn dial(&self) -> impl Future<Output = Result<Self::Wire, RemoteError>> + Send;
+
+    /// Starts a shell over a connection of its own.
+    fn shell(&self, size: TerminalSize) -> impl Future<Output = Result<Shell, RemoteError>> + Send;
 }

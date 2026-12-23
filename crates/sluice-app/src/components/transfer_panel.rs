@@ -3,8 +3,8 @@
 use std::ops::Range;
 
 use gpui_kit::{
-    AnyElement, App, Div, FontWeight, IntoElement as _, ParentElement as _, SharedString,
-    Styled as _, Window, div, px, relative, uniform_list,
+    AnyElement, App, Div, IntoElement as _, ParentElement as _, SharedString, Styled as _, Window,
+    div, px, relative, uniform_list,
 };
 use sluice_core::FileKind;
 
@@ -46,46 +46,19 @@ pub struct Transfer {
     pub action: Option<AnyElement>,
 }
 
-/// Height of the whole panel; more lines than fit scroll.
+/// Height of one line; more lines than fit scroll.
 const ROW_HEIGHT: f32 = 28.;
 
-/// `tools` sit at the right end of the first line. `rows` is asked for the visible ones of
-/// `count` lines only.
-pub fn transfer_panel(
+/// The body of the lower area. `rows` is asked for the visible ones of `count` lines only.
+pub fn transfer_table(
     count: usize,
     rows: impl Fn(Range<usize>, &mut Window, &mut App) -> Vec<Transfer> + 'static,
-    tools: Vec<AnyElement>,
     cx: &App,
 ) -> AnyElement {
-    let c = &theme::current(cx).colors;
-    let heading = div()
-        .h(px(40.))
-        .flex_shrink_0()
-        .flex()
-        .items_center()
-        .gap(px(4.))
-        .pl(px(14.))
-        .pr(px(9.))
-        .child(
-            div()
-                .flex_1()
-                .font_weight(FontWeight::SEMIBOLD)
-                .child(strings::TRANSFERS),
-        )
-        .children(tools);
-    let panel = div()
-        .size_full()
-        .flex()
-        .flex_col()
-        .overflow_hidden()
-        .rounded(px(11.))
-        .bg(c.panel)
-        .child(heading);
     if count == 0 {
-        let empty = div().px(px(14.)).text_color(c.muted);
-        return panel
-            .child(empty.child(strings::NO_TRANSFERS))
-            .into_any_element();
+        let muted = theme::current(cx).colors.muted;
+        let empty = div().px(px(14.)).text_color(muted);
+        return empty.child(strings::NO_TRANSFERS).into_any_element();
     }
     let list = uniform_list("transfers", count, move |range, window, cx| {
         rows(range, window, cx)
@@ -94,7 +67,10 @@ pub fn transfer_panel(
             .collect()
     })
     .size_full();
-    panel
+    div()
+        .size_full()
+        .flex()
+        .flex_col()
         .child(headings(cx))
         .child(div().flex_1().min_h_0().px(px(6.)).pb(px(6.)).child(list))
         .into_any_element()

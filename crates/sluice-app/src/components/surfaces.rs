@@ -25,8 +25,9 @@ pub fn floating(cx: &App) -> Div {
         .occlude()
 }
 
-/// A host key fingerprint, set apart so that it can be compared letter by letter.
-pub fn fingerprint_box(fingerprint: impl Into<SharedString>, cx: &App) -> AnyElement {
+/// Text that has to be read letter by letter, such as a fingerprint or lines about to be
+/// pasted into a shell, set apart in fixed pitch.
+pub fn mono_box(text: impl Into<SharedString>, cx: &App) -> AnyElement {
     let c = &theme::current(cx).colors;
     div()
         .w_full()
@@ -35,6 +36,6 @@ pub fn fingerprint_box(fingerprint: impl Into<SharedString>, cx: &App) -> AnyEle
         .rounded(px(9.))
         .bg(c.bg)
         .font_family("Geist Mono")
-        .child(fingerprint.into())
+        .child(text.into())
         .into_any_element()
 }

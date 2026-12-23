@@ -2,11 +2,11 @@
 
 use std::sync::Arc;
 
-use sluice_core::{Entry, RemotePath};
+use sluice_core::{Entry, RemotePath, TerminalSize};
 use tokio::runtime::Handle;
 
 use crate::{
-    Control, Job, Pending, Receipt, RemoteError, RemoteFs, ops,
+    Control, Job, Pending, Receipt, RemoteError, RemoteFs, Shell, ops,
     transfer::{self, Pool},
     wire::{Dialer, Wire},
 };
@@ -74,5 +74,12 @@ impl<D: Dialer> RemoteFs for Files<D> {
         run(&self.runtime, async move {
             transfer::transfer(&pool, job, &control).await
         })
+    }
+    fn shell(&self, size: TerminalSize) -> Pending<Shell> {
+        let pool = Arc::clone(&self.pool);
+        run(
+            &self.runtime,
+            async move { pool.dialer().shell(size).await },
+        )
     }
 }

@@ -3,6 +3,7 @@
 
 mod closing;
 mod connect;
+mod dock;
 mod edit_dialog;
 mod editing;
 mod lines;
@@ -34,6 +35,7 @@ use crate::{
     theme,
 };
 use closing::Closing;
+use dock::Lower;
 use menus::Menu;
 use tabs::Tabs;
 
@@ -52,6 +54,8 @@ pub struct Shell {
     edits: Entity<Edits>,
     tabs: Tabs,
     page: Page,
+    /// What the lower area shows.
+    lower: Lower,
     /// Whether the server management lies over the page.
     managing: bool,
     servers: Entity<Servers>,
@@ -111,6 +115,7 @@ impl Shell {
             edits,
             tabs: Tabs::default(),
             page: Page::Files,
+            lower: Lower::default(),
             managing: false,
             servers,
             gallery: cx.new(|cx| Gallery::new(window, cx)),
@@ -181,6 +186,14 @@ impl Shell {
 }
 
 impl Shell {
+    /// The question before something is pasted into the shell of the front tab.
+    fn paste_dialog(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let terminal = self.tabs.front().terminal.clone();
+        self.terminal_shown(cx)
+            .then(|| terminal.update(cx, |terminal, cx| terminal.dialog(cx)))
+            .flatten()
+    }
+
     /// A data file that could not be read or written.
     fn problem(&self, cx: &Context<Self>) -> Option<AnyElement> {
         let problem = self.catalog.read(cx).problem()?.clone();
@@ -219,7 +232,7 @@ impl Render for Shell {
             .when(!sidebar, |this| this.pl(px(10.)))
             .children(self.problem(cx))
             .children(self.edit_notice(cx))
-            .child(div().flex_1().min_h_0().child(self.with_queue(content, cx)));
+            .child(div().flex_1().min_h_0().child(self.with_lower(content, cx)));
         div()
             .relative()
             .size_full()
@@ -248,6 +261,7 @@ impl Render for Shell {
             .children(keys)
             .children(prompt)
             .children(edit_question)
+            .children(self.paste_dialog(cx))
             .children(self.closing_dialog(cx))
             .children(self.context.as_ref().map(OpenMenu::element))
     }

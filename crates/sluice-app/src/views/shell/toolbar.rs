@@ -73,13 +73,22 @@ impl Shell {
             Command::Refresh,
         ]
         .map(|command| self.tool(command, cx).icon_only(narrow));
+        let terminal = ToolButton::new(
+            "nav-terminal",
+            "term",
+            strings::TERMINAL,
+            cx.listener(|this, _, window, cx| this.toggle_terminal(window, cx)),
+        )
+        .keys(Some(Action::Terminal.keys().label()))
+        .switched_on(self.terminal_shown(cx))
+        .enabled(self.can_terminal(cx));
         let queue = ToolButton::new(
             "queue",
             "transfers",
             strings::TRANSFERS,
-            cx.listener(|this, _, _, cx| this.toggle_queue(cx)),
+            cx.listener(|this, _, window, cx| this.toggle_queue(window, cx)),
         )
-        .switched_on(self.page == Page::Files && self.transfers.read(cx).is_open())
+        .switched_on(self.queue_shown(cx))
         .enabled(self.page == Page::Files);
         div()
             .h(px(42.))
@@ -95,6 +104,7 @@ impl Shell {
             .children(send)
             .child(tool_separator(cx))
             .children(change)
+            .child(terminal)
             .child(div().flex_1())
             .child(queue)
             .into_any_element()

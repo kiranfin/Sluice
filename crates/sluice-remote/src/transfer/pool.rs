@@ -26,6 +26,11 @@ impl<D: Dialer> Pool<D> {
         }
     }
 
+    /// Opens further connections, also for what is not a transfer.
+    pub(crate) fn dialer(&self) -> &D {
+        &self.dialer
+    }
+
     /// Waits until a transfer may run. First come, first served.
     pub(crate) async fn turn(&self) -> Result<SemaphorePermit<'_>, RemoteError> {
         self.turns

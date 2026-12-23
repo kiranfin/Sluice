@@ -81,11 +81,13 @@ impl Transfers {
         self.open
     }
 
-    /// Shows or hides the list, and remembers it for the next start.
-    pub fn toggle_open(&mut self, cx: &mut Context<Self>) {
-        self.open = !self.open;
-        self.dismissed = !self.open;
-        let open = self.open;
+    /// Shows or hides the lower area with the list, and remembers it for the next start.
+    pub fn set_open(&mut self, open: bool, cx: &mut Context<Self>) {
+        if open == self.open {
+            return;
+        }
+        self.open = open;
+        self.dismissed = !open;
         self.catalog.update(cx, |catalog, cx| {
             catalog.change_settings(|settings| settings.layout.bottom_open = open, cx);
         });

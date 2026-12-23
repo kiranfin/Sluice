@@ -15,6 +15,9 @@ macro_rules! palette {
         #[serde(rename_all = "kebab-case")]
         pub struct Palette {
             $($(#[$doc])* pub $name: Rgba,)+
+            /// The 16 colors programs in the terminal pick by number: eight normal ones,
+            /// then their bright variants.
+            pub ansi: [Rgba; 16],
             accents: Accents,
         }
     };

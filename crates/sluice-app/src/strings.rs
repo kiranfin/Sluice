@@ -6,6 +6,7 @@ mod files;
 mod servers;
 mod settings;
 mod tabs;
+mod terminal;
 mod transfer;
 
 pub use connect::*;
@@ -14,6 +15,7 @@ pub use files::*;
 pub use servers::*;
 pub use settings::*;
 pub use tabs::*;
+pub use terminal::*;
 pub use transfer::*;
 
 /// Name of the app.

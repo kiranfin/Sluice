@@ -26,7 +26,11 @@ impl Shell {
             && (tab.session.read(cx).awaits_user()
                 || tab.files.read(cx).has_question()
                 || self.transfers.read(cx).awaiting_direct().next().is_some());
-        self.managing || self.closing.is_some() || self.settings.read(cx).is_open() || about_tab
+        self.managing
+            || self.closing.is_some()
+            || self.settings.read(cx).is_open()
+            || tab.terminal.read(cx).asks()
+            || about_tab
     }
 
     pub(super) fn shortcut(
@@ -35,6 +39,9 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.terminal_has_keyboard(window, cx) && !self.asks(cx) {
+            return self.terminal_shortcut(stroke, window, cx);
+        }
         let back = PREVIOUS_TAB.matches(stroke);
         let action = Action::ALL
             .into_iter()
@@ -62,6 +69,29 @@ impl Shell {
         }
     }
 
+    /// With the keyboard in the terminal every key goes to the shell, except those that
+    /// lead out of it.
+    fn terminal_shortcut(
+        &mut self,
+        stroke: &Keystroke,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let back = PREVIOUS_TAB.matches(stroke);
+        let own = [Action::NextTab, Action::Terminal]
+            .into_iter()
+            .find(|action| action.keys().matches(stroke))
+            .or(back.then_some(Action::NextTab));
+        if let Some(action) = own {
+            cx.stop_propagation();
+            return self.act(action, back, window, cx);
+        }
+        let terminal = self.tabs.front().terminal.clone();
+        if terminal.update(cx, |terminal, cx| terminal.take_key(stroke, window, cx)) {
+            cx.stop_propagation();
+        }
+    }
+
     /// Does what a key or a menu entry stands for; `back` turns round the way through the
     /// tabs.
     pub(super) fn act(
@@ -84,6 +114,7 @@ impl Shell {
                 settings.show(SettingsPage::Look, window, cx);
             }),
             Action::ShowHidden => self.toggle_hidden(cx),
+            Action::Terminal => self.go_to_terminal(window, cx),
         }
     }
 }

@@ -1,17 +1,13 @@
-//! The panel with all transfers below the file lists.
+//! What the table of transfers says about each of them.
 
 use std::ops::Range;
 
-use gpui_kit::{AnyElement, App, Context, Entity, IntoElement as _, SharedString};
+use gpui_kit::{AnyElement, App, Entity, IntoElement as _, SharedString, Window};
 use sluice_core::FileKind;
 use sluice_remote::{Job, Phase};
 
-use super::{Page, Shell};
 use crate::{
-    components::{
-        ActionButton, ButtonKind, IconButton, Limits, Split, Transfer, TransferState,
-        transfer_panel,
-    },
+    components::{ActionButton, ButtonKind, IconButton, Transfer, TransferState, transfer_table},
     format,
     model::{Outcome, TransferItem, Transfers},
     strings,
@@ -101,74 +97,15 @@ fn lines(transfers: &Entity<Transfers>, range: Range<usize>, cx: &App) -> Vec<Tr
         .collect()
 }
 
-/// How low and how high the transfers can be dragged.
-const QUEUE_HEIGHTS: (f32, f32) = (80., 420.);
-/// What the page above them keeps.
-const PAGE_MIN: f32 = 200.;
+/// A small button at the top of the lower area.
+pub(super) fn tool(id: &'static str, label: &'static str) -> ActionButton {
+    ActionButton::new(id, label, ButtonKind::Secondary).small()
+}
 
-impl Shell {
-    fn queue_panel(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let transfers = self.transfers.read(cx);
-        if self.page != Page::Files || !transfers.is_open() {
-            return None;
-        }
-        let (count, active) = (transfers.items().len(), transfers.active());
-        let clear = (count > active).then(|| {
-            ActionButton::new(
-                "clear-finished",
-                strings::CLEAR_FINISHED,
-                ButtonKind::Secondary,
-            )
-            .small()
-            .on_click(cx.listener(|this, _, _, cx| {
-                this.transfers.update(cx, Transfers::clear_finished);
-            }))
-            .into_any_element()
-        });
-        let cancel = (active > 1).then(|| {
-            ActionButton::new("cancel-all", strings::CANCEL_ALL, ButtonKind::Secondary)
-                .small()
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.transfers.update(cx, Transfers::cancel_all);
-                }))
-                .into_any_element()
-        });
-        let close = IconButton::new(
-            "close-queue",
-            "close",
-            strings::CLOSE,
-            cx.listener(|this, _, _, cx| this.toggle_queue(cx)),
-        );
-        let tools = clear
-            .into_iter()
-            .chain(cancel)
-            .chain([close.into_any_element()])
-            .collect();
-        let source = self.transfers.clone();
-        let rows = move |range, _: &mut gpui_kit::Window, cx: &mut App| lines(&source, range, cx);
-        Some(transfer_panel(count, rows, tools, cx))
-    }
-
-    /// The page with the transfers below it, divided by a line that can be dragged.
-    pub(super) fn with_queue(&self, content: AnyElement, cx: &mut Context<Self>) -> AnyElement {
-        let Some(queue) = self.queue_panel(cx) else {
-            return content;
-        };
-        let height = f32::from(self.catalog.read(cx).settings().layout.bottom_height);
-        let limits = Limits {
-            sized: QUEUE_HEIGHTS,
-            rest: PAGE_MIN,
-        };
-        let catalog = self.catalog.clone();
-        Split::rows("split-bottom", height, limits, content, queue)
-            .on_resize(move |height, _, cx| {
-                // Heights of a window are far below the largest number that fits.
-                #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-                let height = height.round() as u16;
-                catalog.update(cx, |catalog, cx| {
-                    catalog.drag_settings(|s| s.layout.bottom_height = height, cx);
-                });
-            })
-            .into_any_element()
-    }
+/// All transfers as a table.
+pub(super) fn table(transfers: &Entity<Transfers>, cx: &App) -> AnyElement {
+    let count = transfers.read(cx).items().len();
+    let source = transfers.clone();
+    let rows = move |range, _: &mut Window, cx: &mut App| lines(&source, range, cx);
+    transfer_table(count, rows, cx)
 }

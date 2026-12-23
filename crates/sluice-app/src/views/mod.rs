@@ -7,6 +7,7 @@ mod prompt;
 mod servers;
 mod settings;
 mod shell;
+mod terminal;
 mod trust;
 
 pub use shell::Shell;

@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.5.0 (in development)
+
+Terminal (milestone 4). SFTP only.
+
+- A shell on the server below the files, opened with the "Terminal" button or Strg+Ö. The lower
+  area now has the two pages "Übertragungen" and "Terminal".
+- Every tab has its own shell. It starts when the terminal is first opened, keeps running while
+  another tab is in front and ends with its tab or connection. It starts in the home folder of
+  the account, not in the folder on screen.
+- While the terminal has the keyboard, keys such as Strg+W, Strg+K and the F keys go to the
+  shell. Strg+Tab, Strg+Ö, Strg+Umschalt+C and Strg+Umschalt+V stay with Sluice.
+- Colors in all three themes, 10000 lines to scroll back (wheel or Umschalt+Bild auf and ab),
+  selecting with the mouse, copy and paste, also from the menu of the right mouse button.
+- Safety: the server cannot read or change the clipboard, an address only opens with Strg+click,
+  and pasting more than one line asks first.
+- A shell that has ended can be started again with Enter.
+- Closing a tab ends its shell without asking, also while a command is running in it.
+- The shell needs a UTF-8 locale on the server for umlauts to be typed correctly, as with other
+  SSH clients.
+
 ## 0.4.0 (in development)
 
 Editing server files (milestone 3).

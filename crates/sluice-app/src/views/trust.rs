@@ -9,9 +9,7 @@ use sluice_core::{HostKey, KnownHost};
 
 use super::prompt::Cancelled;
 use crate::{
-    components::{
-        ActionButton, ButtonKind, CheckRow, Dialog, MessageKind, fingerprint_box, message,
-    },
+    components::{ActionButton, ButtonKind, CheckRow, Dialog, MessageKind, message, mono_box},
     format,
     model::{Phase, Session},
     strings, theme,
@@ -51,7 +49,7 @@ fn fingerprint(label: String, value: &str, cx: &App) -> AnyElement {
         .flex_col()
         .gap(px(6.))
         .child(div().text_color(muted).child(label))
-        .child(fingerprint_box(value.to_owned(), cx))
+        .child(mono_box(value.to_owned(), cx))
         .into_any_element()
 }
 

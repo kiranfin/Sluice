@@ -11,8 +11,8 @@ use sluice_core::FileKind;
 
 use crate::{
     components::{
-        ActionButton, ButtonKind, FileEntry, FileRow, Status, ToolButton, Transfer, TransferState,
-        file_icon, fingerprint_box, server_icon, status_text, transfer_panel,
+        ActionButton, ButtonKind, DockTab, FileEntry, FileRow, Status, ToolButton, Transfer,
+        TransferState, dock, file_icon, mono_box, server_icon, status_text, transfer_table,
     },
     strings, theme,
 };
@@ -158,12 +158,18 @@ impl Render for Gallery {
                             .text_color(c.muted)
                             .child(strings::GALLERY_FINGERPRINT),
                     )
-                    .child(fingerprint_box(FINGERPRINT, cx)),
+                    .child(mono_box(FINGERPRINT, cx)),
             )
-            .child(div().mt(px(16.)).h(px(190.)).child(transfer_panel(
-                TRANSFERS.len(),
-                |range, _, _| transfers(range),
+            .child(samples::terminal(cx))
+            .child(div().mt(px(16.)).h(px(190.)).child(dock(
+                vec![DockTab::new(
+                    "gallery-transfers",
+                    strings::TRANSFERS,
+                    true,
+                    |_, _| {},
+                )],
                 Vec::new(),
+                transfer_table(TRANSFERS.len(), |range, _, _| transfers(range), cx),
                 cx,
             )));
         div()

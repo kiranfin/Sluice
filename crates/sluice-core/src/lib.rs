@@ -18,6 +18,7 @@ mod retry;
 mod settings;
 mod store;
 mod synced;
+mod terminal;
 
 pub use appearance::{Accent, Appearance, ColorScheme, Density, Typeface};
 pub use compare::{Mark, Stamp, compare};
@@ -37,3 +38,7 @@ pub use retry::{PARALLEL_TRANSFERS, retry_delay};
 pub use settings::Settings;
 pub use store::{Store, StoreError};
 pub use synced::Synced;
+pub use terminal::{
+    Cell, CellColor, Cursor, CursorKind, KeyPress, Screenful, Style, TerminalSize, key_bytes,
+    link_at, paste_asks, paste_bytes, pasted_lines, xterm_rgb,
+};

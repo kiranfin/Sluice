@@ -8,10 +8,11 @@ use std::{
     sync::{Arc, Mutex, MutexGuard},
 };
 
+use sluice_core::TerminalSize;
 use wire::MemoryWire;
 
 use crate::{
-    Control, RemoteError,
+    Control, RemoteError, Shell,
     wire::{Dialer, Node, NodeKind},
 };
 
@@ -127,5 +128,9 @@ impl Dialer for MemoryDialer {
             return Err(RemoteError::Unreachable("off".into()));
         }
         Ok(self.0.wire())
+    }
+
+    async fn shell(&self, _: TerminalSize) -> Result<Shell, RemoteError> {
+        Err(RemoteError::NoShell)
     }
 }

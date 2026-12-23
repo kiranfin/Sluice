@@ -46,7 +46,8 @@ impl Keys {
     pub(crate) fn matches(self, stroke: &Keystroke) -> bool {
         let held = stroke.modifiers;
         // With Alt it is AltGr, which types characters.
-        stroke.key == self.key
+        // Windows names keys such as Ö in capitals.
+        stroke.key.to_lowercase() == self.key
             && held.control == self.control
             && held.shift == self.shift
             && !held.alt
@@ -79,16 +80,18 @@ pub(crate) enum Action {
     Servers,
     Settings,
     ShowHidden,
+    Terminal,
 }
 
 impl Action {
-    pub(crate) const ALL: [Self; 6] = [
+    pub(crate) const ALL: [Self; 7] = [
         Self::NewTab,
         Self::CloseTab,
         Self::NextTab,
         Self::Servers,
         Self::Settings,
         Self::ShowHidden,
+        Self::Terminal,
     ];
 
     pub(crate) const fn keys(self) -> Keys {
@@ -99,6 +102,7 @@ impl Action {
             Self::Servers => Keys::ctrl("s"),
             Self::Settings => Keys::ctrl(","),
             Self::ShowHidden => Keys::ctrl("h"),
+            Self::Terminal => Keys::ctrl("ö"),
         }
     }
 
@@ -110,7 +114,38 @@ impl Action {
             Self::Servers => strings::MANAGE_SERVERS,
             Self::Settings => strings::SETTINGS,
             Self::ShowHidden => strings::SHOW_HIDDEN,
+            Self::Terminal => strings::TERMINAL,
         }
+    }
+}
+
+/// What Sluice does with keys in the terminal. Every other key goes to the shell.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum TerminalKey {
+    Copy,
+    Paste,
+}
+
+impl TerminalKey {
+    pub(crate) const ALL: [Self; 2] = [Self::Copy, Self::Paste];
+
+    pub(crate) const fn keys(self) -> Keys {
+        match self {
+            Self::Copy => Keys::ctrl_shift("c"),
+            Self::Paste => Keys::ctrl_shift("v"),
+        }
+    }
+
+    pub(crate) const fn label(self) -> &'static str {
+        match self {
+            Self::Copy => strings::COPY,
+            Self::Paste => strings::PASTE,
+        }
+    }
+
+    /// What the keystroke stands for, if it stays with Sluice.
+    pub(crate) fn of(stroke: &Keystroke) -> Option<Self> {
+        Self::ALL.into_iter().find(|key| key.keys().matches(stroke))
     }
 }
 
@@ -124,6 +159,16 @@ mod tests {
         assert_eq!(Keys::ctrl(",").label(), "Strg+,");
         assert_eq!(Keys::plain("delete").label(), "Entf");
         assert_eq!(Keys::plain("f2").label(), "F2");
+    }
+
+    #[test]
+    fn a_key_matches_however_windows_capitalises_it() {
+        let stroke = Keystroke {
+            key: "Ö".into(),
+            ..Keystroke::parse("ctrl-x").unwrap_or_default()
+        };
+        assert!(Action::Terminal.keys().matches(&stroke));
+        assert_eq!(Action::Terminal.keys().label(), "Strg+Ö");
     }
 
     #[test]

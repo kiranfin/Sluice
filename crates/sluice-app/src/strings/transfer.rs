@@ -236,6 +236,16 @@ pub fn left_out(entries: &[(String, Skip)]) -> String {
     format!("Ausgelassen: {}{rest}", listed.join(", "))
 }
 
+/// Tab of the lower area, with the number of transfers under way.
+#[must_use]
+pub fn transfers_tab(active: usize) -> String {
+    if active == 0 {
+        TRANSFERS.to_owned()
+    } else {
+        format!("{TRANSFERS} ({active})")
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

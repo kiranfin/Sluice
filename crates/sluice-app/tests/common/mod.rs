@@ -7,6 +7,7 @@ mod desktop;
 pub mod fakes;
 mod queries;
 pub mod server;
+mod shells;
 
 use std::{fs, path::PathBuf, sync::Arc, time::Duration};
 

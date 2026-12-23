@@ -9,6 +9,7 @@ mod fs;
 mod ops;
 mod plan;
 mod sftp;
+mod shell;
 pub mod ssh;
 mod transfer;
 mod wire;
@@ -20,6 +21,7 @@ pub use error::RemoteError;
 pub use fs::{Connector, Pending, RemoteFs};
 pub use plan::{Folder, Plan, PlannedFile, Skip, plan_download, plan_upload};
 pub use sftp::SftpConnector;
+pub use shell::{Shell, ShellInput, ShellOutput, ShellPeer, ShellRequest};
 pub use transfer::{Control, Job, Phase, Receipt, Replace};
 
 pub use russh_sftp;

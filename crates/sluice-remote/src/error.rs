@@ -31,6 +31,9 @@ pub enum RemoteError {
     /// The key file is missing or in an unknown format.
     #[error("the key file cannot be read: {0}")]
     KeyUnreadable(String),
+    /// The server takes logins but offers no shell.
+    #[error("the server offers no shell")]
+    NoShell,
     /// The account may not do this.
     #[error("permission denied")]
     PermissionDenied,

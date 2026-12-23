@@ -2,7 +2,7 @@
 
 mod auth;
 mod host_key;
-mod terminal;
+mod shell;
 
 use std::{sync::Arc, time::Duration};
 
@@ -12,7 +12,6 @@ use russh_sftp::client::SftpSession;
 use sluice_core::HostKey;
 
 pub use auth::Credential;
-pub use terminal::Terminal;
 
 use crate::RemoteError;
 use host_key::{HostKeyCheck, Seen};
@@ -127,22 +126,6 @@ impl Connection {
         SftpSession::new(channel.into_stream())
             .await
             .map_err(|error| RemoteError::Protocol(error.to_string()))
-    }
-
-    /// Runs `command` in a pseudo terminal of the given size.
-    ///
-    /// # Errors
-    ///
-    /// Fails if the server refuses the terminal or the command.
-    pub async fn run_in_terminal(
-        &self,
-        command: &str,
-        columns: u16,
-        rows: u16,
-    ) -> Result<Terminal, RemoteError> {
-        Terminal::run(&self.handle, command, columns, rows)
-            .await
-            .map_err(protocol)
     }
 }
 

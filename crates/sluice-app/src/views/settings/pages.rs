@@ -12,11 +12,11 @@ use super::{
 };
 use crate::{
     components::{CheckRow, Choice, Segmented, form_row},
-    model::{Catalog, Transfers},
+    model::Catalog,
     strings, theme,
     views::{
         files::Command,
-        keys::{Action, Keys},
+        keys::{Action, Keys, TerminalKey},
     },
 };
 
@@ -141,7 +141,10 @@ impl SettingsDialog {
             strings::SHOW_BOTTOM,
             self.transfers.read(cx).is_open(),
             cx.listener(|this, _, _, cx| {
-                this.transfers.update(cx, Transfers::toggle_open);
+                this.transfers.update(cx, |transfers, cx| {
+                    let open = !transfers.is_open();
+                    transfers.set_open(open, cx);
+                });
             }),
         );
         column([
@@ -158,13 +161,16 @@ impl SettingsDialog {
         let window = Action::ALL
             .into_iter()
             .map(|action| (action.label(), action.keys()));
+        let terminal = TerminalKey::ALL
+            .into_iter()
+            .map(|key| (key.label(), key.keys()));
         let files = Command::ALL
             .into_iter()
             .filter_map(|command| Some((command.label(), command.keys()?)));
         div()
             .flex()
             .gap(px(20.))
-            .child(key_column(window, muted))
+            .child(key_column(window.chain(terminal), muted))
             .child(key_column(files, muted))
             .into_any_element()
     }

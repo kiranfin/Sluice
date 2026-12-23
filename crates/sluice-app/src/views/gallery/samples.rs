@@ -3,13 +3,82 @@
 use gpui_kit::{
     AnyElement, App, IntoElement as _, ParentElement as _, ScrollHandle, Styled as _, div, px,
 };
+use sluice_core::{Cell, CellColor, Cursor, CursorKind, Screenful, Style};
 
 use crate::{
     components::{
-        MessageKind, TabActions, TabItem, TabSign, form_row, message, path_box, tab_strip,
+        DockTab, GridContent, MessageKind, TabActions, TabItem, TabSign, dock, form_row, message,
+        path_box, tab_strip, terminal_grid,
     },
     strings, theme,
 };
+
+/// A line of a shell, in the colors programs like to use.
+fn line(parts: &[(&str, CellColor, CellColor)]) -> Vec<Cell> {
+    parts
+        .iter()
+        .flat_map(|&(text, ink, fill)| {
+            text.chars().map(move |c| Cell {
+                c,
+                combining: Vec::new(),
+                ink,
+                fill,
+                style: Style::default(),
+                width: 1,
+                selected: false,
+            })
+        })
+        .collect()
+}
+
+/// The lower area with its tabs, showing an invented shell.
+pub(super) fn terminal(cx: &App) -> AnyElement {
+    let (text, plain) = (CellColor::Text, CellColor::Background);
+    let prompt = ("deploy@web-01", CellColor::Indexed(2), plain);
+    let folder = (":/var/www$ ", CellColor::Indexed(4), plain);
+    let screen = Screenful {
+        rows: vec![
+            line(&[prompt, folder, ("nginx -t", text, plain)]),
+            line(&[("nginx: configuration file test is successful", text, plain)]),
+            line(&[
+                ("warning ", CellColor::Indexed(3), plain),
+                ("error ", CellColor::Indexed(1), plain),
+                (" PID USER ", CellColor::Background, CellColor::Indexed(6)),
+            ]),
+            line(&[prompt, folder]),
+        ],
+        cursor: Some(Cursor {
+            row: 3,
+            column: 24,
+            kind: CursorKind::Block,
+        }),
+        above: 0,
+        history: 0,
+    };
+    let content = GridContent {
+        screen,
+        focused: true,
+        marked: Vec::new(),
+    };
+    let tab = |id, label: &str, selected| DockTab::new(id, label.to_owned(), selected, |_, _| {});
+    let tabs = vec![
+        tab("sample-transfers", &strings::transfers_tab(2), false),
+        tab("sample-terminal", strings::TERMINAL, true),
+    ];
+    let body = div()
+        .size_full()
+        .px(px(16.))
+        .pt(px(2.))
+        .child(terminal_grid(content, |_, _, _| {}));
+    div()
+        .mt(px(16.))
+        .h(px(130.))
+        .rounded(px(11.))
+        .bg(theme::current(cx).colors.bg)
+        .p(px(6.))
+        .child(dock(tabs, Vec::new(), body.into_any_element(), cx))
+        .into_any_element()
+}
 
 /// One tab for every sign it can carry.
 pub(super) fn tabs(cx: &App) -> AnyElement {

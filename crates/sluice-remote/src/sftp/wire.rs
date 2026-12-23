@@ -4,11 +4,11 @@ use std::io::SeekFrom;
 
 use russh_sftp::client::{SftpSession, error::Error as SftpError, fs::DirEntry};
 use russh_sftp::protocol::{FileAttributes, FileType, OpenFlags, StatusCode};
-use sluice_core::{Entry, EntryKind, HostKey, RemotePath};
+use sluice_core::{Entry, EntryKind, HostKey, RemotePath, TerminalSize};
 use tokio::io::AsyncSeekExt;
 
 use crate::{
-    RemoteError,
+    RemoteError, Shell,
     ssh::{Connection, Credential, Target},
     wire::{Dialer, Node, NodeKind, Reader, Wire, Writer},
 };
@@ -49,6 +49,11 @@ impl Dialer for SftpDialer {
 
     async fn dial(&self) -> Result<SftpWire, RemoteError> {
         self.open().await
+    }
+
+    async fn shell(&self, size: TerminalSize) -> Result<Shell, RemoteError> {
+        let connection = Connection::open(&self.target, &self.trusted, &self.credential).await?;
+        connection.shell(size).await
     }
 }
 

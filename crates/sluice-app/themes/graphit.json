@@ -24,6 +24,12 @@
   "kind-text": "#C3C8D2",
   "kind-config": "#74DCC4",
   "status-new": "#9CC4FF",
+  "ansi": [
+    "#2F3239", "#FF9E93", "#74DCA4", "#F5C76A",
+    "#8DB8FF", "#CFA6FF", "#74DCC4", "#C3C8D2",
+    "#6B707B", "#FFBCB4", "#A4EAC4", "#FFDB96",
+    "#B5D0FF", "#E0C6FF", "#A4EADA", "#F0F1F3"
+  ],
   "status-changed": "#F5C76A",
   "accents": {
     "blue": {

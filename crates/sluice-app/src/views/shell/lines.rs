@@ -119,6 +119,18 @@ impl Shell {
         lines
     }
 
+    /// The entries for what the lower area shows.
+    fn lower_lines(&self, cx: &Context<Self>) -> [MenuItem; 2] {
+        let queue = Self::item(strings::TRANSFERS, Self::toggle_queue, cx)
+            .checked(self.queue_shown(cx))
+            .enabled(self.page == Page::Files);
+        let terminal = Self::item(strings::TERMINAL, Self::toggle_terminal, cx)
+            .shortcut(Some(Action::Terminal.keys().label()))
+            .checked(self.terminal_shown(cx))
+            .enabled(self.can_terminal(cx));
+        [queue, terminal]
+    }
+
     fn view_lines(&self, cx: &mut Context<Self>) -> Vec<MenuLine> {
         let settings = self.catalog.read(cx).settings();
         let (sidebar, hidden) = (settings.layout.sidebar, settings.show_hidden);
@@ -128,12 +140,7 @@ impl Shell {
             |settings| settings.layout.sidebar = !settings.layout.sidebar,
             cx,
         );
-        let toggle_queue = |this: &mut Self, _: &mut Window, cx: &mut Context<Self>| {
-            this.toggle_queue(cx);
-        };
-        let queue = Self::item(strings::TRANSFERS, toggle_queue, cx)
-            .checked(self.transfers.read(cx).is_open())
-            .enabled(self.page == Page::Files);
+        let [queue, terminal] = self.lower_lines(cx);
         let hidden = Self::action_item(Action::ShowHidden, cx).checked(hidden);
         let next = Self::action_item(Action::NextTab, cx).enabled(self.tabs.list.len() > 1);
         let showing = self.page == Page::Gallery;
@@ -147,6 +154,7 @@ impl Shell {
         let mut lines = vec![
             MenuLine::Item(sidebar),
             MenuLine::Item(queue),
+            MenuLine::Item(terminal),
             MenuLine::Item(hidden),
             MenuLine::Separator,
             MenuLine::Item(next),
@@ -244,9 +252,5 @@ impl Shell {
         self.catalog.update(cx, |catalog, cx| {
             catalog.change_settings(|settings| settings.show_hidden = !settings.show_hidden, cx);
         });
-    }
-
-    pub(super) fn toggle_queue(&mut self, cx: &mut Context<Self>) {
-        self.transfers.update(cx, Transfers::toggle_open);
     }
 }

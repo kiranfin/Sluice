@@ -12,8 +12,10 @@ use std::{
     time::UNIX_EPOCH,
 };
 
-use sluice_core::{Entry, RemotePath, Stamp};
-use sluice_remote::{Control, Job, Pending, Receipt, RemoteError, RemoteFs, Replace};
+use sluice_core::{Entry, RemotePath, Stamp, TerminalSize};
+use sluice_remote::{Control, Job, Pending, Receipt, RemoteError, RemoteFs, Replace, Shell};
+
+use super::shells::Shells;
 
 /// When the seeded files were last changed.
 pub const SEEDED: i64 = 1_790_000_000;
@@ -63,6 +65,7 @@ pub struct FakeServer {
     pub held: AtomicBool,
     /// Logins do not end before [`FakeServer::release`].
     pub slow_login: AtomicBool,
+    pub shells: Shells,
     gate: Mutex<Gate>,
 }
 
@@ -75,6 +78,7 @@ impl Default for FakeServer {
             direct_only: AtomicBool::new(false),
             held: AtomicBool::new(false),
             slow_login: AtomicBool::new(false),
+            shells: Shells::default(),
             gate: Mutex::default(),
         };
         server.put("/srv", Node::folder());
@@ -278,5 +282,10 @@ impl RemoteFs for FakeFiles {
             server.wait_if(&server.held).await;
             server.copy(&job, &control)
         })
+    }
+
+    fn shell(&self, size: TerminalSize) -> Pending<Shell> {
+        let server = self.0.clone();
+        Box::pin(async move { server.shells.open(size) })
     }
 }

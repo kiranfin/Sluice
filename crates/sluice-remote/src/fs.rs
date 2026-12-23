@@ -2,10 +2,10 @@
 
 use std::{future::Future, pin::Pin, sync::Arc};
 
-use sluice_core::{Entry, HostKey, RemotePath};
+use sluice_core::{Entry, HostKey, RemotePath, TerminalSize};
 
 use crate::{
-    Control, Job, Receipt, RemoteError,
+    Control, Job, Receipt, RemoteError, Shell,
     ssh::{Credential, Target},
 };
 
@@ -32,6 +32,9 @@ pub trait RemoteFs: Send + Sync {
     /// Copies one file over a connection of its own. `control` shows the progress and
     /// stops it.
     fn transfer(&self, job: Job, control: Arc<Control>) -> Pending<Receipt>;
+
+    /// Starts the login shell of the account over a connection of its own.
+    fn shell(&self, size: TerminalSize) -> Pending<Shell>;
 }
 
 /// Opens connections.

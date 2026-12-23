@@ -6,10 +6,11 @@ use sluice_core::ServerId;
 
 use super::{Page, Shell};
 use crate::{
-    model::{SavedTabs, Session, front_after_close},
+    model::{SavedTabs, Session, Terminal, front_after_close},
     views::{
         files::{Files, FilesEvent},
         prompt::{Cancelled, Prompt},
+        terminal::TerminalView,
         trust::KeyQuestion,
     },
 };
@@ -22,8 +23,9 @@ pub(super) struct Tab {
     pub(super) files: Entity<Files>,
     pub(super) prompt: Entity<Prompt>,
     pub(super) keys: Entity<KeyQuestion>,
+    pub(super) terminal: Entity<TerminalView>,
     /// What the window listens to, for as long as the tab is open.
-    _subscriptions: [Subscription; 5],
+    _subscriptions: [Subscription; 6],
 }
 
 /// The open tabs from left to right. There is always one, except while the window is built.
@@ -68,12 +70,16 @@ impl Shell {
         });
         let prompt = cx.new(|cx| Prompt::new(session.clone(), window, cx));
         let keys = cx.new(|cx| KeyQuestion::new(session.clone(), cx));
+        let terminal = cx.new(|cx| TerminalView::new(session.clone(), window, cx));
         let subscriptions = [
-            cx.observe(&session, |this, session, cx| {
+            cx.observe_in(&session, window, move |this, session, window, cx| {
                 this.attach_edits(&session, cx);
                 this.remember_tabs(cx);
+                this.leave_terminal(id, window, cx);
                 cx.notify();
             }),
+            // Its question is drawn here.
+            cx.observe(&terminal, |_, _, cx| cx.notify()),
             // The dialogs of the file view are drawn here, above everything.
             cx.observe(&files, |_, _, cx| cx.notify()),
             cx.subscribe_in(&files, window, |this, _, event, window, cx| match event {
@@ -93,6 +99,7 @@ impl Shell {
             files,
             prompt,
             keys,
+            terminal,
             _subscriptions: subscriptions,
         }
     }
@@ -133,9 +140,14 @@ impl Shell {
             return;
         }
         if index != self.tabs.front {
+            // Whoever goes through the tabs from a terminal stays in one.
+            let typing = self.terminal_has_keyboard(window, cx);
             self.send_back(cx);
             self.tabs.front = index;
             self.bring_front(window, cx);
+            if typing {
+                self.focus_terminal(window, cx);
+            }
         } else if self.page != Page::Files {
             self.bring_front(window, cx);
         }
@@ -155,6 +167,19 @@ impl Shell {
         } else {
             self.remember_tabs(cx);
             cx.notify();
+        }
+    }
+
+    /// Takes the keyboard out of a terminal that goes away with its connection.
+    fn leave_terminal(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) {
+        if self.tabs.list.is_empty() || self.tabs.front().id != id {
+            return;
+        }
+        let tab = self.tabs.front();
+        let held = tab.terminal.read(cx).holds_keyboard(window);
+        if held && !Terminal::available(&tab.session, cx) {
+            let files = tab.files.clone();
+            files.update(cx, |files, cx| files.take_keyboard(window, cx));
         }
     }
 
