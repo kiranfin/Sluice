@@ -27,6 +27,9 @@ tracing = "0.1"
 # Recycle bin for deleting on this PC.
 trash = { version = "5.4", default-features = false, features = ["coinit_apartmentthreaded"] }
 
+# Build: puts the app icon into the program. GPUI builds the same crate for its manifest.
+embed-resource = "3.0"
+
 # Network
 # russh's crypto library, which then builds on Windows without NASM; also hashes certificates.
 aws-lc-rs = { version = "1.20", features = ["prebuilt-nasm"] }

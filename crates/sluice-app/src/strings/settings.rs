@@ -99,7 +99,8 @@ pub const MENU_HELP: &str = "Hilfe";
 /// Menu entry and heading of its dialog.
 pub const ABOUT: &str = "Über Sluice";
 /// What the about dialog says.
-pub const ABOUT_TEXT: &str = "Dateien zwischen diesem PC und deinen Servern, über SFTP.";
+pub const ABOUT_TEXT: &str =
+    "Dateien zwischen diesem PC und deinen Servern, über SFTP, FTPS und FTP.";
 /// The version line of the about dialog.
 #[must_use]
 pub fn version(number: &str) -> String {

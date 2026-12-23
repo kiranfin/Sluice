@@ -1,3 +1,5 @@
+<img src="crates/sluice-app/assets/app-icon/sluice.svg" width="96" alt="Sluice icon">
+
 # Sluice
 
 A fast, calm SFTP, FTPS and FTP client for Windows 11.

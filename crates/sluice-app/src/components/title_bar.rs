@@ -5,11 +5,13 @@ use gpui_kit::{
     SharedString, StatefulInteractiveElement as _, Styled as _, WindowControlArea, div, px,
 };
 
-use super::icon::icon;
+use super::{icon::icon, logo::logo};
 use crate::{strings, theme};
 
 /// Height of the line.
 const HEIGHT: f32 = 40.;
+/// Side of the logo.
+const LOGO_SIZE: f32 = 18.;
 /// So much room to move the window stays, however many tabs there are.
 const DRAG_WIDTH: f32 = 36.;
 
@@ -38,7 +40,7 @@ pub fn title_bar(
                 .flex_shrink_0()
                 .pl(px(14.))
                 .pr(px(8.))
-                .child(logo(c.primary, c.primary_ink)),
+                .child(logo(LOGO_SIZE, cx)),
         )
         .children(menus)
         .child(divider)
@@ -90,17 +92,6 @@ fn window_buttons(cx: &App) -> [AnyElement; 3] {
         (WindowControlArea::Close, "close", strings::CLOSE, close),
     ]
     .map(|(area, name, label, hover)| control(area, name, label, hover, c.muted).into_any_element())
-}
-
-fn logo(fill: Rgba, ink: Rgba) -> impl IntoElement {
-    div()
-        .size(px(18.))
-        .flex()
-        .items_center()
-        .justify_center()
-        .rounded(px(5.))
-        .bg(fill)
-        .child(icon("logo", ink).size(px(13.)))
 }
 
 /// Windows itself reacts to a click on a control area, so no handler is needed.

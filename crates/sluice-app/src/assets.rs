@@ -31,7 +31,8 @@ const ICONS: &[(&str, &[u8])] = embedded!(
     "find.svg",
     "folder.svg",
     "image.svg",
-    "logo.svg",
+    "logo-back.svg",
+    "logo-out.svg",
     "maximize.svg",
     "minimize.svg",
     "new-folder.svg",
@@ -89,5 +90,37 @@ pub(crate) fn load_fonts(cx: &App) {
     let fonts = FONTS.iter().map(|(_, bytes)| Cow::Borrowed(*bytes));
     if let Err(error) = cx.text_system().add_fonts(fonts.collect()) {
         tracing::error!(%error, "bundled fonts could not be loaded");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const APP_ICON: &[u8] = include_bytes!("../assets/app-icon/sluice.ico");
+
+    #[test]
+    fn the_app_icon_has_every_size_windows_asks_for() {
+        let count = usize::from(u16::from_le_bytes([APP_ICON[4], APP_ICON[5]]));
+        // After the header one entry of 16 bytes per picture, its first byte the width.
+        let sizes: Vec<u16> = APP_ICON[6..]
+            .chunks(16)
+            .take(count)
+            .map(|entry| match entry[0] {
+                0 => 256,
+                width => u16::from(width),
+            })
+            .collect();
+
+        assert_eq!(sizes, [16, 20, 24, 32, 40, 48, 64, 256]);
+    }
+
+    #[test]
+    fn both_layers_of_the_logo_are_built_in() {
+        for name in ["icons/logo-out.svg", "icons/logo-back.svg"] {
+            let found = Assets.load(name);
+
+            assert!(found.is_ok_and(|found| found.is_some()), "{name}");
+        }
     }
 }

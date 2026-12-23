@@ -28,6 +28,9 @@ tracing.workspace = true
 tracing-subscriber = "0.3"
 trash.workspace = true
 
+[build-dependencies]
+embed-resource.workspace = true
+
 [dev-dependencies]
 tokio.workspace = true
 gpui-kit = { workspace = true, features = ["test-support"] }

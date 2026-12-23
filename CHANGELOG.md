@@ -4,6 +4,10 @@
 
 Layout, terminal placement and look.
 
+- Sluice has an app icon, two offset arrows on blue, which Windows shows in the taskbar, Alt+Tab,
+  Explorer and Task Manager. The logo in the title bar has the same shape in the main color of the
+  theme. It also shows under "Über Sluice" and before the first server is saved.
+- "Über Sluice" names FTPS and FTP too, not only SFTP.
 - The terminal can be below the file lists, left or right of them. Change it with the buttons in
   its heading, its right click menu or under "Einstellungen", "Layout". At the side it takes the
   whole height, so the transfers stay visible next to it.

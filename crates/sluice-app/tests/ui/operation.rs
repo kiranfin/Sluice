@@ -135,6 +135,7 @@ fn the_help_menu_tells_what_sluice_is(cx: &mut TestAppContext) {
     app.click("menu-help");
     app.choose("Über Sluice");
     assert!(app.has("about-ok"));
+    assert!(app.has("about-logo"));
     app.press("escape");
 
     assert!(!app.has("about-ok"));

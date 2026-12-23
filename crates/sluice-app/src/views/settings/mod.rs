@@ -12,12 +12,12 @@ use std::sync::Arc;
 
 use gpui_kit::{
     AnyElement, Context, Entity, FocusHandle, InteractiveElement as _, IntoElement,
-    ParentElement as _, Render, Styled as _, Window, div,
+    ParentElement as _, Render, Styled as _, Window, base::TestSupportExt as _, div,
 };
 use sluice_core::Settings;
 
 use crate::{
-    components::{ActionButton, ButtonKind, Dialog},
+    components::{ActionButton, ButtonKind, Dialog, logo},
     model::{Catalog, Transfers},
     services::Editor,
     strings, theme,
@@ -28,6 +28,7 @@ use pages::Choices;
 
 const SETTINGS_WIDTH: f32 = 780.;
 const ABOUT_WIDTH: f32 = 340.;
+const ABOUT_LOGO: f32 = 48.;
 
 /// A page of the settings.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -160,6 +161,7 @@ impl SettingsDialog {
         let muted = theme::current(cx).colors.muted;
         let button = ("about-ok", strings::OK, ButtonKind::Primary);
         self.frame(strings::ABOUT, ABOUT_WIDTH, button, cx)
+            .child(logo(ABOUT_LOGO, cx).id("about-logo").test_support())
             .child(div().child(strings::version(env!("CARGO_PKG_VERSION"))))
             .child(div().text_color(muted).child(strings::ABOUT_TEXT))
             .into_any_element()

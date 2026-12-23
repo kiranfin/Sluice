@@ -19,6 +19,7 @@ fn without_a_server_the_form_opens_by_itself(cx: &mut TestAppContext) {
 
     app.click("close-manager");
     assert!(!app.has("submit"));
+    assert!(app.has("welcome-logo"));
 
     app.click("welcome-new");
     assert!(app.has("submit"));
