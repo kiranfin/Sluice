@@ -3,6 +3,7 @@
 mod memory;
 mod ops;
 mod plan;
+mod replace;
 mod transfer;
 
 use std::{
@@ -14,7 +15,7 @@ use std::{
 use sluice_core::RemotePath;
 use tokio::runtime::Handle;
 
-use crate::{Control, Job, Receipt, RemoteError, RemoteFs, Replace, files::Files};
+use crate::{Control, DirectWrite, Job, Receipt, RemoteError, RemoteFs, Replace, files::Files};
 use memory::{Memory, MemoryDialer};
 
 /// A folder below the system temp folder, removed when dropped.

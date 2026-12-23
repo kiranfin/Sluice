@@ -1,7 +1,7 @@
 //! Texts of comparing, copying and changing files.
 
 use sluice_core::NameError;
-use sluice_remote::{RemoteError, Skip};
+use sluice_remote::{DirectWrite, RemoteError, Skip};
 
 use super::remote_error;
 
@@ -54,9 +54,14 @@ pub const OVERWRITE_SERVER: &str = "Auf dem Server liegt eine neuere Fassung. We
 /// Overwrite button.
 pub const OVERWRITE: &str = "Überschreiben";
 /// Question for folders that take no temporary file.
-pub const DIRECT_BODY: &str = "Der Ordner erlaubt keine Zwischendatei. Sluice kann direkt in \
+const DIRECT_FOLDER: &str = "Der Ordner erlaubt keine Zwischendatei. Sluice kann direkt in \
     die Datei schreiben. Bricht die Übertragung dabei ab, bleibt sie unvollständig auf dem \
     Server.";
+/// Question for servers that would leave a temporary file open to more people.
+const DIRECT_PERMISSIONS: &str = "Eine neue Datei wäre für mehr Leute zugänglich als die \
+    vorhandene, und der Server lässt das nicht ändern. Sluice kann direkt in die vorhandene \
+    Datei schreiben, dann bleiben die Rechte erhalten. Bricht die Übertragung dabei ab, \
+    bleibt sie unvollständig auf dem Server.";
 /// Button of that question.
 pub const WRITE_DIRECTLY: &str = "Direkt schreiben";
 
@@ -170,6 +175,15 @@ pub fn direct_title(names: &[String], server: &str) -> String {
     match names {
         [name] => format!("{name} auf {server} direkt schreiben?"),
         _ => format!("{} Dateien auf {server} direkt schreiben?", names.len()),
+    }
+}
+
+/// Why writing into the file itself is what is left, and what that risks.
+#[must_use]
+pub fn direct_body(reason: DirectWrite) -> &'static str {
+    match reason {
+        DirectWrite::ClosedFolder => DIRECT_FOLDER,
+        DirectWrite::Permissions => DIRECT_PERMISSIONS,
     }
 }
 

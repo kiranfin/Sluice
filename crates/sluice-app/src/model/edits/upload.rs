@@ -111,7 +111,7 @@ impl Edits {
                     EditState::Conflict(*found)
                 }
             },
-            RemoteError::NeedsDirectWrite => EditState::AwaitsDirect,
+            RemoteError::NeedsDirectWrite(reason) => EditState::AwaitsDirect(*reason),
             error => {
                 tracing::warn!(%error, name = edit.name(), "uploading a save failed");
                 EditState::Failed(strings::transfer_error(error))

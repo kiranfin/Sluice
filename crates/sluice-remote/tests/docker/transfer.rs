@@ -136,7 +136,7 @@ async fn a_read_only_folder_asks_for_direct_writing() {
     server.chmod(&server.folder, 0o700).await;
 
     assert!(
-        matches!(refused, Err(RemoteError::NeedsDirectWrite)),
+        matches!(refused, Err(RemoteError::NeedsDirectWrite(_))),
         "{refused:?}"
     );
     written.expect("direct write");

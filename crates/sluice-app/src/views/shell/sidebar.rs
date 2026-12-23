@@ -19,10 +19,8 @@ const RAIL_WIDTH: f32 = 48.;
 impl Shell {
     pub(super) fn toggle_sidebar_narrow(&mut self, cx: &mut Context<Self>) {
         self.catalog.update(cx, |catalog, cx| {
-            catalog.change_settings(
-                |settings| settings.layout.sidebar_narrow = !settings.layout.sidebar_narrow,
-                cx,
-            );
+            let narrow = !catalog.settings().layout.sidebar_narrow;
+            catalog.change_settings(|settings| settings.layout.sidebar_narrow = narrow, cx);
         });
     }
 

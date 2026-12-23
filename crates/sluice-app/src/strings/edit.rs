@@ -168,6 +168,22 @@ pub const RESUME: &str = "Weiter bearbeiten";
 /// Button that asks again at the next start.
 pub const LATER: &str = "Später";
 
+/// Asked before quitting while saved changes are not on the server.
+#[must_use]
+pub fn quit_while_unsent(names: &[&str]) -> String {
+    match names {
+        [name] => format!(
+            "Änderungen an {name} sind noch nicht auf dem Server. Sluice behält die Kopie und \
+             bietet sie beim nächsten Start an."
+        ),
+        _ => format!(
+            "Änderungen an {} Dateien sind noch nicht auf dem Server. Sluice behält die Kopien \
+             und bietet sie beim nächsten Start an.",
+            names.len()
+        ),
+    }
+}
+
 /// Why closing or disconnecting stops edits.
 #[must_use]
 pub fn leave_while_editing(names: &[&str]) -> String {

@@ -25,13 +25,17 @@ impl Link {
     /// The server folder that belongs to `local`, if that lies in the linked folder.
     #[must_use]
     pub fn remote_for(&self, local: &Path) -> Option<RemotePath> {
-        let below = local.strip_prefix(&self.local).ok()?;
-        below
-            .components()
-            .try_fold(self.remote.clone(), |folder, part| match part {
-                Component::Normal(name) => folder.join(name.to_str()?),
-                _ => None,
-            })
+        let mut below = local.components();
+        // Windows reads `C:\Site` and `c:\site` as the same folder.
+        for part in self.local.components() {
+            if !same_name(below.next()?, part) {
+                return None;
+            }
+        }
+        below.try_fold(self.remote.clone(), |folder, part| match part {
+            Component::Normal(name) => folder.join(name.to_str()?),
+            _ => None,
+        })
     }
 
     /// Whether both folders sit at the same place below the pair.
@@ -39,6 +43,11 @@ impl Link {
     pub fn joins(&self, local: &Path, remote: &RemotePath) -> bool {
         self.remote_for(local).as_ref() == Some(remote)
     }
+}
+
+fn same_name(one: Component<'_>, other: Component<'_>) -> bool {
+    let lower = |part: Component<'_>| part.as_os_str().to_string_lossy().to_lowercase();
+    lower(one) == lower(other)
 }
 
 #[cfg(test)]
@@ -59,6 +68,14 @@ mod tests {
         assert!(link().joins(Path::new(r"C:\site\assets"), &remote));
         assert!(!link().joins(Path::new(r"C:\site"), &remote));
         assert!(!link().joins(Path::new(r"C:\other\assets"), &remote));
+    }
+
+    #[test]
+    fn windows_does_not_tell_paths_apart_by_case() {
+        let link = link();
+        let remote = link.remote_for(Path::new(r"c:\SITE\assets"));
+        assert_eq!(remote, Some(RemotePath::parse("/var/www/assets")));
+        assert_eq!(link.remote_for(Path::new(r"c:\sites")), None);
     }
 
     #[test]

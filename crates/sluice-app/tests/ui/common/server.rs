@@ -6,14 +6,16 @@ use std::{
     future::poll_fn,
     sync::{
         Arc, Mutex,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicUsize, Ordering},
     },
     task::{Poll, Waker},
     time::UNIX_EPOCH,
 };
 
 use sluice_core::{Entry, RemotePath, Stamp, TerminalSize};
-use sluice_remote::{Control, Job, Pending, Receipt, RemoteError, RemoteFs, Replace, Shell};
+use sluice_remote::{
+    Control, DirectWrite, Job, Pending, Phase, Receipt, RemoteError, RemoteFs, Replace, Shell,
+};
 
 use super::shells::Shells;
 
@@ -63,6 +65,10 @@ pub struct FakeServer {
     pub direct_only: AtomicBool,
     /// Transfers do not end before [`FakeServer::release`].
     pub held: AtomicBool,
+    /// Keeps transfers waiting for their turn, before they read anything.
+    pub queued: AtomicBool,
+    /// How many transfers have copied a file.
+    pub copies: AtomicUsize,
     /// Logins do not end before [`FakeServer::release`].
     pub slow_login: AtomicBool,
     pub shells: Shells,
@@ -77,6 +83,8 @@ impl Default for FakeServer {
             forgets_times: AtomicBool::new(false),
             direct_only: AtomicBool::new(false),
             held: AtomicBool::new(false),
+            queued: AtomicBool::new(false),
+            copies: AtomicUsize::new(0),
             slow_login: AtomicBool::new(false),
             shells: Shells::default(),
             gate: Mutex::default(),
@@ -174,7 +182,8 @@ impl FakeServer {
         Ok(())
     }
 
-    fn copy(&self, job: &Job, control: &Control) -> Result<Receipt, RemoteError> {
+    /// `read` is the size the source had when the copy began.
+    fn copy(&self, job: &Job, read: u64, control: &Control) -> Result<Receipt, RemoteError> {
         let path = match job {
             Job::Upload { to, .. } => to,
             Job::Download { from, .. } => from,
@@ -206,7 +215,7 @@ impl FakeServer {
                     return Err(RemoteError::Changed(found));
                 }
                 if self.direct_only.load(Ordering::Relaxed) && !direct {
-                    return Err(RemoteError::NeedsDirectWrite);
+                    return Err(RemoteError::NeedsDirectWrite(DirectWrite::ClosedFolder));
                 }
                 // Like the real transfer, the server keeps the time of the source.
                 let metadata = fs::metadata(from).unwrap();
@@ -217,8 +226,9 @@ impl FakeServer {
                 } else {
                     modified
                 };
-                self.put(to.as_str(), Node::file(metadata.len(), kept));
-                Ok(receipt(metadata.len(), modified, kept))
+                self.put(to.as_str(), Node::file(read, kept));
+                self.copies.fetch_add(1, Ordering::Relaxed);
+                Ok(receipt(read, modified, kept))
             }
             Job::Download { from, to } => {
                 let node = self.node(from.as_str()).ok_or(RemoteError::NotFound)?;
@@ -279,8 +289,14 @@ impl RemoteFs for FakeFiles {
     fn transfer(&self, job: Job, control: Arc<Control>) -> Pending<Receipt> {
         let server = self.0.clone();
         Box::pin(async move {
+            server.wait_if(&server.queued).await;
+            control.enter(Phase::Running);
+            let read = match &job {
+                Job::Upload { from, .. } => fs::metadata(from).map_or(0, |file| file.len()),
+                Job::Download { .. } => 0,
+            };
             server.wait_if(&server.held).await;
-            server.copy(&job, &control)
+            server.copy(&job, read, &control)
         })
     }
 

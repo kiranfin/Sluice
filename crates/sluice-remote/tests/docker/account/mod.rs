@@ -38,6 +38,12 @@ pub const PLAIN: Server = Server {
     protocol: Protocol::Ftp,
     ..VSFTPD
 };
+/// Shows links to folders as folders.
+pub const PUREFTPD: Server = Server {
+    protocol: Protocol::Ftp,
+    port: test_server::PUREFTPD_PORT,
+    service: "pureftpd",
+};
 pub const ALL: [Server; 3] = [VSFTPD, PROFTPD, PLAIN];
 
 impl Server {
@@ -69,7 +75,7 @@ impl Account {
     pub async fn new(server: Server) -> Self {
         let connector = NetworkConnector::new().expect("network threads");
         let identity = connector
-            .identify(server.target())
+            .identify(server.target(), None)
             .await
             .expect("test server is running");
         let files = connector

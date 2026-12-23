@@ -1,4 +1,5 @@
-//! Closing and disconnecting a tab, and the question before something would be lost with it.
+//! Closing and disconnecting a tab, and the question before something would be lost with it
+//! or with the whole window.
 
 use gpui_kit::{
     AnyElement, Context, IntoElement as _, ParentElement as _, SharedString, Styled as _, Window,
@@ -20,10 +21,16 @@ pub(super) enum Leave {
     Disconnect,
 }
 
-/// The tab the question is about.
+/// What is about to happen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum About {
+    Tab(u64, Leave),
+    Quit,
+}
+
+/// The question that waits for an answer.
 pub(super) struct Closing {
-    tab: u64,
-    how: Leave,
+    about: About,
     body: SharedString,
 }
 
@@ -91,9 +98,19 @@ impl Shell {
         if reasons.is_empty() {
             return self.finish_leave(index, how, window, cx);
         }
+        self.ask(About::Tab(id, how), &reasons, window, cx);
+    }
+
+    /// Opens the question, which `reasons` explain.
+    pub(super) fn ask(
+        &mut self,
+        about: About,
+        reasons: &[String],
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.closing = Some(Closing {
-            tab: id,
-            how,
+            about,
             body: reasons.join(" ").into(),
         });
         let focus = self.closing_focus.clone();
@@ -145,26 +162,47 @@ impl Shell {
         let Some(closing) = self.closing.take() else {
             return;
         };
-        if let Some(index) = self.tabs.position(closing.tab).filter(|_| yes) {
-            self.finish_leave(index, closing.how, window, cx);
-        }
-        // Closing a tab has moved the keyboard already; otherwise it goes back.
-        if !yes || closing.how == Leave::Disconnect {
-            let files = &self.tabs.front().files;
-            files.update(cx, |files, cx| files.take_keyboard(window, cx));
+        match closing.about {
+            About::Quit if yes => self.clear_up_and_quit(cx),
+            About::Quit => self.give_back_keyboard(window, cx),
+            About::Tab(id, how) => {
+                if let Some(index) = self.tabs.position(id).filter(|_| yes) {
+                    self.finish_leave(index, how, window, cx);
+                }
+                // Closing a tab has moved the keyboard already; otherwise it goes back.
+                if !yes || how == Leave::Disconnect {
+                    self.give_back_keyboard(window, cx);
+                }
+            }
         }
         cx.notify();
     }
 
-    /// The dialog, while a tab waits to be closed or disconnected.
+    fn give_back_keyboard(&self, window: &mut Window, cx: &mut Context<Self>) {
+        let files = &self.tabs.front().files;
+        files.update(cx, |files, cx| files.take_keyboard(window, cx));
+    }
+
+    /// Heading and button of the question.
+    fn closing_wording(
+        &self,
+        about: About,
+        cx: &Context<Self>,
+    ) -> Option<(SharedString, &'static str)> {
+        let About::Tab(id, how) = about else {
+            return Some((strings::QUIT_TITLE.into(), strings::QUIT));
+        };
+        let name = self.tab_name(self.tabs.position(id)?, cx);
+        Some(match how {
+            Leave::Close => (strings::close_title(&name).into(), strings::CLOSE_TAB),
+            Leave::Disconnect => (strings::disconnect_title(&name).into(), strings::DISCONNECT),
+        })
+    }
+
+    /// The dialog, while a question waits.
     pub(super) fn closing_dialog(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let closing = self.closing.as_ref()?;
-        let index = self.tabs.position(closing.tab)?;
-        let name = self.tab_name(index, cx);
-        let (title, label) = match closing.how {
-            Leave::Close => (strings::close_title(&name), strings::CLOSE_TAB),
-            Leave::Disconnect => (strings::disconnect_title(&name), strings::DISCONNECT),
-        };
+        let (title, label) = self.closing_wording(closing.about, cx)?;
         let body = div()
             .text_color(theme::current(cx).colors.muted)
             .child(closing.body.clone());

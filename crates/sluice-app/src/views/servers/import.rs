@@ -116,7 +116,7 @@ impl Servers {
             }
             last = Some(profile.id.clone());
             self.catalog
-                .update(cx, |catalog, cx| catalog.save_server(profile, cx));
+                .update(cx, |catalog, cx| catalog.save_server(&profile, cx));
         }
         if unsaved_secret {
             self.catalog

@@ -40,6 +40,8 @@ pub const MENU_VIEW: &str = "Ansicht";
 pub const MENU_TRANSFER: &str = "Übertragung";
 /// Menu entry.
 pub const QUIT: &str = "Beenden";
+/// Asked before quitting while something is under way.
+pub const QUIT_TITLE: &str = "Sluice beenden?";
 /// Menu entry.
 pub const DISCONNECT: &str = "Verbindung trennen";
 /// Menu entry.

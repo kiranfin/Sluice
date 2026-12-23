@@ -1,11 +1,19 @@
-//! JSON files in the data folder.
+//! JSON files in the data folder. Several running instances may share it, so every file is
+//! read and written under a lock of its own.
 
 use std::{
-    fs, io,
+    fs::{self, File, TryLockError},
+    io::{self, Write as _},
     path::{Path, PathBuf},
+    thread,
+    time::{Duration, Instant},
 };
 
 use serde::{Serialize, de::DeserializeOwned};
+
+/// How long another instance may take to read or write a file.
+const LOCK_LIMIT: Duration = Duration::from_secs(2);
+const LOCK_PAUSE: Duration = Duration::from_millis(10);
 
 /// Why a data file could not be used.
 #[derive(Debug, thiserror::Error)]
@@ -25,6 +33,12 @@ pub enum StoreError {
         file: &'static str,
         /// Cause.
         source: serde_json::Error,
+    },
+    /// Another instance did not let go of the file.
+    #[error("{file} is in use")]
+    Busy {
+        /// File name.
+        file: &'static str,
     },
     /// Writing failed.
     #[error("{file} could not be saved: {source}")]
@@ -62,12 +76,12 @@ impl Store {
     /// Fails for a file that exists but cannot be read or understood. The caller must not
     /// overwrite it then.
     pub fn load<T: DeserializeOwned + Default>(&self, file: &'static str) -> Result<T, StoreError> {
-        let text = match fs::read_to_string(self.folder.join(file)) {
-            Ok(text) => text,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(T::default()),
-            Err(source) => return Err(StoreError::Read { file, source }),
-        };
-        serde_json::from_str(&text).map_err(|source| StoreError::Damaged { file, source })
+        // Without the folder there is nothing to read and nobody to wait for.
+        if !self.folder.is_dir() {
+            return Ok(T::default());
+        }
+        let _lock = self.lock(file)?;
+        self.read(file)
     }
 
     /// Replaces `file` as a whole, so that a crash never leaves half of it.
@@ -76,11 +90,77 @@ impl Store {
     ///
     /// Fails if the folder or the file cannot be written.
     pub fn save<T: Serialize>(&self, file: &'static str, value: &T) -> Result<(), StoreError> {
-        let write = || -> io::Result<()> {
+        let _lock = self.lock(file)?;
+        self.write(file, value)
+    }
+
+    /// Changes `file` as it is on disk now, so that what another instance wrote is kept.
+    /// Returns what the file holds afterwards.
+    ///
+    /// # Errors
+    ///
+    /// Fails like [`Self::load`] and [`Self::save`]. A file that cannot be understood stays
+    /// as it is.
+    pub fn update<T>(
+        &self,
+        file: &'static str,
+        change: impl FnOnce(&mut T),
+    ) -> Result<T, StoreError>
+    where
+        T: Serialize + DeserializeOwned + Default + Clone + PartialEq,
+    {
+        let _lock = self.lock(file)?;
+        let before: T = self.read(file)?;
+        let mut after = before.clone();
+        change(&mut after);
+        if after != before {
+            self.write(file, &after)?;
+        }
+        Ok(after)
+    }
+
+    /// Holds `file` for this instance until the returned handle is dropped.
+    fn lock(&self, file: &'static str) -> Result<File, StoreError> {
+        let open = || -> io::Result<File> {
             fs::create_dir_all(&self.folder)?;
+            let mut options = File::options();
+            options.create(true).truncate(false).write(true);
+            options.open(self.folder.join(format!("{file}.lock")))
+        };
+        let lock = open().map_err(|source| StoreError::Write { file, source })?;
+        let started = Instant::now();
+        loop {
+            match lock.try_lock() {
+                Ok(()) => return Ok(lock),
+                Err(TryLockError::WouldBlock) if started.elapsed() < LOCK_LIMIT => {
+                    thread::sleep(LOCK_PAUSE);
+                }
+                Err(TryLockError::WouldBlock) => return Err(StoreError::Busy { file }),
+                Err(TryLockError::Error(source)) => {
+                    return Err(StoreError::Write { file, source });
+                }
+            }
+        }
+    }
+
+    fn read<T: DeserializeOwned + Default>(&self, file: &'static str) -> Result<T, StoreError> {
+        let text = match fs::read_to_string(self.folder.join(file)) {
+            Ok(text) => text,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(T::default()),
+            Err(source) => return Err(StoreError::Read { file, source }),
+        };
+        serde_json::from_str(&text).map_err(|source| StoreError::Damaged { file, source })
+    }
+
+    fn write<T: Serialize>(&self, file: &'static str, value: &T) -> Result<(), StoreError> {
+        let write = || -> io::Result<()> {
             let text = serde_json::to_string_pretty(value)?;
             let temporary = self.folder.join(format!("{file}.new"));
-            fs::write(&temporary, text)?;
+            let mut handle = File::create(&temporary)?;
+            handle.write_all(text.as_bytes())?;
+            // Without this a power cut can leave an empty file under the real name.
+            handle.sync_all()?;
+            drop(handle);
             fs::rename(&temporary, self.folder.join(file))
         };
         write().map_err(|source| StoreError::Write { file, source })
@@ -145,5 +225,52 @@ pub(crate) mod tests {
         assert!(matches!(result, Err(StoreError::Damaged { .. })));
         let kept = fs::read_to_string(folder.path().join("settings.json")).unwrap();
         assert_eq!(kept, "{oops");
+    }
+
+    #[test]
+    fn a_change_is_made_to_what_is_on_disk_now() {
+        let folder = TempFolder::new("store-update");
+        let ours = Store::new(folder.path().to_owned());
+        let theirs = ours.clone();
+        theirs
+            .update::<Settings>("settings.json", |settings| settings.show_hidden = true)
+            .unwrap();
+
+        let both = ours
+            .update::<Settings>("settings.json", |settings| {
+                settings.layout.sidebar_narrow = true;
+            })
+            .unwrap();
+
+        assert!(both.show_hidden && both.layout.sidebar_narrow);
+        assert_eq!(ours.load::<Settings>("settings.json").unwrap(), both);
+    }
+
+    #[test]
+    fn a_damaged_file_is_not_changed() {
+        let folder = TempFolder::new("store-update-damaged");
+        fs::write(folder.path().join("settings.json"), "{oops").unwrap();
+        let store = Store::new(folder.path().to_owned());
+
+        let result = store.update::<Settings>("settings.json", |settings| {
+            settings.show_hidden = true;
+        });
+
+        assert!(matches!(result, Err(StoreError::Damaged { .. })));
+        let kept = fs::read_to_string(folder.path().join("settings.json")).unwrap();
+        assert_eq!(kept, "{oops");
+    }
+
+    #[test]
+    fn a_file_held_by_another_instance_is_waited_for_and_then_given_up() {
+        let folder = TempFolder::new("store-busy");
+        let store = Store::new(folder.path().to_owned());
+        let held = store.lock("settings.json").unwrap();
+
+        let result = store.load::<Settings>("settings.json");
+
+        assert!(matches!(result, Err(StoreError::Busy { .. })));
+        drop(held);
+        assert!(store.load::<Settings>("settings.json").is_ok());
     }
 }

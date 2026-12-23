@@ -50,7 +50,7 @@ impl Choices {
                     &$options,
                     &$chosen,
                     |this: &mut SettingsDialog, value, _, cx| {
-                        this.change(|settings| settings.$($field).+ = value, cx);
+                        this.change(|settings| settings.$($field).+.clone_from(&value), cx);
                     },
                     window,
                     cx,

@@ -138,7 +138,7 @@ impl Shell {
                 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
                 let height = height.round() as u16;
                 catalog.update(cx, |catalog, cx| {
-                    catalog.drag_settings(|s| s.layout.bottom_height = height, cx);
+                    catalog.drag_settings(move |s| s.layout.bottom_height = height, cx);
                 });
             })
             .into_any_element()

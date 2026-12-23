@@ -90,6 +90,15 @@ pub(crate) trait Task<W: Wire>: Send {
     /// What [`Task::commit`] needs to know about the copy.
     type Sent: Send;
 
+    /// Finishes or undoes what a lost connection left half done. A receipt means that the
+    /// copy is in place.
+    fn settle(
+        &mut self,
+        _wire: &W,
+    ) -> impl Future<Output = Result<Option<Receipt>, RemoteError>> + Send {
+        std::future::ready(Ok(None))
+    }
+
     /// Copies the content, resuming what an earlier attempt left. May be dropped at any
     /// point, when the user cancels.
     fn send(
@@ -105,14 +114,33 @@ pub(crate) trait Task<W: Wire>: Send {
         sent: Self::Sent,
     ) -> impl Future<Output = Result<Receipt, RemoteError>> + Send;
 
-    /// Whether an unfinished copy lies around.
-    fn has_leftover(&self) -> bool;
+    /// Removes an unfinished copy on this PC.
+    fn discard_local(&mut self) -> impl Future<Output = ()> + Send {
+        std::future::ready(())
+    }
 
-    /// Removes the unfinished copy, as well as that works.
-    fn discard(&mut self, wire: &W) -> impl Future<Output = ()> + Send;
+    /// Whether something on the server has to be tidied up.
+    fn has_leftover(&self) -> bool {
+        false
+    }
+
+    /// Removes the unfinished copy on the server, as well as that works.
+    fn discard(&mut self, _wire: &W) -> impl Future<Output = ()> + Send {
+        std::future::ready(())
+    }
+
+    /// What the user has to know if the server could not be tidied up.
+    fn stranded(&self) -> Option<RemoteError> {
+        None
+    }
 }
 
 /// A name for a temporary file that nothing else uses.
 pub(crate) fn part_name() -> String {
     format!(".sluice-{}.part", sluice_core::unique_id())
+}
+
+/// A name for an old file that waits until its successor is in place.
+fn aside_name() -> String {
+    format!(".sluice-{}.old", sluice_core::unique_id())
 }

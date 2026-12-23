@@ -1,20 +1,18 @@
 //! The queue of all transfers, of every tab together.
 
 mod item;
+mod run;
 
-use std::{sync::Arc, time::Duration};
+use std::sync::Arc;
 
 use gpui_kit::{Context, Entity, EventEmitter};
 use sluice_core::ServerId;
-use sluice_remote::{Control, Job, PlannedFile, Receipt, RemoteError, RemoteFs};
+use sluice_remote::{Job, PlannedFile, RemoteFs};
 
+use item::Request;
 pub use item::{Outcome, TransferItem};
 
 use super::Catalog;
-use crate::strings;
-
-/// How often the progress on screen is brought up to date.
-const TICK: Duration = Duration::from_millis(100);
 
 /// A file has arrived at its target.
 pub struct Arrived {
@@ -97,7 +95,7 @@ impl Transfers {
     /// Takes out what has ended.
     pub fn clear_finished(&mut self, cx: &mut Context<Self>) {
         self.items
-            .retain(|item| item.is_active() || item.outcome == Some(Outcome::AwaitsDirect));
+            .retain(|item| item.is_active() || item.direct_reason().is_some());
         cx.notify();
     }
 
@@ -117,33 +115,42 @@ impl Transfers {
         }
         let name = self.catalog.read(cx).server(server);
         let name = name.map_or_else(String::new, |server| server.name.clone());
-        for file in planned {
-            // Two copies into one target at the same time would only get in each other's way.
-            if self
-                .items
-                .iter()
-                .any(|item| item.is_active() && item.same_target(server, &file.job))
-            {
-                continue;
-            }
-            // A new attempt replaces the finished entry for the same target.
-            self.items
-                .retain(|item| item.is_active() || !item.same_target(server, &file.job));
-            self.next_id += 1;
-            let owner = (server.clone(), name.clone());
-            let item = TransferItem::new(self.next_id, owner, files.clone(), file);
-            self.items.push(item);
-            self.start(self.next_id, cx);
+        for planned in planned {
+            self.enqueue(
+                Request {
+                    server: server.clone(),
+                    server_name: name.clone(),
+                    files: files.clone(),
+                    planned,
+                },
+                cx,
+            );
         }
         self.open |= !self.dismissed;
         cx.notify();
+    }
+
+    fn enqueue(&mut self, request: Request, cx: &mut Context<Self>) {
+        let (server, job) = (&request.server, &request.planned.job);
+        // Two copies into one target at the same time would only get in each other's way.
+        let same = |item: &&mut TransferItem| item.is_active() && item.same_target(server, job);
+        if let Some(item) = self.items.iter_mut().find(same) {
+            return item.ask_again(request);
+        }
+        // A new attempt replaces the finished entry for the same target.
+        self.items
+            .retain(|item| item.is_active() || !item.same_target(server, job));
+        self.next_id += 1;
+        self.items.push(TransferItem::new(self.next_id, request));
+        self.start(self.next_id, cx);
     }
 
     /// Stops one transfer.
     pub fn cancel(&mut self, id: u64, cx: &mut Context<Self>) {
         if let Some(item) = self.item(id) {
             item.control.cancel();
-            if matches!(item.outcome, Some(Outcome::AwaitsDirect)) {
+            item.forget_again();
+            if item.direct_reason().is_some() {
                 item.outcome = Some(Outcome::Cancelled);
             }
         }
@@ -157,8 +164,7 @@ impl Transfers {
 
     /// Stops what `server` still has under way or is asking about.
     pub fn cancel_for(&mut self, server: &ServerId, cx: &mut Context<Self>) {
-        let pending =
-            |item: &TransferItem| item.is_active() || item.outcome == Some(Outcome::AwaitsDirect);
+        let pending = |item: &TransferItem| item.is_active() || item.direct_reason().is_some();
         self.cancel_where(|item| item.server == *server && pending(item), cx);
     }
 
@@ -181,7 +187,7 @@ impl Transfers {
 
     /// Uploads that may only happen by writing into the file itself.
     pub fn awaiting_direct(&self) -> impl Iterator<Item = &TransferItem> {
-        let asking = |item: &&TransferItem| item.outcome == Some(Outcome::AwaitsDirect);
+        let asking = |item: &&TransferItem| item.direct_reason().is_some();
         self.items.iter().filter(asking)
     }
 
@@ -199,87 +205,5 @@ impl Transfers {
 
     fn item(&mut self, id: u64) -> Option<&mut TransferItem> {
         self.items.iter_mut().find(|item| item.id == id)
-    }
-
-    fn start(&mut self, id: u64, cx: &mut Context<Self>) {
-        let Some(item) = self.item(id) else {
-            return;
-        };
-        let control = Arc::clone(&item.control);
-        let work = item.files.transfer(item.job.clone(), Arc::clone(&control));
-        cx.spawn(async move |this, cx| {
-            let result = work.await;
-            // The queue is gone when the window closes; then nobody waits for this.
-            this.update(cx, |this, cx| this.finish(id, &control, &result, cx))
-                .ok();
-        })
-        .detach();
-        self.tick(cx);
-    }
-
-    fn finish(
-        &mut self,
-        id: u64,
-        control: &Arc<Control>,
-        result: &Result<Receipt, RemoteError>,
-        cx: &mut Context<Self>,
-    ) {
-        // A restarted entry has a new control; then this answer is stale.
-        let Some(item) = self
-            .item(id)
-            .filter(|item| Arc::ptr_eq(&item.control, control))
-        else {
-            return;
-        };
-        item.outcome = Some(match result {
-            Ok(_) => Outcome::Done,
-            Err(RemoteError::Cancelled) => Outcome::Cancelled,
-            Err(RemoteError::NeedsDirectWrite) => Outcome::AwaitsDirect,
-            Err(error) => {
-                tracing::warn!(%error, name = item.name, "transfer failed");
-                Outcome::Failed(strings::transfer_error(error))
-            }
-        });
-        let troubled = needs_attention(item);
-        if let Ok(receipt) = result {
-            let (server, job) = (item.server.clone(), item.job.clone());
-            self.record(&server, &job, receipt, cx);
-            cx.emit(Arrived { server, job });
-        }
-        self.open |= troubled;
-        cx.notify();
-    }
-
-    fn record(&self, server: &ServerId, job: &Job, receipt: &Receipt, cx: &mut Context<Self>) {
-        let path = match job {
-            Job::Upload { to, .. } => to,
-            Job::Download { from, .. } => from,
-        };
-        let stamps = (receipt.local, receipt.server);
-        self.catalog.update(cx, |catalog, cx| {
-            catalog.record_transfer(server, path, stamps, cx);
-        });
-    }
-
-    /// Redraws the progress while anything runs.
-    fn tick(&mut self, cx: &mut Context<Self>) {
-        if self.ticking {
-            return;
-        }
-        self.ticking = true;
-        cx.spawn(async move |this, cx| {
-            loop {
-                cx.background_executor().timer(TICK).await;
-                let running = this.update(cx, |this, cx| {
-                    cx.notify();
-                    this.ticking = this.active() > 0;
-                    this.ticking
-                });
-                if !matches!(running, Ok(true)) {
-                    break;
-                }
-            }
-        })
-        .detach();
     }
 }

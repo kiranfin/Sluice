@@ -97,7 +97,7 @@ impl ColumnView {
         .widths(self.widths(cx), move |key, width, _, cx| {
             catalog.update(cx, |catalog, cx| {
                 catalog.drag_settings(
-                    |settings| match side {
+                    move |settings| match side {
                         Side::Local => settings.layout.local_columns.resize(key, width),
                         Side::Remote => settings.layout.remote_columns.resize(key, width),
                     },

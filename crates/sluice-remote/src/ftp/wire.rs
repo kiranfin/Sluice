@@ -10,13 +10,14 @@ use sluice_core::{Entry, EntryKind, RemotePath};
 use suppaftp::Status;
 
 use super::{
-    ask::{Abilities, ask_about, exact_time, folder_node, long_list, refusal_is_nothing},
+    ask::{Abilities, ask_about, exact_time, folder_node, long_list, places, refusal_is_nothing},
     line::{Line, answer},
     listing::{Item, format_time, parse_list, parse_mlsd},
     stream::Transfer,
 };
 use crate::{
     RemoteError,
+    ops::lies_directly_below,
     wire::{Node, NodeKind, Reader, Wire, Writer},
 };
 
@@ -163,6 +164,16 @@ impl Wire for FtpWire {
             Some(item) if item.node.kind == NodeKind::Link => self.follow(path).await,
             node => Ok(node.map(|item| item.node)),
         }
+    }
+
+    async fn is_linked_folder(&self, folder: &RemotePath) -> Result<bool, RemoteError> {
+        let Some(above) = folder.parent() else {
+            return Ok(false);
+        };
+        let mut ftp = self.line.turn().await?;
+        let places = places(&mut ftp, &above, folder).await;
+        let (above, real) = ftp.done(places)?;
+        Ok(!lies_directly_below(&real, &above, folder.name()))
     }
 
     async fn resolve(&self, path: &RemotePath) -> Result<RemotePath, RemoteError> {

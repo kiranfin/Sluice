@@ -5,7 +5,7 @@ mod login;
 use std::sync::Arc;
 
 use gpui_kit::{Context, Entity, SharedString};
-use sluice_core::{HostKey, KnownHost, ServerId, ServerProfile, Trust};
+use sluice_core::{HostKey, Previous, ServerId, ServerProfile, Trust};
 use sluice_remote::{Identity, RemoteError, RemoteFs, Target};
 
 use super::{Catalog, now};
@@ -40,10 +40,10 @@ pub enum Phase {
     Connecting,
     /// The user has to judge a key never seen before.
     UnknownKey(HostKey),
-    /// The key differs from the trusted one. Nothing was sent.
+    /// The server proves itself differently than before. Nothing was sent.
     ChangedKey {
-        /// What was trusted.
-        known: KnownHost,
+        /// What it showed until now.
+        previous: Previous,
         /// What the server presents now.
         presented: HostKey,
         /// The user says to have checked the new key.
@@ -146,7 +146,8 @@ impl Session {
         };
         self.enter(Phase::Connecting, cx);
         let attempt = self.attempt;
-        let identity = self.services.connector.identify(target(&server));
+        let known = self.catalog.read(cx).known_key(&server.host, server.port);
+        let identity = self.services.connector.identify(target(&server), known);
         cx.spawn(async move |this, cx| {
             let identity = identity.await;
             // The session is gone when the window closes; then nobody waits for this.
@@ -181,10 +182,10 @@ impl Session {
         match trust {
             None => self.enter(Phase::Failed(strings::KEYS_UNREADABLE.into()), cx),
             Some(Trust::Unknown) => self.enter(Phase::UnknownKey(key), cx),
-            Some(Trust::Changed(known)) => {
+            Some(Trust::Changed(previous)) => {
                 let presented = key;
                 let phase = Phase::ChangedKey {
-                    known,
+                    previous,
                     presented,
                     confirmed: false,
                 };

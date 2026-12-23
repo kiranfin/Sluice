@@ -34,3 +34,12 @@ services:
     ports:
       - "127.0.0.1:2122:21"
       - "127.0.0.1:21200-21210:21200-21210"
+
+  pureftpd:
+    build: ./pureftpd
+    environment: *credentials
+    # Pure-FTPd gives up at once where it cannot take these.
+    cap_add: [SYS_NICE, DAC_READ_SEARCH]
+    ports:
+      - "127.0.0.1:2123:21"
+      - "127.0.0.1:21300-21310:21300-21310"

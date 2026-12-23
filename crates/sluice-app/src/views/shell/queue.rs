@@ -30,7 +30,7 @@ fn state(item: &TransferItem) -> (SharedString, TransferState) {
         Some(Outcome::Done) => (strings::DOWNLOADED.into(), TransferState::Done),
         Some(Outcome::Failed(reason)) => (reason.clone(), TransferState::Failed),
         Some(Outcome::Cancelled) => (strings::CANCELLED.into(), TransferState::Stopped),
-        Some(Outcome::AwaitsDirect) => (strings::NEEDS_ANSWER.into(), busy),
+        Some(Outcome::AwaitsDirect(_)) => (strings::NEEDS_ANSWER.into(), busy),
     }
 }
 
@@ -53,7 +53,7 @@ fn action(item: &TransferItem, transfers: &Entity<Transfers>) -> Option<AnyEleme
     let number = usize::try_from(id).unwrap_or(usize::MAX);
     let button = match item.outcome {
         Some(Outcome::Done) => return None,
-        None | Some(Outcome::AwaitsDirect) => IconButton::new(
+        None | Some(Outcome::AwaitsDirect(_)) => IconButton::new(
             ("cancel-transfer", number),
             "close",
             strings::CANCEL_TRANSFER,

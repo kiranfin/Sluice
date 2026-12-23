@@ -152,3 +152,21 @@ async fn a_folder_download_keeps_links_to_folders_out() {
         "planning writes nothing"
     );
 }
+
+#[tokio::test]
+async fn a_folder_download_does_not_go_round_through_a_link_that_looks_like_a_folder() {
+    let (server, folder) = (Memory::new(), TempFolder::new());
+    server.folder("/site");
+    server.file("/site/a", b"a");
+    server.link("/site/loop", "/site");
+    server.state().hides_links = true;
+    let account = files(&server);
+    let picked = account.list(path("/")).await.unwrap();
+
+    let plan = plan_download(&account, path("/"), picked, folder.0.clone())
+        .await
+        .unwrap();
+
+    assert_eq!(plan.skipped, [("loop".to_owned(), Skip::LinkedFolder)]);
+    assert_eq!(plan.files.len(), 1);
+}

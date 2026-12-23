@@ -44,7 +44,7 @@ impl Shell {
     }
 
     fn file_lines(&self, cx: &mut Context<Self>) -> Vec<MenuLine> {
-        let quit = MenuItem::new(strings::QUIT, |_, cx| cx.quit());
+        let quit = Self::item(strings::QUIT, Self::quit, cx);
         let settings = Self::action_item(Action::Settings, cx);
         vec![
             MenuLine::Item(Self::action_item(Action::NewTab, cx)),
@@ -135,7 +135,7 @@ impl Shell {
         let sidebar = Self::setting_item(
             strings::SIDEBAR,
             sidebar,
-            |settings| settings.layout.sidebar = !settings.layout.sidebar,
+            move |settings| settings.layout.sidebar = !sidebar,
             cx,
         );
         let [queue, terminal, own] = self.lower_lines(cx);
@@ -236,7 +236,8 @@ impl Shell {
 
     pub(super) fn toggle_hidden(&mut self, cx: &mut Context<Self>) {
         self.catalog.update(cx, |catalog, cx| {
-            catalog.change_settings(|settings| settings.show_hidden = !settings.show_hidden, cx);
+            let show = !catalog.settings().show_hidden;
+            catalog.change_settings(|settings| settings.show_hidden = show, cx);
         });
     }
 }

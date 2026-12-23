@@ -88,7 +88,8 @@ async fn item(
         });
         return Ok(());
     }
-    if nested && entry.link {
+    // Asked second, because it takes the server a moment.
+    if nested && (entry.link || files.is_linked_folder(source.clone()).await?) {
         plan.skip(name, Skip::LinkedFolder);
         return Ok(());
     }

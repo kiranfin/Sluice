@@ -2,6 +2,15 @@
 
 use sluice_core::Stamp;
 
+/// Why an upload may only happen by writing into the file itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DirectWrite {
+    /// The folder takes no temporary file.
+    ClosedFolder,
+    /// A temporary file would be open to more people than the file it replaces.
+    Permissions,
+}
+
 /// Everything that can go wrong, in the terms the app needs to react.
 #[derive(Debug, thiserror::Error)]
 pub enum RemoteError {
@@ -55,9 +64,12 @@ pub enum RemoteError {
     /// The file is not what the upload was allowed to replace; holds what is there now.
     #[error("the file on the server has changed")]
     Changed(Option<Stamp>),
-    /// The folder takes no temporary file. Writing into the file itself would work.
-    #[error("the folder takes no temporary file")]
-    NeedsDirectWrite,
+    /// A temporary file will not do. Writing into the file itself would work.
+    #[error("only writing into the file itself works: {0:?}")]
+    NeedsDirectWrite(DirectWrite),
+    /// Replacing was interrupted, and the old file may still lie under the name held here.
+    #[error("the old file may lie at {0}")]
+    SetAside(String),
     /// The user stopped it.
     #[error("cancelled")]
     Cancelled,

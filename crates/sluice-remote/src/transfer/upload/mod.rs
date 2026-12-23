@@ -1,17 +1,21 @@
 //! Writes next to the target, checks the size, then renames over it.
 
+mod fresh;
+mod place;
+
 use std::{io::SeekFrom, path::PathBuf, time::UNIX_EPOCH};
 
 use sluice_core::{RemotePath, Stamp};
 use tokio::{fs::File, io::AsyncSeekExt};
 
+use self::place::{Placing, stamp_of};
 use super::{
     Control, Receipt, Replace, Task,
     copy::{CopyError, copy},
     part_name,
 };
 use crate::{
-    RemoteError, ops,
+    DirectWrite, RemoteError,
     wire::{Node, NodeKind, Wire, Writer},
 };
 
@@ -24,6 +28,8 @@ pub(super) struct Upload {
     begun: bool,
     /// The temporary file of an earlier attempt and the source it was made from.
     part: Option<(RemotePath, Stamp)>,
+    /// Set while the copy is being moved to its target.
+    placing: Option<Placing>,
 }
 
 /// A complete copy that is not yet in place.
@@ -59,15 +65,13 @@ impl Upload {
             replace,
             begun: false,
             part: None,
+            placing: None,
         }
     }
 
     /// Stops if the server no longer holds what this upload may replace.
     fn check(&self, existing: Option<Node>) -> Result<(), RemoteError> {
-        let found = existing.map(|node| Stamp {
-            size: node.size,
-            modified: node.modified,
-        });
+        let found = existing.map(stamp_of);
         let allowed = match self.replace {
             Replace::Any => true,
             Replace::Only(expected) => found == Some(expected),
@@ -124,34 +128,78 @@ impl Upload {
         &mut self,
         wire: &W,
         target: &RemotePath,
+        existing: Option<Node>,
         source: Stamp,
     ) -> Result<(RemotePath, u64, Writer), RemoteError> {
-        let (written, offset) = self.resume(wire, target, source).await?;
-        match wire.writer(&written, offset).await {
-            // Not every server continues an upload: ProFTPD does not unless told to.
-            Err(RemoteError::Protocol(why)) if offset > 0 && wire.is_alive() => {
-                tracing::warn!(%why, "the upload starts over");
-                self.discard(wire).await;
-                let (written, offset) = self.resume(wire, target, source).await?;
-                let writer = wire.writer(&written, offset).await?;
-                Ok((written, offset, writer))
+        let (mut written, mut offset) = self.resume(wire, target, source).await?;
+        if offset > 0 {
+            match wire.writer(&written, offset).await {
+                // Not every server continues an upload: ProFTPD does not unless told to.
+                Err(RemoteError::Protocol(why)) if wire.is_alive() => {
+                    tracing::warn!(%why, "the upload starts over");
+                    self.discard(wire).await;
+                    (written, offset) = self.resume(wire, target, source).await?;
+                }
+                opened => return Ok((written, offset, opened?)),
             }
-            opened => Ok((written, offset, opened?)),
         }
+        if let Some(old) = existing
+            && !self.direct
+        {
+            fresh::create(wire, &written).await?;
+            self.part = Some((written.clone(), source));
+            fresh::take_over(wire, &written, old).await?;
+        }
+        let writer = wire.writer(&written, offset).await?;
+        Ok((written, offset, writer))
+    }
+
+    /// Moves the finished temporary file to its target.
+    async fn place<W: Wire>(&mut self, wire: &W, sent: &Sent) -> Result<(), RemoteError> {
+        // Looked at again, because a long upload leaves time for another change.
+        self.check(wire.stat(&sent.target).await?)?;
+        let stamp = wire.stat(&sent.written).await?.map(stamp_of);
+        let placing = self.placing.insert(Placing {
+            target: sent.target.clone(),
+            written: sent.written.clone(),
+            stamp: stamp.ok_or(RemoteError::NotFound)?,
+            source: sent.source,
+            aside: None,
+        });
+        placing.put(wire, sent.existing.is_some()).await?;
+        self.part = None;
+        Ok(())
     }
 }
 
 impl<W: Wire> Task<W> for Upload {
     type Sent = Sent;
 
+    async fn settle(&mut self, wire: &W) -> Result<Option<Receipt>, RemoteError> {
+        let Some(placing) = &self.placing else {
+            return Ok(None);
+        };
+        let arrived = placing.settle(wire).await?;
+        let source = placing.source;
+        self.placing = None;
+        Ok(arrived.map(|server| {
+            self.part = None;
+            Receipt {
+                local: source,
+                server,
+            }
+        }))
+    }
+
     async fn send(&mut self, wire: &W, control: &Control) -> Result<Sent, RemoteError> {
         let (mut file, source) = open_source(&self.from).await?;
         let (target, existing) = self.target(wire).await?;
         self.check(existing)?;
-        let (written, offset, mut writer) = match self.open(wire, &target, source).await {
+        let opened = self.open(wire, &target, existing, source).await;
+        let (written, offset, mut writer) = match opened {
             // Only the folder is closed to us if the file itself exists.
             Err(RemoteError::PermissionDenied) if !self.direct && existing.is_some() => {
-                return Err(RemoteError::NeedsDirectWrite);
+                return Err(RemoteError::NeedsDirectWrite(DirectWrite::ClosedFolder));
             }
             opened => opened?,
         };
@@ -193,17 +241,11 @@ impl<W: Wire> Task<W> for Upload {
             tracing::warn!(%error, "time and permissions were not set");
         }
         if !self.direct {
-            // Looked at again, because a long upload leaves time for another change.
-            self.check(wire.stat(&sent.target).await?)?;
-            let exists = sent.existing.is_some();
-            ops::put_in_place(wire, &sent.written, &sent.target, exists).await?;
-            self.part = None;
+            self.place(wire, &sent).await?;
         }
         let server = wire.stat(&sent.target).await?;
-        let server = server.map_or(sent.source, |node| Stamp {
-            size: node.size,
-            modified: node.modified,
-        });
+        let server = server.map_or(sent.source, stamp_of);
+        self.placing = None;
         Ok(Receipt {
             local: sent.source,
             server,
@@ -211,7 +253,12 @@ impl<W: Wire> Task<W> for Upload {
     }
 
     fn has_leftover(&self) -> bool {
-        self.part.is_some()
+        self.part.is_some() || self.placing.is_some()
+    }
+
+    fn stranded(&self) -> Option<RemoteError> {
+        let aside = self.placing.as_ref()?.aside.as_ref()?;
+        Some(RemoteError::SetAside(aside.as_str().to_owned()))
     }
 
     async fn discard(&mut self, wire: &W) {

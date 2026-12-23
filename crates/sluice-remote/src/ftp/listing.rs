@@ -43,6 +43,7 @@ pub(super) fn parse_mlsd(line: &str) -> Option<Item> {
         size: 0,
         modified: None,
         permissions: None,
+        owner: None,
     };
     let (mut target, mut dots) = (None, matches!(name, "." | ".."));
     for fact in facts.split(';') {
@@ -128,6 +129,7 @@ pub(super) fn parse_list(line: &str) -> Option<Item> {
             size: file.size() as u64,
             modified: since.and_then(|since| i64::try_from(since.as_secs()).ok()),
             permissions: mode,
+            owner: None,
         },
     })
 }

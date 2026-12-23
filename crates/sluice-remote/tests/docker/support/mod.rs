@@ -76,7 +76,7 @@ impl Sandbox {
             port,
             user: test_server::USER.into(),
         };
-        let key = probe_host_key(&target.host, port)
+        let key = probe_host_key(&target.host, port, None)
             .await
             .expect("test server is running");
         let files = connector

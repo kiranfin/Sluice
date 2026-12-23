@@ -21,7 +21,7 @@ mod wire;
 #[cfg(test)]
 mod tests;
 
-pub use error::RemoteError;
+pub use error::{DirectWrite, RemoteError};
 pub use fs::{Connector, Identity, Pending, RemoteFs};
 pub use network::NetworkConnector;
 pub use plan::{Folder, Plan, PlannedFile, Skip, plan_download, plan_upload};

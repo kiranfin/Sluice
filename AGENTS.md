@@ -69,9 +69,13 @@ asking.
 
 - `.github/workflows/tests.yml` runs on every push: format, lint, tests, `cargo audit` and
   `cargo deny check` on Windows, the tests against servers on Linux.
-- `.github/workflows/release.yml` runs on every push to `main`: the same checks, then the release
-  with `installer/sluice.iss`. The tag is `v<version>`, or `v<version>-build.<run>` if that
-  version was released before. Release notes are the changelog section of the version.
+- `.github/workflows/release.yml` runs on every push to `main`: the same checks, then a build
+  job that may only read and builds the installer with `installer/sluice.iss`, then a publish
+  job that holds the write token and runs no project code. The tag is `v<version>`, or
+  `v<version>-build.<run>` if that version was released before. Release notes are the changelog
+  section of the version, and `SHA256SUMS.txt` goes with the files.
+- Actions are pinned to commit SHAs, with the version as a comment. Inno Setup has a fixed
+  version in `release.yml`.
 
 ## Code rules
 

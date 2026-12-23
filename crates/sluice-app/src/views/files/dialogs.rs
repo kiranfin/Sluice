@@ -123,7 +123,7 @@ impl Files {
         self.direct_wording(cx)
     }
 
-    /// The question for writing directly, for one server at a time. It stays with the server
+    /// The question for writing directly, for one server and one reason at a time. It stays with the server
     /// on screen, so that the buttons never change their meaning under the pointer.
     fn direct_wording(&self, cx: &Context<Self>) -> Option<Wording> {
         let transfers = self.transfers.read(cx);
@@ -131,13 +131,15 @@ impl Files {
             .awaiting_direct()
             .find(|item| self.asked_direct.contains(&item.id));
         let first = shown.or_else(|| transfers.awaiting_direct().next())?;
+        let reason = first.direct_reason()?;
         let (ids, names): (Vec<u64>, Vec<String>) = transfers
             .awaiting_direct()
-            .filter(|item| item.server == first.server)
+            .filter(|item| item.server == first.server && item.direct_reason() == Some(reason))
             .map(|item| (item.id, item.name.clone()))
             .unzip();
         let title = strings::direct_title(&names, &first.server_name);
-        let mut wording = Wording::danger(title, strings::DIRECT_BODY, strings::WRITE_DIRECTLY);
+        let body = strings::direct_body(reason);
+        let mut wording = Wording::danger(title, body, strings::WRITE_DIRECTLY);
         wording.direct = ids;
         Some(wording)
     }

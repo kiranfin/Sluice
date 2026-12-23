@@ -29,7 +29,7 @@ impl OwnAccent {
             let accent = Accent::Custom(picked.0);
             // The pointer may still be dragging, so it is saved a little later.
             this.catalog.update(cx, |catalog, cx| {
-                catalog.drag_settings(|settings| settings.appearance.accent = accent, cx);
+                catalog.drag_settings(move |settings| settings.appearance.accent = accent, cx);
             });
         });
         Some(Self {

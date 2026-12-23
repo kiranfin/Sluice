@@ -40,7 +40,10 @@ A fast, calm SFTP, FTPS and FTP client for Windows 11, written in Rust with
 Every [release](https://github.com/kiranfin/Sluice/releases) has `Sluice-<version>-setup.exe`,
 which installs for the current user without administrator rights, and
 `Sluice-<version>-portable.exe`, which runs as it is. Neither is signed, so Windows SmartScreen
-asks before the first start ("Weitere Informationen", "Trotzdem ausführen").
+asks before the first start ("Weitere Informationen", "Trotzdem ausführen"). To check that a
+download arrived unchanged, compare its hash with the one in `SHA256SUMS.txt` of the release:
+
+    Get-FileHash .\Sluice-<version>-setup.exe -Algorithm SHA256
 
 ## Build from source
 

@@ -41,7 +41,7 @@ fn connector() -> NetworkConnector {
 
 async fn host_key(connector: &NetworkConnector) -> Identity {
     connector
-        .identify(target())
+        .identify(target(), None)
         .await
         .expect("test server is running")
 }
@@ -94,6 +94,30 @@ async fn a_missing_folder_is_reported_as_such() {
 
 #[tokio::test]
 #[ignore = "needs the Docker test servers"]
+async fn a_server_with_several_keys_shows_the_kind_that_is_known() {
+    let connector = connector();
+    for algorithm in ["ssh-rsa", "ecdsa-sha2-nistp256", "ssh-ed25519"] {
+        let known = HostKey {
+            algorithm: algorithm.into(),
+            fingerprint: "SHA256:from-earlier".into(),
+        };
+
+        let shown = connector.identify(target(), Some(known)).await;
+
+        let Ok(Identity::Key(key)) = shown else {
+            panic!("{shown:?}");
+        };
+        assert_eq!(key.algorithm, algorithm);
+        let trusted = Identity::Key(key);
+        connector
+            .connect(target(), trusted, password(test_server::PASSWORD))
+            .await
+            .expect("login with that key");
+    }
+}
+
+#[tokio::test]
+#[ignore = "needs the Docker test servers"]
 async fn a_changed_host_key_blocks_the_login() {
     let other = Identity::Key(HostKey {
         algorithm: "ssh-ed25519".into(),
@@ -126,7 +150,7 @@ async fn an_unused_port_is_unreachable() {
         ..target()
     };
 
-    let result = connector().identify(unused).await;
+    let result = connector().identify(unused, None).await;
 
     assert!(matches!(result, Err(RemoteError::Unreachable(_))));
 }

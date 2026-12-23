@@ -3,7 +3,7 @@
 
 use std::{io, sync::Arc};
 
-use sluice_core::Protocol;
+use sluice_core::{HostKey, Protocol};
 use tokio::runtime::{Handle, Runtime};
 
 use crate::{
@@ -59,12 +59,12 @@ async fn open<D: Dialer>(runtime: Handle, dialer: D) -> Result<Arc<dyn RemoteFs>
 }
 
 impl Connector for NetworkConnector {
-    fn identify(&self, target: Target) -> Pending<Identity> {
+    fn identify(&self, target: Target, known: Option<HostKey>) -> Pending<Identity> {
         let roots = self.roots.clone();
         run(&self.handle, async move {
             match target.protocol {
                 Protocol::Sftp => {
-                    let key = probe_host_key(&target.host, target.port).await?;
+                    let key = probe_host_key(&target.host, target.port, known.as_ref()).await?;
                     Ok(Identity::Key(key))
                 }
                 Protocol::Ftps => ftp::identify(&target, &roots).await,

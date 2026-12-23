@@ -54,7 +54,7 @@ pub struct FakeConnector {
 }
 
 impl Connector for FakeConnector {
-    fn identify(&self, target: Target) -> Pending<Identity> {
+    fn identify(&self, target: Target, _: Option<HostKey>) -> Pending<Identity> {
         let key = |algorithm: &str| {
             Identity::Key(HostKey {
                 algorithm: algorithm.into(),

@@ -64,7 +64,7 @@ impl SettingsDialog {
                 return;
             };
             this.update(cx, |this, cx| {
-                this.change(|settings| settings.editor = Some(path), cx);
+                this.change(|settings| settings.editor = Some(path.clone()), cx);
             })
             .ok();
         })

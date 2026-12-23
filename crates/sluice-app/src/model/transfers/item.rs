@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use gpui_kit::SharedString;
 use sluice_core::ServerId;
-use sluice_remote::{Control, Job, PlannedFile, RemoteFs};
+use sluice_remote::{Control, DirectWrite, Job, Phase, PlannedFile, Receipt, RemoteFs, Replace};
 
 /// How a transfer ended, or why it waits for the user.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -16,7 +16,7 @@ pub enum Outcome {
     /// The user stopped it.
     Cancelled,
     /// Only writing into the file itself would work, which needs the user's word.
-    AwaitsDirect,
+    AwaitsDirect(DirectWrite),
 }
 
 impl Outcome {
@@ -24,7 +24,7 @@ impl Outcome {
     /// stay when new transfers come in.
     #[must_use]
     pub fn needs_attention(&self) -> bool {
-        matches!(self, Self::Failed(_) | Self::AwaitsDirect)
+        matches!(self, Self::Failed(_) | Self::AwaitsDirect(_))
     }
 }
 
@@ -47,32 +47,81 @@ pub struct TransferItem {
     /// Progress and cancel switch of the current attempt.
     pub control: Arc<Control>,
     pub(super) files: Arc<dyn RemoteFs>,
+    /// Asked for again while it was being copied.
+    again: Option<Box<Request>>,
+}
+
+/// A file somebody wants copied.
+pub(super) struct Request {
+    pub server: ServerId,
+    pub server_name: String,
+    pub files: Arc<dyn RemoteFs>,
+    pub planned: PlannedFile,
 }
 
 impl TransferItem {
-    pub(super) fn new(
-        id: u64,
-        (server, server_name): (ServerId, String),
-        files: Arc<dyn RemoteFs>,
-        planned: PlannedFile,
-    ) -> Self {
+    pub(super) fn new(id: u64, request: Request) -> Self {
         Self {
             id,
-            server,
-            server_name,
-            name: planned.name,
-            size: planned.size,
-            job: planned.job,
+            server: request.server,
+            server_name: request.server_name,
+            name: request.planned.name,
+            size: request.planned.size,
+            job: request.planned.job,
             outcome: None,
             control: Arc::default(),
-            files,
+            files: request.files,
+            again: None,
         }
+    }
+
+    /// Takes a second request for the same target. While this one waits for its turn, it
+    /// still reads the source and needs nothing more; a copy under way may have read the old
+    /// content, so the request is kept for afterwards.
+    pub(super) fn ask_again(&mut self, request: Request) {
+        if self.control.phase() != Phase::Waiting {
+            self.again = Some(Box::new(request));
+        }
+    }
+
+    /// Drops a request that waits for this copy to end.
+    pub(super) fn forget_again(&mut self) {
+        self.again = None;
+    }
+
+    /// The copy to make now that this one has arrived. It may replace what this one left.
+    pub(super) fn follow_up(&mut self, receipt: &Receipt) -> Option<Request> {
+        let mut next = *self.again.take()?;
+        if let (
+            Job::Upload { direct, .. },
+            Job::Upload {
+                direct: now,
+                replace,
+                ..
+            },
+        ) = (&self.job, &mut next.planned.job)
+        {
+            *now |= *direct;
+            if *replace != Replace::Any {
+                *replace = Replace::Only(receipt.server);
+            }
+        }
+        Some(next)
     }
 
     /// Whether it is still waiting or running.
     #[must_use]
     pub fn is_active(&self) -> bool {
         self.outcome.is_none()
+    }
+
+    /// Why it waits for the user's word to write into the file itself, if it does.
+    #[must_use]
+    pub fn direct_reason(&self) -> Option<DirectWrite> {
+        match self.outcome {
+            Some(Outcome::AwaitsDirect(reason)) => Some(reason),
+            _ => None,
+        }
     }
 
     /// Whether it goes to the server.
@@ -101,6 +150,8 @@ impl TransferItem {
     pub(super) fn restart(&mut self) {
         self.outcome = None;
         self.control = Arc::default();
+        // It reads the source anew.
+        self.again = None;
     }
 
     pub(super) fn write_directly(&mut self) {
@@ -146,7 +197,7 @@ mod tests {
 
     #[test]
     fn open_questions_and_failures_survive_the_next_batch() {
-        assert!(Outcome::AwaitsDirect.needs_attention());
+        assert!(Outcome::AwaitsDirect(DirectWrite::Permissions).needs_attention());
         assert!(Outcome::Failed("no".into()).needs_attention());
         assert!(!Outcome::Done.needs_attention());
         assert!(!Outcome::Cancelled.needs_attention());

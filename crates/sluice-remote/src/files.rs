@@ -57,6 +57,10 @@ impl<D: Dialer> RemoteFs for Files<D> {
         self.browsing(|wire| async move { wire.list(&folder).await })
     }
 
+    fn is_linked_folder(&self, folder: RemotePath) -> Pending<bool> {
+        self.browsing(|wire| async move { wire.is_linked_folder(&folder).await })
+    }
+
     fn make_folder(&self, folder: RemotePath) -> Pending<()> {
         self.browsing(|wire| async move { ops::make_folders(wire.as_ref(), &folder).await })
     }

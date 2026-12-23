@@ -133,7 +133,7 @@ impl SettingsDialog {
         cx.notify();
     }
 
-    fn change(&mut self, change: impl FnOnce(&mut Settings), cx: &mut Context<Self>) {
+    fn change(&mut self, change: impl Fn(&mut Settings), cx: &mut Context<Self>) {
         self.catalog
             .update(cx, |catalog, cx| catalog.change_settings(change, cx));
     }

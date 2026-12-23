@@ -10,6 +10,7 @@ mod lines;
 mod menus;
 mod overlays;
 mod queue;
+mod quitting;
 mod search;
 mod shortcuts;
 mod sidebar;
@@ -42,6 +43,7 @@ use crate::{
 use closing::Closing;
 use dock::Lower;
 use menus::Menu;
+use quitting::Quitting;
 use tabs::Tabs;
 use terminal_place::TerminalDock;
 
@@ -70,6 +72,7 @@ pub struct Shell {
     context: Option<OpenMenu>,
     /// The tab that is only closed after a question.
     closing: Option<Closing>,
+    quitting: Quitting,
     closing_focus: FocusHandle,
     edit_focus: FocusHandle,
     /// Where the keyboard goes back to once the question about an edit closes.
@@ -94,6 +97,8 @@ impl Shell {
         let transfers = cx.new(|cx| Transfers::new(catalog.clone(), cx));
         let (settings, search) = Self::dialogs(&services, &catalog, &transfers, window, cx);
         let servers = cx.new(|cx| Servers::new(services.clone(), catalog.clone(), window, cx));
+        Self::follow_other_instances(window, cx);
+        Self::guard_closing(window, cx);
         cx.observe(&transfers, |_, _, cx| cx.notify()).detach();
         let edits = cx.new(|_| Edits::new(services.clone(), catalog.clone()));
         cx.observe(&edits, |_, _, cx| cx.notify()).detach();
@@ -131,6 +136,7 @@ impl Shell {
             pressed_menu: None,
             context: None,
             closing: None,
+            quitting: Quitting::default(),
             closing_focus: cx.focus_handle(),
             edit_focus: cx.focus_handle(),
             edit_return: None,
@@ -143,6 +149,16 @@ impl Shell {
             this.manage(None, window, cx);
         }
         this
+    }
+
+    /// Another instance may have saved something while this one was in the background.
+    fn follow_other_instances(window: &mut Window, cx: &mut Context<Self>) {
+        cx.observe_window_activation(window, |this, window, cx| {
+            if window.is_window_active() {
+                this.catalog.update(cx, Catalog::reload);
+            }
+        })
+        .detach();
     }
 
     /// Puts changed keys, a changed color scheme, row height or font in force.

@@ -18,6 +18,12 @@ pub fn unsaved(file: &str) -> String {
     format!("{file} konnte nicht gespeichert werden.")
 }
 
+/// Another instance holds the file.
+#[must_use]
+pub fn busy(file: &str) -> String {
+    format!("{file} ist gerade belegt. Die Änderung wurde nicht gespeichert.")
+}
+
 /// The Credential Manager refused.
 pub const SECRET_UNSAVED: &str =
     "Das Passwort konnte nicht in der Windows-Anmeldeinformationsverwaltung gespeichert werden.";
@@ -43,6 +49,22 @@ pub const ACCEPT_NEW_CERTIFICATE: &str = "Neues Zertifikat übernehmen";
 #[must_use]
 pub fn changed_certificate_title(name: &str) -> String {
     format!("{name} meldet sich mit einem anderen Zertifikat")
+}
+
+/// Explanation for a server whose valid certificate is gone.
+pub const LOST_CERTIFICATE_BODY: &str = "Bisher hatte dieser Server ein Zertifikat, das \
+     Windows prüfen konnte, jetzt nicht mehr. Sluice hat die Verbindung gestoppt und kein \
+     Passwort gesendet. Entweder ist das Zertifikat abgelaufen oder falsch eingerichtet, oder \
+     jemand gibt sich als dein Server aus.";
+/// Heading for that.
+#[must_use]
+pub fn lost_certificate_title(name: &str) -> String {
+    format!("{name} hat kein gültiges Zertifikat mehr")
+}
+/// Since when the certificate had been valid.
+#[must_use]
+pub fn certified_since(date: &str) -> String {
+    format!("Gültiges Zertifikat bekannt seit {date}")
 }
 
 /// Question about a key never seen before.

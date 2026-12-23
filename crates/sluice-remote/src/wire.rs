@@ -24,6 +24,8 @@ pub(crate) struct Node {
     pub(crate) size: u64,
     pub(crate) modified: Option<i64>,
     pub(crate) permissions: Option<u32>,
+    /// User and group, where the protocol tells.
+    pub(crate) owner: Option<(u32, u32)>,
 }
 
 /// Content of a server file as it arrives.
@@ -57,6 +59,12 @@ pub(crate) trait Wire: Send + Sync + 'static {
     /// The real path a link stands for.
     fn resolve(&self, path: &RemotePath) -> impl Answer<RemotePath>;
 
+    /// Whether what is shown as `folder` is a link that leads somewhere else. Only asked
+    /// where listings cannot be trusted to say so.
+    fn is_linked_folder(&self, _folder: &RemotePath) -> impl Answer<bool> {
+        std::future::ready(Ok(false))
+    }
+
     fn make_folder(&self, folder: &RemotePath) -> impl Answer<()>;
 
     fn remove_file(&self, path: &RemotePath) -> impl Answer<()>;
@@ -68,6 +76,11 @@ pub(crate) trait Wire: Send + Sync + 'static {
 
     /// Renames over `to` in one step. `false` if the server cannot do that.
     fn replace(&self, from: &RemotePath, to: &RemotePath) -> impl Answer<bool>;
+
+    /// Hands a file to another user and group, where the protocol can.
+    fn set_owner(&self, _path: &RemotePath, _owner: (u32, u32)) -> impl Answer<()> {
+        std::future::ready(Ok(()))
+    }
 
     fn set_attributes(
         &self,

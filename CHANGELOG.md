@@ -1,5 +1,47 @@
 # Changelog
 
+## 0.7.2 (in development)
+
+Fixes from the security and bug review.
+
+- Replacing a file on the server no longer makes it readable for more people, not even while it
+  is being copied. The temporary file gets the rights and, over SFTP, the owner of the old one
+  before any content is sent. Where the server does not allow that, Sluice asks whether to write
+  into the file itself.
+- A lost connection while a file is put in place no longer leaves the server without it, and an
+  upload that had already arrived is not reported as a conflict. If the server stays away, the
+  message names the file the old content is in (it ends in `.old`).
+- A download that fails leaves no temporary file on this PC, also when the server is gone.
+- Deleting a folder over FTP no longer follows links on servers that show them as ordinary
+  folders (Pure-FTPd with `-b`, for one). Sluice asks the server where a folder really is and
+  removes such a link itself. Downloading a folder leaves it out instead of going round in
+  circles.
+- An FTPS server that had a certificate Windows trusts and now shows one it does not is stopped
+  like a changed key, instead of being offered as a new server.
+- A server with several host keys is asked for the kind Sluice already knows, so a further key
+  no longer looks like a changed one.
+- A wrong password counts as one failed attempt, not two, where the server takes passwords.
+- Changing the host or user of a server, or switching it to plain FTP, forgets the saved
+  password unless a new one is typed.
+- Several instances of Sluice no longer overwrite each other's servers, trusted keys, settings
+  and transfer records. Each change is made to what is on disk at that moment, and a window that
+  comes to the front reads what the others saved. The open tabs stay the exception: the instance
+  that saves last wins.
+- Data files are written to the disk before they replace the old ones, so a power cut does not
+  leave an empty one.
+- A log over 5 MB is kept as `sluice.old.log` at the next start and a new one begins.
+- Quitting asks first while files are copied, something on a server is being changed or a saved
+  edit has not arrived yet. On yes, running transfers are cancelled and get up to five seconds
+  to remove what they left.
+- A file that is uploaded again while an older version of it is still being copied is copied
+  once more afterwards, instead of being skipped.
+- `CONIN$`, `CONOUT$` and `COM` or `LPT` with a raised 1, 2 or 3 are refused as file names.
+- Linked folders are recognised also when the path on this PC is written in different case.
+- Releases come with `SHA256SUMS.txt`. They are built by a job that cannot write to the
+  repository, with pinned actions and a fixed version of Inno Setup.
+- Two instances of Sluice can no longer give a temporary file or a server the same name. This
+  also made single UI tests fail now and then, because two of them shared a folder.
+
 ## 0.7.1 (in development)
 
 Layout, terminal placement and look.

@@ -4,7 +4,6 @@ use sluice_core::{Entry, EntryKind, RemotePath};
 
 use crate::{
     RemoteError,
-    transfer::part_name,
     wire::{NodeKind, Wire},
 };
 
@@ -57,6 +56,10 @@ pub(crate) async fn remove<W: Wire>(wire: &W, path: &RemotePath) -> Result<(), R
 }
 
 async fn remove_tree<W: Wire>(wire: &W, folder: &RemotePath) -> Result<(), RemoteError> {
+    // A link that looks like a folder is removed itself and never entered.
+    if wire.is_linked_folder(folder).await? {
+        return wire.remove_file(folder).await;
+    }
     for Entry {
         name, kind, link, ..
     } in wire.list(folder).await?
@@ -73,29 +76,28 @@ async fn remove_tree<W: Wire>(wire: &W, folder: &RemotePath) -> Result<(), Remot
     wire.remove_folder(folder).await
 }
 
-/// Moves the finished temporary file over its target.
-pub(crate) async fn put_in_place<W: Wire>(
-    wire: &W,
-    part: &RemotePath,
-    target: &RemotePath,
-    exists: bool,
-) -> Result<(), RemoteError> {
-    if wire.replace(part, target).await? {
-        return Ok(());
+/// Whether `real`, where the server says a folder is, is the folder `name` directly inside
+/// `above`. Anything else got there through a link. Windows servers may change the case.
+pub(crate) fn lies_directly_below(real: &str, above: &str, name: &str) -> bool {
+    let expected = format!("{}/{name}", above.trim_end_matches('/'));
+    real.trim_end_matches('/').to_lowercase() == expected.to_lowercase()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_folder_itself_is_directly_below() {
+        assert!(lies_directly_below("/srv/www/assets", "/srv/www", "assets"));
+        assert!(lies_directly_below("/assets/", "/", "assets"));
+        assert!(lies_directly_below("/Srv/Www/Assets", "/srv/www", "assets"));
+        assert!(!lies_directly_below("/srv/shared", "/srv/www", "assets"));
+        assert!(!lies_directly_below(
+            "/srv/other/assets",
+            "/srv/www",
+            "assets"
+        ));
+        assert!(!lies_directly_below("/srv/www", "/srv/www", "assets"));
     }
-    if !exists {
-        return wire.rename(part, target).await;
-    }
-    // The server cannot replace in one step: keep the old file until the new one is there.
-    let folder = target.parent().unwrap_or_else(RemotePath::root);
-    let old = folder.join(&part_name()).ok_or(RemoteError::NotFound)?;
-    wire.rename(target, &old).await?;
-    if let Err(error) = wire.rename(part, target).await {
-        wire.rename(&old, target).await?;
-        return Err(error);
-    }
-    if let Err(error) = wire.remove_file(&old).await {
-        tracing::warn!(%error, path = old.as_str(), "old copy left behind");
-    }
-    Ok(())
 }

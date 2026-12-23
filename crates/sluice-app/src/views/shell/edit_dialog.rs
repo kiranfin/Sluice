@@ -6,6 +6,7 @@ use gpui_kit::{
     div,
 };
 use jiff::tz::TimeZone;
+use sluice_remote::DirectWrite;
 
 use super::Shell;
 use crate::{
@@ -84,11 +85,18 @@ fn conflict(edit: &Edit) -> Wording {
 }
 
 fn direct(edit: &Edit) -> Wording {
+    let reason = match edit.state {
+        EditState::AwaitsDirect(reason) => reason,
+        _ => DirectWrite::ClosedFolder,
+    };
     let names = [edit.name().to_owned()];
     let answer = Answer::WriteDirectly(edit.id);
     Wording {
         title: strings::direct_title(&names, &edit.server_name),
-        body: vec![strings::DIRECT_BODY.into(), strings::DIRECT_ONCE.into()],
+        body: vec![
+            strings::direct_body(reason).into(),
+            strings::DIRECT_ONCE.into(),
+        ],
         buttons: vec![main(strings::WRITE_DIRECTLY, ButtonKind::Danger, answer)],
         dismiss: (strings::CANCEL, Answer::Hold(edit.id)),
     }

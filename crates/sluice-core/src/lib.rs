@@ -32,7 +32,7 @@ pub use entry::{Entry, EntryKind, SortKey, SortOrder, visible};
 pub use file_kind::FileKind;
 pub use filezilla::{Import, ImportError, ImportedServer, parse_sitemanager};
 pub use ignore::IgnoreRules;
-pub use known_hosts::{HostKey, KnownHost, KnownHosts, Trust};
+pub use known_hosts::{HostKey, KnownHost, KnownHosts, Previous, Trust};
 pub use layout::{ColumnWidths, Layout, Panes, TerminalPlace};
 pub use link::Link;
 pub use local::list_folder;

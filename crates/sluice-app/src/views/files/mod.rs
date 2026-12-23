@@ -241,7 +241,7 @@ impl Files {
         .on_resize(move |share, _, cx| {
             let share = Some(Layout::thousandths(share));
             catalog.update(cx, |catalog, cx| {
-                catalog.drag_settings(|settings| settings.layout.split_share = share, cx);
+                catalog.drag_settings(move |settings| settings.layout.split_share = share, cx);
             });
         });
         div().flex_1().min_h_0().child(split).into_any_element()

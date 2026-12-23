@@ -117,7 +117,7 @@ impl SettingsDialog {
                     note: (!names.is_empty())
                         .then(|| strings::keys_taken(&names.join(", ")).into()),
                 };
-                self.change(|settings| settings.shortcuts = shortcuts, cx);
+                self.change(|settings| settings.shortcuts.clone_from(&shortcuts), cx);
             }
             Err(why) => {
                 let note = match why {

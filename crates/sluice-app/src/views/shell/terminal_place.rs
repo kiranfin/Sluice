@@ -230,7 +230,10 @@ impl Shell {
         let split = split.on_resize(move |share, _, cx| {
             let terminal = Layout::thousandths(if left { share } else { 1. - share });
             catalog.update(cx, |catalog, cx| {
-                catalog.drag_settings(|settings| settings.layout.terminal_share = terminal, cx);
+                catalog.drag_settings(
+                    move |settings| settings.layout.terminal_share = terminal,
+                    cx,
+                );
             });
         });
         split.into_any_element()

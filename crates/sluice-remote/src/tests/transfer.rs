@@ -3,8 +3,8 @@
 use std::{fs, sync::Arc};
 
 use super::{
-    Control, Job, Memory, RemoteError, RemoteFs as _, Replace, TempFolder, download, files, path,
-    pattern, run, upload,
+    Control, DirectWrite, Job, Memory, RemoteError, RemoteFs as _, Replace, TempFolder, download,
+    files, path, pattern, run, upload,
 };
 
 /// Larger than the part that is written again when resuming.
@@ -98,7 +98,10 @@ async fn a_folder_without_room_for_a_temporary_file_asks_before_writing_directly
     let source = folder.file("app.conf", b"new");
 
     let refused = run(&server, upload(&source, "/app.conf")).await;
-    assert!(matches!(refused, Err(RemoteError::NeedsDirectWrite)));
+    assert!(matches!(
+        refused,
+        Err(RemoteError::NeedsDirectWrite(DirectWrite::ClosedFolder))
+    ));
     assert_eq!(server.data("/app.conf").unwrap(), b"old");
 
     let direct = Job::Upload {

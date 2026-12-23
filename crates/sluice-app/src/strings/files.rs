@@ -2,7 +2,7 @@
 
 use std::io;
 
-use sluice_remote::RemoteError;
+use sluice_remote::{DirectWrite, RemoteError};
 
 /// Shown while logging in.
 pub const CONNECTING: &str = "Verbindet …";
@@ -103,7 +103,17 @@ pub fn remote_error(error: &RemoteError) -> gpui_kit::SharedString {
         RemoteError::NotFound => NO_SUCH_FOLDER.into(),
         RemoteError::Disconnected => "Die Verbindung wurde getrennt.".into(),
         RemoteError::AlreadyExists => "Dort gibt es schon etwas mit diesem Namen.".into(),
-        RemoteError::NeedsDirectWrite => "Der Ordner erlaubt keine Zwischendatei.".into(),
+        RemoteError::NeedsDirectWrite(DirectWrite::ClosedFolder) => {
+            "Der Ordner erlaubt keine Zwischendatei.".into()
+        }
+        RemoteError::NeedsDirectWrite(DirectWrite::Permissions) => {
+            "Die Zugriffsrechte der Datei lassen sich nicht übernehmen.".into()
+        }
+        RemoteError::SetAside(path) => format!(
+            "Die Verbindung ist beim Ersetzen abgebrochen. Die bisherige Datei kann auf dem \
+             Server unter {path} liegen."
+        )
+        .into(),
         RemoteError::Changed(_) => "Die Datei auf dem Server hat sich geändert.".into(),
         RemoteError::Cancelled => "Abgebrochen.".into(),
         RemoteError::Incomplete { .. } => "Die Kopie ist unvollständig.".into(),

@@ -133,14 +133,16 @@ impl Files {
     }
 
     pub(super) fn link_folders(&mut self, cx: &mut Context<Self>) {
-        let (Some((local, remote)), Some((mut server, _))) =
-            (self.linkable(cx), self.connection(cx))
+        let (Some((local, remote)), Some((server, _))) = (self.linkable(cx), self.connection(cx))
         else {
             return;
         };
-        server.local_dir = Some(local);
-        server.remote_dir = Some(remote.as_str().to_owned());
-        self.catalog
-            .update(cx, |catalog, cx| catalog.save_server(server, cx));
+        let link = move |server: &mut ServerProfile| {
+            server.local_dir = Some(local.clone());
+            server.remote_dir = Some(remote.as_str().to_owned());
+        };
+        self.catalog.update(cx, |catalog, cx| {
+            catalog.change_server(&server.id, link, cx);
+        });
     }
 }

@@ -27,7 +27,7 @@ fn rank(state: &EditState) -> u8 {
         EditState::Failed(_)
         | EditState::Held
         | EditState::Conflict(_)
-        | EditState::AwaitsDirect => 0,
+        | EditState::AwaitsDirect(_) => 0,
         EditState::Uploading => 1,
         EditState::Downloading => 2,
         EditState::Parked => 3,
@@ -45,7 +45,9 @@ fn line(edit: &Edit) -> (String, Vec<(&'static str, &'static str, Act)>) {
             (strings::edit_downloading(name), vec![cancel])
         }
         EditState::Uploading => (strings::edit_uploading(name), Vec::new()),
-        EditState::Conflict(_) | EditState::AwaitsDirect => (strings::edit_asks(name), Vec::new()),
+        EditState::Conflict(_) | EditState::AwaitsDirect(_) => {
+            (strings::edit_asks(name), Vec::new())
+        }
         EditState::Failed(reason) => {
             let retry = ("edit-retry", strings::RETRY, Act::Upload);
             let text = strings::edit_failed(name, server, reason);

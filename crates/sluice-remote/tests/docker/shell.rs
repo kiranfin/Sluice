@@ -22,7 +22,7 @@ async fn shell() -> (Shell, NetworkConnector) {
         user: test_server::USER.into(),
     };
     let key = connector
-        .identify(target.clone())
+        .identify(target.clone(), None)
         .await
         .expect("test server is running");
     let password = Credential::Password(SecretString::from(test_server::PASSWORD.to_owned()));

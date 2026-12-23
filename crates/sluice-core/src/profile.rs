@@ -58,7 +58,9 @@ pub fn unique_id() -> String {
         .duration_since(UNIX_EPOCH)
         .map_or(0, |since| since.as_nanos());
     let count = COUNTER.fetch_add(1, Ordering::Relaxed);
-    format!("{nanos:x}-{count:x}")
+    // The clock alone does not tell two programs that start together apart.
+    let program = std::process::id();
+    format!("{nanos:x}-{program:x}-{count:x}")
 }
 
 /// Names a saved server, also in the Credential Manager.
@@ -147,6 +149,12 @@ impl ServerProfile {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+
+    #[test]
+    fn ids_of_two_running_programs_differ_even_at_the_same_moment() {
+        let program = format!("-{:x}-", std::process::id());
+        assert!(unique_id().contains(&program));
+    }
 
     pub(crate) fn profile(host: &str) -> ServerProfile {
         ServerProfile {

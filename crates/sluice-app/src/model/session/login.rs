@@ -5,7 +5,7 @@ use std::sync::Arc;
 use gpui_kit::Context;
 use secrecy::SecretString;
 use sluice_core::{Login, Protocol, ServerProfile};
-use sluice_remote::{RemoteError, RemoteFs, ssh::Credential};
+use sluice_remote::{Identity, RemoteError, RemoteFs, ssh::Credential};
 
 use super::{Phase, SecretKind, SecretRequest, Session, now, target};
 use crate::strings;
@@ -149,8 +149,16 @@ impl Session {
             self.catalog
                 .update(cx, |catalog, cx| catalog.warn(strings::SECRET_UNSAVED, cx));
         }
-        self.catalog
-            .update(cx, |catalog, cx| catalog.touch(&id, now(), cx));
+        let certified = self
+            .server(cx)
+            .filter(|_| self.trusted == Some(Identity::Certified))
+            .map(|server| (server.host.clone(), server.port));
+        self.catalog.update(cx, |catalog, cx| {
+            catalog.touch(&id, now(), cx);
+            if let Some((host, port)) = certified {
+                catalog.certify(&host, port, now(), cx);
+            }
+        });
         self.enter(Phase::Connected(files), cx);
     }
 }

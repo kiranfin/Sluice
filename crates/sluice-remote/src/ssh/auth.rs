@@ -4,7 +4,7 @@ use std::{fs, path::Path, path::PathBuf, sync::Arc};
 
 use russh::client::{Handle, KeyboardInteractiveAuthResponse};
 use russh::keys::{PrivateKey, PrivateKeyWithHashAlg, decode_secret_key};
-use russh::{MethodKind, client::AuthResult};
+use russh::{MethodKind, MethodSet, client::AuthResult};
 use secrecy::{ExposeSecret, SecretString};
 
 use super::host_key::HostKeyCheck;
@@ -67,11 +67,16 @@ async fn by_password(
         AuthResult::Success => Ok(true),
         AuthResult::Failure {
             remaining_methods, ..
-        } if remaining_methods.contains(&MethodKind::KeyboardInteractive) => {
-            by_keyboard(handle, user, password).await
-        }
+        } if keyboard_instead(&remaining_methods) => by_keyboard(handle, user, password).await,
         AuthResult::Failure { .. } => Ok(false),
     }
+}
+
+/// Whether the server wants the password typed in instead. Where it still takes passwords,
+/// the password was wrong, and a second try would only count twice against a lock-out.
+fn keyboard_instead(remaining: &MethodSet) -> bool {
+    remaining.contains(&MethodKind::KeyboardInteractive)
+        && !remaining.contains(&MethodKind::Password)
 }
 
 /// Answers a single hidden prompt with the password. Anything more, such as a one-time
@@ -154,6 +159,14 @@ mod tests {
         ));
         assert!(is_encrypted("-----BEGIN ENCRYPTED PRIVATE KEY-----"));
         assert!(!is_encrypted("-----BEGIN PRIVATE KEY-----"));
+    }
+
+    #[test]
+    fn a_wrong_password_is_one_attempt() {
+        let both = [MethodKind::Password, MethodKind::KeyboardInteractive];
+        assert!(!keyboard_instead(&MethodSet::from(&both[..])));
+        let typed = [MethodKind::PublicKey, MethodKind::KeyboardInteractive];
+        assert!(keyboard_instead(&MethodSet::from(&typed[..])));
     }
 
     #[test]

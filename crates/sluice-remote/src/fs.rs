@@ -17,6 +17,12 @@ pub trait RemoteFs: Send + Sync {
     /// Everything directly inside `folder`, in no particular order.
     fn list(&self, folder: RemotePath) -> Pending<Vec<Entry>>;
 
+    /// Whether what is shown as `folder` is in truth a link to somewhere else, on a server
+    /// whose listings do not say so.
+    fn is_linked_folder(&self, _folder: RemotePath) -> Pending<bool> {
+        Box::pin(std::future::ready(Ok(false)))
+    }
+
     /// Creates `folder` and whatever is missing above it. An existing folder is fine.
     fn make_folder(&self, folder: RemotePath) -> Pending<()>;
 
@@ -47,8 +53,9 @@ pub enum Identity {
 
 /// Opens connections.
 pub trait Connector: Send + Sync {
-    /// What the server identifies itself with, read without logging in.
-    fn identify(&self, target: Target) -> Pending<Identity>;
+    /// What the server identifies itself with, read without logging in. `known` is the
+    /// trusted key, so that a server with several keys shows the same one again.
+    fn identify(&self, target: Target, known: Option<HostKey>) -> Pending<Identity>;
 
     /// Connects and logs in, but only to a server that proves to be `trusted`.
     fn connect(

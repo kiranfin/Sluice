@@ -15,15 +15,31 @@ pub(super) async fn run<D: Dialer, T: Task<D::Wire>>(
 ) -> Result<Receipt, RemoteError> {
     let _turn = control.guard(pool.turn()).await??;
     control.enter(Phase::Running);
-    let outcome = attempts(pool, &mut task, control).await;
-    if outcome.is_err()
-        && task.has_leftover()
+    let failure = match attempts(pool, &mut task, control).await {
+        Ok(receipt) => return Ok(receipt),
+        Err(failure) => failure,
+    };
+    task.discard_local().await;
+    if task.has_leftover()
         && let Ok(wire) = pool.take().await
     {
-        task.discard(&wire).await;
+        // The copy may have arrived after all, or the old file has to go back first.
+        let arrived = match task.settle(&wire).await {
+            Ok(arrived) => arrived,
+            Err(error) => {
+                tracing::warn!(%error, "the server was not tidied up");
+                None
+            }
+        };
+        if arrived.is_none() {
+            task.discard(&wire).await;
+        }
         pool.give_back(wire);
+        if let Some(receipt) = arrived {
+            return Ok(receipt);
+        }
     }
-    outcome
+    Err(task.stranded().unwrap_or(failure))
 }
 
 /// Tries until it works, the failure is final or the patience is used up.
@@ -70,6 +86,10 @@ async fn attempt<W: Wire, T: Task<W>>(
     task: &mut T,
     control: &Control,
 ) -> Result<Receipt, RemoteError> {
+    // What an earlier attempt left half done comes first.
+    if let Some(receipt) = task.settle(wire).await? {
+        return Ok(receipt);
+    }
     // Cancelling stops the copying, never the step that puts the copy in place.
     let sent = control.guard(task.send(wire, control)).await??;
     task.commit(wire, sent).await

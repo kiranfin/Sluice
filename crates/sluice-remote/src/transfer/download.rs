@@ -152,11 +152,7 @@ impl<W: Wire> Task<W> for Download {
         })
     }
 
-    fn has_leftover(&self) -> bool {
-        self.part.is_some()
-    }
-
-    async fn discard(&mut self, _: &W) {
+    async fn discard_local(&mut self) {
         if let Some((part, _)) = self.part.take()
             && let Err(error) = fs::remove_file(&part).await
         {

@@ -14,6 +14,7 @@ mod naming;
 mod operation;
 mod protocols;
 mod queue;
+mod quit;
 mod search;
 mod servers;
 mod tab_strip;

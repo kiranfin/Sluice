@@ -68,7 +68,9 @@ impl Control {
         }
     }
 
-    pub(crate) fn enter(&self, phase: Phase) {
+    /// Says where the transfer stands. For whoever implements a transfer, a test double
+    /// included.
+    pub fn enter(&self, phase: Phase) {
         self.phase.store(phase as u8, Ordering::Relaxed);
     }
 

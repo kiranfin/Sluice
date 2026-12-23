@@ -132,6 +132,7 @@ fn node(attributes: &FileAttributes) -> Node {
         size: attributes.len(),
         modified: attributes.mtime.map(i64::from),
         permissions: attributes.permissions.map(|mode| mode & 0o7777),
+        owner: attributes.uid.zip(attributes.gid),
     }
 }
 
@@ -202,6 +203,20 @@ impl Wire for SftpWire {
     async fn replace(&self, from: &RemotePath, to: &RemotePath) -> Result<bool, RemoteError> {
         let renamed = self.session.posix_rename(from.as_str(), to.as_str()).await;
         renamed.map_err(|error| self.explain(error))
+    }
+
+    async fn set_owner(
+        &self,
+        path: &RemotePath,
+        (uid, gid): (u32, u32),
+    ) -> Result<(), RemoteError> {
+        let attributes = FileAttributes {
+            uid: Some(uid),
+            gid: Some(gid),
+            ..FileAttributes::empty()
+        };
+        let set = self.session.set_metadata(path.as_str(), attributes).await;
+        set.map_err(|error| self.explain(error))
     }
 
     async fn set_attributes(

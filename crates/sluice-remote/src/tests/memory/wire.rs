@@ -7,6 +7,7 @@ use sluice_core::{Entry, EntryKind, RemotePath};
 use super::{Item, Memory, State, item, stream::Stream};
 use crate::{
     RemoteError,
+    ops::lies_directly_below,
     wire::{Node, NodeKind, Reader, Wire, Writer},
 };
 
@@ -41,10 +42,21 @@ impl MemoryWire {
 
     /// Follows links.
     fn real(state: &State, path: &str) -> String {
-        match state.items.get(path).and_then(|i| i.points_to.clone()) {
+        let path = Self::through(state, path);
+        match state.items.get(&path).and_then(|i| i.points_to.clone()) {
             Some(to) => Self::real(state, &to),
-            None => path.to_owned(),
+            None => path,
         }
+    }
+
+    /// Follows the links among the folders above, but not a link at `path` itself.
+    fn through(state: &State, path: &str) -> String {
+        let path = RemotePath::parse(path);
+        let Some(above) = path.parent() else {
+            return path.as_str().to_owned();
+        };
+        let above = Self::real(state, above.as_str());
+        format!("{}/{}", above.trim_end_matches('/'), path.name())
     }
 
     fn open_folder(state: &State, path: &str) -> Result<(), RemoteError> {
@@ -64,7 +76,17 @@ impl MemoryWire {
         Self::open_folder(&state, to)?;
         let item = state.items.remove(from).ok_or(RemoteError::NotFound)?;
         state.items.insert(to.into(), item);
-        Ok(())
+        match state.drop_after_renames {
+            Some(1) => {
+                state.drop_after_renames = None;
+                state.drop_connections();
+                Err(RemoteError::Disconnected)
+            }
+            left => {
+                state.drop_after_renames = left.map(|left| left - 1);
+                Ok(())
+            }
+        }
     }
 }
 
@@ -105,7 +127,7 @@ impl Wire for MemoryWire {
                     size: target.data.len() as u64,
                     modified: target.node.modified,
                     hidden: name.starts_with('.'),
-                    link: item.node.kind == NodeKind::Link,
+                    link: item.node.kind == NodeKind::Link && !state.hides_links,
                     name,
                 }
             })
@@ -113,7 +135,13 @@ impl Wire for MemoryWire {
     }
 
     async fn peek(&self, path: &RemotePath) -> Result<Option<Node>, RemoteError> {
-        Ok(self.state()?.items.get(path.as_str()).map(view))
+        let state = self.state()?;
+        let seen = if state.hides_links {
+            Self::real(&state, path.as_str())
+        } else {
+            Self::through(&state, path.as_str())
+        };
+        Ok(state.items.get(&seen).map(view))
     }
 
     async fn stat(&self, path: &RemotePath) -> Result<Option<Node>, RemoteError> {
@@ -125,6 +153,16 @@ impl Wire for MemoryWire {
     async fn resolve(&self, path: &RemotePath) -> Result<RemotePath, RemoteError> {
         let state = self.state()?;
         Ok(RemotePath::parse(&Self::real(&state, path.as_str())))
+    }
+
+    async fn is_linked_folder(&self, folder: &RemotePath) -> Result<bool, RemoteError> {
+        let Some(above) = folder.parent() else {
+            return Ok(false);
+        };
+        let state = self.state()?;
+        let above = Self::real(&state, above.as_str());
+        let real = Self::real(&state, folder.as_str());
+        Ok(state.hides_links && !lies_directly_below(&real, &above, folder.name()))
     }
 
     async fn make_folder(&self, folder: &RemotePath) -> Result<(), RemoteError> {
@@ -140,7 +178,9 @@ impl Wire for MemoryWire {
     }
 
     async fn remove_file(&self, path: &RemotePath) -> Result<(), RemoteError> {
-        let removed = self.state()?.items.remove(path.as_str());
+        let mut state = self.state()?;
+        let path = Self::through(&state, path.as_str());
+        let removed = state.items.remove(&path);
         removed.map(drop).ok_or(RemoteError::NotFound)
     }
 
@@ -172,6 +212,16 @@ impl Wire for MemoryWire {
         Ok(true)
     }
 
+    async fn set_owner(&self, path: &RemotePath, owner: (u32, u32)) -> Result<(), RemoteError> {
+        let mut state = self.state()?;
+        if state.refuses_attributes {
+            return Err(RemoteError::PermissionDenied);
+        }
+        let item = state.items.get_mut(path.as_str());
+        item.ok_or(RemoteError::NotFound)?.node.owner = Some(owner);
+        Ok(())
+    }
+
     async fn set_attributes(
         &self,
         path: &RemotePath,
@@ -179,6 +229,9 @@ impl Wire for MemoryWire {
         permissions: Option<u32>,
     ) -> Result<(), RemoteError> {
         let mut state = self.state()?;
+        if state.refuses_attributes {
+            return Err(RemoteError::PermissionDenied);
+        }
         let keeps_times = state.keeps_times;
         let item = state
             .items
@@ -212,9 +265,15 @@ impl Wire for MemoryWire {
             return Err(RemoteError::Protocol("restart not permitted".into()));
         }
         let real = Self::real(&state, path.as_str());
-        if !state.items.contains_key(&real) {
+        if let Some(there) = state.items.get(&real) {
+            if there.node.permissions.is_some_and(|mode| mode & 0o200 == 0) {
+                return Err(RemoteError::PermissionDenied);
+            }
+        } else {
             Self::open_folder(&state, &real)?;
-            state.items.insert(real.clone(), item(NodeKind::File, &[]));
+            let mut file = item(NodeKind::File, &[]);
+            file.node.permissions = state.new_mode;
+            state.items.insert(real.clone(), file);
         }
         if offset == 0
             && let Some(file) = state.items.get_mut(&real)

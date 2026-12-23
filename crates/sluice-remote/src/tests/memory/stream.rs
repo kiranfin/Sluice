@@ -31,7 +31,7 @@ impl Stream {
         if let Some(left) = state.cut_after {
             if left == 0 {
                 state.cut_after = None;
-                state.generation += 1;
+                state.drop_connections();
                 return Err(io::ErrorKind::BrokenPipe.into());
             }
             state.cut_after = Some(left.saturating_sub(wanted));
@@ -83,6 +83,10 @@ impl AsyncWrite for Stream {
         };
         file.data.resize(file.data.len().max(position + count), 0);
         file.data[position..position + count].copy_from_slice(&bytes[..count]);
+        let mode = file.node.permissions;
+        if !state.written_under.contains(&mode) {
+            state.written_under.push(mode);
+        }
         drop(state);
         self.position += count;
         Poll::Ready(Ok(count))

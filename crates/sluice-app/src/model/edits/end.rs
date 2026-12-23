@@ -16,7 +16,7 @@ impl Edits {
         }
         let of_state = |edit: &Edit| match edit.state {
             EditState::Conflict(_) => Some((0, EditQuestion::Conflict(edit.id))),
-            EditState::AwaitsDirect => Some((1, EditQuestion::Direct(edit.id))),
+            EditState::AwaitsDirect(_) => Some((1, EditQuestion::Direct(edit.id))),
             EditState::Left => Some((2, EditQuestion::Leftover(edit.id))),
             _ => None,
         };
@@ -47,6 +47,34 @@ impl Edits {
             && end
         {
             self.end(id, cx);
+        }
+        cx.notify();
+    }
+
+    /// The edits with changes that are not on the server. What an earlier run left and
+    /// nobody has taken up does not count; it is offered again anyway.
+    pub fn unsent(&self) -> impl Iterator<Item = &Edit> {
+        let taken_up = self
+            .list
+            .iter()
+            .filter(|edit| edit.state != EditState::Left);
+        taken_up.filter(|edit| edit.has_unsent())
+    }
+
+    /// Whether a copy is on its way to or from a server.
+    #[must_use]
+    pub fn is_copying(&self) -> bool {
+        let under_way =
+            |edit: &Edit| matches!(edit.state, EditState::Uploading | EditState::Downloading);
+        self.list.iter().any(under_way)
+    }
+
+    /// Stops those copies. The files on this PC stay.
+    pub fn cancel_copying(&mut self, cx: &mut Context<Self>) {
+        for edit in &self.list {
+            if matches!(edit.state, EditState::Uploading | EditState::Downloading) {
+                edit.control.cancel();
+            }
         }
         cx.notify();
     }

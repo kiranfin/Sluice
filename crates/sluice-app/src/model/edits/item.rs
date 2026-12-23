@@ -4,7 +4,7 @@ use std::{path::PathBuf, sync::Arc};
 
 use gpui_kit::SharedString;
 use sluice_core::{FileState, RemotePath, SaveWatch, ServerId, Stamp, name_beside};
-use sluice_remote::{Control, RemoteFs, Replace};
+use sluice_remote::{Control, DirectWrite, RemoteFs, Replace};
 
 use super::workspace::{Record, Workspace};
 
@@ -20,7 +20,7 @@ pub enum EditState {
     /// The server file is not what was last seen; holds what is there now.
     Conflict(Option<Stamp>),
     /// Only writing into the file itself would work, which needs the user's word.
-    AwaitsDirect,
+    AwaitsDirect(DirectWrite),
     /// The user did not want to upload yet.
     Held,
     /// The last upload did not work; the text says why.
