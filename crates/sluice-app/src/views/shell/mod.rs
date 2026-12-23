@@ -3,6 +3,8 @@
 
 mod closing;
 mod connect;
+mod edit_dialog;
+mod editing;
 mod lines;
 mod menus;
 mod queue;
@@ -27,7 +29,7 @@ use super::{
 };
 use crate::{
     components::{OpenMenu, strip},
-    model::{Catalog, Phase, Transfers},
+    model::{Catalog, Edits, Phase, Transfers},
     services::Services,
     theme,
 };
@@ -47,6 +49,7 @@ pub struct Shell {
     services: Services,
     catalog: Entity<Catalog>,
     transfers: Entity<Transfers>,
+    edits: Entity<Edits>,
     tabs: Tabs,
     page: Page,
     /// Whether the server management lies over the page.
@@ -64,6 +67,9 @@ pub struct Shell {
     /// The tab that is only closed after a question.
     closing: Option<Closing>,
     closing_focus: FocusHandle,
+    edit_focus: FocusHandle,
+    /// Where the keyboard goes back to once the question about an edit closes.
+    edit_return: Option<FocusHandle>,
     _keys: Subscription,
 }
 
@@ -80,6 +86,8 @@ impl Shell {
         cx.observe(&settings, |_, _, cx| cx.notify()).detach();
         let servers = cx.new(|cx| Servers::new(services.clone(), catalog.clone(), window, cx));
         cx.observe(&transfers, |_, _, cx| cx.notify()).detach();
+        let edits = cx.new(|_| Edits::new(services.clone(), catalog.clone()));
+        cx.observe(&edits, |_, _, cx| cx.notify()).detach();
         cx.observe_in(&catalog, window, |this, _, window, cx| {
             this.follow_look(cx);
             this.forget_removed(window, cx);
@@ -100,6 +108,7 @@ impl Shell {
             services,
             catalog,
             transfers,
+            edits,
             tabs: Tabs::default(),
             page: Page::Files,
             managing: false,
@@ -111,6 +120,8 @@ impl Shell {
             context: None,
             closing: None,
             closing_focus: cx.focus_handle(),
+            edit_focus: cx.focus_handle(),
+            edit_return: None,
             _keys: keys,
         };
         this.restore_tabs(window, cx);
@@ -195,6 +206,7 @@ impl Render for Shell {
             .flatten();
         let keys = on_files.then(|| tab.keys.clone());
         let prompt = on_files.then(|| tab.prompt.clone());
+        let edit_question = self.edit_dialog(window, cx);
         let settings = self.settings.read(cx).is_open();
         let sidebar = self.catalog.read(cx).settings().layout.sidebar;
         let page = div()
@@ -206,6 +218,7 @@ impl Render for Shell {
             .pr(px(10.))
             .when(!sidebar, |this| this.pl(px(10.)))
             .children(self.problem(cx))
+            .children(self.edit_notice(cx))
             .child(div().flex_1().min_h_0().child(self.with_queue(content, cx)));
         div()
             .relative()
@@ -234,6 +247,7 @@ impl Render for Shell {
             .children(question)
             .children(keys)
             .children(prompt)
+            .children(edit_question)
             .children(self.closing_dialog(cx))
             .children(self.context.as_ref().map(OpenMenu::element))
     }

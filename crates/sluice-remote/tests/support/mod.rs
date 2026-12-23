@@ -14,7 +14,7 @@ use sluice_core::{HostKey, RemotePath};
 use sluice_remote::russh_sftp::client::SftpSession;
 use sluice_remote::russh_sftp::protocol::FileAttributes;
 use sluice_remote::ssh::{Connection, Credential, Target};
-use sluice_remote::{Connector, Job, RemoteFs, SftpConnector};
+use sluice_remote::{Connector, Job, RemoteFs, Replace, SftpConnector};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt, copy},
     net::{TcpListener, TcpStream},
@@ -103,6 +103,7 @@ impl Sandbox {
             from: from.to_owned(),
             to: to.clone(),
             direct: false,
+            replace: Replace::Any,
         }
     }
 

@@ -1,4 +1,4 @@
-//! The three pages of the settings.
+//! The list of pages in the settings and what is on them.
 
 use gpui_kit::{
     AnyElement, Context, Entity, IntoElement, ParentElement as _, Rgba, SharedString, Styled as _,
@@ -77,6 +77,7 @@ impl SettingsDialog {
         let options = [
             (SettingsPage::Look, strings::PAGE_LOOK),
             (SettingsPage::Layout, strings::PAGE_LAYOUT),
+            (SettingsPage::Editor, strings::PAGE_EDITOR),
             (SettingsPage::Keys, strings::PAGE_KEYS),
         ];
         let view = cx.entity();
@@ -92,6 +93,7 @@ impl SettingsDialog {
         let content = match page {
             SettingsPage::Look => Self::look(choices),
             SettingsPage::Layout => self.layout(choices, cx),
+            SettingsPage::Editor => self.editor(cx),
             SettingsPage::Keys => Self::keys(cx),
         };
         div()

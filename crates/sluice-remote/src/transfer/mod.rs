@@ -31,6 +31,8 @@ pub enum Job {
         /// Write into the file itself instead of a temporary one. Only on the user's word:
         /// an interrupted transfer then leaves half a file.
         direct: bool,
+        /// What may be replaced.
+        replace: Replace,
     },
     /// From the server to this PC.
     Download {
@@ -39,6 +41,17 @@ pub enum Job {
         /// Where it goes.
         to: PathBuf,
     },
+}
+
+/// What an upload may replace.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Replace {
+    /// Whatever is there.
+    Any,
+    /// Only the file in exactly this state, as it was last seen.
+    Only(Stamp),
+    /// Nothing: the name has to be free.
+    Nothing,
 }
 
 /// Both sides as a finished transfer left them.
@@ -57,8 +70,14 @@ pub(crate) async fn transfer<D: Dialer>(
     control: &Control,
 ) -> Result<Receipt, RemoteError> {
     match job {
-        Job::Upload { from, to, direct } => {
-            run::run(pool, upload::Upload::new(from, to, direct), control).await
+        Job::Upload {
+            from,
+            to,
+            direct,
+            replace,
+        } => {
+            let task = upload::Upload::new(from, to, direct, replace);
+            run::run(pool, task, control).await
         }
         Job::Download { from, to } => {
             run::run(pool, download::Download::new(from, to), control).await

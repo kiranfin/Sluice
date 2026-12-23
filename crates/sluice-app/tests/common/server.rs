@@ -1,10 +1,9 @@
-//! An invented server that lives in memory, and a recycle bin that only takes notes.
+//! An invented server that lives in memory.
 
 use std::{
     collections::{BTreeMap, HashSet},
     fs,
     future::poll_fn,
-    path::{Path, PathBuf},
     sync::{
         Arc, Mutex,
         atomic::{AtomicBool, Ordering},
@@ -13,9 +12,8 @@ use std::{
     time::UNIX_EPOCH,
 };
 
-use sluice_app::services::RecycleBin;
 use sluice_core::{Entry, RemotePath, Stamp};
-use sluice_remote::{Control, Job, Pending, Receipt, RemoteError, RemoteFs};
+use sluice_remote::{Control, Job, Pending, Receipt, RemoteError, RemoteFs, Replace};
 
 /// When the seeded files were last changed.
 pub const SEEDED: i64 = 1_790_000_000;
@@ -185,7 +183,24 @@ impl FakeServer {
             return Err(RemoteError::PermissionDenied);
         }
         match job {
-            Job::Upload { from, to, direct } => {
+            Job::Upload {
+                from,
+                to,
+                direct,
+                replace,
+            } => {
+                let found = self.node(to.as_str()).map(|node| Stamp {
+                    size: node.size,
+                    modified: Some(node.modified),
+                });
+                let allowed = match replace {
+                    Replace::Any => true,
+                    Replace::Only(expected) => found == Some(*expected),
+                    Replace::Nothing => found.is_none(),
+                };
+                if !allowed {
+                    return Err(RemoteError::Changed(found));
+                }
                 if self.direct_only.load(Ordering::Relaxed) && !direct {
                     return Err(RemoteError::NeedsDirectWrite);
                 }
@@ -263,16 +278,5 @@ impl RemoteFs for FakeFiles {
             server.wait_if(&server.held).await;
             server.copy(&job, &control)
         })
-    }
-}
-
-/// Remembers what was thrown away and removes it from the test's folder.
-#[derive(Default)]
-pub struct FakeBin(pub Mutex<Vec<PathBuf>>);
-
-impl RecycleBin for FakeBin {
-    fn discard(&self, path: &Path) -> Result<(), String> {
-        self.0.lock().unwrap().push(path.to_owned());
-        fs::remove_file(path).map_err(|error| error.to_string())
     }
 }

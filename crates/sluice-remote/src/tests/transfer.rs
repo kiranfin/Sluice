@@ -3,8 +3,8 @@
 use std::{fs, sync::Arc};
 
 use super::{
-    Control, Job, Memory, RemoteError, RemoteFs as _, TempFolder, download, files, path, pattern,
-    run, upload,
+    Control, Job, Memory, RemoteError, RemoteFs as _, Replace, TempFolder, download, files, path,
+    pattern, run, upload,
 };
 
 /// Larger than the part that is written again when resuming.
@@ -91,6 +91,7 @@ async fn a_folder_without_room_for_a_temporary_file_asks_before_writing_directly
         from: source,
         to: path("/app.conf"),
         direct: true,
+        replace: Replace::Any,
     };
     run(&server, direct).await.unwrap();
     assert_eq!(server.data("/app.conf").unwrap(), b"new");
@@ -171,4 +172,49 @@ async fn a_cancelled_download_leaves_the_old_file() {
     assert!(matches!(result, Err(RemoteError::Cancelled)));
     assert_eq!(fs::read(&target).unwrap(), b"old");
     assert_eq!(folder.names(), ["big.bin"]);
+}
+
+/// An upload of `source` to `/a` that may only replace `replace`.
+fn guarded(source: &std::path::Path, replace: Replace) -> Job {
+    Job::Upload {
+        from: source.to_owned(),
+        to: path("/a"),
+        direct: false,
+        replace,
+    }
+}
+
+#[tokio::test]
+async fn a_file_that_changed_meanwhile_is_not_replaced() {
+    let (server, folder) = (Memory::new(), TempFolder::new());
+    let source = folder.file("a", b"mine");
+    let first = run(&server, guarded(&source, Replace::Nothing))
+        .await
+        .unwrap();
+    server.file("/a", b"theirs, changed");
+
+    let result = run(&server, guarded(&source, Replace::Only(first.server))).await;
+
+    let Err(RemoteError::Changed(Some(found))) = result else {
+        panic!("{result:?}");
+    };
+    assert_eq!(server.data("/a").unwrap(), b"theirs, changed");
+    assert_eq!(server.paths(), ["/", "/a"], "no temporary file");
+    // With what was found, it may be replaced after all.
+    run(&server, guarded(&source, Replace::Only(found)))
+        .await
+        .unwrap();
+    assert_eq!(server.data("/a").unwrap(), b"mine");
+}
+
+#[tokio::test]
+async fn a_name_that_has_to_be_free_is_not_taken_over() {
+    let (server, folder) = (Memory::new(), TempFolder::new());
+    let source = folder.file("a", b"mine");
+    server.file("/a", b"theirs");
+
+    let result = run(&server, guarded(&source, Replace::Nothing)).await;
+
+    assert!(matches!(result, Err(RemoteError::Changed(Some(_)))));
+    assert_eq!(server.data("/a").unwrap(), b"theirs");
 }

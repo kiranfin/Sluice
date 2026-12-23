@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.4.0 (in development)
+
+Editing server files (milestone 3).
+
+- "Bearbeiten" (F4, double click or Enter on a server file) downloads it and opens it in the
+  editor. Every save is uploaded. The row says "im Editor offen" and the status bar shows where
+  the file stands.
+- If the file on the server changed in the meantime, Sluice asks: overwrite, keep both or cancel.
+- If an upload fails, the copy stays on this PC. Changes left behind by a crash or by quitting
+  are offered at the next start.
+- Closing or disconnecting the last tab of a server asks first while files of it are open.
+- Nothing from a server is ever run: without a chosen editor, only plain text files go to the
+  program Windows knows for them, everything else opens in the Windows editor.
+- Settings have a page "Editor" for a program of your own.
+
 ## 0.3.2 (in development)
 
 Operation and settings.

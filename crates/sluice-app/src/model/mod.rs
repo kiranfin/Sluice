@@ -2,6 +2,7 @@
 
 mod catalog;
 mod column;
+mod edits;
 mod place;
 mod selection;
 mod session;
@@ -10,6 +11,7 @@ mod transfers;
 
 pub use catalog::Catalog;
 pub use column::{Column, ColumnEvent};
+pub use edits::{Edit, EditQuestion, EditState, Edits, Uploaded};
 pub use place::{Listing, Place, Source};
 pub use selection::Pick;
 pub use session::{Phase, SecretKind, SecretRequest, Session};

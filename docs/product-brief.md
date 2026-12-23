@@ -64,12 +64,15 @@ editor, jump hosts, port forwarding, SSH agent.
 
 ### Edit on the server
 
-- Download to a private temp folder, open in the configured editor (default: the Windows file
-  association), watch for saves, upload.
+- Download into a folder of its own below the data folder, open in the chosen editor, watch for
+  saves, upload. Without a chosen editor, plain text files open with the Windows file
+  association and everything else with the Windows editor, so that no server file is ever run.
 - Before each upload check whether the server file changed in the meantime. If so, ask:
   overwrite, keep both, or cancel.
 - If an upload fails, the local copy stays and the bar says so. Leftovers from a crash are
-  offered on the next start.
+  offered on the next start. A copy is only deleted without asking when the server has all of it.
+- An edit belongs to its server, not to a tab. Closing or disconnecting the last tab of that
+  server asks first and then stops uploading.
 
 ### Security
 
@@ -87,7 +90,8 @@ editor, jump hosts, port forwarding, SSH agent.
 ## Data
 
 Everything lives in `%APPDATA%\Sluice`: `settings.json`, `servers.json`, `known_hosts.json`,
-`tabs.json` (which servers are in the tabs, nothing secret), `synced.json` (past transfers, for servers that do not keep file times), `themes/`, `logs/`.
+`tabs.json` (which servers are in the tabs, nothing secret), `synced.json` (past transfers, for servers that do not keep file times), `edits/` (copies of the
+files being edited), `themes/`, `logs/`.
 `SLUICE_DATA_DIR` overrides the folder for tests.
 
 ## Milestones

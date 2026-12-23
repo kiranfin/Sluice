@@ -1,11 +1,11 @@
-//! Opening servers in tabs, and leaving them.
+//! Opening servers in tabs.
 
 use gpui_kit::{Context, Window};
 use sluice_core::ServerId;
 
 use super::{Page, Shell};
 use crate::{
-    model::{Destination, Occupant, Phase, Session, destination},
+    model::{Destination, Occupant, Phase, destination},
     views::files::Files,
 };
 
@@ -67,14 +67,5 @@ impl Shell {
             tab.session
                 .update(cx, |session, cx| session.connect(server, cx));
         }
-    }
-
-    /// Gives up on the server of a tab.
-    pub(super) fn disconnect_tab(&mut self, id: u64, cx: &mut Context<Self>) {
-        if let Some(index) = self.tabs.position(id) {
-            let session = &self.tabs.list[index].session;
-            session.update(cx, Session::disconnect);
-        }
-        cx.notify();
     }
 }

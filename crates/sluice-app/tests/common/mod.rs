@@ -3,12 +3,14 @@
 #![allow(dead_code, reason = "each test file uses a part of the helpers")]
 #![allow(clippy::unwrap_used, reason = "a failing helper fails the test")]
 
+mod desktop;
 pub mod fakes;
 mod queries;
 pub mod server;
 
 use std::{fs, path::PathBuf, sync::Arc, time::Duration};
 
+use desktop::{FakeBin, FakeEditor};
 pub use fakes::{FakeConnector, MemorySecrets};
 use gpui_kit::{
     AppContext as _, ExternalPaths, FileDropEvent, Modifiers, TestAppContext, VisualTestContext,
@@ -16,7 +18,7 @@ use gpui_kit::{
     point, px,
     test::{ClickOptions, TestWindowExt},
 };
-use server::{FakeBin, FakeServer};
+use server::FakeServer;
 use sluice_app::{app, services::Services, views::Shell};
 use sluice_core::{ServerId, Store};
 
@@ -46,6 +48,7 @@ pub struct World {
     pub secrets: Arc<MemorySecrets>,
     pub connector: Arc<FakeConnector>,
     pub bin: Arc<FakeBin>,
+    pub editor: Arc<FakeEditor>,
 }
 
 impl World {
@@ -57,6 +60,7 @@ impl World {
             secrets: Arc::default(),
             connector: Arc::default(),
             bin: Arc::default(),
+            editor: Arc::default(),
         }
     }
 
@@ -154,6 +158,7 @@ impl World {
             connector: self.connector.clone(),
             secrets: self.secrets.clone(),
             bin: self.bin.clone(),
+            editor: self.editor.clone(),
             store: Store::new(self.folder.0.clone()),
             filezilla: Some(self.folder.0.join("sitemanager.xml")),
             home: self.folder.0.join("home"),

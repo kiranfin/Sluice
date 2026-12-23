@@ -1,6 +1,7 @@
 //! The settings dialog and the box that says what Sluice is. Changes apply at once and are
 //! saved, so there is nothing to confirm.
 
+mod editor;
 mod options;
 mod pages;
 
@@ -26,6 +27,7 @@ const ABOUT_WIDTH: f32 = 340.;
 pub(crate) enum SettingsPage {
     Look,
     Layout,
+    Editor,
     Keys,
 }
 

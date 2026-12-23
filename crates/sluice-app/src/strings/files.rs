@@ -96,6 +96,7 @@ pub fn remote_error(error: &RemoteError) -> gpui_kit::SharedString {
         RemoteError::Disconnected => "Die Verbindung wurde getrennt.".into(),
         RemoteError::AlreadyExists => "Dort gibt es schon etwas mit diesem Namen.".into(),
         RemoteError::NeedsDirectWrite => "Der Ordner erlaubt keine Zwischendatei.".into(),
+        RemoteError::Changed(_) => "Die Datei auf dem Server hat sich geändert.".into(),
         RemoteError::Cancelled => "Abgebrochen.".into(),
         RemoteError::Incomplete { .. } => "Die Kopie ist unvollständig.".into(),
         RemoteError::Local(message) => {

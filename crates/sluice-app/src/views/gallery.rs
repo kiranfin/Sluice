@@ -37,7 +37,7 @@ fn preview_rows() -> impl Iterator<Item = FileRow> {
     let rows = [
         ("projekte", true, None),
         ("index.html", false, Some(Status::Changed)),
-        ("kontakt.html", false, Some(Status::Open)),
+        ("kontakt.html", false, None),
         ("vorschau.jpg", false, Some(Status::New)),
     ];
     rows.into_iter()
@@ -49,6 +49,7 @@ fn preview_rows() -> impl Iterator<Item = FileRow> {
                 size: "8,4 KB".into(),
                 date: "Heute, 18:55".into(),
                 status,
+                note: (name == "kontakt.html").then(|| strings::OPEN_IN_EDITOR.into()),
                 hidden: false,
             };
             FileRow::new(("preview", index), entry, index == 1, |_, _, _| {}).with_status(true)
@@ -101,13 +102,8 @@ fn parts(cx: &App) -> AnyElement {
         ("button-danger", strings::OVERWRITE, ButtonKind::Danger),
     ]
     .map(|(id, label, kind)| ActionButton::new(id, label, kind));
-    let words = [
-        Status::New,
-        Status::Changed,
-        Status::Open,
-        Status::ServerNewer,
-    ]
-    .map(|status| status_text(status, cx));
+    let words =
+        [Status::New, Status::Changed, Status::ServerNewer].map(|status| status_text(status, cx));
     let files = [
         FileKind::Folder,
         FileKind::Code,

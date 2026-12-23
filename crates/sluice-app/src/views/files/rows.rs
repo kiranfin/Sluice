@@ -34,7 +34,10 @@ impl ColumnView {
                         };
                         let entry = shown.get(index_below)?;
                         let mark = this.model.read(cx).mark(&entry.name);
-                        let row = file_entry(entry, mark, now, &zone);
+                        let mut row = file_entry(entry, mark, now, &zone);
+                        if this.is_edited(&entry.name, cx) {
+                            row.note = Some(strings::OPEN_IN_EDITOR.into());
+                        }
                         Some(this.row((id, index), entry, row, cx))
                     })
                     .collect()
@@ -58,6 +61,7 @@ impl ColumnView {
             size: SharedString::default(),
             date: SharedString::default(),
             status: None,
+            note: None,
             hidden: false,
         };
         let row = self.bare_row(id, shown, false, |_, _, _| {}, cx);
@@ -157,6 +161,7 @@ fn file_entry(entry: &Entry, mark: Option<Mark>, now: i64, zone: &TimeZone) -> F
             Mark::Changed => Status::Changed,
             Mark::ServerNewer => Status::ServerNewer,
         }),
+        note: None,
         hidden: entry.hidden,
     }
 }

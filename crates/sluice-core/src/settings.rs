@@ -1,5 +1,7 @@
 //! The choices that survive a restart.
 
+use std::path::PathBuf;
+
 use serde::{Deserialize, Serialize};
 
 use crate::{Appearance, Layout, SortOrder};
@@ -18,6 +20,8 @@ pub struct Settings {
     pub appearance: Appearance,
     /// Sizes of the window's areas and which of them are shown.
     pub layout: Layout,
+    /// The program server files are edited with; without one Sluice decides by the file.
+    pub editor: Option<PathBuf>,
 }
 
 #[cfg(test)]

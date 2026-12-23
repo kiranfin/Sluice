@@ -4,7 +4,7 @@
 use std::{path::PathBuf, time::Duration};
 
 use gpui_kit::{Context, Window};
-use sluice_core::RemotePath;
+use sluice_core::{RemotePath, ServerId};
 use sluice_remote::Job;
 
 use super::{Files, side::Side};
@@ -79,6 +79,16 @@ impl Files {
                 Job::Download { .. } => Side::Local,
             };
             self.refresh_soon(side, cx);
+        }
+    }
+
+    /// A save from the editor has arrived on `server`.
+    pub(super) fn saved(&mut self, server: &ServerId, cx: &mut Context<Self>) {
+        let ours = self
+            .connection(cx)
+            .is_some_and(|(connected, _)| connected.id == *server);
+        if ours && self.front {
+            self.refresh_soon(Side::Remote, cx);
         }
     }
 

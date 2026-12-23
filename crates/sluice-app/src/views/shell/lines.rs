@@ -3,7 +3,7 @@
 use gpui_kit::{App, Context, SharedString, Window};
 use sluice_core::Settings;
 
-use super::{Page, Shell, menus::Menu};
+use super::{Page, Shell, closing::Leave, menus::Menu};
 use crate::{
     components::{MenuItem, MenuLine},
     model::{Phase, Transfers},
@@ -74,6 +74,7 @@ impl Shell {
     fn edit_lines(&self, cx: &Context<Self>) -> Vec<MenuLine> {
         let line = |command| self.command_line(command, cx);
         vec![
+            line(Command::Edit),
             line(Command::Rename),
             line(Command::Delete),
             line(Command::NewFolder),
@@ -178,8 +179,8 @@ impl Shell {
             lines.push(MenuLine::Separator);
         }
         let idle = matches!(self.tabs.front().session.read(cx).phase(), Phase::Idle);
-        let leave = |this: &mut Self, _: &mut Window, cx: &mut Context<Self>| {
-            this.disconnect_tab(this.tabs.front().id, cx);
+        let leave = |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
+            this.leave(this.tabs.front, Leave::Disconnect, window, cx);
         };
         let disconnect = Self::item(strings::DISCONNECT, leave, cx).enabled(!idle);
         let manage = Self::action_item(Action::Servers, cx);

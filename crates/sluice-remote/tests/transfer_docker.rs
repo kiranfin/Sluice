@@ -14,7 +14,7 @@ use std::{fs, sync::Arc, time::UNIX_EPOCH};
 
 use sluice_core::{Entry, EntryKind, RemotePath};
 use sluice_remote::russh_sftp::protocol::FileAttributes;
-use sluice_remote::{Control, Job, Receipt, RemoteError, RemoteFs};
+use sluice_remote::{Control, Job, Receipt, RemoteError, RemoteFs, Replace};
 use support::{Proxy, Sandbox, pattern};
 
 async fn run(files: &Arc<dyn RemoteFs>, job: Job) -> Result<Receipt, RemoteError> {
@@ -136,6 +136,7 @@ async fn a_read_only_folder_asks_for_direct_writing() {
         from: source.clone(),
         to: target.clone(),
         direct: true,
+        replace: Replace::Any,
     };
     let written = run(&server.files, direct).await;
     server.chmod(&server.folder, 0o700).await;
@@ -145,6 +146,35 @@ async fn a_read_only_folder_asks_for_direct_writing() {
         "{refused:?}"
     );
     written.expect("direct write");
+}
+
+#[tokio::test]
+#[ignore = "needs the Docker test servers"]
+async fn a_server_file_that_changed_meanwhile_is_not_replaced() {
+    let server = Sandbox::new(test_server::SSH_PORT).await;
+    let source = server.local.file("app.conf", b"first");
+    let target = server.folder.join("app.conf").expect("name");
+    let seen = run(&server.files, Sandbox::upload(&source, &target))
+        .await
+        .expect("upload")
+        .server;
+    let guarded = |content: &[u8]| Job::Upload {
+        from: server.local.file("app.conf", content),
+        to: target.clone(),
+        direct: false,
+        replace: Replace::Only(seen),
+    };
+    run(&server.files, guarded(b"someone else"))
+        .await
+        .expect("the file is as last seen");
+
+    let refused = run(&server.files, guarded(b"mine")).await;
+
+    assert!(
+        matches!(refused, Err(RemoteError::Changed(Some(found))) if found.size == 12),
+        "{refused:?}"
+    );
+    assert_eq!(names(&server.files, &server.folder).await, ["app.conf"]);
 }
 
 #[tokio::test]

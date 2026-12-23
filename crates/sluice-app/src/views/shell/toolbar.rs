@@ -23,6 +23,7 @@ fn icon(command: Command) -> &'static str {
         Command::UploadAll => "upload-all",
         Command::Upload => "upload",
         Command::Download => "download",
+        Command::Edit => "edit",
         Command::Rename => "rename",
         Command::Delete => "trash",
         Command::NewFolder => "new-folder",
@@ -65,6 +66,7 @@ impl Shell {
         let upload_all = self.tool(Command::UploadAll, cx).main(pending);
         let send = [Command::Upload, Command::Download].map(|command| self.tool(command, cx));
         let change = [
+            Command::Edit,
             Command::Rename,
             Command::Delete,
             Command::NewFolder,

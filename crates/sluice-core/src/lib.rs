@@ -2,6 +2,7 @@
 
 mod appearance;
 mod compare;
+mod edit;
 mod entry;
 mod file_kind;
 mod filezilla;
@@ -20,6 +21,7 @@ mod synced;
 
 pub use appearance::{Accent, Appearance, ColorScheme, Density, Typeface};
 pub use compare::{Mark, Stamp, compare};
+pub use edit::{FileState, Launch, SaveWatch, name_beside};
 pub use entry::{Entry, EntryKind, SortKey, SortOrder, visible};
 pub use file_kind::FileKind;
 pub use filezilla::{Import, ImportError, ImportedServer, parse_sitemanager};

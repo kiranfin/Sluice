@@ -12,7 +12,7 @@ use super::{
 };
 use crate::{
     components::{drop_zone, panel},
-    model::{Catalog, Column, Session},
+    model::{Catalog, Column, Edits, Session},
 };
 
 pub(super) struct ColumnView {
@@ -20,6 +20,7 @@ pub(super) struct ColumnView {
     pub(super) model: Entity<Column>,
     pub(super) session: Entity<Session>,
     pub(super) catalog: Entity<Catalog>,
+    pub(super) edits: Entity<Edits>,
     pub(super) focus: FocusHandle,
     pub(super) active: bool,
     /// The path while it is typed.
@@ -35,7 +36,7 @@ impl ColumnView {
         side: Side,
         model: Entity<Column>,
         session: Entity<Session>,
-        catalog: Entity<Catalog>,
+        (catalog, edits): (Entity<Catalog>, Entity<Edits>),
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -44,11 +45,13 @@ impl ColumnView {
             cx.notify();
         })
         .detach();
+        cx.observe(&edits, |_, _, cx| cx.notify()).detach();
         Self {
             side,
             model,
             session,
             catalog,
+            edits,
             focus: cx.focus_handle(),
             active: side == Side::Local,
             address: None,

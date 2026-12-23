@@ -20,6 +20,6 @@ pub use error::RemoteError;
 pub use fs::{Connector, Pending, RemoteFs};
 pub use plan::{Folder, Plan, PlannedFile, Skip, plan_download, plan_upload};
 pub use sftp::SftpConnector;
-pub use transfer::{Control, Job, Phase, Receipt};
+pub use transfer::{Control, Job, Phase, Receipt, Replace};
 
 pub use russh_sftp;

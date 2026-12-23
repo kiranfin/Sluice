@@ -14,7 +14,7 @@ use std::{
 use sluice_core::RemotePath;
 use tokio::runtime::Handle;
 
-use crate::{Control, Job, Receipt, RemoteError, RemoteFs, files::Files};
+use crate::{Control, Job, Receipt, RemoteError, RemoteFs, Replace, files::Files};
 use memory::{Memory, MemoryDialer};
 
 /// A folder below the system temp folder, removed when dropped.
@@ -81,6 +81,7 @@ fn upload(from: &Path, to: &str) -> Job {
         from: from.to_owned(),
         to: path(to),
         direct: false,
+        replace: Replace::Any,
     }
 }
 

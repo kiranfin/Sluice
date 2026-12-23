@@ -4,12 +4,12 @@
 use gpui_kit::{AnyElement, App, Context, IntoElement as _, Pixels, Point, SharedString, Window};
 use sluice_core::ServerId;
 
-use super::Shell;
+use super::{Shell, closing::Leave};
 use crate::{
     components::{
         IconButton, MenuItem, MenuLine, OpenMenu, TabActions, TabItem, TabSign, tab_strip,
     },
-    model::{Phase, Session},
+    model::Phase,
     strings,
     views::keys::Action,
 };
@@ -68,7 +68,7 @@ impl Shell {
                 show.update(cx, |this, cx| this.show_tab(index, window, cx));
             }),
             close: Box::new(move |index, window, cx| {
-                close.update(cx, |this, cx| this.close_tab(index, window, cx));
+                close.update(cx, |this, cx| this.leave(index, Leave::Close, window, cx));
             }),
             menu: Box::new(move |index, position, window, cx| {
                 menu.update(cx, |this, cx| {
@@ -112,13 +112,12 @@ impl Shell {
         let disconnect = move |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
             if let Some(index) = this.tabs.position(id) {
                 this.show_tab(index, window, cx);
-                let session = &this.tabs.front().session;
-                session.update(cx, Session::disconnect);
+                this.leave(index, Leave::Disconnect, window, cx);
             }
         };
         let close = move |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
             if let Some(index) = this.tabs.position(id) {
-                this.close_tab(index, window, cx);
+                this.leave(index, Leave::Close, window, cx);
             }
         };
         let lines = vec![

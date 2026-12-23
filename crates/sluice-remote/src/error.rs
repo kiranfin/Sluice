@@ -1,5 +1,7 @@
 //! Why something on a server failed.
 
+use sluice_core::Stamp;
+
 /// Everything that can go wrong, in the terms the app needs to react.
 #[derive(Debug, thiserror::Error)]
 pub enum RemoteError {
@@ -41,6 +43,9 @@ pub enum RemoteError {
     /// Something of that name is already there.
     #[error("something of that name is already there")]
     AlreadyExists,
+    /// The file is not what the upload was allowed to replace; holds what is there now.
+    #[error("the file on the server has changed")]
+    Changed(Option<Stamp>),
     /// The folder takes no temporary file. Writing into the file itself would work.
     #[error("the folder takes no temporary file")]
     NeedsDirectWrite,

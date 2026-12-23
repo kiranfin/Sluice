@@ -6,7 +6,7 @@ use sluice_core::{RemotePath, Stamp};
 use tokio::{fs::File, io::AsyncSeekExt};
 
 use super::{
-    Control, REWIND, Receipt, Task,
+    Control, REWIND, Receipt, Replace, Task,
     copy::{CopyError, copy},
     part_name,
 };
@@ -19,6 +19,9 @@ pub(super) struct Upload {
     from: PathBuf,
     to: RemotePath,
     direct: bool,
+    replace: Replace,
+    /// Writing into the file itself has begun, so it no longer is what it was.
+    begun: bool,
     /// The temporary file of an earlier attempt and the source it was made from.
     part: Option<(RemotePath, Stamp)>,
 }
@@ -48,12 +51,32 @@ async fn open_source(path: &PathBuf) -> Result<(File, Stamp), RemoteError> {
 }
 
 impl Upload {
-    pub(super) fn new(from: PathBuf, to: RemotePath, direct: bool) -> Self {
+    pub(super) fn new(from: PathBuf, to: RemotePath, direct: bool, replace: Replace) -> Self {
         Self {
             from,
             to,
             direct,
+            replace,
+            begun: false,
             part: None,
+        }
+    }
+
+    /// Stops if the server no longer holds what this upload may replace.
+    fn check(&self, existing: Option<Node>) -> Result<(), RemoteError> {
+        let found = existing.map(|node| Stamp {
+            size: node.size,
+            modified: node.modified,
+        });
+        let allowed = match self.replace {
+            Replace::Any => true,
+            Replace::Only(expected) => found == Some(expected),
+            Replace::Nothing => found.is_none(),
+        };
+        if allowed || self.begun {
+            Ok(())
+        } else {
+            Err(RemoteError::Changed(found))
         }
     }
 
@@ -98,6 +121,7 @@ impl<W: Wire> Task<W> for Upload {
     async fn send(&mut self, wire: &W, control: &Control) -> Result<Sent, RemoteError> {
         let (mut file, source) = open_source(&self.from).await?;
         let (target, existing) = self.target(wire).await?;
+        self.check(existing)?;
         let (written, offset) = self.resume(wire, &target, source).await?;
         let mut writer = match wire.writer(&written, offset).await {
             // Only the folder is closed to us if the file itself exists.
@@ -106,7 +130,9 @@ impl<W: Wire> Task<W> for Upload {
             }
             opened => opened?,
         };
-        if !self.direct {
+        if self.direct {
+            self.begun = true;
+        } else {
             self.part = Some((written.clone(), source));
         }
         file.seek(SeekFrom::Start(offset))
@@ -142,6 +168,8 @@ impl<W: Wire> Task<W> for Upload {
             tracing::warn!(%error, "time and permissions were not set");
         }
         if !self.direct {
+            // Looked at again, because a long upload leaves time for another change.
+            self.check(wire.stat(&sent.target).await?)?;
             let exists = sent.existing.is_some();
             ops::put_in_place(wire, &sent.written, &sent.target, exists).await?;
             self.part = None;

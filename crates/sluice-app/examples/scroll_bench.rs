@@ -41,6 +41,7 @@ impl Bench {
                 size: "8,4 KB".into(),
                 date: "18. Dez.".into(),
                 status: None,
+                note: None,
                 hidden: false,
             }
         });

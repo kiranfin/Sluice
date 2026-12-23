@@ -36,6 +36,8 @@ pub struct FileEntry {
     pub date: SharedString,
     /// How it differs from the server, if the list has that column.
     pub status: Option<Status>,
+    /// Something going on with it, said behind the name.
+    pub note: Option<SharedString>,
     /// Normally hidden, and therefore dimmed.
     pub hidden: bool,
 }
@@ -164,7 +166,10 @@ impl RenderOnce for FileRow {
                 .children(cells)
                 .into_any_element();
         }
-        let name = name.child(div().min_w_0().truncate().child(self.entry.name.clone()));
+        let note = self.entry.note.clone();
+        let name = name
+            .child(div().min_w_0().truncate().child(self.entry.name.clone()))
+            .children(note.map(|note| div().flex_shrink_0().text_color(c.ok).child(note)));
 
         let button = Button::new(self.id);
         let button = self

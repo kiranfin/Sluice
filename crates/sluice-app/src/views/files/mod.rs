@@ -6,6 +6,7 @@ mod command;
 mod connection;
 mod copy;
 mod dialogs;
+mod editing;
 mod editor;
 mod front;
 mod heading;
@@ -31,7 +32,7 @@ use sluice_remote::RemoteFs;
 
 use crate::{
     components::{Limits, OpenMenu, Split},
-    model::{Catalog, Column, Phase, Place, Session, Transfers},
+    model::{Catalog, Column, Edits, Phase, Place, Session, Transfers},
     services::Services,
 };
 use column::ColumnView;
@@ -56,6 +57,7 @@ pub(crate) struct Files {
     catalog: Entity<Catalog>,
     session: Entity<Session>,
     transfers: Entity<Transfers>,
+    edits: Entity<Edits>,
     local: Entity<ColumnView>,
     remote: Entity<ColumnView>,
     /// The column that menus and keys apply to.
@@ -91,16 +93,17 @@ impl Files {
         services: Services,
         catalog: Entity<Catalog>,
         session: Entity<Session>,
-        transfers: Entity<Transfers>,
+        (transfers, edits): (Entity<Transfers>, Entity<Edits>),
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
         let mut column = |side| {
             let model = cx.new(|cx| Column::new(catalog.clone(), cx));
-            cx.new(|cx| ColumnView::new(side, model, session.clone(), catalog.clone(), window, cx))
+            let shared = (catalog.clone(), edits.clone());
+            cx.new(|cx| ColumnView::new(side, model, session.clone(), shared, window, cx))
         };
         let (local, remote) = (column(Side::Local), column(Side::Remote));
-        Self::watch(&session, &catalog, &transfers, window, cx);
+        Self::watch(&session, &catalog, (&transfers, &edits), window, cx);
         for view in [&local, &remote] {
             Self::listen(view, window, cx);
         }
@@ -109,6 +112,7 @@ impl Files {
             catalog,
             session,
             transfers,
+            edits,
             local,
             remote,
             active: Side::Local,

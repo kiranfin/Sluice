@@ -113,6 +113,7 @@ fn editing_row(name: &Entity<FieldState>) -> FileRow {
         size: "8,4 KB".into(),
         date: "Heute, 18:55".into(),
         status: None,
+        note: None,
         hidden: false,
     };
     FileRow::new("gallery-editing", entry, true, |_, _, _| {})

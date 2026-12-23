@@ -3,7 +3,7 @@
 
 use gpui_kit::{Context, Keystroke, Window};
 
-use super::{Page, Shell};
+use super::{Page, Shell, closing::Leave};
 use crate::views::{
     files::Command,
     keys::{Action, Keys},
@@ -16,6 +16,11 @@ const PREVIOUS_TAB: Keys = Keys::ctrl_shift("tab");
 impl Shell {
     /// Whether a dialog is in front, which has to be answered first.
     fn asks(&self, cx: &Context<Self>) -> bool {
+        self.asks_first(cx) || self.edits.read(cx).question().is_some()
+    }
+
+    /// Whether a dialog is open that a question about an edit waits behind.
+    pub(super) fn asks_first(&self, cx: &Context<Self>) -> bool {
         let tab = self.tabs.front();
         let about_tab = self.page == Page::Files
             && (tab.session.read(cx).awaits_user()
@@ -69,7 +74,7 @@ impl Shell {
         let (front, count) = (self.tabs.front, self.tabs.list.len());
         match action {
             Action::NewTab => self.add_tab(None, window, cx),
-            Action::CloseTab => self.close_tab(front, window, cx),
+            Action::CloseTab => self.leave(front, Leave::Close, window, cx),
             Action::NextTab => {
                 let step = if back { count - 1 } else { 1 };
                 self.show_tab((front + step) % count, window, cx);

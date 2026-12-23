@@ -54,7 +54,7 @@ impl Files {
                     }
                     Ok(())
                 };
-                self.change(Some(strings::DELETING), side, work, cx);
+                self.change(Some(strings::DELETING), side, work, |_, _| {}, cx);
             }
             Place::Remote(folder) => {
                 let Some((_, files)) = self.connection(cx) else {
@@ -73,7 +73,7 @@ impl Files {
                     }
                     Ok(())
                 };
-                self.change(Some(strings::DELETING), side, work, cx);
+                self.change(Some(strings::DELETING), side, work, |_, _| {}, cx);
             }
         }
     }
@@ -89,13 +89,20 @@ impl Files {
                     rename_local(&old, &new, only_case)
                         .map_err(|reason| strings::change_failed(&from, &reason))
                 };
-                self.change(None, side, work, cx);
+                self.change(None, side, work, |_, _| {}, cx);
             }
             Place::Remote(folder) => {
-                let (Some((_, files)), Some(old), Some(new)) =
+                let (Some((server, files)), Some(old), Some(new)) =
                     (self.connection(cx), folder.join(&from), folder.join(to))
                 else {
                     return;
+                };
+                let moved = (old.clone(), new.clone());
+                // What is open in the editor goes to the new name from now on.
+                let follow = move |this: &mut Self, cx: &mut Context<Self>| {
+                    this.edits.update(cx, |edits, cx| {
+                        edits.renamed(&server.id, &moved.0, &moved.1, cx);
+                    });
                 };
                 let work = async move {
                     files.rename(old, new).await.map_err(|error| {
@@ -103,7 +110,7 @@ impl Files {
                         strings::change_failed(&from, &strings::remote_error(&error))
                     })
                 };
-                self.change(None, side, work, cx);
+                self.change(None, side, work, follow, cx);
             }
         }
     }
@@ -119,7 +126,7 @@ impl Files {
                         strings::change_failed(&name, &strings::local_change_error(&error))
                     })
                 };
-                self.change(None, side, work, cx);
+                self.change(None, side, work, |_, _| {}, cx);
             }
             Place::Remote(folder) => {
                 let (Some((_, files)), Some(new)) = (self.connection(cx), folder.join(&name))
@@ -132,18 +139,19 @@ impl Files {
                         strings::change_failed(&name, &strings::remote_error(&error))
                     })
                 };
-                self.change(None, side, work, cx);
+                self.change(None, side, work, |_, _| {}, cx);
             }
         }
     }
 
-    /// Runs a change in the background, then reads the folder again. The error is the text
-    /// for the user.
+    /// Runs a change in the background, then reads the folder again; `then` follows one that
+    /// worked. The error is the text for the user.
     fn change(
         &mut self,
         busy: Option<&'static str>,
         side: Side,
         work: impl Future<Output = Result<(), String>> + Send + 'static,
+        then: impl FnOnce(&mut Self, &mut Context<Self>) + 'static,
         cx: &mut Context<Self>,
     ) {
         self.busy = busy;
@@ -157,6 +165,10 @@ impl Files {
             // The view is gone when the window closes; then nobody waits for this.
             this.update(cx, |this, cx| {
                 this.changing -= usize::from(on_server);
+                // The server has changed whatever the tab shows by now.
+                if result.is_ok() {
+                    then(this, cx);
+                }
                 if attempt != this.session.read(cx).attempt() {
                     return;
                 }

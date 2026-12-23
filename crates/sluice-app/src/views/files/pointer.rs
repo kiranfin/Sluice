@@ -58,6 +58,8 @@ impl ColumnView {
             .iter()
             .any(|entry| entry.name == name && entry.kind == EntryKind::Folder);
         let open = is_folder && (entered || event.click_count() > 1);
+        // A server file opens in the editor the same way a folder opens.
+        let edit = !is_folder && self.side == Side::Remote && (entered || event.click_count() == 2);
         // A mouse click hands the keyboard to the column, so that its keys work; so does
         // opening a folder, because the focused row goes away.
         if open || !event.is_keyboard() {
@@ -74,10 +76,15 @@ impl ColumnView {
         self.model.update(cx, |column, cx| {
             if open {
                 column.enter(name, cx);
+            } else if edit {
+                column.pick(name, Pick::Only, cx);
             } else if event.click_count() <= 1 {
                 column.pick(name, how, cx);
             }
         });
+        if edit {
+            cx.emit(Request::Edit);
+        }
     }
 
     /// Opens the menu for the row `name`, which joins the selection if it is not in it.
@@ -99,6 +106,12 @@ impl ColumnView {
         let extend = event.keystroke.modifiers.shift;
         // A focused button reacts to Enter by itself.
         let here = self.focus.is_focused(window);
+        if event.keystroke.key == "enter" && here && self.side == Side::Remote {
+            let selection = self.model.read(cx).selection();
+            if matches!(selection.as_slice(), [one] if one.kind == EntryKind::File) {
+                return cx.emit(Request::Edit);
+            }
+        }
         self.model
             .update(cx, |column, cx| match event.keystroke.key.as_str() {
                 "backspace" => column.up(cx),

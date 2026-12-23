@@ -68,6 +68,17 @@ impl RemotePath {
         self.0.rsplit('/').next().unwrap_or_default()
     }
 
+    /// Where this path is after `from` has been renamed to `to`; `None` if the renaming
+    /// does not concern it.
+    #[must_use]
+    pub fn moved(&self, from: &Self, to: &Self) -> Option<Self> {
+        let below = self.parts();
+        let below = below.strip_prefix(from.parts().as_slice())?;
+        let mut parts = to.parts();
+        parts.extend_from_slice(below);
+        Some(Self::from_parts(&parts))
+    }
+
     /// The path as the server expects it.
     #[must_use]
     pub fn as_str(&self) -> &str {
@@ -93,6 +104,18 @@ mod tests {
             assert_eq!(folder.join(hostile), None, "{hostile:?}");
         }
         assert_eq!(folder.join("a b").map(|p| p.0), Some("/var/www/a b".into()));
+    }
+
+    #[test]
+    fn a_renamed_folder_takes_what_is_in_it_along() {
+        let (from, to) = (RemotePath::parse("/var/www"), RemotePath::parse("/var/old"));
+        let file = RemotePath::parse("/var/www/a/b.txt");
+        assert_eq!(
+            file.moved(&from, &to),
+            Some(RemotePath::parse("/var/old/a/b.txt"))
+        );
+        assert_eq!(from.moved(&from, &to), Some(to.clone()));
+        assert_eq!(RemotePath::parse("/var/wwwx").moved(&from, &to), None);
     }
 
     #[test]

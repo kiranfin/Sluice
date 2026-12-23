@@ -63,13 +63,14 @@ impl Shell {
         }
         let files = cx.new(|cx| {
             let (services, catalog) = (self.services.clone(), self.catalog.clone());
-            let transfers = self.transfers.clone();
-            Files::new(services, catalog, session.clone(), transfers, window, cx)
+            let shared = (self.transfers.clone(), self.edits.clone());
+            Files::new(services, catalog, session.clone(), shared, window, cx)
         });
         let prompt = cx.new(|cx| Prompt::new(session.clone(), window, cx));
         let keys = cx.new(|cx| KeyQuestion::new(session.clone(), cx));
         let subscriptions = [
-            cx.observe(&session, |this, _, cx| {
+            cx.observe(&session, |this, session, cx| {
+                this.attach_edits(&session, cx);
                 this.remember_tabs(cx);
                 cx.notify();
             }),
@@ -195,13 +196,16 @@ impl Shell {
     /// Closes the tabs of servers that have been removed.
     pub(super) fn forget_removed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         loop {
-            let gone = self.tabs.list.iter().position(|tab| {
+            let gone = self.tabs.list.iter().enumerate().find_map(|(index, tab)| {
                 let session = tab.session.read(cx);
-                session.chosen().is_some() && session.server(cx).is_none()
+                let server = session.chosen().filter(|_| session.server(cx).is_none())?;
+                Some((index, server.clone()))
             });
-            let Some(index) = gone else {
+            let Some((index, server)) = gone else {
                 break;
             };
+            self.edits
+                .update(cx, |edits, cx| edits.end_for(&server, cx));
             self.drop_tab(index, window, cx);
         }
         cx.notify();

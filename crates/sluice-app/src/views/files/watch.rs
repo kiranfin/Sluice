@@ -2,10 +2,13 @@
 
 use gpui_kit::{Context, Entity, Window};
 
-use super::{Files, FilesEvent, column::ColumnView, dialogs::Question, side::Request, side::Side};
+use super::{
+    Files, FilesEvent, column::ColumnView, command::Command, dialogs::Question, side::Request,
+    side::Side,
+};
 use crate::{
     components::OpenMenu,
-    model::{Catalog, Column, ColumnEvent, Place, Session, Transfers},
+    model::{Catalog, Column, ColumnEvent, Edits, Place, Session, Transfers, Uploaded},
     strings,
 };
 
@@ -15,7 +18,7 @@ impl Files {
     pub(super) fn watch(
         session: &Entity<Session>,
         catalog: &Entity<Catalog>,
-        transfers: &Entity<Transfers>,
+        (transfers, edits): (&Entity<Transfers>, &Entity<Edits>),
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -37,6 +40,10 @@ impl Files {
         .detach();
         cx.subscribe(transfers, |this, _, arrived, cx| this.arrived(arrived, cx))
             .detach();
+        cx.subscribe(edits, |this, _, saved: &Uploaded, cx| {
+            this.saved(&saved.server, cx);
+        })
+        .detach();
         cx.observe_window_activation(window, |this, window, cx| {
             // Files may have changed while the user was elsewhere.
             if window.is_window_active() && this.front {
@@ -117,6 +124,7 @@ impl Files {
                 self.create(folder.clone(), name.clone(), cx);
             }
             Request::Upload { paths, into } => self.upload(paths.clone(), into.clone(), cx),
+            Request::Edit => self.run(Command::Edit, window, cx),
             Request::Activate(side) => self.activate(*side, cx),
             Request::NewServer => cx.emit(FilesEvent::NewServer),
             Request::Connect(id) => cx.emit(FilesEvent::Connect(id.clone())),

@@ -60,6 +60,8 @@ pub(super) enum Request {
         entries: Vec<Entry>,
         into: Place,
     },
+    /// Open the selected server file in the editor.
+    Edit,
     /// Give an entry of `folder` another name.
     Rename {
         folder: Place,

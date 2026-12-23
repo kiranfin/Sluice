@@ -121,6 +121,7 @@ fn same_target((server, job): (&ServerId, &Job), (other, next): (&ServerId, &Job
 #[cfg(test)]
 mod tests {
     use sluice_core::RemotePath;
+    use sluice_remote::Replace;
 
     use super::*;
 
@@ -131,6 +132,7 @@ mod tests {
             from: "site/index.html".into(),
             to: RemotePath::parse("/srv/index.html"),
             direct: false,
+            replace: Replace::Any,
         };
         assert!(same_target((&web, &upload), (&web, &upload)));
         assert!(!same_target((&web, &upload), (&db, &upload)));

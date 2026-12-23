@@ -36,7 +36,9 @@ impl Shell {
             })
         });
         let connection = part().child(connection_dot(live, cx)).child(text);
-        let folders = if self.shows_files(cx) {
+        let edit = self.edit_status(cx);
+        // What the editor has matters more than how the folders stand.
+        let folders = if self.shows_files(cx) && edit.is_none() {
             let files = &self.tabs.front().files;
             files.update(cx, |files, cx| files.status(cx))
         } else {
@@ -55,6 +57,7 @@ impl Shell {
             .child(connection)
             .children(how)
             .child(part().children(folders))
+            .children(edit)
             .child(div().flex_1())
             .children(running)
             .into_any_element()

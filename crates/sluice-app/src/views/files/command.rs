@@ -18,6 +18,7 @@ pub(crate) enum Command {
     UploadAll,
     Upload,
     Download,
+    Edit,
     Rename,
     Delete,
     NewFolder,
@@ -31,10 +32,11 @@ pub(crate) enum Command {
 
 impl Command {
     /// Every command, in the order of the overview of keys.
-    pub(crate) const ALL: [Self; 12] = [
+    pub(crate) const ALL: [Self; 13] = [
         Self::UploadAll,
         Self::Upload,
         Self::Download,
+        Self::Edit,
         Self::Rename,
         Self::Delete,
         Self::NewFolder,
@@ -52,6 +54,7 @@ impl Command {
             Self::UploadAll => "upload-all",
             Self::Upload => "upload",
             Self::Download => "download",
+            Self::Edit => "edit",
             Self::Rename => "rename",
             Self::Delete => "delete",
             Self::NewFolder => "new-folder",
@@ -69,6 +72,7 @@ impl Command {
             Self::UploadAll => strings::UPLOAD_ALL,
             Self::Upload => strings::UPLOAD,
             Self::Download => strings::DOWNLOAD,
+            Self::Edit => strings::EDIT,
             Self::Rename => strings::RENAME,
             Self::Delete => strings::DELETE,
             Self::NewFolder => strings::NEW_FOLDER,
@@ -86,6 +90,7 @@ impl Command {
             Self::UploadAll => Some(Keys::ctrl_shift("u")),
             Self::Upload => Some(Keys::ctrl("u")),
             Self::Download => Some(Keys::ctrl("d")),
+            Self::Edit => Some(Keys::plain("f4")),
             Self::Rename => Some(Keys::plain("f2")),
             Self::Delete => Some(Keys::plain("delete")),
             Self::NewFolder => Some(Keys::ctrl_shift("n")),
@@ -130,6 +135,7 @@ impl Files {
             Command::TypePath => column.place().is_some(),
             Command::SelectAll => !column.shown().is_empty(),
             Command::Deselect => selected > 0,
+            Command::Edit => self.editable(cx).is_some(),
             // One change after the other.
             _ if self.busy.is_some() => false,
             Command::UploadAll => self.pending_count(cx) > 0,
@@ -168,6 +174,7 @@ impl Files {
                 }
             }
             Command::Delete => self.ask_delete(cx),
+            Command::Edit => self.edit_selection(cx),
             Command::NewFolder => self
                 .view(self.active)
                 .update(cx, |view, cx| view.start_folder(window, cx)),
@@ -211,8 +218,12 @@ impl Files {
         };
         let view = cx.entity();
         let line = |command: Command| command.line(&view, self.can(command, cx));
-        vec![
-            line(send),
+        let mut lines = vec![line(send)];
+        if self.active == Side::Remote {
+            lines.push(line(Command::Edit));
+            lines.extend(self.finish_line(cx));
+        }
+        lines.extend([
             MenuLine::Separator,
             line(Command::Rename),
             line(Command::Delete),
@@ -220,7 +231,8 @@ impl Files {
             line(Command::NewFolder),
             line(Command::SelectAll),
             line(Command::Refresh),
-        ]
+        ]);
+        lines
     }
 
     /// Whether everything that differs is a file, for the wording.
