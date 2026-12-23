@@ -2,12 +2,13 @@
 
 use std::ops::Range;
 
-use gpui_kit::{AnyElement, Context, Pixels, Point, SharedString};
+use gpui_kit::{AnyElement, App, Context, Pixels, Point, SharedString, Window};
 use jiff::tz::TimeZone;
 use sluice_core::{Entry, EntryKind, FileKind, Mark};
 
 use super::{
     column::ColumnView,
+    editor::Naming,
     side::{Dragged, Side},
 };
 use crate::{
@@ -19,14 +20,19 @@ impl ColumnView {
     pub(super) fn list(&self, cx: &mut Context<Self>) -> AnyElement {
         let column = self.model.read(cx);
         let shown = column.shown();
-        let count = shown.len();
+        // A new folder has a row of its own, above the ones that exist.
+        let added = usize::from(self.adds_folder());
+        let count = shown.len() + added;
         let id = self.side().list_id();
         let (now, zone) = (crate::model::now(), TimeZone::system());
         let rows = cx.processor(
             move |this: &mut Self, range: Range<usize>, _, cx: &mut Context<Self>| {
                 range
                     .filter_map(|index| {
-                        let entry = shown.get(index)?;
+                        let Some(index_below) = index.checked_sub(added) else {
+                            return this.new_row((id, index), cx);
+                        };
+                        let entry = shown.get(index_below)?;
                         let mark = this.model.read(cx).mark(&entry.name);
                         let row = file_entry(entry, mark, now, &zone);
                         Some(this.row((id, index), entry, row, cx))
@@ -35,6 +41,46 @@ impl ColumnView {
             },
         );
         file_list(id, count, &column.scroll, rows)
+    }
+
+    /// Whether a folder is being named that does not exist yet.
+    pub(super) fn adds_folder(&self) -> bool {
+        self.editor
+            .as_ref()
+            .is_some_and(|editor| matches!(editor.naming, Naming::NewFolder))
+    }
+
+    fn new_row(&self, id: (&'static str, usize), cx: &mut Context<Self>) -> Option<FileRow> {
+        let editor = self.editor.as_ref()?;
+        let shown = FileEntry {
+            name: strings::NEW_FOLDER.into(),
+            kind: FileKind::Folder,
+            size: SharedString::default(),
+            date: SharedString::default(),
+            status: None,
+            hidden: false,
+        };
+        let row = self.bare_row(id, shown, false, |_, _, _| {}, cx);
+        Some(row.editing(&editor.field, Self::escape(cx)))
+    }
+
+    /// Gives up the name being typed.
+    fn escape(cx: &mut Context<Self>) -> impl Fn(&mut Window, &mut App) + 'static {
+        let view = cx.entity();
+        move |window, cx| view.update(cx, |this, cx| this.close_editor(window, cx))
+    }
+
+    fn bare_row(
+        &self,
+        id: (&'static str, usize),
+        shown: FileEntry,
+        chosen: bool,
+        click: impl Fn(&gpui_kit::ClickEvent, &mut Window, &mut App) + 'static,
+        cx: &App,
+    ) -> FileRow {
+        FileRow::new(id, shown, chosen, click)
+            .with_status(self.side() == Side::Local)
+            .widths(self.widths(cx))
     }
 
     fn row(
@@ -61,9 +107,14 @@ impl ColumnView {
         let menu = cx.listener(move |this: &mut Self, position: &Point<Pixels>, _, cx| {
             this.row_menu(&name, *position, cx);
         });
-        let mut row = FileRow::new(id, shown, chosen, click)
-            .with_status(self.side() == Side::Local)
-            .on_menu(move |position, window, cx| menu(&position, window, cx));
+        let row = self.bare_row(id, shown, chosen, click, cx);
+        let renamed = self.editor.as_ref().filter(
+            |editor| matches!(&editor.naming, Naming::Rename(other) if other.name == entry.name),
+        );
+        if let Some(editor) = renamed {
+            return row.editing(&editor.field, Self::escape(cx));
+        }
+        let mut row = row.on_menu(move |position, window, cx| menu(&position, window, cx));
         let Some(place) = place else {
             return row;
         };

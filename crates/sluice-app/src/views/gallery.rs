@@ -1,17 +1,18 @@
-//! The look settings and every building block on one page.
+//! Every building block on one page, to check the look in every color scheme.
 
+mod lists;
 mod samples;
 
 use gpui_kit::{
-    AnyElement, App, Context, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
-    Render, StatefulInteractiveElement as _, Styled as _, Window, div, px,
+    AnyElement, App, Context, InteractiveElement as _, IntoElement, ParentElement as _, Render,
+    StatefulInteractiveElement as _, Styled as _, Window, div, px,
 };
-use sluice_core::{Accent, Appearance, ColorScheme, Density, FileKind, Typeface};
+use sluice_core::FileKind;
 
 use crate::{
     components::{
-        ActionButton, ButtonKind, FileEntry, FileRow, Segmented, Status, ToolButton, Transfer,
-        TransferState, file_icon, fingerprint_box, server_icon, status_text, transfer_panel,
+        ActionButton, ButtonKind, FileEntry, FileRow, Status, ToolButton, Transfer, TransferState,
+        file_icon, fingerprint_box, server_icon, status_text, transfer_panel,
     },
     strings, theme,
 };
@@ -20,14 +21,16 @@ use crate::{
 const FINGERPRINT: &str = "SHA256:h7KcW2xPq9BtZ4nVrE1sLmD8yGfUo5JaTi3NbXw6RvQ";
 
 /// The component gallery.
-pub(crate) struct Gallery;
+pub(crate) struct Gallery {
+    lists: lists::Lists,
+}
 
-/// Applies one changed look setting and redraws.
-fn change_look(change: impl FnOnce(&mut Appearance), cx: &mut Context<Gallery>) {
-    let mut appearance = theme::current(cx).appearance;
-    change(&mut appearance);
-    theme::apply(appearance, cx);
-    cx.notify();
+impl Gallery {
+    pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        Self {
+            lists: lists::Lists::new(window, cx),
+        }
+    }
 }
 
 fn preview_rows() -> impl Iterator<Item = FileRow> {
@@ -73,79 +76,6 @@ fn transfers(range: std::ops::Range<usize>) -> Vec<Transfer> {
             action: None,
         })
         .collect()
-}
-
-fn setting(
-    (name, info): (&'static str, &'static str),
-    control: impl IntoElement,
-    cx: &App,
-) -> AnyElement {
-    let muted = theme::current(cx).colors.muted;
-    div()
-        .flex()
-        .items_center()
-        .justify_between()
-        .gap(px(24.))
-        .min_h(px(48.))
-        .child(
-            div()
-                .child(div().font_weight(FontWeight::MEDIUM).child(name))
-                .child(div().text_color(muted).child(info)),
-        )
-        .child(control)
-        .into_any_element()
-}
-
-fn settings(cx: &mut Context<Gallery>) -> [AnyElement; 4] {
-    let appearance = theme::current(cx).appearance;
-    let view = cx.entity();
-    macro_rules! pick {
-        ($field:ident) => {{
-            let view = view.clone();
-            move |value, _: &mut Window, cx: &mut App| {
-                view.update(cx, |_, cx| change_look(|look| look.$field = value, cx));
-            }
-        }};
-    }
-    let schemes = [
-        (ColorScheme::Graphit, strings::SCHEME_GRAPHIT),
-        (ColorScheme::Aubergine, strings::SCHEME_AUBERGINE),
-        (ColorScheme::Hell, strings::SCHEME_HELL),
-    ];
-    let accents = [
-        (Accent::Neutral, strings::ACCENT_NEUTRAL),
-        (Accent::Blue, strings::ACCENT_BLUE),
-        (Accent::Peach, strings::ACCENT_PEACH),
-    ];
-    let densities = [
-        (Density::Compact, strings::DENSITY_COMPACT),
-        (Density::Normal, strings::DENSITY_NORMAL),
-        (Density::Airy, strings::DENSITY_AIRY),
-    ];
-    let typefaces =
-        [Typeface::Geist, Typeface::Figtree, Typeface::SegoeUi].map(|face| (face, face.family()));
-    [
-        setting(
-            strings::SCHEME,
-            Segmented::new("scheme", &schemes, appearance.scheme, pick!(scheme)),
-            cx,
-        ),
-        setting(
-            strings::ACCENT,
-            Segmented::new("accent", &accents, appearance.accent, pick!(accent)),
-            cx,
-        ),
-        setting(
-            strings::DENSITY,
-            Segmented::new("density", &densities, appearance.density, pick!(density)),
-            cx,
-        ),
-        setting(
-            strings::TYPEFACE,
-            Segmented::new("typeface", &typefaces, appearance.typeface, pick!(typeface)),
-            cx,
-        ),
-    ]
 }
 
 fn tools() -> [ToolButton; 5] {
@@ -209,7 +139,6 @@ impl Render for Gallery {
             .mx_auto()
             .flex()
             .flex_col()
-            .children(settings(cx))
             .child(samples::tabs(cx))
             .child(parts(cx))
             .child(samples::dialog_parts(cx))
@@ -221,6 +150,7 @@ impl Render for Gallery {
                     .bg(c.bg)
                     .children(preview_rows()),
             )
+            .child(self.lists.element(cx))
             .child(
                 div()
                     .mt(px(16.))
@@ -234,7 +164,7 @@ impl Render for Gallery {
                     )
                     .child(fingerprint_box(FINGERPRINT, cx)),
             )
-            .child(div().mt(px(16.)).child(transfer_panel(
+            .child(div().mt(px(16.)).h(px(190.)).child(transfer_panel(
                 TRANSFERS.len(),
                 |range, _, _| transfers(range),
                 Vec::new(),

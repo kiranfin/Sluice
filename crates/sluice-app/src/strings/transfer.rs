@@ -17,10 +17,6 @@ pub const RENAME: &str = "Umbenennen";
 pub const DELETE: &str = "Löschen";
 /// Toolbar button and menu entry.
 pub const NEW_FOLDER: &str = "Neuer Ordner";
-/// Dialog heading.
-pub const NEW_FOLDER_ON_PC: &str = "Neuer Ordner auf diesem PC";
-/// Dialog heading.
-pub const NEW_FOLDER_ON_SERVER: &str = "Neuer Ordner auf dem Server";
 /// Status bar when the folders match.
 pub const UP_TO_DATE: &str = "Server ist auf dem neuesten Stand";
 /// Status bar when the files match but folders were not looked into.
@@ -45,10 +41,6 @@ pub const DELETE_ON_PC: &str = "Sluice verschiebt die Auswahl in den Windows-Pap
 pub const DELETE_FOR_GOOD: &str = "Endgültig löschen";
 /// Delete button for this PC.
 pub const TO_BIN: &str = "In den Papierkorb";
-/// Rename dialog field.
-pub const NEW_NAME: &str = "Neuer Name";
-/// New folder dialog button.
-pub const CREATE: &str = "Anlegen";
 /// A file of this PC that could not be thrown away.
 pub const NOT_DISCARDED: &str = "Ließ sich nicht in den Papierkorb legen.";
 /// Name error.

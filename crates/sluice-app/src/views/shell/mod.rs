@@ -3,6 +3,7 @@
 
 mod closing;
 mod connect;
+mod lines;
 mod menus;
 mod queue;
 mod shortcuts;
@@ -14,13 +15,15 @@ mod toolbar;
 
 use gpui_kit::{
     AnyElement, AppContext as _, Context, Entity, FocusHandle, FontFeatures, IntoElement,
-    ParentElement as _, Render, Styled as _, Subscription, Window, div, px, relative,
+    ParentElement as _, Render, Styled as _, Subscription, Window, div,
+    prelude::FluentBuilder as _, px, relative,
 };
 use sluice_core::ServerId;
 
 use super::{
     gallery::Gallery,
     servers::{Servers, ServersEvent},
+    settings::SettingsDialog,
 };
 use crate::{
     components::{OpenMenu, strip},
@@ -50,6 +53,8 @@ pub struct Shell {
     managing: bool,
     servers: Entity<Servers>,
     gallery: Entity<Gallery>,
+    /// The settings and about dialogs.
+    settings: Entity<SettingsDialog>,
     /// The open menu of the title line.
     menu: Option<(Menu, OpenMenu)>,
     /// The menu that was open when the button went down on a menu title.
@@ -68,11 +73,17 @@ impl Shell {
     #[must_use]
     pub fn new(services: Services, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let catalog = cx.new(|_| Catalog::load(services.store.clone()));
-        let transfers = cx.new(|_| Transfers::new(catalog.clone()));
+        // Before the first frame, so that nothing jumps.
+        theme::apply(catalog.read(cx).settings().appearance, cx);
+        let transfers = cx.new(|cx| Transfers::new(catalog.clone(), cx));
+        let settings = cx.new(|cx| SettingsDialog::new(catalog.clone(), transfers.clone(), cx));
+        cx.observe(&settings, |_, _, cx| cx.notify()).detach();
         let servers = cx.new(|cx| Servers::new(services.clone(), catalog.clone(), window, cx));
         cx.observe(&transfers, |_, _, cx| cx.notify()).detach();
         cx.observe_in(&catalog, window, |this, _, window, cx| {
+            this.follow_look(cx);
             this.forget_removed(window, cx);
+            cx.notify();
         })
         .detach();
         cx.subscribe_in(&servers, window, |this, _, event, window, cx| {
@@ -93,7 +104,8 @@ impl Shell {
             page: Page::Files,
             managing: false,
             servers,
-            gallery: cx.new(|_| Gallery),
+            gallery: cx.new(|cx| Gallery::new(window, cx)),
+            settings,
             menu: None,
             pressed_menu: None,
             context: None,
@@ -106,6 +118,14 @@ impl Shell {
             this.manage(None, window, cx);
         }
         this
+    }
+
+    /// Puts a changed color scheme, row height or font on screen.
+    fn follow_look(&self, cx: &mut Context<Self>) {
+        let look = self.catalog.read(cx).settings().appearance;
+        if look != theme::current(cx).appearance {
+            theme::apply(look, cx);
+        }
     }
 
     fn show(&mut self, page: Page, cx: &mut Context<Self>) {
@@ -175,6 +195,8 @@ impl Render for Shell {
             .flatten();
         let keys = on_files.then(|| tab.keys.clone());
         let prompt = on_files.then(|| tab.prompt.clone());
+        let settings = self.settings.read(cx).is_open();
+        let sidebar = self.catalog.read(cx).settings().layout.sidebar;
         let page = div()
             .flex_1()
             .min_w_0()
@@ -182,9 +204,9 @@ impl Render for Shell {
             .flex_col()
             .gap(px(8.))
             .pr(px(10.))
+            .when(!sidebar, |this| this.pl(px(10.)))
             .children(self.problem(cx))
-            .child(div().flex_1().min_h_0().child(content))
-            .children(self.queue_panel(cx));
+            .child(div().flex_1().min_h_0().child(self.with_queue(content, cx)));
         div()
             .relative()
             .size_full()
@@ -203,11 +225,12 @@ impl Render for Shell {
                     .flex_1()
                     .min_h_0()
                     .flex()
-                    .child(self.sidebar(cx))
+                    .children(sidebar.then(|| self.sidebar(cx)))
                     .child(page),
             )
             .child(self.status_bar(cx))
             .children(manager)
+            .children(settings.then(|| self.settings.clone()))
             .children(question)
             .children(keys)
             .children(prompt)

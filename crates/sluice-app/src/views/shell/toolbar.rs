@@ -8,7 +8,10 @@ use super::{Page, Shell};
 use crate::{
     components::{ToolButton, tool_separator},
     strings,
-    views::files::Command,
+    views::{
+        files::Command,
+        keys::{Action, Keys},
+    },
 };
 
 /// Below this window width the less used tools lose their labels.
@@ -39,11 +42,12 @@ impl Shell {
     }
 
     fn tool(&self, command: Command, cx: &mut Context<Self>) -> ToolButton {
-        let run = cx.listener(move |this, _, _, cx| {
+        let run = cx.listener(move |this, _, window, cx| {
             let files = &this.tabs.front().files;
-            files.update(cx, |files, cx| files.run(command, cx));
+            files.update(cx, |files, cx| files.run(command, window, cx));
         });
         ToolButton::new(command.id(), icon(command), command.label(), run)
+            .keys(command.keys().map(Keys::label))
             .enabled(self.can(command, cx))
     }
 
@@ -55,6 +59,7 @@ impl Shell {
             strings::SERVER,
             cx.listener(|this, _, window, cx| this.manage_chosen(window, cx)),
         )
+        .keys(Some(Action::Servers.keys().label()))
         .switched_on(self.managing);
         let pending = self.tabs.front().files.read(cx).pending_count(cx);
         let upload_all = self.tool(Command::UploadAll, cx).main(pending);

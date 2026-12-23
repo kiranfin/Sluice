@@ -154,13 +154,17 @@ fn renaming_refuses_a_taken_name(cx: &mut TestAppContext) {
     app.click(("remote-files", INDEX));
     app.click("rename");
 
-    app.retype("new-name", "assets");
+    app.retype("row-name", "assets");
     app.press("enter");
-    assert!(app.has("dialog-confirm"), "the dialog stays open");
+    assert!(
+        app.has("remote-refusal"),
+        "the field stays open and says why"
+    );
+    assert!(app.has("row-name"));
 
-    app.retype("new-name", "start.html");
+    app.retype("row-name", "start.html");
     app.press("enter");
-    assert!(!app.has("dialog-confirm"));
+    assert!(!app.has("row-name"));
     assert!(world.server().node("/srv/start.html").is_some());
     assert!(world.server().node("/srv/index.html").is_none());
 }
@@ -172,8 +176,12 @@ fn a_new_folder_appears_where_it_was_asked_for(cx: &mut TestAppContext) {
 
     app.right_click(("remote-files", INDEX));
     app.choose("Neuer Ordner");
-    app.retype("new-name", "css");
-    app.click("dialog-confirm");
+    app.retype("row-name", "css");
+    assert!(
+        world.server().node("/srv/css").is_none(),
+        "not before Enter"
+    );
+    app.press("enter");
 
     assert!(
         world

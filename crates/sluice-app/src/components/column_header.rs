@@ -1,32 +1,42 @@
-//! The headings above a file list, which also sort it.
+//! The headings above a file list, which sort it and size its columns.
 
 use std::rc::Rc;
 
 use gpui_kit::{
-    AnyElement, App, Div, InteractiveElement as _, IntoElement, ParentElement as _, RenderOnce,
-    Styled as _, Window, base::Button, div, prelude::FluentBuilder as _, px,
+    AnyElement, App, AppContext as _, Div, DragMoveEvent, Empty, InteractiveElement as _,
+    IntoElement, ParentElement as _, RenderOnce, StatefulInteractiveElement as _, Styled as _,
+    Window, base::Button, base::TestSupportExt as _, div, prelude::FluentBuilder as _, px,
 };
-use sluice_core::{SortKey, SortOrder};
+use sluice_core::{ColumnWidths, SortKey, SortOrder};
 
 use super::icon::icon;
 use crate::{strings, theme};
 
-/// Widths of the columns behind the name, which takes the rest. The rows use them too.
-pub(super) const SIZE_WIDTH: f32 = 78.;
-pub(super) const DATE_WIDTH: f32 = 116.;
-pub(super) const STATUS_WIDTH: f32 = 96.;
 /// Space at both sides of every column.
 pub(super) const CELL_PADDING: f32 = 8.;
+/// The name keeps this much of a narrow list, so the columns behind it are cut off first.
+pub(super) const NAME_MIN: f32 = 140.;
+/// Width of the strip that takes the pointer between two headings.
+const GRIP_WIDTH: f32 = 8.;
 
 type PickHandler = Rc<dyn Fn(SortKey, &mut Window, &mut App)>;
+type ResizeHandler = Rc<dyn Fn(SortKey, u16, &mut Window, &mut App)>;
+
+/// The column border being dragged.
+struct Grip {
+    header: &'static str,
+    key: SortKey,
+}
 
 /// Name, size and date, with an arrow at the sorted one.
 #[derive(IntoElement)]
 pub struct ColumnHeader {
     id: &'static str,
     order: SortOrder,
+    widths: ColumnWidths,
     with_status: bool,
     on_pick: PickHandler,
+    on_resize: ResizeHandler,
 }
 
 impl ColumnHeader {
@@ -39,8 +49,10 @@ impl ColumnHeader {
         Self {
             id,
             order,
+            widths: ColumnWidths::default(),
             with_status: false,
             on_pick: Rc::new(on_pick),
+            on_resize: Rc::new(|_, _, _, _| {}),
         }
     }
 
@@ -48,6 +60,19 @@ impl ColumnHeader {
     #[must_use]
     pub fn with_status(mut self, with_status: bool) -> Self {
         self.with_status = with_status;
+        self
+    }
+
+    /// The widths of the columns, which the rows have to use too. `on_resize` receives the
+    /// width the user drags a column to.
+    #[must_use]
+    pub fn widths(
+        mut self,
+        widths: ColumnWidths,
+        on_resize: impl Fn(SortKey, u16, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.widths = widths;
+        self.on_resize = Rc::new(on_resize);
         self
     }
 
@@ -76,34 +101,72 @@ impl ColumnHeader {
             })
             .into_any_element()
     }
+
+    /// A heading whose left border can be dragged. The right one stays where it is, so the
+    /// distance to the pointer is the new width.
+    fn sized(&self, index: usize, key: SortKey, label: &'static str, cx: &App) -> Div {
+        let (header, on_resize) = (self.id, Rc::clone(&self.on_resize));
+        let width = self.widths.of(key).unwrap_or(ColumnWidths::MIN);
+        let grip = div()
+            .id((grip_id(header), index))
+            .absolute()
+            .top_0()
+            .left(px(-GRIP_WIDTH / 2.))
+            .h_full()
+            .w(px(GRIP_WIDTH))
+            .occlude()
+            .cursor_col_resize()
+            .on_drag(Grip { header, key }, |_, _, _, cx| cx.new(|_| Empty))
+            .test_support();
+        div()
+            .relative()
+            .w(px(f32::from(width)))
+            .h_full()
+            .flex_shrink_0()
+            .on_drag_move::<Grip>(move |event: &DragMoveEvent<Grip>, window, cx| {
+                let drag = event.drag(cx);
+                if drag.header != header || drag.key != key {
+                    return;
+                }
+                let width = event.bounds.right() - event.event.position.x;
+                // Whole pixels, which also is what gets saved.
+                #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+                let width = f32::from(width).round().max(0.) as u16;
+                on_resize(key, width, window, cx);
+            })
+            .child(self.heading(index, key, label, cx))
+            .child(grip)
+    }
 }
 
-fn cell(width: f32) -> Div {
-    div().w(px(width)).h_full().flex_shrink_0()
+/// Name of the grips of a header, for tests and scripts.
+fn grip_id(header: &'static str) -> &'static str {
+    match header {
+        "local-sort" => "local-grip",
+        "remote-sort" => "remote-grip",
+        _ => "grip",
+    }
 }
 
 impl RenderOnce for ColumnHeader {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let muted = theme::current(cx).colors.muted;
         let name = self.heading(0, SortKey::Name, strings::COLUMN_NAME, cx);
-        let size = self.heading(1, SortKey::Size, strings::COLUMN_SIZE, cx);
-        let date = self.heading(2, SortKey::Modified, strings::COLUMN_MODIFIED, cx);
-        let status = self.with_status.then(|| {
-            cell(STATUS_WIDTH)
-                .px(px(CELL_PADDING))
-                .flex()
-                .items_center()
-                .child(strings::COLUMN_STATUS)
-        });
+        let size = self.sized(1, SortKey::Size, strings::COLUMN_SIZE, cx);
+        let date = self.sized(2, SortKey::Modified, strings::COLUMN_MODIFIED, cx);
+        let status = self
+            .with_status
+            .then(|| self.sized(3, SortKey::Status, strings::COLUMN_STATUS, cx));
         div()
             .h(px(26.))
             .flex_shrink_0()
             .flex()
+            .overflow_hidden()
             .text_size(px(12.))
             .text_color(muted)
-            .child(div().flex_1().min_w_0().h_full().child(name))
-            .child(cell(SIZE_WIDTH).child(size))
-            .child(cell(DATE_WIDTH).child(date))
+            .child(div().flex_1().min_w(px(NAME_MIN)).h_full().child(name))
+            .child(size)
+            .child(date)
             .children(status)
     }
 }

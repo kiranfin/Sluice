@@ -1,7 +1,7 @@
 //! Everything that can be done with the files on screen. The toolbar, the menus and the keys
 //! all go through here, so that they always agree on what is possible.
 
-use gpui_kit::{App, Context, Entity};
+use gpui_kit::{App, Context, Entity, Window};
 use sluice_core::EntryKind;
 
 use super::{Files, column::ColumnView, side::Side};
@@ -9,6 +9,7 @@ use crate::{
     components::{MenuItem, MenuLine},
     model::{Column, Listing, Place},
     strings,
+    views::keys::Keys,
 };
 
 /// Something the user can do.
@@ -21,6 +22,7 @@ pub(crate) enum Command {
     Delete,
     NewFolder,
     ChooseFolder,
+    TypePath,
     LinkFolders,
     SelectAll,
     Deselect,
@@ -28,6 +30,22 @@ pub(crate) enum Command {
 }
 
 impl Command {
+    /// Every command, in the order of the overview of keys.
+    pub(crate) const ALL: [Self; 12] = [
+        Self::UploadAll,
+        Self::Upload,
+        Self::Download,
+        Self::Rename,
+        Self::Delete,
+        Self::NewFolder,
+        Self::ChooseFolder,
+        Self::TypePath,
+        Self::LinkFolders,
+        Self::SelectAll,
+        Self::Deselect,
+        Self::Refresh,
+    ];
+
     /// Name of its button for tests and scripts.
     pub(crate) fn id(self) -> &'static str {
         match self {
@@ -38,6 +56,7 @@ impl Command {
             Self::Delete => "delete",
             Self::NewFolder => "new-folder",
             Self::ChooseFolder => "choose-folder",
+            Self::TypePath => "type-path",
             Self::LinkFolders => "link-folders",
             Self::SelectAll => "select-all",
             Self::Deselect => "deselect",
@@ -54,6 +73,7 @@ impl Command {
             Self::Delete => strings::DELETE,
             Self::NewFolder => strings::NEW_FOLDER,
             Self::ChooseFolder => strings::CHOOSE_LOCAL_FOLDER,
+            Self::TypePath => strings::TYPE_PATH,
             Self::LinkFolders => strings::LINK_FOLDERS,
             Self::SelectAll => strings::SELECT_ALL,
             Self::Deselect => strings::DESELECT,
@@ -61,25 +81,36 @@ impl Command {
         }
     }
 
-    fn shortcut(self) -> Option<&'static str> {
+    pub(crate) const fn keys(self) -> Option<Keys> {
         match self {
-            Self::Rename => Some("F2"),
-            Self::Delete => Some(strings::KEY_DELETE),
-            Self::SelectAll => Some(strings::KEY_SELECT_ALL),
-            Self::Deselect => Some("Esc"),
-            Self::Refresh => Some("F5"),
-            _ => None,
+            Self::UploadAll => Some(Keys::ctrl_shift("u")),
+            Self::Upload => Some(Keys::ctrl("u")),
+            Self::Download => Some(Keys::ctrl("d")),
+            Self::Rename => Some(Keys::plain("f2")),
+            Self::Delete => Some(Keys::plain("delete")),
+            Self::NewFolder => Some(Keys::ctrl_shift("n")),
+            Self::TypePath => Some(Keys::ctrl("l")),
+            Self::SelectAll => Some(Keys::ctrl("a")),
+            Self::Deselect => Some(Keys::plain("escape")),
+            Self::Refresh => Some(Keys::plain("f5")),
+            Self::ChooseFolder | Self::LinkFolders => None,
         }
+    }
+
+    /// Whether its keys work wherever the keyboard is. The others belong to the file list,
+    /// where Ctrl+A in a text field keeps its own meaning.
+    pub(crate) fn works_everywhere(self) -> bool {
+        self != Self::SelectAll && self.keys().is_some_and(Keys::holds_control)
     }
 
     /// Its line in a menu.
     pub(crate) fn line(self, files: &Entity<Files>, enabled: bool) -> MenuLine {
         let files = files.clone();
-        let run = move |_: &mut gpui_kit::Window, cx: &mut App| {
-            files.update(cx, |files, cx| files.run(self, cx));
+        let run = move |window: &mut Window, cx: &mut App| {
+            files.update(cx, |files, cx| files.run(self, window, cx));
         };
         let item = MenuItem::new(self.label(), run)
-            .shortcut(self.shortcut())
+            .shortcut(self.keys().map(Keys::label))
             .enabled(enabled);
         MenuLine::Item(item)
     }
@@ -96,6 +127,7 @@ impl Files {
         let from = selection.map(|(side, ..)| side);
         match command {
             Command::Refresh | Command::ChooseFolder => true,
+            Command::TypePath => column.place().is_some(),
             Command::SelectAll => !column.shown().is_empty(),
             Command::Deselect => selected > 0,
             // One change after the other.
@@ -122,17 +154,27 @@ impl Files {
     }
 
     /// Does it, unless it is not possible right now.
-    pub(crate) fn run(&mut self, command: Command, cx: &mut Context<Self>) {
+    pub(crate) fn run(&mut self, command: Command, window: &mut Window, cx: &mut Context<Self>) {
         if !self.can(command, cx) {
             return;
         }
         match command {
             Command::UploadAll => self.upload_all(cx),
             Command::Upload | Command::Download => self.send_selection(cx),
-            Command::Rename => self.ask_rename(cx),
+            Command::Rename => {
+                if let Some((side, ..)) = self.selection(cx) {
+                    self.view(side)
+                        .update(cx, |view, cx| view.start_rename(window, cx));
+                }
+            }
             Command::Delete => self.ask_delete(cx),
-            Command::NewFolder => self.ask_folder(self.active, cx),
+            Command::NewFolder => self
+                .view(self.active)
+                .update(cx, |view, cx| view.start_folder(window, cx)),
             Command::ChooseFolder => self.local.update(cx, |_, cx| ColumnView::choose_folder(cx)),
+            Command::TypePath => self
+                .view(self.active)
+                .update(cx, |view, cx| view.edit_path(window, cx)),
             Command::LinkFolders => self.link_folders(cx),
             Command::SelectAll => self.column(self.active, cx).update(cx, Column::select_all),
             Command::Deselect => self.deselect(cx),

@@ -12,12 +12,6 @@ pub const DUPLICATE_TAB: &str = "Tab duplizieren";
 pub const CONNECT_NEW_TAB: &str = "In neuem Tab verbinden";
 /// Menu entry of a server.
 pub const EDIT_SERVER: &str = "Server bearbeiten";
-/// Shortcut as written in menus and tooltips.
-pub const KEY_NEW_TAB: &str = "Strg+T";
-/// Shortcut as written in menus.
-pub const KEY_CLOSE_TAB: &str = "Strg+W";
-/// Shortcut as written in menus.
-pub const KEY_NEXT_TAB: &str = "Strg+Tab";
 /// Tooltip of an empty tab.
 pub const NO_SERVER_CHOSEN: &str = "Noch kein Server gewählt";
 /// Asked before closing a tab that is changing something.

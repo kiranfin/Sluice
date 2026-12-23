@@ -3,12 +3,14 @@
 mod connect;
 mod files;
 mod servers;
+mod settings;
 mod tabs;
 mod transfer;
 
 pub use connect::*;
 pub use files::*;
 pub use servers::*;
+pub use settings::*;
 pub use tabs::*;
 pub use transfer::*;
 
@@ -63,34 +65,6 @@ pub const STATUS_CHANGED: &str = "Geändert";
 pub const STATUS_OPEN: &str = "Offen";
 /// File status.
 pub const STATUS_SERVER_NEWER: &str = "Server neuer";
-
-/// Setting name and explanation.
-pub const SCHEME: (&str, &str) = ("Farbschema", "Gilt sofort für die ganze App.");
-/// Setting name and explanation.
-pub const ACCENT: (&str, &str) = ("Akzentfarbe", "Für Hauptknöpfe und Fortschritt.");
-/// Setting name and explanation.
-pub const DENSITY: (&str, &str) = ("Zeilenhöhe", "Kompakt zeigt mehr Dateien auf einmal.");
-/// Setting name and explanation.
-pub const TYPEFACE: (&str, &str) = ("Schrift", "Das Terminal behält seine eigene Schrift.");
-
-/// Setting values.
-pub const SCHEME_GRAPHIT: &str = "Graphit";
-/// Setting values.
-pub const SCHEME_AUBERGINE: &str = "Aubergine";
-/// Setting values.
-pub const SCHEME_HELL: &str = "Hell";
-/// Setting values.
-pub const ACCENT_NEUTRAL: &str = "Standard";
-/// Setting values.
-pub const ACCENT_BLUE: &str = "Blau";
-/// Setting values.
-pub const ACCENT_PEACH: &str = "Pfirsich";
-/// Setting values.
-pub const DENSITY_COMPACT: &str = "Kompakt";
-/// Setting values.
-pub const DENSITY_NORMAL: &str = "Normal";
-/// Setting values.
-pub const DENSITY_AIRY: &str = "Luftig";
 
 /// Gallery heading.
 pub const GALLERY_FINGERPRINT: &str = "Fingerabdruck (ED25519)";

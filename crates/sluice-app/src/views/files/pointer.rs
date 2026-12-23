@@ -1,0 +1,125 @@
+//! What the mouse and the keys do in a column.
+
+use gpui_kit::{ClickEvent, Context, KeyDownEvent, KeyboardButton, Pixels, Point, Window};
+use sluice_core::EntryKind;
+
+use super::{
+    column::ColumnView,
+    side::{Dragged, Request, Side},
+};
+use crate::{
+    components::DropTarget,
+    model::{Pick, Place},
+};
+
+impl ColumnView {
+    /// Takes what is dragged from the other side, and on the server also Explorer files,
+    /// into the folder `into`.
+    pub(super) fn target(&self, into: Place, cx: &mut Context<Self>) -> DropTarget<Dragged> {
+        let side = self.side;
+        let (view, folder) = (cx.entity(), into.clone());
+        let target = DropTarget::new(
+            move |drag: &Dragged| Side::of(&drag.from) != side,
+            move |drag, _, cx| {
+                let request = Request::Copy {
+                    from: drag.from.clone(),
+                    entries: drag.entries.clone(),
+                    into: folder.clone(),
+                };
+                view.update(cx, |_, cx| cx.emit(request));
+            },
+        );
+        let Place::Remote(folder) = into else {
+            return target;
+        };
+        let view = cx.entity();
+        target.paths(move |paths, _, cx| {
+            let request = Request::Upload {
+                paths: paths.to_vec(),
+                into: folder.clone(),
+            };
+            view.update(cx, |_, cx| cx.emit(request));
+        })
+    }
+
+    pub(super) fn click(
+        &mut self,
+        name: &str,
+        event: &ClickEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let entered =
+            matches!(event, ClickEvent::Keyboard(key) if key.button == KeyboardButton::Enter);
+        let is_folder = self
+            .model
+            .read(cx)
+            .shown()
+            .iter()
+            .any(|entry| entry.name == name && entry.kind == EntryKind::Folder);
+        let open = is_folder && (entered || event.click_count() > 1);
+        // A mouse click hands the keyboard to the column, so that its keys work; so does
+        // opening a folder, because the focused row goes away.
+        if open || !event.is_keyboard() {
+            self.focus.focus(window, cx);
+        }
+        let modifiers = event.modifiers();
+        let how = if modifiers.shift {
+            Pick::Range
+        } else if modifiers.control || event.is_keyboard() {
+            Pick::Toggle
+        } else {
+            Pick::Only
+        };
+        self.model.update(cx, |column, cx| {
+            if open {
+                column.enter(name, cx);
+            } else if event.click_count() <= 1 {
+                column.pick(name, how, cx);
+            }
+        });
+    }
+
+    /// Opens the menu for the row `name`, which joins the selection if it is not in it.
+    pub(super) fn row_menu(&mut self, name: &str, position: Point<Pixels>, cx: &mut Context<Self>) {
+        self.model.update(cx, |column, cx| {
+            if !column.is_selected(name) {
+                column.pick(name, Pick::Only, cx);
+            }
+        });
+        cx.emit(Request::Menu(position));
+    }
+
+    pub(super) fn key(&mut self, event: &KeyDownEvent, window: &Window, cx: &mut Context<Self>) {
+        // Keys that reach this far while a name or path is typed belong to the field.
+        // Stopping them here would keep the letters from arriving in it.
+        if self.is_typing(window, cx) {
+            return;
+        }
+        let extend = event.keystroke.modifiers.shift;
+        // A focused button reacts to Enter by itself.
+        let here = self.focus.is_focused(window);
+        self.model
+            .update(cx, |column, cx| match event.keystroke.key.as_str() {
+                "backspace" => column.up(cx),
+                "down" => column.step(true, extend, cx),
+                "up" => column.step(false, extend, cx),
+                "enter" if here => {
+                    if let [entry] = column.selection().as_slice() {
+                        column.enter(&entry.name, cx);
+                    }
+                }
+                _ => {}
+            });
+    }
+
+    /// The column takes the keyboard and becomes the one menus apply to.
+    pub(super) fn press(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // A click into the field being typed must not take the keyboard from it. A click
+        // anywhere else moves the focus by itself.
+        if !self.is_typing(window, cx) {
+            self.focus.focus(window, cx);
+        }
+        cx.emit(Request::Activate(self.side));
+    }
+}

@@ -19,6 +19,8 @@ pub struct ToolButton {
     icon: &'static str,
     label: SharedString,
     count: Option<usize>,
+    /// The keys that do the same, for the tooltip.
+    keys: Option<SharedString>,
     icon_only: bool,
     switched_on: bool,
     enabled: bool,
@@ -38,6 +40,7 @@ impl ToolButton {
             icon,
             label: label.into(),
             count: None,
+            keys: None,
             icon_only: false,
             switched_on: false,
             enabled: true,
@@ -49,6 +52,13 @@ impl ToolButton {
     #[must_use]
     pub fn main(mut self, count: usize) -> Self {
         self.count = Some(count);
+        self
+    }
+
+    /// Names the keys that do the same in a tooltip.
+    #[must_use]
+    pub fn keys(mut self, keys: Option<SharedString>) -> Self {
+        self.keys = keys;
         self
     }
 
@@ -100,6 +110,10 @@ impl RenderOnce for ToolButton {
             (true, false, false) => c.text,
         };
         let count = self.count.filter(|_| solid);
+        let tip = match &self.keys {
+            Some(keys) => Some(SharedString::from(format!("{} ({keys})", self.label))),
+            None => self.icon_only.then(|| self.label.clone()),
+        };
         Button::new(self.id)
             .accessibility_label(self.label.clone())
             .focusable(false)
@@ -125,9 +139,7 @@ impl RenderOnce for ToolButton {
                 (false, false) => style.bg(c.control),
             })
             .active(|style| style.opacity(0.8))
-            .when(self.icon_only, |this| {
-                this.tooltip(hint(self.label.clone()))
-            })
+            .when_some(tip, |this, tip| this.tooltip(hint(tip)))
             .on_click(self.on_click)
             .child(icon(self.icon, ink))
             .when(!self.icon_only, |this| this.child(self.label))

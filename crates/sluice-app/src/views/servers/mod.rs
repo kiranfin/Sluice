@@ -50,6 +50,8 @@ pub(crate) struct Servers {
     filezilla_failed: bool,
     /// Ticked entries while the import dialog is open.
     picking: Option<HashSet<ServerId>>,
+    /// The import was asked for before the list was read.
+    wants_import: bool,
 }
 
 impl EventEmitter<ServersEvent> for Servers {}
@@ -74,6 +76,7 @@ impl Servers {
             filezilla_skipped: 0,
             filezilla_failed: false,
             picking: None,
+            wants_import: false,
         }
     }
 
@@ -86,11 +89,22 @@ impl Servers {
     ) {
         self.ask = None;
         self.picking = None;
-        self.read_filezilla(cx);
+        self.wants_import = false;
+        self.read_filezilla(window, cx);
         self.show(server, window, cx);
         let focus = self.focus.clone();
         // After this frame, so that a closing menu does not take the keyboard back.
         window.defer(cx, move |window, cx| focus.focus(window, cx));
+    }
+
+    /// Prepares the dialog with the import from `FileZilla` on top, once its list is read.
+    pub(crate) fn open_with_import(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.open(None, window, cx);
+        if self.services.filezilla.is_some() {
+            self.wants_import = true;
+        } else {
+            self.open_import(window, cx);
+        }
     }
 
     /// Puts a saved server into the form, or empties it.

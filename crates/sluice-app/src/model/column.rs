@@ -1,13 +1,16 @@
 //! One file list: where it looks, what it found and what is selected.
 
+mod listing;
+mod order;
+
 use std::{collections::HashMap, rc::Rc};
 
-use gpui_kit::{Context, Entity, EventEmitter, UniformListScrollHandle};
-use sluice_core::{Entry, EntryKind, Mark, SortKey, SortOrder, visible};
+use gpui_kit::{Context, Entity, EventEmitter, SharedString, UniformListScrollHandle};
+use sluice_core::{Entry, Mark, SortOrder};
 
 use super::{
     Catalog,
-    place::{Found, Listing, Place, Source, read},
+    place::{Listing, Place, Source},
     selection::{Pick, Selection},
 };
 
@@ -21,6 +24,13 @@ pub enum ColumnEvent {
     },
     /// Selected or deselected something.
     Selected,
+    /// A typed folder cannot be opened.
+    Unopened {
+        /// The folder that was typed.
+        place: Place,
+        /// Why it cannot be read; `None` if there is no such folder.
+        reason: Option<SharedString>,
+    },
 }
 
 /// The model of one column.
@@ -33,7 +43,12 @@ pub struct Column {
     shown: Rc<Vec<Entry>>,
     selected: Selection,
     marks: Rc<HashMap<String, Mark>>,
+    /// Counts the reads of the folder on screen, so that only the latest answer counts.
     request: u64,
+    /// The same for typed folders, which are read before the list changes.
+    typed: u64,
+    /// Whether hidden entries were listed and in which order, the last time.
+    arranged: (bool, SortOrder),
     /// Scroll position of the list.
     pub scroll: UniformListScrollHandle,
 }
@@ -44,7 +59,7 @@ impl Column {
     /// An empty column that reads from this PC until told otherwise.
     #[must_use]
     pub fn new(catalog: Entity<Catalog>, cx: &mut Context<Self>) -> Self {
-        cx.observe(&catalog, |this, _, cx| this.arrange(cx))
+        cx.observe(&catalog, |this, _, cx| this.follow_settings(cx))
             .detach();
         Self {
             catalog,
@@ -56,6 +71,8 @@ impl Column {
             selected: Selection::default(),
             marks: Rc::default(),
             request: 0,
+            typed: 0,
+            arranged: (false, SortOrder::default()),
             scroll: UniformListScrollHandle::new(),
         }
     }
@@ -112,14 +129,6 @@ impl Column {
         self.marks.get(name).copied()
     }
 
-    /// Shows the result of a comparison.
-    pub fn set_marks(&mut self, marks: HashMap<String, Mark>, cx: &mut Context<Self>) {
-        if *self.marks != marks {
-            self.marks = Rc::new(marks);
-            cx.notify();
-        }
-    }
-
     /// Changes the selection by a click on `name`.
     pub fn pick(&mut self, name: &str, how: Pick, cx: &mut Context<Self>) {
         self.selected.pick(name, how, &self.shown);
@@ -150,139 +159,5 @@ impl Column {
             self.selected.clear();
             cx.notify();
         }
-    }
-
-    /// Shows `place`, read from `source`.
-    pub fn show(&mut self, source: Source, place: Place, cx: &mut Context<Self>) {
-        self.source = source;
-        self.open(place, cx);
-    }
-
-    /// Forgets everything, for a column whose server is gone.
-    pub fn clear(&mut self, listing: Listing, cx: &mut Context<Self>) {
-        self.request += 1;
-        self.place = None;
-        self.entries.clear();
-        self.selected.clear();
-        self.listing = listing;
-        self.arrange(cx);
-    }
-
-    /// Opens the folder `name` of the current folder; files are left alone for now.
-    pub fn enter(&mut self, name: &str, cx: &mut Context<Self>) {
-        let is_folder = self
-            .shown
-            .iter()
-            .any(|entry| entry.name == name && entry.kind == EntryKind::Folder);
-        let child = self.place.as_ref().and_then(|place| place.child(name));
-        if let Some(child) = child.filter(|_| is_folder) {
-            self.navigate(child, cx);
-        }
-    }
-
-    /// Goes to the folder above.
-    pub fn up(&mut self, cx: &mut Context<Self>) {
-        if let Some(parent) = self.place.as_ref().and_then(Place::parent) {
-            self.navigate(parent, cx);
-        }
-    }
-
-    /// Goes to `place` because the user asked for it.
-    pub fn navigate(&mut self, place: Place, cx: &mut Context<Self>) {
-        let from = self.place.clone();
-        self.open(place, cx);
-        cx.emit(ColumnEvent::Navigated { from });
-    }
-
-    /// Reads `place` and shows it once it arrives.
-    pub fn open(&mut self, place: Place, cx: &mut Context<Self>) {
-        self.place = Some(place);
-        self.listing = Listing::Loading;
-        self.entries.clear();
-        self.selected.clear();
-        self.scroll.scroll_to_item(0, gpui_kit::ScrollStrategy::Top);
-        self.arrange(cx);
-        self.fetch(cx);
-    }
-
-    /// Reads the folder again, keeping what is on screen until the answer is there.
-    pub fn refresh(&mut self, cx: &mut Context<Self>) {
-        if self.listing != Listing::Idle {
-            self.fetch(cx);
-        }
-    }
-
-    fn fetch(&mut self, cx: &mut Context<Self>) {
-        let Some(place) = self.place.clone() else {
-            return;
-        };
-        self.request += 1;
-        let request = self.request;
-        let found = cx
-            .background_executor()
-            .spawn(read(self.source.clone(), place));
-        cx.spawn(async move |this, cx| {
-            let found = found.await;
-            // The column is gone when the window closes; then nobody waits for this.
-            this.update(cx, |this, cx| this.receive(request, found, cx))
-                .ok();
-        })
-        .detach();
-    }
-
-    fn receive(&mut self, request: u64, found: Found, cx: &mut Context<Self>) {
-        if request != self.request {
-            return;
-        }
-        match found {
-            Ok(entries) => {
-                self.selected.retain(&entries);
-                self.entries = entries;
-                self.listing = Listing::Ready;
-            }
-            Err(listing) => {
-                self.entries.clear();
-                self.selected.clear();
-                self.listing = listing;
-            }
-        }
-        self.arrange(cx);
-    }
-
-    /// The sort order this column uses.
-    #[must_use]
-    pub fn sort(&self, cx: &gpui_kit::App) -> SortOrder {
-        let settings = self.catalog.read(cx).settings();
-        if self.is_remote() {
-            settings.remote_sort
-        } else {
-            settings.local_sort
-        }
-    }
-
-    /// Sorts by `key`, or turns the order around.
-    pub fn sort_by(&mut self, key: SortKey, cx: &mut Context<Self>) {
-        let order = self.sort(cx).clicked(key);
-        let remote = self.is_remote();
-        self.catalog.update(cx, |catalog, cx| {
-            catalog.change_settings(
-                |settings| {
-                    if remote {
-                        settings.remote_sort = order;
-                    } else {
-                        settings.local_sort = order;
-                    }
-                },
-                cx,
-            );
-        });
-    }
-
-    fn arrange(&mut self, cx: &mut Context<Self>) {
-        let show_hidden = self.catalog.read(cx).settings().show_hidden;
-        self.shown = Rc::new(visible(&self.entries, show_hidden, self.sort(cx)));
-        // What cannot be seen cannot be deleted or copied either.
-        self.selected.retain(&self.shown);
-        cx.notify();
     }
 }

@@ -42,14 +42,15 @@ fn needs_attention(item: &TransferItem) -> bool {
 }
 
 impl Transfers {
-    /// An empty queue.
+    /// An empty queue, on screen if it was last time.
     #[must_use]
-    pub fn new(catalog: Entity<Catalog>) -> Self {
+    pub fn new(catalog: Entity<Catalog>, cx: &mut Context<Self>) -> Self {
+        let open = catalog.read(cx).settings().layout.bottom_open;
         Self {
             catalog,
             items: Vec::new(),
             next_id: 0,
-            open: false,
+            open,
             dismissed: false,
             ticking: false,
         }
@@ -80,10 +81,14 @@ impl Transfers {
         self.open
     }
 
-    /// Shows or hides the list.
+    /// Shows or hides the list, and remembers it for the next start.
     pub fn toggle_open(&mut self, cx: &mut Context<Self>) {
         self.open = !self.open;
         self.dismissed = !self.open;
+        let open = self.open;
+        self.catalog.update(cx, |catalog, cx| {
+            catalog.change_settings(|settings| settings.layout.bottom_open = open, cx);
+        });
         cx.notify();
     }
 

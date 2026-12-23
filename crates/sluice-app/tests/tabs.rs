@@ -133,7 +133,7 @@ fn a_password_question_in_the_back_waits_for_its_tab(cx: &mut TestAppContext) {
     app.settle();
     assert!(!app.asks_for_secret(), "the question stays with its tab");
     app.press("f2");
-    assert!(app.has("dialog-confirm"), "f2 still reaches the files");
+    assert!(app.has("row-name"), "f2 still reaches the files");
     app.press("escape");
 
     app.press("ctrl-tab");

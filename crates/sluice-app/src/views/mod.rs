@@ -2,8 +2,10 @@
 
 mod files;
 mod gallery;
+mod keys;
 mod prompt;
 mod servers;
+mod settings;
 mod shell;
 mod trust;
 

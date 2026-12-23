@@ -11,6 +11,7 @@ use crate::{
     },
     model::{Phase, Session},
     strings,
+    views::keys::Action,
 };
 
 impl Shell {
@@ -79,7 +80,11 @@ impl Shell {
         let add = IconButton::new(
             "new-tab",
             "plus",
-            SharedString::from(format!("{} ({})", strings::NEW_TAB, strings::KEY_NEW_TAB)),
+            SharedString::from(format!(
+                "{} ({})",
+                strings::NEW_TAB,
+                Action::NewTab.keys().label()
+            )),
             cx.listener(|this, _, window, cx| this.add_tab(None, window, cx)),
         );
         let strip = tab_strip(tabs, &self.tabs.scroll, actions, cx);
@@ -121,7 +126,8 @@ impl Shell {
             MenuLine::Item(Self::item(strings::DISCONNECT, disconnect, cx).enabled(!idle)),
             MenuLine::Separator,
             MenuLine::Item(
-                Self::item(strings::CLOSE_TAB, close, cx).shortcut(Some(strings::KEY_CLOSE_TAB)),
+                Self::item(strings::CLOSE_TAB, close, cx)
+                    .shortcut(Some(Action::CloseTab.keys().label())),
             ),
         ];
         self.open_context(lines, position, window, cx);

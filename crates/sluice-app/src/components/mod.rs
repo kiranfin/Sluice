@@ -2,6 +2,7 @@
 
 mod action_button;
 mod check_row;
+mod choice;
 mod column_header;
 mod dialog;
 mod drag;
@@ -15,6 +16,7 @@ mod notice;
 mod panel;
 mod path_bar;
 mod segmented;
+mod split;
 mod status_text;
 mod strip;
 mod surfaces;
@@ -26,6 +28,7 @@ mod transfer_panel;
 
 pub use action_button::{ActionButton, ButtonKind};
 pub use check_row::CheckRow;
+pub use choice::Choice;
 pub use column_header::ColumnHeader;
 pub use dialog::Dialog;
 pub use drag::{DragChip, DropTarget, drop_zone};
@@ -37,8 +40,9 @@ pub use message::{MessageKind, message};
 pub use nav_entry::{NavEntry, connection_dot};
 pub use notice::notice;
 pub use panel::{PanelHeading, panel};
-pub use path_bar::path_bar;
+pub use path_bar::{path_bar, path_field};
 pub use segmented::Segmented;
+pub use split::{Limits, Split};
 pub use status_text::{Status, status_text};
 pub use strip::strip;
 pub use surfaces::{fingerprint_box, floating};

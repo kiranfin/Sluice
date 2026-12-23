@@ -19,7 +19,9 @@ impl Files {
                 ButtonKind::Secondary,
             )
             .small()
-            .on_click(cx.listener(|this, _, _, cx| this.run(Command::LinkFolders, cx)));
+            .on_click(cx.listener(|this, _, window, cx| {
+                this.run(Command::LinkFolders, window, cx);
+            }));
             let offer = div().child(strings::LINK_OFFER);
             return vec![offer.into_any_element(), link.into_any_element()];
         }

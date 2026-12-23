@@ -65,6 +65,9 @@ pub enum SortKey {
     Modified,
     /// Size in bytes.
     Size,
+    /// How a file differs from the server. An entry does not know that, so [`visible`] keeps
+    /// the order by name and whoever compares sorts by it.
+    Status,
 }
 
 /// How a list is sorted.
@@ -78,13 +81,14 @@ pub struct SortOrder {
 
 impl SortOrder {
     /// The order after a click on the heading of `key`. Sizes and dates start with the
-    /// largest and latest, because that is what one looks for.
+    /// largest and latest, and the status with what differs, because that is what one looks
+    /// for.
     #[must_use]
     pub fn clicked(self, key: SortKey) -> Self {
         let descending = if self.key == key {
             !self.descending
         } else {
-            key != SortKey::Name
+            matches!(key, SortKey::Modified | SortKey::Size)
         };
         Self { key, descending }
     }
@@ -95,6 +99,7 @@ impl SortOrder {
             SortKey::Name => by_name(),
             SortKey::Modified => a.modified.cmp(&b.modified),
             SortKey::Size => a.size.cmp(&b.size),
+            SortKey::Status => Ordering::Equal,
         };
         let chosen = if self.descending {
             chosen.reverse()

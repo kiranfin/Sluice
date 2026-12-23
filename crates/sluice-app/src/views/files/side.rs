@@ -60,6 +60,14 @@ pub(super) enum Request {
         entries: Vec<Entry>,
         into: Place,
     },
+    /// Give an entry of `folder` another name.
+    Rename {
+        folder: Place,
+        from: String,
+        to: String,
+    },
+    /// Create a folder in `folder`.
+    CreateFolder { folder: Place, name: String },
     /// Upload files that came from the Explorer.
     Upload {
         paths: Vec<PathBuf>,

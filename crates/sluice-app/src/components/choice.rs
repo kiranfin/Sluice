@@ -1,0 +1,81 @@
+//! A value chosen from a list that opens below the field.
+
+use gpui_kit::{
+    AnyElement, AppContext as _, Context, ElementId, Entity, InteractiveElement as _,
+    IntoElement as _, ParentElement as _, SharedString, Styled as _, Subscription, Window,
+    base::TestSupportExt as _,
+    component::{
+        IndexPath, Sizable as _,
+        select::{Select, SelectEvent, SelectItem, SelectState},
+    },
+    div, px,
+};
+
+/// Wide enough for the longest value.
+const WIDTH: f32 = 220.;
+
+#[derive(Clone)]
+struct Choosable<T> {
+    value: T,
+    label: SharedString,
+}
+
+impl<T: Clone + PartialEq + 'static> SelectItem for Choosable<T> {
+    type Value = T;
+
+    fn title(&self) -> SharedString {
+        self.label.clone()
+    }
+
+    fn value(&self) -> &T {
+        &self.value
+    }
+}
+
+/// A select field over values of type `T`. Views keep it while it is on screen.
+pub struct Choice<T: Clone + PartialEq + 'static> {
+    state: Entity<SelectState<Vec<Choosable<T>>>>,
+    _picked: Subscription,
+}
+
+impl<T: Clone + PartialEq + 'static> Choice<T> {
+    /// Shows `chosen`; `on_pick` receives what the user picks instead.
+    pub fn new<V: 'static>(
+        options: &[(T, &'static str)],
+        chosen: &T,
+        on_pick: impl Fn(&mut V, T, &mut Context<V>) + 'static,
+        window: &mut Window,
+        cx: &mut Context<V>,
+    ) -> Self {
+        let row = options.iter().position(|(value, _)| value == chosen);
+        let index = row.map(|row| IndexPath::default().row(row));
+        let items: Vec<_> = options
+            .iter()
+            .map(|(value, label)| Choosable {
+                value: value.clone(),
+                label: (*label).into(),
+            })
+            .collect();
+        let state = cx.new(|cx| SelectState::new(items, index, window, cx));
+        let picked = cx.subscribe(&state, move |view, _, event, cx| {
+            let SelectEvent::Confirm(value) = event;
+            if let Some(value) = value {
+                on_pick(view, value.clone(), cx);
+            }
+        });
+        Self {
+            state,
+            _picked: picked,
+        }
+    }
+
+    /// The field, named `id` for tests and scripts.
+    pub fn element(&self, id: impl Into<ElementId>) -> AnyElement {
+        div()
+            .id(id)
+            .test_support()
+            .w(px(WIDTH))
+            .child(Select::new(&self.state).small())
+            .into_any_element()
+    }
+}

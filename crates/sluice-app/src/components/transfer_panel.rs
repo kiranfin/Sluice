@@ -47,7 +47,6 @@ pub struct Transfer {
 }
 
 /// Height of the whole panel; more lines than fit scroll.
-const HEIGHT: f32 = 190.;
 const ROW_HEIGHT: f32 = 28.;
 
 /// `tools` sit at the right end of the first line. `rows` is asked for the visible ones of
@@ -75,8 +74,7 @@ pub fn transfer_panel(
         )
         .children(tools);
     let panel = div()
-        .h(px(HEIGHT))
-        .flex_shrink_0()
+        .size_full()
         .flex()
         .flex_col()
         .overflow_hidden()

@@ -24,6 +24,11 @@ impl Files {
         if front {
             self.refresh(cx);
             self.compare(cx);
+        } else {
+            // A half typed name does not wait in a tab in the back.
+            for view in [&self.local, &self.remote] {
+                view.update(cx, super::column::ColumnView::discard_fields);
+            }
         }
         cx.notify();
     }

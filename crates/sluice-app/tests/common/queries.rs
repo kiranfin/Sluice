@@ -29,6 +29,19 @@ impl App<'_> {
             .count()
     }
 
+    /// The value the app saved for `pointer` in `settings.json`.
+    pub fn saved_setting(world: &super::World, pointer: &str) -> serde_json::Value {
+        let settings: serde_json::Value =
+            serde_json::from_str(&world.saved("settings.json")).unwrap_or_default();
+        settings.pointer(pointer).cloned().unwrap_or_default()
+    }
+
+    /// How wide the element is.
+    pub fn width(&mut self, id: impl Into<ElementId>) -> Pixels {
+        self.cx
+            .update(|window, _| window.find(id).bounds().size.width)
+    }
+
     /// Whether the dialog that asks for a secret is open.
     pub fn asks_for_secret(&mut self) -> bool {
         self.has("dialog-confirm")

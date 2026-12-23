@@ -1,6 +1,6 @@
 //! The saved servers, trusted keys and settings, and their files.
 
-use std::time::Duration;
+use std::{collections::HashSet, time::Duration};
 
 use gpui_kit::{Context, SharedString};
 use serde::Serialize;
@@ -16,9 +16,9 @@ const KNOWN_HOSTS: &str = "known_hosts.json";
 const SETTINGS: &str = "settings.json";
 const SYNCED: &str = "synced.json";
 const TABS: &str = "tabs.json";
-/// Records of transfers are collected this long, so that many small files do not rewrite
-/// the whole file one by one.
-const SYNCED_DELAY: Duration = Duration::from_millis(500);
+/// What changes many times in a row is collected this long, so that many small files or a
+/// dragged divider do not rewrite a whole file every time.
+const WRITE_DELAY: Duration = Duration::from_millis(500);
 
 /// Everything Sluice remembers. A file that could not be read is never overwritten.
 pub struct Catalog {
@@ -28,8 +28,8 @@ pub struct Catalog {
     settings: Settings,
     synced: Synced,
     tabs: SavedTabs,
-    /// Whether a write of `synced` is already on its way.
-    saving_synced: bool,
+    /// Files whose write is already on its way.
+    pending: HashSet<&'static str>,
     damaged: Vec<&'static str>,
     problem: Option<SharedString>,
 }
@@ -52,7 +52,7 @@ impl Catalog {
             settings,
             synced,
             tabs,
-            saving_synced: false,
+            pending: HashSet::new(),
             damaged,
             problem,
         }
@@ -143,21 +143,7 @@ impl Catalog {
             return;
         }
         cx.notify();
-        if std::mem::replace(&mut self.saving_synced, true) {
-            return;
-        }
-        cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(SYNCED_DELAY).await;
-            // The catalog is gone when the window closes; then the records are lost, which
-            // only costs a mark that says "changed".
-            this.update(cx, |this, cx| {
-                this.saving_synced = false;
-                let written = this.write(SYNCED, &this.synced);
-                this.report(written, cx);
-            })
-            .ok();
-        })
-        .detach();
+        self.write_soon(SYNCED, cx);
     }
 
     /// The tabs that were open last.
@@ -184,6 +170,37 @@ impl Catalog {
         change(&mut self.settings);
         let written = self.write(SETTINGS, &self.settings);
         self.report(written, cx);
+    }
+
+    /// Changes the settings now and saves them shortly after, for what changes with every
+    /// move of the pointer.
+    pub fn drag_settings(&mut self, change: impl FnOnce(&mut Settings), cx: &mut Context<Self>) {
+        change(&mut self.settings);
+        cx.notify();
+        self.write_soon(SETTINGS, cx);
+    }
+
+    /// Writes `settings.json` or `synced.json` a little later, once for many changes.
+    fn write_soon(&mut self, file: &'static str, cx: &mut Context<Self>) {
+        if !self.pending.insert(file) {
+            return;
+        }
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(WRITE_DELAY).await;
+            // The catalog is gone when the window closes; then the change is lost, which
+            // costs a size the user dragged or a mark that says "changed".
+            this.update(cx, |this, cx| {
+                this.pending.remove(file);
+                let written = if file == SYNCED {
+                    this.write(SYNCED, &this.synced)
+                } else {
+                    this.write(SETTINGS, &this.settings)
+                };
+                this.report(written, cx);
+            })
+            .ok();
+        })
+        .detach();
     }
 
     fn write_servers(&mut self, cx: &mut Context<Self>) {

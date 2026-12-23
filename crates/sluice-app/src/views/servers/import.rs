@@ -31,15 +31,21 @@ fn read(path: &std::path::Path) -> Result<Option<Import>, String> {
 
 impl Servers {
     /// Looks into `FileZilla`'s server list, which is only ever read.
-    pub(super) fn read_filezilla(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn read_filezilla(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(path) = self.services.filezilla.clone() else {
             return;
         };
         let reading = cx.background_executor().spawn(async move { read(&path) });
-        cx.spawn(async move |this, cx| {
+        cx.spawn_in(window, async move |this, cx| {
             let found = reading.await;
             // The page is gone when the window closes; then nobody waits for this.
-            this.update(cx, |this, cx| this.found(found, cx)).ok();
+            this.update_in(cx, |this, window, cx| {
+                this.found(found, cx);
+                if std::mem::take(&mut this.wants_import) {
+                    this.open_import(window, cx);
+                }
+            })
+            .ok();
         })
         .detach();
     }

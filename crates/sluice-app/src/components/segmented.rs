@@ -18,6 +18,7 @@ pub struct Segmented<T: Copy + PartialEq + 'static> {
     options: Vec<(T, &'static str)>,
     selected: T,
     on_pick: PickHandler<T>,
+    vertical: bool,
 }
 
 impl<T: Copy + PartialEq + 'static> Segmented<T> {
@@ -33,7 +34,15 @@ impl<T: Copy + PartialEq + 'static> Segmented<T> {
             options: options.to_vec(),
             selected,
             on_pick: Rc::new(on_pick),
+            vertical: false,
         }
+    }
+
+    /// Stacks the options, for a list of pages.
+    #[must_use]
+    pub fn vertical(mut self) -> Self {
+        self.vertical = true;
+        self
     }
 }
 
@@ -55,7 +64,8 @@ impl<T: Copy + PartialEq + 'static> RenderOnce for Segmented<T> {
             Button::new((self.id, index))
                 .accessibility_label(label)
                 .selected(selected)
-                .h(px(24.))
+                .h(px(if self.vertical { 28. } else { 24. }))
+                .when(self.vertical, |this| this.w_full().justify_start())
                 .px(px(11.))
                 .rounded(px(6.))
                 .border_1()
@@ -69,6 +79,7 @@ impl<T: Copy + PartialEq + 'static> RenderOnce for Segmented<T> {
         });
         div()
             .flex()
+            .when(self.vertical, gpui_kit::Styled::flex_col)
             .flex_shrink_0()
             .gap(px(2.))
             .p(px(3.))

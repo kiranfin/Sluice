@@ -21,6 +21,8 @@ type Handler = Rc<dyn Fn(&mut Window, &mut App)>;
 pub enum MenuLine {
     /// Something that can be chosen.
     Item(MenuItem),
+    /// Says what the lines below it are about.
+    Heading(SharedString),
     /// A line between groups.
     Separator,
 }
@@ -28,7 +30,7 @@ pub enum MenuLine {
 /// Something that can be chosen from a menu.
 pub struct MenuItem {
     label: SharedString,
-    shortcut: Option<&'static str>,
+    shortcut: Option<SharedString>,
     enabled: bool,
     checked: bool,
     on_click: Handler,
@@ -51,7 +53,7 @@ impl MenuItem {
 
     /// The key that does the same, as text.
     #[must_use]
-    pub fn shortcut(mut self, shortcut: Option<&'static str>) -> Self {
+    pub fn shortcut(mut self, shortcut: Option<SharedString>) -> Self {
         self.shortcut = shortcut;
         self
     }
@@ -73,7 +75,7 @@ impl MenuItem {
     fn build(self) -> PopupMenuItem {
         let (label, shortcut, enabled) = (self.label.clone(), self.shortcut, self.enabled);
         let on_click = self.on_click;
-        PopupMenuItem::element(move |_, cx| content(label.clone(), shortcut, enabled, cx))
+        PopupMenuItem::element(move |_, cx| content(label.clone(), shortcut.clone(), enabled, cx))
             .accessibility_label(self.label)
             .disabled(!self.enabled)
             .checked(self.checked)
@@ -83,7 +85,7 @@ impl MenuItem {
 
 fn content(
     label: SharedString,
-    shortcut: Option<&'static str>,
+    shortcut: Option<SharedString>,
     enabled: bool,
     cx: &App,
 ) -> impl IntoElement + use<> {
@@ -127,6 +129,7 @@ impl OpenMenu {
             lines.into_iter().fold(menu, |menu, line| match line {
                 MenuLine::Item(item) => menu.item(item.build()),
                 MenuLine::Separator => menu.separator(),
+                MenuLine::Heading(text) => menu.label(text),
             })
         });
         menu.focus_handle(cx).focus(window, cx);

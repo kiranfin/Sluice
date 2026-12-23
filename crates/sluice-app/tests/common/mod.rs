@@ -13,6 +13,7 @@ pub use fakes::{FakeConnector, MemorySecrets};
 use gpui_kit::{
     AppContext as _, ExternalPaths, FileDropEvent, Modifiers, TestAppContext, VisualTestContext,
     base::Root,
+    point, px,
     test::{ClickOptions, TestWindowExt},
 };
 use server::{FakeBin, FakeServer};
@@ -195,6 +196,16 @@ impl App<'_> {
         to: impl Into<gpui_kit::ElementId>,
     ) {
         self.cx.update(|window, cx| window.drag_to(from, to, cx));
+        self.settle();
+    }
+
+    /// Drags the middle of `from` this far.
+    pub fn drag_by(&mut self, from: impl Into<gpui_kit::ElementId>, x: f32, y: f32) {
+        let from = from.into();
+        self.cx.update(|window, cx| {
+            let start = window.find(from).bounds().center();
+            window.drag(start, start + point(px(x), px(y)), cx);
+        });
         self.settle();
     }
 

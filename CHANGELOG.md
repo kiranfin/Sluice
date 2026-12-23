@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.3.2 (in development)
+
+Operation and settings.
+
+- The divider between the two lists, the one above the transfers and the column widths can be
+  dragged. A narrow list keeps room for the names.
+- A folder can be typed: a click on the free room of the path bar or Strg+L, then Enter. If it
+  does not exist, the list stays and a message says so.
+- Renaming happens in the row (F2) with the name without its ending selected, and a new folder
+  appears as a row. Both are only carried out with Enter; Escape or a click elsewhere discards.
+- The lists can be sorted by status.
+- Settings (Strg+,): color scheme, accent color, typeface, row height, both lists or only the
+  server, server list, lower area, hidden files and an overview of the keys. Everything is kept
+  for the next start.
+- Menus as in the mockup, with "Hilfe" for the keys and "Über Sluice".
+- New keys: Strg+S servers, Strg+U upload, Strg+D download, Strg+Umschalt+U upload all,
+  Strg+Umschalt+N new folder, Strg+H hidden files. Tooltips name them.
+
 ## 0.3.1 (in development)
 
 Tabs.

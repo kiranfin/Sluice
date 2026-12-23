@@ -1,7 +1,9 @@
 //! What the user can change about the look of the app.
 
+use serde::{Deserialize, Serialize};
+
 /// Color scheme of the whole app.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum ColorScheme {
     /// Neutral dark.
     #[default]
@@ -13,7 +15,7 @@ pub enum ColorScheme {
 }
 
 /// Color of main buttons and progress bars.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum Accent {
     /// Follows the color scheme.
     #[default]
@@ -25,7 +27,7 @@ pub enum Accent {
 }
 
 /// How tightly file lists are packed.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum Density {
     /// Most files on screen, as in other desktop programs.
     #[default]
@@ -49,7 +51,7 @@ impl Density {
 }
 
 /// Font of the user interface. The terminal keeps its own.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum Typeface {
     /// Geist, built into the app.
     #[default]
@@ -73,7 +75,8 @@ impl Typeface {
 }
 
 /// All look settings together.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Appearance {
     /// Color scheme.
     pub scheme: ColorScheme,

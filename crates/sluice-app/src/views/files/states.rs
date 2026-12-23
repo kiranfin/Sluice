@@ -11,7 +11,12 @@ use crate::{
 
 impl ColumnView {
     pub(super) fn body(&self, cx: &mut Context<Self>) -> AnyElement {
-        match self.model.read(cx).listing().clone() {
+        let listing = self.model.read(cx).listing().clone();
+        // The row of a new folder needs a list, even in an empty folder.
+        if self.adds_folder() && matches!(listing, Listing::Ready | Listing::Missing) {
+            return self.list(cx);
+        }
+        match listing {
             Listing::Idle if self.offers_connections(cx) => self.welcome(cx),
             Listing::Idle => notice(strings::NOT_CONNECTED, false, None, cx),
             Listing::Loading => {

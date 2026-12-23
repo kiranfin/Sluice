@@ -38,8 +38,6 @@ pub const DESELECT: &str = "Auswahl aufheben";
 pub const REFRESH: &str = "Aktualisieren";
 /// Name of the Delete key.
 pub const KEY_DELETE: &str = "Entf";
-/// Shortcut as written in menus.
-pub const KEY_SELECT_ALL: &str = "Strg+A";
 /// Toggle for dot files and Windows hidden files.
 pub const SHOW_HIDDEN: &str = "Versteckte Dateien";
 /// Picks another local folder.
@@ -48,6 +46,17 @@ pub const CHOOSE_FOLDER: &str = "Ordner wählen";
 pub const LOADING: &str = "Lädt …";
 /// Shown in a folder without entries.
 pub const EMPTY_FOLDER: &str = "Dieser Ordner ist leer.";
+/// A folder that is not there.
+pub const NO_SUCH_FOLDER: &str = "Diesen Ordner gibt es nicht.";
+/// Title over a typed folder that cannot be read.
+pub const FOLDER_NOT_OPENED: &str = "Der Ordner lässt sich nicht öffnen.";
+/// Below the title for a typed folder that is not there.
+#[must_use]
+pub fn folder_not_found(path: &str) -> String {
+    format!("{path} wurde nicht gefunden. Prüfe die Schreibweise.")
+}
+/// Menu entry that turns the path into a field.
+pub const TYPE_PATH: &str = "Pfad eingeben …";
 /// Button next to an error.
 pub const RETRY: &str = "Erneut versuchen";
 /// Button after the connection dropped.
@@ -59,7 +68,7 @@ pub const FOLDER_FAILED: &str = "Der Ordner konnte nicht gelesen werden.";
 #[must_use]
 pub fn local_error(error: &io::Error) -> gpui_kit::SharedString {
     match error.kind() {
-        io::ErrorKind::NotFound => "Diesen Ordner gibt es nicht.".into(),
+        io::ErrorKind::NotFound => NO_SUCH_FOLDER.into(),
         io::ErrorKind::PermissionDenied => "Du hast keinen Zugriff auf diesen Ordner.".into(),
         _ => format!("{FOLDER_FAILED} {error}").into(),
     }
@@ -83,7 +92,7 @@ pub fn remote_error(error: &RemoteError) -> gpui_kit::SharedString {
              versteht Schlüssel von OpenSSH und PuTTY."
             .into(),
         RemoteError::PermissionDenied => "Du hast keinen Zugriff auf diesen Ordner.".into(),
-        RemoteError::NotFound => "Diesen Ordner gibt es nicht.".into(),
+        RemoteError::NotFound => NO_SUCH_FOLDER.into(),
         RemoteError::Disconnected => "Die Verbindung wurde getrennt.".into(),
         RemoteError::AlreadyExists => "Dort gibt es schon etwas mit diesem Namen.".into(),
         RemoteError::NeedsDirectWrite => "Der Ordner erlaubt keine Zwischendatei.".into(),

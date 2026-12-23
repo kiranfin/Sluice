@@ -2,10 +2,11 @@
 
 A fast, calm SFTP, FTPS and FTP client for Windows 11.
 
-Version 0.3.1 connects to SFTP servers, several at once in tabs, shows the local and the server
-folder side by side, marks what differs and transfers files and folders in both directions. It can import your
-servers from FileZilla. It cannot edit files on the server or open a terminal yet, and it cannot
-connect to FTP or FTPS servers yet.
+Version 0.3.2 connects to SFTP servers, several at once in tabs, shows the local and the server
+folder side by side, marks what differs and transfers files and folders in both directions. Look,
+layout and sizes can be set and are kept. It can import your servers from FileZilla. It cannot
+edit files on the server or open a terminal yet, and it cannot connect to FTP or FTPS servers
+yet.
 
 ## Run
 

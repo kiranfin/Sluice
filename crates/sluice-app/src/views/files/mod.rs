@@ -6,34 +6,41 @@ mod command;
 mod connection;
 mod copy;
 mod dialogs;
+mod editor;
 mod front;
+mod heading;
 mod pair;
 mod path;
+mod pointer;
 mod rows;
 mod side;
 mod states;
 mod status;
+mod watch;
 mod welcome;
 
 use std::{path::PathBuf, sync::Arc};
 
 use gpui_kit::{
-    AppContext as _, Context, Entity, EventEmitter, FocusHandle, InteractiveElement as _,
-    IntoElement, KeyDownEvent, ParentElement as _, Render, SharedString, Styled as _, Window, div,
-    px,
+    AnyElement, AppContext as _, Context, Entity, EventEmitter, FocusHandle,
+    InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _, Render, SharedString,
+    Styled as _, Window, div, px,
 };
-use sluice_core::{RemotePath, ServerId, ServerProfile};
+use sluice_core::{Panes, RemotePath, ServerId, ServerProfile};
 use sluice_remote::RemoteFs;
 
 use crate::{
-    components::{FieldEvent, FieldState, OpenMenu, field_state},
-    model::{Catalog, Column, ColumnEvent, Phase, Place, Session, Transfers},
+    components::{Limits, OpenMenu, Split},
+    model::{Catalog, Column, Phase, Place, Session, Transfers},
     services::Services,
 };
 use column::ColumnView;
 pub(crate) use command::Command;
 use dialogs::Question;
-use side::{Request, Side};
+use side::Side;
+
+/// How narrow a column can be dragged.
+const COLUMN_MIN: f32 = 260.;
 
 /// What the file view asks of its owner.
 pub(crate) enum FilesEvent {
@@ -62,8 +69,6 @@ pub(crate) struct Files {
     /// Something to tell the user, until they close it.
     note: Option<SharedString>,
     question: Option<Question>,
-    /// The name field of the rename and new folder dialogs.
-    name: Entity<FieldState>,
     dialog_focus: FocusHandle,
     /// Where the keyboard goes back to once the dialog on screen closes.
     dialog_return: Option<FocusHandle>,
@@ -92,17 +97,10 @@ impl Files {
     ) -> Self {
         let mut column = |side| {
             let model = cx.new(|cx| Column::new(catalog.clone(), cx));
-            cx.new(|cx| ColumnView::new(side, model, session.clone(), catalog.clone(), cx))
+            cx.new(|cx| ColumnView::new(side, model, session.clone(), catalog.clone(), window, cx))
         };
         let (local, remote) = (column(Side::Local), column(Side::Remote));
-        let name = field_state("", false, window, cx);
         Self::watch(&session, &catalog, &transfers, window, cx);
-        cx.subscribe(&name, |this, _, event, cx| {
-            if matches!(event, FieldEvent::PressEnter { .. }) {
-                this.confirm(cx);
-            }
-        })
-        .detach();
         for view in [&local, &remote] {
             Self::listen(view, window, cx);
         }
@@ -119,7 +117,6 @@ impl Files {
             busy: None,
             note: None,
             question: None,
-            name,
             dialog_focus: cx.focus_handle(),
             dialog_return: None,
             stale: [false; 2],
@@ -128,82 +125,10 @@ impl Files {
             resume: None,
             asked_direct: Vec::new(),
         };
+        this.keep_active_visible(window, cx);
         // This PC is on screen before any server is.
         this.follow(cx);
         this
-    }
-
-    /// Keeps the view up to date with what happens outside it. A tab in the back only follows
-    /// its connection; the rest it catches up with when it comes forward.
-    fn watch(
-        session: &Entity<Session>,
-        catalog: &Entity<Catalog>,
-        transfers: &Entity<Transfers>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        cx.observe(session, |this, _, cx| this.follow(cx)).detach();
-        cx.observe(catalog, |this, _, cx| {
-            if this.front {
-                this.compare(cx);
-            }
-        })
-        .detach();
-        cx.observe(transfers, |this, _, cx| {
-            if this.front {
-                this.compare(cx);
-                cx.notify();
-            }
-        })
-        .detach();
-        cx.subscribe(transfers, |this, _, arrived, cx| this.arrived(arrived, cx))
-            .detach();
-        cx.observe_window_activation(window, |this, window, cx| {
-            // Files may have changed while the user was elsewhere.
-            if window.is_window_active() && this.front {
-                this.refresh(cx);
-            }
-        })
-        .detach();
-    }
-
-    fn listen(view: &Entity<ColumnView>, window: &mut Window, cx: &mut Context<Self>) {
-        let model = view.read(cx).model();
-        cx.observe(&model, |this, _, cx| {
-            this.compare(cx);
-            cx.notify();
-        })
-        .detach();
-        let side = view.read(cx).side();
-        cx.subscribe(&model, move |this, _, event, cx| match event {
-            ColumnEvent::Selected => {
-                this.activate(side, cx);
-                this.column(side.other(), cx).update(cx, Column::deselect);
-            }
-            ColumnEvent::Navigated { from } => this.follow_navigation(side, from.as_ref(), cx),
-        })
-        .detach();
-        cx.subscribe_in(view, window, |this, _, request, window, cx| match request {
-            Request::Copy {
-                from,
-                entries,
-                into,
-            } => this.copy(from, entries.clone(), into, cx),
-            Request::Upload { paths, into } => this.upload(paths.clone(), into.clone(), cx),
-            Request::Activate(side) => this.activate(*side, cx),
-            Request::NewServer => cx.emit(FilesEvent::NewServer),
-            Request::Connect(id) => cx.emit(FilesEvent::Connect(id.clone())),
-            Request::Menu(position) => {
-                let lines = this.context_menu(cx);
-                let close = |this: &mut Self, cx: &mut Context<Self>| {
-                    this.menu = None;
-                    cx.notify();
-                };
-                this.menu = Some(OpenMenu::new(lines, Some(*position), close, window, cx));
-                cx.notify();
-            }
-        })
-        .detach();
     }
 
     fn activate(&mut self, side: Side, cx: &mut Context<Self>) {
@@ -240,37 +165,100 @@ impl Files {
         Some((session.server(cx)?.clone(), files.clone()))
     }
 
-    fn key(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) {
-        let command = match event.keystroke.key.as_str() {
-            "delete" => Command::Delete,
-            "f2" => Command::Rename,
-            "f5" => Command::Refresh,
-            "escape" => Command::Deselect,
-            "a" if event.keystroke.modifiers.control => Command::SelectAll,
-            _ => return,
+    /// Whether the keyboard is in a path or name field of a column.
+    pub(crate) fn is_typing(&self, window: &Window, cx: &gpui_kit::App) -> bool {
+        [&self.local, &self.remote]
+            .iter()
+            .any(|view| view.read(cx).is_typing(window, cx))
+    }
+
+    /// The columns the layout shows, this PC first.
+    fn visible_sides(&self, cx: &gpui_kit::App) -> &'static [Side] {
+        match self.catalog.read(cx).settings().layout.panes {
+            Panes::Both => &[Side::Local, Side::Remote],
+            Panes::ServerOnly => &[Side::Remote],
+        }
+    }
+
+    /// Menus and keys never apply to a column that is not on screen.
+    fn keep_active_visible(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.visible_sides(cx).contains(&self.active) {
+            return;
+        }
+        let had_keyboard = self
+            .view(self.active)
+            .read(cx)
+            .focus_handle()
+            .is_focused(window);
+        // What is selected out of sight must not be acted on later.
+        self.column(self.active, cx).update(cx, Column::deselect);
+        self.activate(Side::Remote, cx);
+        if had_keyboard {
+            self.take_keyboard(window, cx);
+        }
+    }
+
+    fn key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        // A field being typed in keeps its keys.
+        if self.is_typing(window, cx) {
+            return;
+        }
+        // What works everywhere is caught by the window before it gets here.
+        let command = Command::ALL.into_iter().find(|command| {
+            !command.works_everywhere()
+                && command
+                    .keys()
+                    .is_some_and(|keys| keys.matches(&event.keystroke))
+        });
+        if let Some(command) = command {
+            self.run(command, window, cx);
+        }
+    }
+
+    fn columns(&self, cx: &mut Context<Self>) -> AnyElement {
+        let layout = &self.catalog.read(cx).settings().layout;
+        let width = layout.split.map(f32::from);
+        if layout.panes == Panes::ServerOnly {
+            return div()
+                .flex_1()
+                .min_h_0()
+                .child(self.remote.clone())
+                .into_any_element();
+        }
+        let limits = Limits {
+            sized: (COLUMN_MIN, f32::MAX),
+            rest: COLUMN_MIN,
         };
-        self.run(command, cx);
+        let catalog = self.catalog.clone();
+        let split = Split::columns(
+            "split-columns",
+            width,
+            limits,
+            self.local.clone(),
+            self.remote.clone(),
+        )
+        .on_resize(move |width, _, cx| {
+            // Widths of a window are far below the largest number that fits.
+            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+            let width = width.round() as u16;
+            catalog.update(cx, |catalog, cx| {
+                catalog.drag_settings(|settings| settings.layout.split = Some(width), cx);
+            });
+        });
+        div().flex_1().min_h_0().child(split).into_any_element()
     }
 }
 
 impl Render for Files {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let half = |view: &Entity<ColumnView>| div().flex_1().min_w_0().child(view.clone());
-        let columns = div()
-            .flex_1()
-            .min_h_0()
-            .flex()
-            .gap(px(8.))
-            .child(half(&self.local))
-            .child(half(&self.remote));
         div()
             .size_full()
             .flex()
             .flex_col()
             .gap(px(8.))
-            .on_key_down(cx.listener(|this, event, _, cx| this.key(event, cx)))
+            .on_key_down(cx.listener(Self::key))
             .children(self.note(cx))
-            .child(columns)
+            .child(self.columns(cx))
             .children(self.menu.as_ref().map(OpenMenu::element))
     }
 }

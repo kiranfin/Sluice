@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::SortOrder;
+use crate::{Appearance, Layout, SortOrder};
 
 /// Everything in `settings.json`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -14,16 +14,36 @@ pub struct Settings {
     pub local_sort: SortOrder,
     /// Order of the server list.
     pub remote_sort: SortOrder,
+    /// Colors, font and row height.
+    pub appearance: Appearance,
+    /// Sizes of the window's areas and which of them are shown.
+    pub layout: Layout,
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{ColorScheme, Density};
 
     #[test]
     fn missing_values_fall_back_to_the_defaults() {
         let settings: Settings = serde_json::from_str(r#"{"show_hidden":true}"#).unwrap();
         assert!(settings.show_hidden);
         assert_eq!(settings.local_sort, SortOrder::default());
+        assert_eq!(settings.appearance, Appearance::default());
+        assert!(settings.layout.sidebar);
+    }
+
+    #[test]
+    fn a_part_of_the_look_or_layout_keeps_the_rest_at_its_default() {
+        let saved = r#"{"appearance":{"scheme":"Hell"},"layout":{"split":500}}"#;
+        let settings: Settings = serde_json::from_str(saved).unwrap();
+        assert_eq!(settings.appearance.scheme, ColorScheme::Hell);
+        assert_eq!(settings.appearance.density, Density::Compact);
+        assert_eq!(settings.layout.split, Some(500));
+        assert_eq!(
+            settings.layout.bottom_height,
+            Layout::default().bottom_height
+        );
     }
 }
