@@ -80,6 +80,26 @@ fn the_icon_and_color_of_a_server_can_be_changed(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn the_other_icons_fold_out_and_in_again_after_the_choice(cx: &mut TestAppContext) {
+    let world = World::new();
+    world.seed_server();
+    let mut app = world.start(cx);
+
+    app.click("nav-servers");
+    assert!(!app.has(("server-icon", 9_usize)), "folded at first");
+    app.click("server-icon-fold");
+    app.click(("server-icon", 54_usize));
+
+    assert!(
+        !app.has(("server-icon", 9_usize)),
+        "folded after the choice"
+    );
+    app.click("save");
+    let saved = world.saved("servers.json");
+    assert!(saved.contains(r#""icon": "leaf""#), "{saved}");
+}
+
+#[gpui_kit::test]
 fn an_incomplete_form_saves_nothing(cx: &mut TestAppContext) {
     let world = World::new();
     let mut app = world.start(cx);

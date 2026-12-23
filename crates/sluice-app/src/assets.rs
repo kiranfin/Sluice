@@ -2,7 +2,7 @@
 
 use std::borrow::Cow;
 
-use gpui_kit::{App, AssetSource, Result, SharedString};
+use gpui_kit::{App, AssetSource, Result, SharedString, assets::icon_assets};
 
 macro_rules! embedded {
     ($folder:literal, $($name:literal),+) => {
@@ -59,6 +59,62 @@ const ICONS: &[(&str, &[u8])] = embedded!(
     "warn.svg"
 );
 
+// The pictures a server can have besides our own, taken from the set the UI kit comes with.
+icon_assets!(
+    ServerIcons,
+    [
+        HardDrive,
+        Cpu,
+        Network,
+        Router,
+        Wifi,
+        Laptop,
+        Smartphone,
+        Printer,
+        Mail,
+        MessageCircle,
+        Rss,
+        Link,
+        Lock,
+        Key,
+        Shield,
+        GitBranch,
+        Bug,
+        Braces,
+        Box,
+        Package,
+        Container,
+        Bot,
+        FlaskConical,
+        Wrench,
+        Settings,
+        Store,
+        Building2,
+        Briefcase,
+        CreditCard,
+        ChartColumn,
+        Users,
+        GraduationCap,
+        BookOpen,
+        Newspaper,
+        Camera,
+        Music,
+        Film,
+        Gamepad2,
+        Palette,
+        Heart,
+        Flag,
+        Zap,
+        Flame,
+        Rocket,
+        Leaf,
+        Coffee,
+        Gem,
+        Crown,
+        PawPrint
+    ]
+);
+
 const IMAGES: &[(&str, &[u8])] = embedded!("images", "color-wheel.png");
 
 const FONTS: &[(&str, &[u8])] = embedded!(
@@ -74,7 +130,7 @@ const FONTS: &[(&str, &[u8])] = embedded!(
     "GeistMono-SemiBold.ttf"
 );
 
-/// Sluice's own icons and images, then whatever the UI kit ships.
+/// Sluice's own icons and images, the server icons, then whatever the UI kit ships.
 pub(crate) struct Assets;
 
 impl AssetSource for Assets {
@@ -82,7 +138,10 @@ impl AssetSource for Assets {
         let mut own = ICONS.iter().chain(IMAGES);
         match own.find(|(name, _)| *name == path) {
             Some((_, bytes)) => Ok(Some(Cow::Borrowed(bytes))),
-            None => gpui_kit::assets::Assets.load(path),
+            None => match ServerIcons.load(path)? {
+                Some(bytes) => Ok(Some(bytes)),
+                None => gpui_kit::assets::Assets.load(path),
+            },
         }
     }
 
@@ -101,7 +160,10 @@ pub(crate) fn load_fonts(cx: &App) {
 
 #[cfg(test)]
 mod tests {
+    use sluice_core::ServerIcon;
+
     use super::*;
+    use crate::components::server_icon_file;
 
     const APP_ICON: &[u8] = include_bytes!("../assets/app-icon/sluice.ico");
 
@@ -119,6 +181,17 @@ mod tests {
             .collect();
 
         assert_eq!(sizes, [16, 20, 24, 32, 40, 48, 64, 256]);
+    }
+
+    #[test]
+    fn every_server_icon_is_built_in() {
+        for picture in ServerIcon::ALL {
+            let name = format!("icons/{}.svg", server_icon_file(picture));
+
+            let found = Assets.load(&name);
+
+            assert!(found.is_ok_and(|found| found.is_some()), "{name}");
+        }
     }
 
     #[test]

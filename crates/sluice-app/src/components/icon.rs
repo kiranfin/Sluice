@@ -45,21 +45,19 @@ pub fn server_colors(cx: &App) -> [Rgba; 7] {
     ]
 }
 
+/// The file in `icons` that draws `picture`.
+pub(crate) fn server_icon_file(picture: ServerIcon) -> &'static str {
+    match picture {
+        ServerIcon::Computer => "pc",
+        ServerIcon::Terminal => "term",
+        other => other.key(),
+    }
+}
+
 /// The icon of a server in the color number `color`, repeating after the last.
 pub fn server_icon(picture: ServerIcon, color: u8, cx: &App) -> Svg {
     let colors = server_colors(cx);
-    let name = match picture {
-        ServerIcon::Server => "server",
-        ServerIcon::Globe => "globe",
-        ServerIcon::Cloud => "cloud",
-        ServerIcon::Database => "database",
-        ServerIcon::Home => "home",
-        ServerIcon::Computer => "pc",
-        ServerIcon::Terminal => "term",
-        ServerIcon::Code => "code",
-        ServerIcon::Cart => "cart",
-        ServerIcon::Star => "star",
-    };
+    let name = server_icon_file(picture);
     icon(name, colors[usize::from(color) % colors.len()])
 }
 

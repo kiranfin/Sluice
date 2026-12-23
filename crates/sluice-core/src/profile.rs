@@ -8,7 +8,7 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
-use crate::IgnoreRules;
+use crate::{IgnoreRules, ServerIcon};
 
 /// How files travel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -48,49 +48,6 @@ pub enum Login {
     },
     /// Ask for the password every time.
     Ask,
-}
-
-/// The picture of a server in the lists, to tell servers apart at a glance.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum ServerIcon {
-    /// A rack, for a server of no particular kind.
-    #[default]
-    Server,
-    /// A website.
-    Globe,
-    /// Hosted somewhere.
-    Cloud,
-    /// Holds data.
-    Database,
-    /// At home.
-    Home,
-    /// Another computer.
-    Computer,
-    /// Worked on in the shell.
-    Terminal,
-    /// Holds source code.
-    Code,
-    /// A shop.
-    Cart,
-    /// A favourite.
-    Star,
-}
-
-impl ServerIcon {
-    /// Every icon, in the order they are offered.
-    pub const ALL: [Self; 10] = [
-        Self::Server,
-        Self::Globe,
-        Self::Cloud,
-        Self::Database,
-        Self::Home,
-        Self::Computer,
-        Self::Terminal,
-        Self::Code,
-        Self::Cart,
-        Self::Star,
-    ];
 }
 
 /// A text that has not been handed out before, for ids and temporary file names.

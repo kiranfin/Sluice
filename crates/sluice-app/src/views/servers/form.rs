@@ -24,6 +24,8 @@ pub(super) struct Form {
     pub(super) remote_dir: Entity<FieldState>,
     pub(super) ignore: Entity<FieldState>,
     pub(super) icon: ServerIcon,
+    /// Whether all icons are folded out.
+    pub(super) all_icons: bool,
     pub(super) color: Option<u8>,
     pub(super) protocol: Protocol,
     pub(super) protocols: Choice<Protocol>,
@@ -71,6 +73,7 @@ impl Form {
             remote_dir,
             ignore,
             icon: ServerIcon::default(),
+            all_icons: false,
             color: None,
             protocol: Protocol::default(),
             protocols: protocol_choice(Protocol::default(), window, cx),
@@ -129,6 +132,7 @@ impl Form {
             state.update(cx, |state, cx| state.set_value(value, window, cx));
         }
         self.icon = draft.icon;
+        self.all_icons = false;
         self.color = draft.color;
         self.login = draft.login;
         self.ask = draft.ask;

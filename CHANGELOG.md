@@ -29,8 +29,9 @@ Layout, terminal placement and look.
   kept its width in pixels. The split starts equal again once after this update.
 - In a narrow list the date and size columns give way first, so that "Status" stays readable.
 - The page "Bausteine" is gone.
-- Icon and color of each server can be chosen under "Server verwalten": ten icons and seven colors
-  of the theme. A new server still gets a color by itself until you pick one.
+- Icon and color of each server can be chosen under "Server verwalten": 59 icons and seven colors
+  of the theme. The icons take one row; the arrow behind it folds out all of them. A new server
+  still gets a color by itself until you pick one.
 
 ## 0.7.0 (in development)
 

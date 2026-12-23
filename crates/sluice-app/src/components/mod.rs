@@ -44,6 +44,8 @@ pub use dock::{DockTab, dock};
 pub use drag::{DragChip, DropTarget, drop_zone};
 pub use file_list::{FileEntry, FileRow, file_list};
 pub use hit_list::{Hit, hit_list};
+#[cfg(test)]
+pub(crate) use icon::server_icon_file;
 pub use icon::{file_icon, icon, server_colors, server_icon};
 pub use icon_button::IconButton;
 pub use key_row::{KeyState, key_row};
@@ -63,7 +65,9 @@ pub use strip::strip;
 pub use surfaces::{floating, mono_box};
 pub use tab_strip::{TabActions, TabItem, TabSign, tab_strip};
 pub use terminal_grid::{GridContent, GridGeometry, terminal_grid};
-pub use text_field::{FieldEvent, FieldState, TextField, field_state, form_row, path_box};
+pub use text_field::{
+    FieldEvent, FieldState, TextField, field_state, form_block, form_row, path_box,
+};
 pub use tiles::{Tile, Tiles, swatch};
 pub use title_bar::{title_bar, window_bar};
 pub use tool_button::{ToolButton, tool_separator};

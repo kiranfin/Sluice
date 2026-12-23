@@ -1,6 +1,6 @@
 //! Texts of the server management, the import and dates.
 
-use sluice_core::{Protocol, ServerIcon};
+use sluice_core::Protocol;
 
 /// Status bar: an unencrypted connection.
 pub const HOW_FTP: &str = "FTP, unverschlüsselt";
@@ -19,22 +19,72 @@ pub const FIELD_NAME: &str = "Name";
 pub const NAME_HINT: &str = "Sonst die Adresse";
 /// Field label.
 pub const FIELD_ICON: &str = "Symbol";
-/// The name of an icon a server can have.
-#[must_use]
-pub fn server_icon_name(icon: ServerIcon) -> &'static str {
-    match icon {
-        ServerIcon::Server => "Server",
-        ServerIcon::Globe => "Weltkugel",
-        ServerIcon::Cloud => "Wolke",
-        ServerIcon::Database => "Datenbank",
-        ServerIcon::Home => "Haus",
-        ServerIcon::Computer => "Computer",
-        ServerIcon::Terminal => "Terminal",
-        ServerIcon::Code => "Code",
-        ServerIcon::Cart => "Einkaufswagen",
-        ServerIcon::Star => "Stern",
-    }
-}
+/// The icons of a server, in the order of `ServerIcon::ALL`.
+pub const SERVER_ICON_NAMES: [&str; 59] = [
+    "Server",
+    "Weltkugel",
+    "Wolke",
+    "Datenbank",
+    "Haus",
+    "Computer",
+    "Terminal",
+    "Code",
+    "Einkaufswagen",
+    "Stern",
+    "Festplatte",
+    "Prozessor",
+    "Netzwerk",
+    "Router",
+    "WLAN",
+    "Laptop",
+    "Smartphone",
+    "Drucker",
+    "Brief",
+    "Sprechblase",
+    "Feed",
+    "Verknüpfung",
+    "Schloss",
+    "Schlüssel",
+    "Schild",
+    "Git-Zweig",
+    "Käfer",
+    "Klammern",
+    "Würfel",
+    "Paket",
+    "Container",
+    "Roboter",
+    "Testkolben",
+    "Schraubenschlüssel",
+    "Zahnrad",
+    "Laden",
+    "Firma",
+    "Aktentasche",
+    "Kreditkarte",
+    "Diagramm",
+    "Gruppe",
+    "Doktorhut",
+    "Buch",
+    "Zeitung",
+    "Kamera",
+    "Musik",
+    "Film",
+    "Spiel",
+    "Farbpalette",
+    "Herz",
+    "Fahne",
+    "Blitz",
+    "Flamme",
+    "Rakete",
+    "Blatt",
+    "Kaffee",
+    "Edelstein",
+    "Krone",
+    "Pfote",
+];
+/// Opens the list of all icons.
+pub const MORE_ICONS: &str = "Alle Symbole zeigen";
+/// Closes it.
+pub const FEWER_ICONS: &str = "Weniger Symbole zeigen";
 /// Field label.
 pub const FIELD_COLOR: &str = "Farbe";
 /// The colors of a server, in the order of their numbers.

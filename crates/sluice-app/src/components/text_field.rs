@@ -141,6 +141,25 @@ pub fn form_row(label: impl Into<SharedString>, content: impl IntoElement) -> An
         .into_any_element()
 }
 
+/// A line of a form whose content may take several lines; the label stays beside the first.
+pub fn form_block(label: impl Into<SharedString>, content: impl IntoElement) -> AnyElement {
+    let label = div()
+        .w(px(LABEL_WIDTH))
+        .h(px(28.))
+        .flex_shrink_0()
+        .flex()
+        .items_center()
+        .child(label.into());
+    div()
+        .flex()
+        .flex_shrink_0()
+        .items_start()
+        .gap(px(12.))
+        .child(label)
+        .child(div().flex_1().min_w_0().child(content))
+        .into_any_element()
+}
+
 /// `row` with an explanation below its field.
 fn with_note(row: AnyElement, note: Option<SharedString>, cx: &App) -> AnyElement {
     let Some(note) = note else {
