@@ -1,10 +1,6 @@
 //! The server management: when it opens, what it keeps and what it asks.
 
-#![allow(clippy::unwrap_used, reason = "a failing step fails the test")]
-
-mod common;
-
-use common::{App, World};
+use crate::common::{self, App, World};
 use gpui_kit::TestAppContext;
 
 /// Two servers, with the management open on the first.

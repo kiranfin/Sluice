@@ -1,12 +1,8 @@
 //! Several connections side by side.
 
-#![allow(clippy::unwrap_used, reason = "a failing step fails the test")]
-
-mod common;
-
 use std::{fs, sync::atomic::Ordering};
 
-use common::{App, World};
+use crate::common::{self, App, World};
 use gpui_kit::{TestAppContext, test::TestWindowExt};
 
 const WEB: (&str, usize) = ("nav-server", 0);

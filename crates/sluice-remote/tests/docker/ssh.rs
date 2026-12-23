@@ -3,11 +3,7 @@
 //! Start it with `docker compose -f tests/servers/compose.yaml up -d`, then run
 //! `cargo nextest run --workspace --run-ignored all`.
 
-#![allow(clippy::expect_used, reason = "a failing helper fails the test")]
-
-#[path = "../../../tests/servers/test_server.rs"]
-mod test_server;
-
+use crate::test_server;
 use std::path::PathBuf;
 use std::sync::Arc;
 

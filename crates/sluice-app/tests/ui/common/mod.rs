@@ -1,8 +1,5 @@
 //! An app with an invented server, its own data folder and passwords in memory.
 
-#![allow(dead_code, reason = "each test file uses a part of the helpers")]
-#![allow(clippy::unwrap_used, reason = "a failing helper fails the test")]
-
 mod desktop;
 pub mod fakes;
 mod queries;

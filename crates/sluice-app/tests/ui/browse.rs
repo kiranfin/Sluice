@@ -1,10 +1,6 @@
 //! Moving through folders.
 
-#![allow(clippy::unwrap_used, reason = "a failing step fails the test")]
-
-mod common;
-
-use common::{App, World};
+use crate::common::{self, App, World};
 use gpui_kit::{Modifiers, TestAppContext};
 
 fn connected<'a>(world: &World, cx: &'a mut TestAppContext) -> App<'a> {

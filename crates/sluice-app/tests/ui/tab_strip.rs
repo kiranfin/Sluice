@@ -1,10 +1,6 @@
 //! The tab strip: how tabs are opened, switched and closed.
 
-#![allow(clippy::unwrap_used, reason = "a failing step fails the test")]
-
-mod common;
-
-use common::World;
+use crate::common::World;
 use gpui_kit::{TestAppContext, px};
 
 const WEB: (&str, usize) = ("nav-server", 0);

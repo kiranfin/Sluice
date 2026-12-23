@@ -1,16 +1,12 @@
 //! Editing server files.
 
-#![allow(clippy::unwrap_used, reason = "a failing step fails the test")]
-
-mod common;
-
 use std::{
     fs,
     path::{Path, PathBuf},
     sync::atomic::Ordering,
 };
 
-use common::{App, World};
+use crate::common::{self, App, World};
 use gpui_kit::TestAppContext;
 use sluice_core::Launch;
 

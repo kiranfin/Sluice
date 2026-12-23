@@ -3,19 +3,13 @@
 //! Start it with `docker compose -f tests/servers/compose.yaml up -d`, then run
 //! `cargo nextest run --workspace --run-ignored all`.
 
-#![allow(clippy::expect_used, reason = "a failing helper fails the test")]
-
-#[path = "../../../tests/servers/test_server.rs"]
-mod test_server;
-
-mod support;
-
+use crate::test_server;
 use std::{fs, sync::Arc, time::UNIX_EPOCH};
 
+use crate::support::{Proxy, Sandbox, pattern};
 use sluice_core::{Entry, EntryKind, RemotePath};
 use sluice_remote::russh_sftp::protocol::FileAttributes;
 use sluice_remote::{Control, Job, Receipt, RemoteError, RemoteFs, Replace};
-use support::{Proxy, Sandbox, pattern};
 
 async fn run(files: &Arc<dyn RemoteFs>, job: Job) -> Result<Receipt, RemoteError> {
     files.transfer(job, Arc::new(Control::default())).await

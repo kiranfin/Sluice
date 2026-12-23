@@ -16,6 +16,9 @@ Search and customising (milestone 6).
   files again. A file that cannot be used is named in the window.
 - To make room for the search, "Übertragungen" shows its name only from a window width of
   1600 px, and the tools for changing files only from 1440 px.
+- Development: a test build needs about 3 GB instead of 16 GB in `target`. Dependencies are built
+  without debug info, own code with line numbers only, and the integration tests are one program
+  per crate.
 
 ## 0.6.0 (in development)
 

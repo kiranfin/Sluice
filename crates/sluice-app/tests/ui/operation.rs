@@ -1,10 +1,6 @@
 //! Settings, sizes that can be dragged, menus and keys.
 
-#![allow(clippy::unwrap_used, reason = "a failing step fails the test")]
-
-mod common;
-
-use common::{App, World};
+use crate::common::{self, App, World};
 use gpui_kit::{TestAppContext, px};
 
 fn connected<'a>(world: &World, cx: &'a mut TestAppContext) -> App<'a> {

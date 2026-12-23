@@ -1,8 +1,6 @@
 //! The way to a server, clicked through in a headless window.
 
-mod common;
-
-use common::{PASSWORD, World};
+use crate::common::{self, PASSWORD, World};
 use gpui_kit::TestAppContext;
 
 #[gpui_kit::test]

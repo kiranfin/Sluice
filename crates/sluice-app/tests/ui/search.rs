@@ -1,10 +1,6 @@
 //! The search of Ctrl+K: files of the folders on screen, servers and commands.
 
-#![allow(clippy::unwrap_used, reason = "a failing step fails the test")]
-
-mod common;
-
-use common::{App, World};
+use crate::common::{self, App, World};
 use gpui_kit::{TestAppContext, px, size, test::TestWindowExt as _};
 
 fn connected<'a>(world: &World, cx: &'a mut TestAppContext) -> App<'a> {

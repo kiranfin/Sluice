@@ -62,8 +62,12 @@ module_name_repetitions = "allow"
 # Dependencies are optimised even in debug builds, otherwise GPUI and the
 # crypto code are too slow to judge by eye.
 opt-level = 1
+# Debug info is what fills `target`: its PDB files were two thirds of a test build.
+# Own code keeps file and line for backtraces, dependencies get none.
+debug = "line-tables-only"
 
 [profile.dev.package."*"]
+debug = false
 opt-level = 3
 
 [profile.release]

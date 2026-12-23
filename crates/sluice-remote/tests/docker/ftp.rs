@@ -3,20 +3,12 @@
 //! Start them with `docker compose -f tests/servers/compose.yaml up -d`, then run
 //! `cargo nextest run --workspace --run-ignored all`.
 
-#![allow(clippy::expect_used, reason = "a failing helper fails the test")]
-
-#[path = "../../../tests/servers/test_server.rs"]
-mod test_server;
-
-mod account;
-mod support;
-
 use std::{fs, path::Path, sync::Arc, time::UNIX_EPOCH};
 
-use account::{ALL, Account, PROFTPD, VSFTPD, password};
+use crate::account::{ALL, Account, PROFTPD, VSFTPD, password};
+use crate::support::{Sandbox, pattern};
 use sluice_core::{EntryKind, HostKey};
 use sluice_remote::{Connector, Control, Identity, Job, NetworkConnector, RemoteError, Replace};
-use support::{Sandbox, pattern};
 
 fn modified(path: &Path) -> u64 {
     let time = fs::metadata(path).expect("file").modified().expect("time");

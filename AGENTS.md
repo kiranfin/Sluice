@@ -32,6 +32,9 @@ Approved mockup: `docs/mockup-desktop/` (behaviour, look and German texts come f
 - `crates/sluice-remote`: connections and transfers. No UI.
 - `crates/sluice-app`: the GPUI app. Crates only depend downwards.
 - `tests/servers`: Docker test servers. Tests never touch real servers.
+- Integration tests are one program per crate (`tests/ui`, `tests/docker`). Add a new test file
+  as a module of its `main.rs`, never as a new file directly in `tests/`: every program there
+  links everything again and fills the disk.
 
 ## Language
 

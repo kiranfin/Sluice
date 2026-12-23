@@ -1,10 +1,6 @@
 //! FTPS and FTP next to SFTP: what the form offers and what is asked before the login.
 
-#![allow(clippy::unwrap_used, reason = "a failing step fails the test")]
-
-mod common;
-
-use common::{App, PASSWORD, World};
+use crate::common::{self, App, PASSWORD, World};
 use gpui_kit::TestAppContext;
 
 /// How far FTPS and FTP are below SFTP in the list of protocols.

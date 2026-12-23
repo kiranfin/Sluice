@@ -31,3 +31,9 @@ trash.workspace = true
 [dev-dependencies]
 tokio.workspace = true
 gpui-kit = { workspace = true, features = ["test-support"] }
+
+# `main.rs` has no tests, so no test program is built for it.
+[[bin]]
+name = "sluice-app"
+path = "src/main.rs"
+test = false

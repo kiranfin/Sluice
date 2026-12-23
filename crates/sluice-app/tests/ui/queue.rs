@@ -1,12 +1,8 @@
 //! The list of transfers: failing, stopping and asking.
 
-#![allow(clippy::unwrap_used, reason = "a failing step fails the test")]
-
-mod common;
-
 use std::sync::atomic::Ordering;
 
-use common::{App, World};
+use crate::common::{self, App, World};
 use gpui_kit::TestAppContext;
 
 fn connected<'a>(world: &World, cx: &'a mut TestAppContext) -> App<'a> {

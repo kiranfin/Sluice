@@ -1,7 +1,5 @@
 //! A throwaway folder on the test server and on this PC, and a proxy that cuts the line.
 
-#![allow(dead_code, reason = "each test file uses a part of the helpers")]
-
 use std::{
     fs,
     path::{Path, PathBuf},

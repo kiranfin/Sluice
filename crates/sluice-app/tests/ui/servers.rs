@@ -1,8 +1,6 @@
 //! Managing saved servers.
 
-mod common;
-
-use common::World;
+use crate::common::{self, World};
 use gpui_kit::TestAppContext;
 
 const SITEMANAGER: &str = r#"<FileZilla3><Servers>

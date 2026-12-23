@@ -1,12 +1,8 @@
 //! Keys of one's own and color schemes from the data folder.
 
-#![allow(clippy::unwrap_used, reason = "a failing step fails the test")]
-
-mod common;
-
 use std::fs;
 
-use common::{App, World};
+use crate::common::{self, App, World};
 use gpui_kit::{Rgba, TestAppContext};
 
 /// Position of "Hochladen" on the page of the shortcuts.

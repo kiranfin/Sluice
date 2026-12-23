@@ -1,12 +1,8 @@
 //! The terminal below the files.
 
-#![allow(clippy::unwrap_used, reason = "a failing step fails the test")]
-
-mod common;
-
 use std::sync::atomic::Ordering;
 
-use common::{App, World};
+use crate::common::{App, World};
 use gpui_kit::{
     ClipboardItem, Modifiers, MouseButton, Pixels, Point, TestAppContext, point, px,
     test::TestWindowExt,
