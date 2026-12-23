@@ -5,7 +5,8 @@ local and the remote folder side by side, uploads what changed, edits server fil
 SSH terminal.
 
 Product brief: `docs/product-brief.md`. Risk test results: `docs/milestone-0-results.md`.
-Approved mockup: `docs/mockup/` (behaviour and German texts come from there).
+Approved mockup: `docs/mockup-desktop/` (behaviour, look and German texts come from there).
+`docs/mockup/` is the earlier design.
 
 ## Stack and commands
 
@@ -19,8 +20,10 @@ Approved mockup: `docs/mockup/` (behaviour and German texts come from there).
   `cargo nextest run --workspace --run-ignored all`. See `tests/servers/README.md`.
 - Dependencies: `cargo audit` and `cargo deny check`
 - Screenshots: `cargo build -p sluice-app --features driver`, then pipe driver commands into the
-  program with `GPUI_KIT_DRIVER=stdin` (for example `click label:Bausteine`,
-  `resize 1100 760`, `screenshot artifacts/x.png`, `quit`).
+  program with `GPUI_KIT_DRIVER=stdin` (for example `click id:new-server`,
+  `resize 1100 760`, `screenshot artifacts/x.png`, `quit`). Point `SLUICE_DATA_DIR`, `APPDATA`
+  and `USERPROFILE` at a scratch folder, so that no real data appears or changes. `cargo test`
+  rebuilds the program without the driver, so build it again afterwards.
 - Scroll benchmark: `cargo run --release -p sluice-app --example scroll_bench`
 
 ## Layout
@@ -28,13 +31,19 @@ Approved mockup: `docs/mockup/` (behaviour and German texts come from there).
 - `crates/sluice-core`: models and rules. No UI, no network.
 - `crates/sluice-remote`: connections and transfers. No UI.
 - `crates/sluice-app`: the GPUI app. Crates only depend downwards.
+- App icon: `crates/sluice-app/assets/app-icon`, with `sluice-small.svg` for 16 to 24 px.
+  `sluice.ico` is built from the two SVGs and checked in, so rebuild it when one of them changes.
+  The logo inside the app is `assets/icons/logo-out.svg` and `logo-back.svg`.
 - `tests/servers`: Docker test servers. Tests never touch real servers.
+- Integration tests are one program per crate (`tests/ui`, `tests/docker`). Add a new test file
+  as a module of its `main.rs`, never as a new file directly in `tests/`: every program there
+  links everything again and fills the disk.
 
 ## Language
 
 - Plans, markdown, code, comments, identifiers and commit messages are in English.
 - Conversation with the user follows the user's language.
-- Texts in the app are German and live in `crates/sluice-app/src/strings.rs`.
+- Texts in the app are German and live in `crates/sluice-app/src/strings.rs` and `strings/`.
 
 ## Commit messages
 
@@ -56,6 +65,14 @@ Semantic versioning, starting at `0.1.0`. The version lives in `Cargo.toml`
 agreed version. `1.0.0` only on the user's word. PATCH bumps within a milestone are fine without
 asking.
 
+## CI and releases
+
+- `.github/workflows/tests.yml` runs on every push: format, lint, tests, `cargo audit` and
+  `cargo deny check` on Windows, the tests against servers on Linux.
+- `.github/workflows/release.yml` runs on every push to `main`: the same checks, then the release
+  with `installer/sluice.iss`. The tag is `v<version>`, or `v<version>-build.<run>` if that
+  version was released before. Release notes are the changelog section of the version.
+
 ## Code rules
 
 - Clean code: files under about 300 lines, functions under about 40, one job each.
@@ -72,11 +89,11 @@ asking.
 - Design system: https://claude.ai/artifact/MbsSPAJfKGaDgxsvCBkESJ (source of truth for tokens
   and components).
 - Tokens in code: `crates/sluice-app/themes/*.json`. Components:
-  `crates/sluice-app/src/components`. Showcase: the "Bausteine" page of the app.
+  `crates/sluice-app/src/components`.
 - Views use only our components, never the GPUI Kit widgets directly. No colors in views that
   do not come from the theme.
 - When tokens or components change, update the design system artifact too.
-- UI checks replace the web-only design tools: driver screenshots of every view in all three
+- UI checks replace the web-only design tools: driver screenshots of every view in all built-in
   themes at 1440x900 and 1100x760, compared with the mockup.
 - Every data driven screen has loading, empty, error and success states.
 - Look and feel: calm, precise, safe by default.

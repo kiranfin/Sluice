@@ -1,0 +1,180 @@
+//! The dialog that manages the saved servers: the list on the left, one server's form on the
+//! right. Nothing is saved without the user saying so.
+
+mod actions;
+mod ask;
+mod draft;
+mod form;
+mod form_view;
+mod import;
+mod list;
+mod look;
+mod store;
+
+use std::collections::HashSet;
+
+use gpui_kit::{
+    Context, Entity, EventEmitter, FocusHandle, InteractiveElement as _, IntoElement,
+    ParentElement as _, Render, Styled as _, Window, div, px,
+};
+use sluice_core::{ImportedServer, ServerId};
+
+use crate::{components::Dialog, model::Catalog, services::Services, strings, theme};
+use ask::{Ask, Next};
+use form::Form;
+
+/// Width of the dialog.
+const WIDTH: f32 = 740.;
+/// Height of the list and the form, so that the dialog does not jump between servers.
+const HEIGHT: f32 = 540.;
+
+/// What the dialog asks of its owner.
+pub(crate) enum ServersEvent {
+    /// Close the dialog and connect to this server.
+    Connect(ServerId),
+    /// Close the dialog.
+    Close,
+}
+
+pub(crate) struct Servers {
+    services: Services,
+    catalog: Entity<Catalog>,
+    form: Form,
+    /// Holds the keyboard while the dialog is open.
+    focus: FocusHandle,
+    /// Holds the keyboard while a question is on top of it.
+    ask_focus: FocusHandle,
+    ask: Option<Ask>,
+    /// Everything `FileZilla` knows.
+    filezilla: Vec<ImportedServer>,
+    filezilla_skipped: usize,
+    filezilla_failed: bool,
+    /// Ticked entries while the import dialog is open.
+    picking: Option<HashSet<ServerId>>,
+    /// The import was asked for before the list was read.
+    wants_import: bool,
+}
+
+impl EventEmitter<ServersEvent> for Servers {}
+
+impl Servers {
+    pub(crate) fn new(
+        services: Services,
+        catalog: Entity<Catalog>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        cx.observe(&catalog, |_, _, cx| cx.notify()).detach();
+        let form = Form::new(window, cx);
+        Self {
+            services,
+            catalog,
+            form,
+            focus: cx.focus_handle(),
+            ask_focus: cx.focus_handle(),
+            ask: None,
+            filezilla: Vec::new(),
+            filezilla_skipped: 0,
+            filezilla_failed: false,
+            picking: None,
+            wants_import: false,
+        }
+    }
+
+    /// Prepares the dialog: the form shows `server`, or is empty for a new one.
+    pub(crate) fn open(
+        &mut self,
+        server: Option<&ServerId>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.ask = None;
+        self.picking = None;
+        self.wants_import = false;
+        self.read_filezilla(window, cx);
+        self.show(server, window, cx);
+        let focus = self.focus.clone();
+        // After this frame, so that a closing menu does not take the keyboard back.
+        window.defer(cx, move |window, cx| focus.focus(window, cx));
+    }
+
+    /// Prepares the dialog with the import from `FileZilla` on top, once its list is read.
+    pub(crate) fn open_with_import(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.open(None, window, cx);
+        if self.services.filezilla.is_some() {
+            self.wants_import = true;
+        } else {
+            self.open_import(window, cx);
+        }
+    }
+
+    /// Puts a saved server into the form, or empties it.
+    fn show(&mut self, id: Option<&ServerId>, window: &mut Window, cx: &mut Context<Self>) {
+        let server = id.and_then(|id| self.catalog.read(cx).server(id)).cloned();
+        match server {
+            Some(server) => {
+                let saved = matches!(self.services.secrets.get(&server.id), Ok(Some(_)));
+                self.form.load(&server, saved, window, cx);
+            }
+            None => self.form.reset(window, cx),
+        }
+        cx.notify();
+    }
+
+    /// Leaves the current form for `next`, asking first if something would be lost.
+    fn go(&mut self, next: Next, window: &mut Window, cx: &mut Context<Self>) {
+        let stays = matches!(&next, Next::Show(id) if id.is_some() && *id == self.form.editing);
+        if stays {
+            return;
+        }
+        if self.form.dirty(cx) {
+            self.put_question(Ask::Unsaved(next), window, cx);
+        } else {
+            self.proceed(next, window, cx);
+        }
+    }
+
+    fn proceed(&mut self, next: Next, window: &mut Window, cx: &mut Context<Self>) {
+        match next {
+            Next::Show(id) => self.show(id.as_ref(), window, cx),
+            Next::Close => cx.emit(ServersEvent::Close),
+        }
+    }
+
+    /// Saves what is not saved yet and connects to the server in the form.
+    fn connect(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let unchanged = !self.form.dirty(cx);
+        let saved = self.form.editing.clone().filter(|_| unchanged);
+        if let Some(id) = saved.or_else(|| self.save(window, cx)) {
+            cx.emit(ServersEvent::Connect(id));
+        }
+    }
+}
+
+impl Render for Servers {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let colors = theme::current(cx).colors.clone();
+        let problem = self.catalog.read(cx).problem().cloned();
+        let columns = div()
+            .h(px(HEIGHT))
+            .min_h_0()
+            .flex()
+            .gap(px(16.))
+            .child(self.list(cx))
+            .child(self.form_view(cx));
+        let view = cx.entity();
+        let close = move |window: &mut Window, cx: &mut gpui_kit::App| {
+            view.update(cx, |this, cx| this.go(Next::Close, window, cx));
+        };
+        let mut dialog = Dialog::new(strings::MANAGE_TITLE, &self.focus, close).width(WIDTH);
+        if let Some(problem) = problem {
+            dialog = dialog.child(div().text_color(colors.bad).child(problem));
+        }
+        div()
+            .id("manage")
+            .absolute()
+            .inset_0()
+            .child(dialog.child(columns).buttons(self.footer(cx)))
+            .children(self.question(cx))
+    }
+}

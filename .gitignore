@@ -10,3 +10,4 @@
 # Keys and certificates generated for the Docker test servers
 /tests/servers/generated
 /.idea
+/docs/

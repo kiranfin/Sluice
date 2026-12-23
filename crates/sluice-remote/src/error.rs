@@ -1,0 +1,85 @@
+//! Why something on a server failed.
+
+use sluice_core::Stamp;
+
+/// Everything that can go wrong, in the terms the app needs to react.
+#[derive(Debug, thiserror::Error)]
+pub enum RemoteError {
+    /// No connection could be established.
+    #[error("the server cannot be reached: {0}")]
+    Unreachable(String),
+    /// The server's key differs from the trusted one. Nothing secret was sent.
+    #[error("host key mismatch: expected {expected}, got {actual}")]
+    HostKeyChanged {
+        /// Fingerprint that was trusted.
+        expected: String,
+        /// Fingerprint the server presented now.
+        actual: String,
+    },
+    /// The server presented no host key.
+    #[error("the server sent no host key")]
+    NoHostKey,
+    /// The server refused the login.
+    #[error("the server rejected the login")]
+    AuthRejected,
+    /// The key file is encrypted and no passphrase was given.
+    #[error("the key file needs a passphrase")]
+    PassphraseRequired,
+    /// The key file could not be decrypted with the passphrase.
+    #[error("the passphrase does not fit the key file")]
+    PassphraseRejected,
+    /// The key file is missing or in an unknown format.
+    #[error("the key file cannot be read: {0}")]
+    KeyUnreadable(String),
+    /// The server offers no TLS. Nothing secret was sent.
+    #[error("the server offers no encrypted connection")]
+    NoTls,
+    /// The server does not say clearly enough where a link leads.
+    #[error("the link cannot be followed")]
+    LinkUnfollowed,
+    /// The server takes logins but offers no shell.
+    #[error("the server offers no shell")]
+    NoShell,
+    /// The account may not do this.
+    #[error("permission denied")]
+    PermissionDenied,
+    /// The file or folder does not exist.
+    #[error("no such file or folder")]
+    NotFound,
+    /// The connection is gone.
+    #[error("the connection was lost")]
+    Disconnected,
+    /// Something of that name is already there.
+    #[error("something of that name is already there")]
+    AlreadyExists,
+    /// The file is not what the upload was allowed to replace; holds what is there now.
+    #[error("the file on the server has changed")]
+    Changed(Option<Stamp>),
+    /// The folder takes no temporary file. Writing into the file itself would work.
+    #[error("the folder takes no temporary file")]
+    NeedsDirectWrite,
+    /// The user stopped it.
+    #[error("cancelled")]
+    Cancelled,
+    /// The copy is not as long as its source.
+    #[error("incomplete: {actual} of {expected} bytes")]
+    Incomplete {
+        /// Size of the source.
+        expected: u64,
+        /// Size of the copy.
+        actual: u64,
+    },
+    /// A file of this PC could not be read or written.
+    #[error("local file: {0}")]
+    Local(String),
+    /// Anything else the server or the protocol reported.
+    #[error("{0}")]
+    Protocol(String),
+}
+
+impl RemoteError {
+    /// A failure of a file of this PC.
+    pub(crate) fn local(error: impl std::fmt::Display) -> Self {
+        Self::Local(error.to_string())
+    }
+}

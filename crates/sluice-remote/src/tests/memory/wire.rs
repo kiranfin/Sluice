@@ -1,0 +1,231 @@
+//! What a connection to the server in memory can do.
+
+use std::sync::MutexGuard;
+
+use sluice_core::{Entry, EntryKind, RemotePath};
+
+use super::{Item, Memory, State, item, stream::Stream};
+use crate::{
+    RemoteError,
+    wire::{Node, NodeKind, Reader, Wire, Writer},
+};
+
+/// One connection to the server in memory.
+pub(in crate::tests) struct MemoryWire {
+    pub(super) server: Memory,
+    pub(super) generation: usize,
+}
+
+fn parent(path: &str) -> String {
+    RemotePath::parse(path)
+        .parent()
+        .map_or_else(|| "/".into(), |up| up.as_str().to_owned())
+}
+
+fn view(item: &Item) -> Node {
+    Node {
+        size: item.data.len() as u64,
+        ..item.node
+    }
+}
+
+impl MemoryWire {
+    fn state(&self) -> Result<MutexGuard<'_, State>, RemoteError> {
+        let state = self.server.state();
+        if state.generation == self.generation {
+            Ok(state)
+        } else {
+            Err(RemoteError::Disconnected)
+        }
+    }
+
+    /// Follows links.
+    fn real(state: &State, path: &str) -> String {
+        match state.items.get(path).and_then(|i| i.points_to.clone()) {
+            Some(to) => Self::real(state, &to),
+            None => path.to_owned(),
+        }
+    }
+
+    fn open_folder(state: &State, path: &str) -> Result<(), RemoteError> {
+        let folder = parent(path);
+        if state.closed.contains(&folder) {
+            return Err(RemoteError::PermissionDenied);
+        }
+        if state.items.contains_key(&folder) {
+            Ok(())
+        } else {
+            Err(RemoteError::NotFound)
+        }
+    }
+
+    fn move_item(&self, from: &str, to: &str) -> Result<(), RemoteError> {
+        let mut state = self.state()?;
+        Self::open_folder(&state, to)?;
+        let item = state.items.remove(from).ok_or(RemoteError::NotFound)?;
+        state.items.insert(to.into(), item);
+        Ok(())
+    }
+}
+
+#[expect(clippy::unused_async_trait_impl, reason = "the fake answers at once")]
+impl Wire for MemoryWire {
+    fn is_alive(&self) -> bool {
+        self.state().is_ok()
+    }
+
+    fn rewind(&self) -> u64 {
+        8 * 1024 * 1024
+    }
+
+    async fn home(&self) -> Result<RemotePath, RemoteError> {
+        Ok(RemotePath::root())
+    }
+
+    async fn list(&self, folder: &RemotePath) -> Result<Vec<Entry>, RemoteError> {
+        let state = self.state()?;
+        let path = Self::real(&state, folder.as_str());
+        if !state.items.contains_key(&path) {
+            return Err(RemoteError::NotFound);
+        }
+        let inside = state
+            .items
+            .iter()
+            .filter(|(child, _)| child.as_str() != "/" && parent(child) == path);
+        Ok(inside
+            .map(|(child, item)| {
+                let target = &state.items[&Self::real(&state, child)];
+                let name = RemotePath::parse(child).name().to_owned();
+                Entry {
+                    kind: if target.node.kind == NodeKind::Folder {
+                        EntryKind::Folder
+                    } else {
+                        EntryKind::File
+                    },
+                    size: target.data.len() as u64,
+                    modified: target.node.modified,
+                    hidden: name.starts_with('.'),
+                    link: item.node.kind == NodeKind::Link,
+                    name,
+                }
+            })
+            .collect())
+    }
+
+    async fn peek(&self, path: &RemotePath) -> Result<Option<Node>, RemoteError> {
+        Ok(self.state()?.items.get(path.as_str()).map(view))
+    }
+
+    async fn stat(&self, path: &RemotePath) -> Result<Option<Node>, RemoteError> {
+        let state = self.state()?;
+        let real = Self::real(&state, path.as_str());
+        Ok(state.items.get(&real).map(view))
+    }
+
+    async fn resolve(&self, path: &RemotePath) -> Result<RemotePath, RemoteError> {
+        let state = self.state()?;
+        Ok(RemotePath::parse(&Self::real(&state, path.as_str())))
+    }
+
+    async fn make_folder(&self, folder: &RemotePath) -> Result<(), RemoteError> {
+        let mut state = self.state()?;
+        Self::open_folder(&state, folder.as_str())?;
+        if state.items.contains_key(folder.as_str()) {
+            return Err(RemoteError::Protocol("exists".into()));
+        }
+        state
+            .items
+            .insert(folder.as_str().into(), item(NodeKind::Folder, &[]));
+        Ok(())
+    }
+
+    async fn remove_file(&self, path: &RemotePath) -> Result<(), RemoteError> {
+        let removed = self.state()?.items.remove(path.as_str());
+        removed.map(drop).ok_or(RemoteError::NotFound)
+    }
+
+    async fn remove_folder(&self, folder: &RemotePath) -> Result<(), RemoteError> {
+        let mut state = self.state()?;
+        let full = state
+            .items
+            .keys()
+            .any(|child| child.as_str() != "/" && parent(child) == folder.as_str());
+        if full {
+            return Err(RemoteError::Protocol("not empty".into()));
+        }
+        let removed = state.items.remove(folder.as_str());
+        removed.map(drop).ok_or(RemoteError::NotFound)
+    }
+
+    async fn rename(&self, from: &RemotePath, to: &RemotePath) -> Result<(), RemoteError> {
+        if self.state()?.items.contains_key(to.as_str()) {
+            return Err(RemoteError::Protocol("exists".into()));
+        }
+        self.move_item(from.as_str(), to.as_str())
+    }
+
+    async fn replace(&self, from: &RemotePath, to: &RemotePath) -> Result<bool, RemoteError> {
+        if !self.state()?.can_replace {
+            return Ok(false);
+        }
+        self.move_item(from.as_str(), to.as_str())?;
+        Ok(true)
+    }
+
+    async fn set_attributes(
+        &self,
+        path: &RemotePath,
+        modified: Option<i64>,
+        permissions: Option<u32>,
+    ) -> Result<(), RemoteError> {
+        let mut state = self.state()?;
+        let keeps_times = state.keeps_times;
+        let item = state
+            .items
+            .get_mut(path.as_str())
+            .ok_or(RemoteError::NotFound)?;
+        if keeps_times {
+            item.node.modified = modified;
+        }
+        if permissions.is_some() {
+            item.node.permissions = permissions;
+        }
+        Ok(())
+    }
+
+    async fn reader(&self, path: &RemotePath, offset: u64) -> Result<Reader, RemoteError> {
+        let state = self.state()?;
+        let real = Self::real(&state, path.as_str());
+        let data = &state.items.get(&real).ok_or(RemoteError::NotFound)?.data;
+        let from = usize::try_from(offset).unwrap().min(data.len());
+        Ok(Box::new(Stream {
+            server: self.server.clone(),
+            generation: self.generation,
+            path: real.clone(),
+            position: from,
+        }))
+    }
+
+    async fn writer(&self, path: &RemotePath, offset: u64) -> Result<Writer, RemoteError> {
+        let mut state = self.state()?;
+        if offset > 0 && !state.continues_uploads {
+            return Err(RemoteError::Protocol("restart not permitted".into()));
+        }
+        let real = Self::real(&state, path.as_str());
+        if !state.items.contains_key(&real) {
+            Self::open_folder(&state, &real)?;
+            state.items.insert(real.clone(), item(NodeKind::File, &[]));
+        }
+        if offset == 0
+            && let Some(file) = state.items.get_mut(&real)
+        {
+            file.data.clear();
+        }
+        Ok(Box::new(Stream {
+            server: self.server.clone(),
+            generation: self.generation,
+            path: real,
+            position: usize::try_from(offset).unwrap(),
+        }))
+    }
+}

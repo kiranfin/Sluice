@@ -1,0 +1,26 @@
+//! State of the app, without any layout.
+
+mod catalog;
+mod column;
+mod edits;
+mod place;
+mod selection;
+mod session;
+mod tabs;
+mod terminal;
+mod transfers;
+
+pub use catalog::Catalog;
+pub use column::{Column, ColumnEvent};
+pub use edits::{Edit, EditQuestion, EditState, Edits, Uploaded};
+pub use place::{Listing, Place, Source};
+pub use selection::Pick;
+pub use session::{Phase, SecretKind, SecretRequest, Session};
+pub use tabs::{Destination, Occupant, SavedTabs, destination, front_after_close};
+pub(crate) use terminal::{Grain, Screen, ScreenLink, ShellStatus, Spot, Terminal};
+pub use transfers::{Arrived, Outcome, TransferItem, Transfers};
+
+/// The current time in seconds since 1970.
+pub(crate) fn now() -> i64 {
+    jiff::Timestamp::now().as_second()
+}

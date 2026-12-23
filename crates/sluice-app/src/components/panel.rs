@@ -1,44 +1,79 @@
-//! A card with a heading, filled by one file list.
+//! The card of one file list.
 
 use gpui_kit::{
     AnyElement, App, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
     SharedString, Styled as _, div, px,
 };
 
+use super::icon::icon;
 use crate::theme;
 
-/// `title` with the current folder below it, then `body` in the remaining space.
+/// The first line of a panel.
+pub struct PanelHeading {
+    /// Bundled icon.
+    pub icon: &'static str,
+    /// Whose files these are.
+    pub title: SharedString,
+    /// Whether menus and keys apply to this panel. The other one is quieter.
+    pub active: bool,
+    /// What follows the title, such as the path.
+    pub tools: Vec<AnyElement>,
+}
+
+/// `heading`, `body` in the remaining space and `foot` as a quiet last line.
 pub fn panel(
     id: &'static str,
-    title: impl Into<SharedString>,
-    path: impl Into<SharedString>,
+    heading: PanelHeading,
     body: impl IntoElement,
+    foot: impl Into<SharedString>,
     cx: &App,
 ) -> AnyElement {
     let c = &theme::current(cx).colors;
+    let (icon_color, title_color) = if heading.active {
+        (c.accent, c.text)
+    } else {
+        (c.muted, c.muted)
+    };
+    let title = div()
+        .max_w(px(150.))
+        .mr(px(4.))
+        .flex_shrink_0()
+        .truncate()
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(title_color)
+        .child(heading.title);
+    let heading = div()
+        .h(px(44.))
+        .flex_shrink_0()
+        .flex()
+        .items_center()
+        .gap(px(6.))
+        .pl(px(14.))
+        .pr(px(9.))
+        .child(icon(heading.icon, icon_color))
+        .child(title)
+        .children(heading.tools);
+    let foot = div()
+        .h(px(28.))
+        .flex_shrink_0()
+        .flex()
+        .items_center()
+        .px(px(14.))
+        .text_size(px(12.))
+        .text_color(c.muted)
+        .child(foot.into());
     div()
         .id(id)
-        .flex_1()
+        .size_full()
         .min_w_0()
         .min_h_0()
         .flex()
         .flex_col()
         .overflow_hidden()
-        .rounded(px(20.))
+        .rounded(px(11.))
         .bg(c.panel)
-        .child(
-            div()
-                .px(px(20.))
-                .pt(px(18.))
-                .pb(px(10.))
-                .child(
-                    div()
-                        .text_size(px(16.))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child(title.into()),
-                )
-                .child(div().truncate().text_color(c.muted).child(path.into())),
-        )
-        .child(div().flex_1().min_h_0().px(px(10.)).child(body))
+        .child(heading)
+        .child(div().flex_1().min_h_0().px(px(6.)).child(body))
+        .child(foot)
         .into_any_element()
 }

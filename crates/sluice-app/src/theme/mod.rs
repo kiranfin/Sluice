@@ -1,12 +1,14 @@
 //! The active look: design tokens as colors, shared with the UI toolkit.
 
 mod kit;
+mod own;
 mod palette;
 
 use gpui_kit::{App, Global};
 use sluice_core::Appearance;
 
-pub use palette::{Palette, Tint};
+pub use own::OwnSchemes;
+pub use palette::Palette;
 
 /// What the app currently looks like.
 #[derive(Debug, Clone)]
@@ -20,11 +22,8 @@ pub struct Theme {
 impl Global for Theme {}
 
 /// Switches the whole app to another look, effective with the next frame.
-pub fn apply(appearance: Appearance, cx: &mut App) {
-    let theme = Theme {
-        appearance,
-        colors: Palette::load(appearance.scheme, appearance.accent),
-    };
+pub fn apply(appearance: Appearance, colors: Palette, cx: &mut App) {
+    let theme = Theme { appearance, colors };
     kit::apply(&theme, cx);
     cx.set_global(theme);
     cx.refresh_windows();

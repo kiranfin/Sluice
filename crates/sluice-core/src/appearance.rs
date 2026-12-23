@@ -1,7 +1,11 @@
 //! What the user can change about the look of the app.
 
+use serde::{Deserialize, Serialize};
+
+use crate::AccentColor;
+
 /// Color scheme of the whole app.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum ColorScheme {
     /// Neutral dark.
     #[default]
@@ -10,10 +14,24 @@ pub enum ColorScheme {
     Aubergine,
     /// Light.
     Hell,
+    /// Deep blue dark.
+    Mitternacht,
+    /// Green dark.
+    Wald,
+    /// Brown dark.
+    Espresso,
+    /// Pure black.
+    Schwarz,
+    /// Warm light.
+    Sand,
+    /// Cool light.
+    Nebel,
+    /// One of the user's own, by the name of its file.
+    Own(String),
 }
 
 /// Color of main buttons and progress bars.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum Accent {
     /// Follows the color scheme.
     #[default]
@@ -22,15 +40,18 @@ pub enum Accent {
     Blue,
     /// Peach.
     Peach,
+    /// One of the user's own, from the color wheel.
+    #[serde(untagged)]
+    Custom(AccentColor),
 }
 
 /// How tightly file lists are packed.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum Density {
-    /// Most files on screen.
-    Compact,
-    /// The default.
+    /// Most files on screen, as in other desktop programs.
     #[default]
+    Compact,
+    /// In between.
     Normal,
     /// Most room per file.
     Airy,
@@ -41,25 +62,15 @@ impl Density {
     #[must_use]
     pub const fn row_height(self) -> u16 {
         match self {
-            Self::Compact => 36,
-            Self::Normal => 46,
-            Self::Airy => 56,
-        }
-    }
-
-    /// Edge length of the file type tile in pixels.
-    #[must_use]
-    pub const fn tile_size(self) -> u16 {
-        match self {
-            Self::Compact => 24,
-            Self::Normal => 30,
-            Self::Airy => 34,
+            Self::Compact => 26,
+            Self::Normal => 32,
+            Self::Airy => 38,
         }
     }
 }
 
 /// Font of the user interface. The terminal keeps its own.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum Typeface {
     /// Geist, built into the app.
     #[default]
@@ -83,7 +94,8 @@ impl Typeface {
 }
 
 /// All look settings together.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Appearance {
     /// Color scheme.
     pub scheme: ColorScheme,
@@ -100,17 +112,18 @@ mod tests {
     use super::*;
 
     #[test]
-    fn denser_lists_have_lower_rows_and_smaller_tiles() {
-        let densities = [Density::Compact, Density::Normal, Density::Airy];
-        assert!(densities.windows(2).all(|pair| {
-            pair[0].row_height() < pair[1].row_height() && pair[0].tile_size() < pair[1].tile_size()
-        }));
+    fn an_accent_is_saved_by_name_or_as_its_color_code() {
+        let own = Accent::Custom(AccentColor::new(0x33, 0x66, 0xCC));
+        for (accent, saved) in [(Accent::Blue, r#""Blue""#), (own, r##""#3366CC""##)] {
+            assert_eq!(serde_json::to_string(&accent).unwrap(), saved);
+            assert_eq!(serde_json::from_str::<Accent>(saved).unwrap(), accent);
+        }
+        assert!(serde_json::from_str::<Accent>(r#""Purple""#).is_err());
     }
 
     #[test]
-    fn tiles_fit_into_their_rows() {
-        for density in [Density::Compact, Density::Normal, Density::Airy] {
-            assert!(density.tile_size() < density.row_height());
-        }
+    fn denser_lists_have_lower_rows() {
+        let densities = [Density::Compact, Density::Normal, Density::Airy];
+        assert!(densities.is_sorted_by_key(|density| density.row_height()));
     }
 }

@@ -1,0 +1,16 @@
+//! Where to connect.
+
+use sluice_core::Protocol;
+
+/// A server and the account on it.
+#[derive(Debug, Clone)]
+pub struct Target {
+    /// How files travel.
+    pub protocol: Protocol,
+    /// Host name or IP address.
+    pub host: String,
+    /// TCP port.
+    pub port: u16,
+    /// Login name.
+    pub user: String,
+}

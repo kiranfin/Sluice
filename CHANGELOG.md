@@ -1,6 +1,185 @@
 # Changelog
 
-## 0.1.0 (in development)
+## 0.7.1 (in development)
+
+Layout, terminal placement and look.
+
+- The two file lists move on their own. Going into a folder on one side no longer moves the other
+  side along, which also opened folders there that do not exist. "Neu" and "Geändert" show while
+  both sides are at the same place below the linked folders.
+- The back button of the mouse goes one folder up in the list under the pointer, as in FileZilla.
+- Sluice has an app icon, two offset arrows on blue, which Windows shows in the taskbar, Alt+Tab,
+  Explorer and Task Manager. The logo in the title bar has the same shape in the main color of the
+  theme. It also shows under "Über Sluice" and before the first server is saved.
+- "Über Sluice" names FTPS and FTP too, not only SFTP.
+- The terminal can be below the file lists, left or right of them. Change it with the buttons in
+  its heading, its right click menu or under "Einstellungen", "Layout". At the side it takes the
+  whole height, so the transfers stay visible next to it.
+- The terminal of a tab can move into a window of its own ("Terminal in eigenem Fenster"), also
+  onto a second screen. "Andocken" or closing that window brings it back, and the shell runs on
+  the whole time. Several tabs can each have their window. Its place on screen is not remembered.
+- The server list can be folded into a narrow column of icons, with the button above it or a
+  shortcut of your own ("Serverliste einklappen").
+- Six more color schemes: Mitternacht, Wald, Espresso, Schwarz, Sand and Nebel.
+- Any accent color from a color wheel ("Akzentfarbe", "Eigene Farbe"), with a brightness slider
+  and a field for the color code. Where it would be hard to read on the background, focus rings,
+  progress bars and icons use a lighter or darker step of it.
+- Larger select fields, text fields and settings window.
+- The two file lists keep their proportion when the window changes size. Before, the left one
+  kept its width in pixels. The split starts equal again once after this update.
+- In a narrow list the date and size columns give way first, so that "Status" stays readable.
+- The page "Bausteine" is gone.
+- Icon and color of each server can be chosen under "Server verwalten": 59 icons and seven colors
+  of the theme. The icons take one row; the arrow behind it folds out all of them. A new server
+  still gets a color by itself until you pick one.
+- Every push to `main` publishes a release with an installer and a portable program.
+- Development: GitHub runs format, lint, all tests and the dependency checks on every push.
+
+## 0.7.0 (in development)
+
+Search and customising (milestone 6).
+
+- A search, opened with Strg+K, the field in the toolbar or "Bearbeiten". It finds the files of
+  the two folders on screen, the saved servers and the commands. Arrow keys choose, Enter does it.
+- Shortcuts can be changed in the settings under "Tastenkürzel": click on the keys and press
+  others. A key that was in use moves over, and Sluice says from whom. "Alle zurücksetzen" brings
+  back the built-in keys. Strg+A, Esc and copy and paste stay as they are.
+- "Neuer Server" and "Aus FileZilla übernehmen" can be given keys too.
+- Color schemes of your own: one JSON file each in `themes` below the data folder. A file starts
+  from a built-in scheme and only has to name the colors that differ. "Neu aus diesem" in the
+  settings writes a copy of the current scheme and opens it in the editor, "Neu laden" reads the
+  files again. A file that cannot be used is named in the window.
+- To make room for the search, "Übertragungen" shows its name only from a window width of
+  1600 px, and the tools for changing files only from 1440 px.
+- Development: a test build needs about 3 GB instead of 16 GB in `target`. Dependencies are built
+  without debug info, own code with line numbers only, and the integration tests are one program
+  per crate.
+
+## 0.6.0 (in development)
+
+FTPS and FTP (milestone 5).
+
+- Sluice connects to FTPS and FTP servers. Comparison, transfers, renaming, deleting and editing
+  work as with SFTP. There is no terminal for them.
+- The server form has a field "Protokoll". Plain FTP is marked as unencrypted there and in the
+  status bar. FTPS and FTP log in with a password, stored or asked every time.
+- FTPS encrypts before anything is sent (explicit TLS 1.2) and never falls back to FTP.
+  Certificates that Windows trusts connect directly. Any other one is shown with its fingerprint,
+  remembered once accepted, and blocks the connection if it changes.
+- An interrupted upload continues where the server allows it and starts over where it does not.
+- On servers without `MLSD` (such as vsftpd) file times are asked one by one, so large folders
+  list more slowly there.
+- The import from FileZilla no longer takes over implicit FTPS (port 990), which Sluice does not
+  speak.
+
+## 0.5.0 (in development)
+
+Terminal (milestone 4). SFTP only.
+
+- A shell on the server below the files, opened with the "Terminal" button or Strg+Ö. The lower
+  area now has the two pages "Übertragungen" and "Terminal".
+- Every tab has its own shell. It starts when the terminal is first opened, keeps running while
+  another tab is in front and ends with its tab or connection. It starts in the home folder of
+  the account, not in the folder on screen.
+- While the terminal has the keyboard, keys such as Strg+W, Strg+K and the F keys go to the
+  shell. Strg+Tab, Strg+Ö, Strg+Umschalt+C and Strg+Umschalt+V stay with Sluice.
+- Colors in all three themes, 10000 lines to scroll back (wheel or Umschalt+Bild auf and ab),
+  selecting with the mouse, copy and paste, also from the menu of the right mouse button.
+- Safety: the server cannot read or change the clipboard, an address only opens with Strg+click,
+  and pasting more than one line asks first.
+- A shell that has ended can be started again with Enter.
+- Closing a tab ends its shell without asking, also while a command is running in it.
+- The shell needs a UTF-8 locale on the server for umlauts to be typed correctly, as with other
+  SSH clients.
+
+## 0.4.0 (in development)
+
+Editing server files (milestone 3).
+
+- "Bearbeiten" (F4, double click or Enter on a server file) downloads it and opens it in the
+  editor. Every save is uploaded. The row says "im Editor offen" and the status bar shows where
+  the file stands.
+- If the file on the server changed in the meantime, Sluice asks: overwrite, keep both or cancel.
+- If an upload fails, the copy stays on this PC. Changes left behind by a crash or by quitting
+  are offered at the next start.
+- Closing or disconnecting the last tab of a server asks first while files of it are open.
+- Nothing from a server is ever run: without a chosen editor, only plain text files go to the
+  program Windows knows for them, everything else opens in the Windows editor.
+- Settings have a page "Editor" for a program of your own.
+
+## 0.3.2 (in development)
+
+Operation and settings.
+
+- The divider between the two lists, the one above the transfers and the column widths can be
+  dragged. A narrow list keeps room for the names.
+- A folder can be typed: a click on the free room of the path bar or Strg+L, then Enter. If it
+  does not exist, the list stays and a message says so.
+- Renaming happens in the row (F2) with the name without its ending selected, and a new folder
+  appears as a row. Both are only carried out with Enter; Escape or a click elsewhere discards.
+- The lists can be sorted by status.
+- Settings (Strg+,): color scheme, accent color, typeface, row height, both lists or only the
+  server, server list, lower area, hidden files and an overview of the keys. Everything is kept
+  for the next start.
+- Menus as in the mockup, with "Hilfe" for the keys and "Über Sluice".
+- New keys: Strg+S servers, Strg+U upload, Strg+D download, Strg+Umschalt+U upload all,
+  Strg+Umschalt+N new folder, Strg+H hidden files. Tooltips name them.
+
+## 0.3.1 (in development)
+
+Tabs.
+
+- Several connections side by side, one per tab in the title line. Each tab keeps its own
+  folders and selection; the transfers of all tabs run in one queue, which names the server.
+- A click on a server goes to its tab, uses an empty one or opens a new one. The right mouse
+  button offers "In neuem Tab verbinden" on a server and "Tab duplizieren", "Verbindung
+  trennen" and "Tab schließen" on a tab.
+- Strg+T, Strg+W and Strg+Tab open, close and switch tabs. The middle mouse button closes too.
+- Closing asks first if something on the server is being changed, or if it is the last tab of a
+  server with running transfers.
+- The tabs of the last time open again at start, without connecting.
+- A question for a password in a tab in the back waits there and does not take the keyboard.
+- Fixed: uploading a file to the same path on a second server counted as already under way.
+
+## 0.3.0 (in development)
+
+Transfer (milestone 2). SFTP only.
+
+- Upload and download files and folders, by button or by dragging between the columns. Files can
+  also be dragged in from the Explorer.
+- A queue with three transfers at once, progress, cancel and retry. A lost connection is retried
+  and continued where it stopped.
+- Uploads go to a temporary file first and replace the target only when complete. Where a folder
+  does not allow that, Sluice asks before writing into the file itself.
+- The linked folders are compared and marked "Neu", "Geändert" or "Server neuer". "Alle
+  hochladen" sends what is new or changed and never replaces a newer server file.
+- Each server has a list of names that are not uploaded: `.git`, `node_modules` and `.env*`
+  unless changed.
+- Delete (on this PC into the recycle bin), rename and new folder on both sides. A newer file is
+  only overwritten after a question.
+- Dragging from Sluice into the Explorer is not possible yet.
+- A denser desktop look: menus in the title bar, a toolbar and compact file rows.
+- Servers are managed in a dialog. Changes are saved with "Speichern" or "Verbinden", and
+  switching or closing with unsaved changes asks first. Without any server it opens by itself.
+- Without a connection this PC stays on the left, and the right side offers the servers.
+- Unknown and changed server keys are asked about in a dialog. For a changed key, staying
+  disconnected is the main button.
+
+## 0.2.0
+
+Connect and browse (milestone 1).
+
+- Server list with add, change and remove.
+- Login with password, key file (OpenSSH and PuTTY) or a question every time. Passwords are kept
+  in the Windows Credential Manager.
+- A new server key has to be confirmed. A changed one blocks the connection before anything is
+  sent.
+- Import from FileZilla. Its file is only read.
+- Local and server folder side by side, with sorting and hidden files.
+- FTP and FTPS servers are listed, but connecting to them comes later.
+- The component showcase is now the "Bausteine" page. The sample file view is gone.
+
+## 0.1.0
 
 Project setup (milestone 0).
 

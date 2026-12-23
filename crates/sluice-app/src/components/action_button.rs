@@ -1,9 +1,9 @@
-//! The one text button of Sluice.
+//! The text button of dialogs, forms and messages.
 
 use gpui_kit::{
     App, ClickEvent, ElementId, FontWeight, InteractiveElement as _, IntoElement,
-    ParentElement as _, RenderOnce, SharedString, Styled, Window, base::Button,
-    prelude::FluentBuilder as _, px,
+    ParentElement as _, RenderOnce, SharedString, StatefulInteractiveElement as _, Styled as _,
+    Window, base::Button, prelude::FluentBuilder as _, px,
 };
 
 use crate::theme;
@@ -13,12 +13,12 @@ use crate::theme;
 pub enum ButtonKind {
     /// The main action of a screen.
     Primary,
-    /// Text only until hovered.
-    Quiet,
-    /// Quiet, but destructive.
-    QuietDanger,
-    /// Filled, without competing with the main action.
-    Subtle,
+    /// Everything else.
+    Secondary,
+    /// Leads to something destructive, but asks first.
+    SecondaryDanger,
+    /// The main action, when it destroys something.
+    Danger,
 }
 
 type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
@@ -29,7 +29,8 @@ pub struct ActionButton {
     id: ElementId,
     label: SharedString,
     kind: ButtonKind,
-    held: bool,
+    small: bool,
+    enabled: bool,
     on_click: Option<ClickHandler>,
 }
 
@@ -40,15 +41,23 @@ impl ActionButton {
             id: id.into(),
             label: label.into(),
             kind,
-            held: false,
+            small: false,
+            enabled: true,
             on_click: None,
         }
     }
 
-    /// Keeps a toggle button filled while what it toggles is open.
+    /// For lines that are too low for the usual size.
     #[must_use]
-    pub fn held(mut self, held: bool) -> Self {
-        self.held = held;
+    pub fn small(mut self) -> Self {
+        self.small = true;
+        self
+    }
+
+    /// A disabled button is dimmed and ignores clicks.
+    #[must_use]
+    pub fn enabled(mut self, enabled: bool) -> Self {
+        self.enabled = enabled;
         self
     }
 
@@ -65,40 +74,44 @@ impl ActionButton {
 
 impl RenderOnce for ActionButton {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let c = &theme::current(cx).colors;
+        let c = theme::current(cx).colors.clone();
         let (background, text) = match self.kind {
-            ButtonKind::Primary => (Some(c.primary), c.primary_ink),
-            ButtonKind::Quiet => (self.held.then_some(c.nav_selected), c.text),
-            ButtonKind::QuietDanger => (None, c.bad),
-            ButtonKind::Subtle => (Some(c.raised), c.text),
+            ButtonKind::Primary => (c.primary, c.primary_ink),
+            ButtonKind::Secondary => (c.control, c.text),
+            ButtonKind::SecondaryDanger => (c.control, c.bad),
+            ButtonKind::Danger => (c.danger, c.danger_ink),
         };
-        let primary = self.kind == ButtonKind::Primary;
-        let (hover, accent) = (c.raised, c.accent);
-
+        let solid = matches!(self.kind, ButtonKind::Primary | ButtonKind::Danger);
         Button::new(self.id)
             .accessibility_label(self.label.clone())
-            .h(px(44.))
-            .px(px(16.))
+            .map(|this| {
+                if self.small {
+                    this.h(px(24.)).px(px(9.)).rounded(px(7.))
+                } else {
+                    this.h(px(30.)).min_w(px(88.)).px(px(13.)).rounded(px(8.))
+                }
+            })
             .flex_shrink_0()
-            .rounded(px(12.))
             .border_2()
             .border_color(gpui_kit::transparent_black())
-            .focus_visible(move |style| style.border_color(accent))
-            .cursor_pointer()
+            .focus_visible(move |style| style.border_color(c.accent))
+            .disabled(!self.enabled)
+            .when(!self.enabled, |this| this.opacity(0.45))
+            .bg(background)
             .text_color(text)
-            .font_weight(if primary {
+            .font_weight(if solid {
                 FontWeight::SEMIBOLD
             } else {
                 FontWeight::MEDIUM
             })
-            .when_some(background, Styled::bg)
-            .map(|this| {
-                if primary {
-                    this.hover(|style| style.opacity(0.9))
+            .hover(move |style| {
+                if solid {
+                    style.opacity(0.9)
                 } else {
-                    this.hover(move |style| style.bg(hover))
+                    style.bg(c.control_hover)
                 }
             })
+            .active(|style| style.opacity(0.8))
             .when_some(self.on_click, Button::on_click)
             .child(self.label)
     }

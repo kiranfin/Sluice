@@ -1,0 +1,291 @@
+//! An invented server that lives in memory.
+
+use std::{
+    collections::{BTreeMap, HashSet},
+    fs,
+    future::poll_fn,
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
+    task::{Poll, Waker},
+    time::UNIX_EPOCH,
+};
+
+use sluice_core::{Entry, RemotePath, Stamp, TerminalSize};
+use sluice_remote::{Control, Job, Pending, Receipt, RemoteError, RemoteFs, Replace, Shell};
+
+use super::shells::Shells;
+
+/// When the seeded files were last changed.
+pub const SEEDED: i64 = 1_790_000_000;
+
+#[derive(Clone, Copy)]
+pub struct Node {
+    pub folder: bool,
+    pub size: u64,
+    pub modified: i64,
+}
+
+impl Node {
+    fn folder() -> Self {
+        Self {
+            folder: true,
+            size: 0,
+            modified: SEEDED,
+        }
+    }
+
+    fn file(size: u64, modified: i64) -> Self {
+        Self {
+            folder: false,
+            size,
+            modified,
+        }
+    }
+}
+
+/// Lets a test decide when held transfers end.
+#[derive(Default)]
+struct Gate {
+    open: bool,
+    waiting: Vec<Waker>,
+}
+
+/// `/srv` holds a folder, a file and a hidden file; the folder holds one file.
+pub struct FakeServer {
+    nodes: Mutex<BTreeMap<String, Node>>,
+    /// Names whose transfers are refused.
+    pub refused: Mutex<HashSet<String>>,
+    /// Uploaded files get the server's time instead of the source's.
+    pub forgets_times: AtomicBool,
+    /// Uploads only work when they write into the file itself.
+    pub direct_only: AtomicBool,
+    /// Transfers do not end before [`FakeServer::release`].
+    pub held: AtomicBool,
+    /// Logins do not end before [`FakeServer::release`].
+    pub slow_login: AtomicBool,
+    pub shells: Shells,
+    gate: Mutex<Gate>,
+}
+
+impl Default for FakeServer {
+    fn default() -> Self {
+        let server = Self {
+            nodes: Mutex::default(),
+            refused: Mutex::default(),
+            forgets_times: AtomicBool::new(false),
+            direct_only: AtomicBool::new(false),
+            held: AtomicBool::new(false),
+            slow_login: AtomicBool::new(false),
+            shells: Shells::default(),
+            gate: Mutex::default(),
+        };
+        server.put("/srv", Node::folder());
+        server.put("/srv/assets", Node::folder());
+        server.put("/srv/assets/logo.svg", Node::file(100, SEEDED));
+        server.put("/srv/index.html", Node::file(100, SEEDED));
+        server.put("/srv/.env", Node::file(100, SEEDED));
+        server
+    }
+}
+
+impl FakeServer {
+    pub fn put(&self, path: &str, node: Node) {
+        self.nodes.lock().unwrap().insert(path.to_owned(), node);
+    }
+
+    pub fn node(&self, path: &str) -> Option<Node> {
+        self.nodes.lock().unwrap().get(path).copied()
+    }
+
+    pub fn size(&self, path: &str) -> Option<u64> {
+        self.node(path).map(|node| node.size)
+    }
+
+    /// A file that only this server has.
+    pub fn add_file(&self, path: &str) {
+        self.put(path, Node::file(100, SEEDED));
+    }
+
+    /// Pretends someone else changed a file long after everything on this PC.
+    pub fn touch_later(&self, path: &str) {
+        self.put(path, Node::file(100, 4_000_000_000));
+    }
+
+    pub fn release(&self) {
+        let mut gate = self.gate.lock().unwrap();
+        gate.open = true;
+        gate.waiting.drain(..).for_each(Waker::wake);
+    }
+
+    /// Stops here while `held` is set, until [`FakeServer::release`].
+    pub async fn wait_if(&self, held: &AtomicBool) {
+        if !held.load(Ordering::Relaxed) {
+            return;
+        }
+        poll_fn(|context| {
+            let mut gate = self.gate.lock().unwrap();
+            if gate.open {
+                return Poll::Ready(());
+            }
+            gate.waiting.push(context.waker().clone());
+            Poll::Pending
+        })
+        .await;
+    }
+
+    fn list(&self, folder: &str) -> Result<Vec<Entry>, RemoteError> {
+        let nodes = self.nodes.lock().unwrap();
+        if !nodes.get(folder).is_some_and(|node| node.folder) {
+            return Err(RemoteError::NotFound);
+        }
+        let prefix = format!("{folder}/");
+        let below = nodes.iter().filter_map(|(path, node)| {
+            let name = path.strip_prefix(&prefix)?;
+            (!name.contains('/')).then(|| {
+                let mut entry = if node.folder {
+                    Entry::folder(name)
+                } else {
+                    Entry::file(name, node.size, Some(node.modified))
+                };
+                entry.hidden = name.starts_with('.');
+                entry
+            })
+        });
+        Ok(below.collect())
+    }
+
+    fn remove(&self, path: &str) {
+        let inside = format!("{path}/");
+        self.nodes
+            .lock()
+            .unwrap()
+            .retain(|known, _| known != path && !known.starts_with(&inside));
+    }
+
+    fn rename(&self, from: &str, to: &str) -> Result<(), RemoteError> {
+        if self.node(to).is_some() {
+            return Err(RemoteError::AlreadyExists);
+        }
+        let node = self.node(from).ok_or(RemoteError::NotFound)?;
+        self.remove(from);
+        self.put(to, node);
+        Ok(())
+    }
+
+    fn copy(&self, job: &Job, control: &Control) -> Result<Receipt, RemoteError> {
+        let path = match job {
+            Job::Upload { to, .. } => to,
+            Job::Download { from, .. } => from,
+        };
+        if control.is_cancelled() {
+            return Err(RemoteError::Cancelled);
+        }
+        let name = path.name();
+        if self.refused.lock().unwrap().contains(name) {
+            return Err(RemoteError::PermissionDenied);
+        }
+        match job {
+            Job::Upload {
+                from,
+                to,
+                direct,
+                replace,
+            } => {
+                let found = self.node(to.as_str()).map(|node| Stamp {
+                    size: node.size,
+                    modified: Some(node.modified),
+                });
+                let allowed = match replace {
+                    Replace::Any => true,
+                    Replace::Only(expected) => found == Some(*expected),
+                    Replace::Nothing => found.is_none(),
+                };
+                if !allowed {
+                    return Err(RemoteError::Changed(found));
+                }
+                if self.direct_only.load(Ordering::Relaxed) && !direct {
+                    return Err(RemoteError::NeedsDirectWrite);
+                }
+                // Like the real transfer, the server keeps the time of the source.
+                let metadata = fs::metadata(from).unwrap();
+                let since = metadata.modified().unwrap().duration_since(UNIX_EPOCH);
+                let modified = i64::try_from(since.unwrap().as_secs()).unwrap();
+                let kept = if self.forgets_times.load(Ordering::Relaxed) {
+                    SEEDED
+                } else {
+                    modified
+                };
+                self.put(to.as_str(), Node::file(metadata.len(), kept));
+                Ok(receipt(metadata.len(), modified, kept))
+            }
+            Job::Download { from, to } => {
+                let node = self.node(from.as_str()).ok_or(RemoteError::NotFound)?;
+                fs::write(to, vec![b'x'; usize::try_from(node.size).unwrap()]).unwrap();
+                Ok(receipt(node.size, node.modified, node.modified))
+            }
+        }
+    }
+}
+
+fn receipt(size: u64, here: i64, there: i64) -> Receipt {
+    let stamp = |modified| Stamp {
+        size,
+        modified: Some(modified),
+    };
+    Receipt {
+        local: stamp(here),
+        server: stamp(there),
+    }
+}
+
+/// A connection to a [`FakeServer`].
+pub struct FakeFiles(pub Arc<FakeServer>);
+
+impl RemoteFs for FakeFiles {
+    fn home(&self) -> Pending<RemotePath> {
+        Box::pin(async { Ok(RemotePath::parse("/srv")) })
+    }
+
+    fn list(&self, folder: RemotePath) -> Pending<Vec<Entry>> {
+        let server = self.0.clone();
+        Box::pin(async move { server.list(folder.as_str()) })
+    }
+
+    fn make_folder(&self, folder: RemotePath) -> Pending<()> {
+        let server = self.0.clone();
+        Box::pin(async move {
+            if server.node(folder.as_str()).is_none() {
+                server.put(folder.as_str(), Node::folder());
+            }
+            Ok(())
+        })
+    }
+
+    fn rename(&self, from: RemotePath, to: RemotePath) -> Pending<()> {
+        let server = self.0.clone();
+        Box::pin(async move { server.rename(from.as_str(), to.as_str()) })
+    }
+
+    fn delete(&self, path: RemotePath) -> Pending<()> {
+        let server = self.0.clone();
+        Box::pin(async move {
+            server.remove(path.as_str());
+            Ok(())
+        })
+    }
+
+    fn transfer(&self, job: Job, control: Arc<Control>) -> Pending<Receipt> {
+        let server = self.0.clone();
+        Box::pin(async move {
+            server.wait_if(&server.held).await;
+            server.copy(&job, &control)
+        })
+    }
+
+    fn shell(&self, size: TerminalSize) -> Pending<Shell> {
+        let server = self.0.clone();
+        Box::pin(async move { server.shells.open(size) })
+    }
+}

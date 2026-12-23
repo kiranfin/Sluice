@@ -1,0 +1,118 @@
+//! Copying single files between this PC and a server.
+
+mod control;
+mod copy;
+mod download;
+mod pool;
+mod run;
+mod upload;
+
+use std::path::PathBuf;
+
+use sluice_core::{RemotePath, Stamp};
+
+pub use control::{Control, Phase};
+pub(crate) use pool::Pool;
+
+use crate::{
+    RemoteError,
+    wire::{Dialer, Wire},
+};
+
+/// One file to copy.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Job {
+    /// From this PC to the server.
+    Upload {
+        /// The file on this PC.
+        from: PathBuf,
+        /// Where it goes.
+        to: RemotePath,
+        /// Write into the file itself instead of a temporary one. Only on the user's word:
+        /// an interrupted transfer then leaves half a file.
+        direct: bool,
+        /// What may be replaced.
+        replace: Replace,
+    },
+    /// From the server to this PC.
+    Download {
+        /// The file on the server.
+        from: RemotePath,
+        /// Where it goes.
+        to: PathBuf,
+    },
+}
+
+/// What an upload may replace.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Replace {
+    /// Whatever is there.
+    Any,
+    /// Only the file in exactly this state, as it was last seen.
+    Only(Stamp),
+    /// Nothing: the name has to be free.
+    Nothing,
+}
+
+/// Both sides as a finished transfer left them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Receipt {
+    /// The file on this PC.
+    pub local: Stamp,
+    /// The file on the server.
+    pub server: Stamp,
+}
+
+/// Copies the file of `job`, with a connection from `pool`.
+pub(crate) async fn transfer<D: Dialer>(
+    pool: &Pool<D>,
+    job: Job,
+    control: &Control,
+) -> Result<Receipt, RemoteError> {
+    match job {
+        Job::Upload {
+            from,
+            to,
+            direct,
+            replace,
+        } => {
+            let task = upload::Upload::new(from, to, direct, replace);
+            run::run(pool, task, control).await
+        }
+        Job::Download { from, to } => {
+            run::run(pool, download::Download::new(from, to), control).await
+        }
+    }
+}
+
+/// What the retry loop needs from one direction.
+pub(crate) trait Task<W: Wire>: Send {
+    /// What [`Task::commit`] needs to know about the copy.
+    type Sent: Send;
+
+    /// Copies the content, resuming what an earlier attempt left. May be dropped at any
+    /// point, when the user cancels.
+    fn send(
+        &mut self,
+        wire: &W,
+        control: &Control,
+    ) -> impl Future<Output = Result<Self::Sent, RemoteError>> + Send;
+
+    /// Puts the copy in place. Runs to its end.
+    fn commit(
+        &mut self,
+        wire: &W,
+        sent: Self::Sent,
+    ) -> impl Future<Output = Result<Receipt, RemoteError>> + Send;
+
+    /// Whether an unfinished copy lies around.
+    fn has_leftover(&self) -> bool;
+
+    /// Removes the unfinished copy, as well as that works.
+    fn discard(&mut self, wire: &W) -> impl Future<Output = ()> + Send;
+}
+
+/// A name for a temporary file that nothing else uses.
+pub(crate) fn part_name() -> String {
+    format!(".sluice-{}.part", sluice_core::unique_id())
+}

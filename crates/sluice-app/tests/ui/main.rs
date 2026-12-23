@@ -1,0 +1,23 @@
+//! UI tests of the app, built as one program to keep `target` small.
+
+#![allow(clippy::unwrap_used, reason = "a failing step fails the test")]
+
+mod common;
+
+mod browse;
+mod connect;
+mod customise;
+mod edit;
+mod layout;
+mod manage;
+mod naming;
+mod operation;
+mod protocols;
+mod queue;
+mod search;
+mod servers;
+mod tab_strip;
+mod tabs;
+mod terminal;
+mod terminal_window;
+mod transfer;

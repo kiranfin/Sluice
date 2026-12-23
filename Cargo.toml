@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/sluice-core", "crates/sluice-remote", "crates/sluice-app"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.7.1"
 edition = "2024"
 rust-version = "1.100"
 publish = false
@@ -16,11 +16,27 @@ sluice-remote = { path = "crates/sluice-remote" }
 gpui-kit = "=1.1.0"
 alacritty_terminal = { version = "0.26", default-features = false }
 
+# Local data, credentials and import
+base64 = "0.23"
+jiff = "1"
+keyring = "4.2"
+quick-xml = "0.41"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tracing = "0.1"
+# Recycle bin for deleting on this PC.
+trash = { version = "5.4", default-features = false, features = ["coinit_apartmentthreaded"] }
+
+# Build: puts the app icon into the program. GPUI builds the same crate for its manifest.
+embed-resource = "3.0"
+
 # Network
-# Only here for its feature: russh's crypto library then builds on Windows without NASM.
+# russh's crypto library, which then builds on Windows without NASM; also hashes certificates.
 aws-lc-rs = { version = "1.20", features = ["prebuilt-nasm"] }
 russh = "0.66"
 russh-sftp = "4.0"
+# The root certificates Windows trusts, for FTPS.
+rustls-native-certs = "0.8"
 suppaftp = { version = "13.1", features = ["tokio-rustls-aws-lc-rs"] }
 tokio = { version = "1.55", features = ["fs", "io-util", "macros", "rt-multi-thread", "sync", "time", "net"] }
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
@@ -49,8 +65,12 @@ module_name_repetitions = "allow"
 # Dependencies are optimised even in debug builds, otherwise GPUI and the
 # crypto code are too slow to judge by eye.
 opt-level = 1
+# Debug info is what fills `target`: its PDB files were two thirds of a test build.
+# Own code keeps file and line for backtraces, dependencies get none.
+debug = "line-tables-only"
 
 [profile.dev.package."*"]
+debug = false
 opt-level = 3
 
 [profile.release]

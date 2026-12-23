@@ -1,0 +1,66 @@
+//! What the file view says about itself: a line in the status bar, and problems above the
+//! columns.
+
+use gpui_kit::{AnyElement, App, Context, IntoElement as _, ParentElement as _, div};
+
+use super::{Files, command::Command};
+use crate::{
+    components::{ActionButton, ButtonKind, IconButton, strip},
+    strings,
+};
+
+impl Files {
+    /// How the folders stand, for the status bar.
+    pub(crate) fn status(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        if self.can(Command::LinkFolders, cx) {
+            let link = ActionButton::new(
+                Command::LinkFolders.id(),
+                strings::LINK_FOLDERS,
+                ButtonKind::Secondary,
+            )
+            .small()
+            .on_click(cx.listener(|this, _, window, cx| {
+                this.run(Command::LinkFolders, window, cx);
+            }));
+            let offer = div().child(strings::LINK_OFFER);
+            return vec![offer.into_any_element(), link.into_any_element()];
+        }
+        let text = self.busy.map(str::to_owned).or_else(|| self.difference(cx));
+        text.map(|text| div().child(text).into_any_element())
+            .into_iter()
+            .collect()
+    }
+
+    fn difference(&self, cx: &App) -> Option<String> {
+        self.joined(cx)?;
+        let count = self.pending_count(cx);
+        if count > 0 {
+            return Some(strings::changes(count, self.only_files_pending(cx)));
+        }
+        // Files under way are not there yet; the transfers say how far they are.
+        if self.transfers.read(cx).active() > 0 {
+            return None;
+        }
+        let text = if self.has_unchecked_folders(cx) {
+            strings::FILES_UP_TO_DATE
+        } else {
+            strings::UP_TO_DATE
+        };
+        Some(text.to_owned())
+    }
+
+    /// What went wrong, until the user closes it.
+    pub(super) fn note(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let note = self.note.clone()?;
+        let close = IconButton::new(
+            "close-note",
+            "close",
+            strings::CLOSE,
+            cx.listener(|this, _, _, cx| {
+                this.note = None;
+                cx.notify();
+            }),
+        );
+        Some(strip(note, Some(close.into_any_element()), cx))
+    }
+}

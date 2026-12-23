@@ -1,0 +1,132 @@
+//! One side of the file view: heading, path, sort headings and what fills the list.
+
+use gpui_kit::{
+    AnyElement, Context, Entity, EventEmitter, FocusHandle, InteractiveElement as _, IntoElement,
+    MouseButton, MouseDownEvent, NavigationDirection, ParentElement as _, Render, Styled as _,
+    Window, div,
+};
+
+use super::{
+    editor::Editor,
+    path::Address,
+    side::{Request, Side},
+};
+use crate::{
+    components::{drop_zone, panel},
+    model::{Catalog, Column, Edits, Session},
+};
+
+pub(super) struct ColumnView {
+    pub(super) side: Side,
+    pub(super) model: Entity<Column>,
+    pub(super) session: Entity<Session>,
+    pub(super) catalog: Entity<Catalog>,
+    pub(super) edits: Entity<Edits>,
+    pub(super) focus: FocusHandle,
+    pub(super) active: bool,
+    /// The path while it is typed.
+    pub(super) address: Option<Address>,
+    /// The name that is typed into a row.
+    pub(super) editor: Option<Editor>,
+}
+
+impl EventEmitter<Request> for ColumnView {}
+
+impl ColumnView {
+    pub(super) fn new(
+        side: Side,
+        model: Entity<Column>,
+        session: Entity<Session>,
+        (catalog, edits): (Entity<Catalog>, Entity<Edits>),
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        cx.observe_in(&model, window, |this, _, window, cx| {
+            this.drop_outdated_fields(window, cx);
+            cx.notify();
+        })
+        .detach();
+        cx.observe(&edits, |_, _, cx| cx.notify()).detach();
+        Self {
+            side,
+            model,
+            session,
+            catalog,
+            edits,
+            focus: cx.focus_handle(),
+            active: side == Side::Local,
+            address: None,
+            editor: None,
+        }
+    }
+
+    pub(super) fn side(&self) -> Side {
+        self.side
+    }
+
+    pub(super) fn focus_handle(&self) -> &FocusHandle {
+        &self.focus
+    }
+
+    pub(super) fn model(&self) -> Entity<Column> {
+        self.model.clone()
+    }
+
+    /// Makes menus and keys apply to this column.
+    pub(super) fn set_active(&mut self, active: bool, cx: &mut Context<Self>) {
+        self.active = active;
+        cx.notify();
+    }
+
+    /// The list and, while a name cannot be used, why.
+    fn content(&self, cx: &mut Context<Self>) -> AnyElement {
+        let mut content = self.body(cx);
+        if let Some(place) = self.model.read(cx).place().cloned() {
+            let target = self.target(place, cx);
+            let id = self.side.id("local-drop", "remote-drop");
+            content = drop_zone(id, content, target, cx);
+        }
+        content
+    }
+}
+
+impl Render for ColumnView {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let content = self.content(cx);
+        // Without a connection the server side has nothing to sort.
+        let header = (!self.offers_connections(cx)).then(|| self.header(cx));
+        let body = div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .children(header)
+            .child(div().flex_1().min_h_0().child(content))
+            .children(self.refusal(cx));
+        let heading = self.heading(cx);
+        div()
+            .size_full()
+            .track_focus(&self.focus)
+            .on_key_down(cx.listener(|this, event, window, cx| this.key(event, window, cx)))
+            .capture_any_mouse_down(cx.listener(|this, _, window, cx| this.press(window, cx)))
+            // The side button of the mouse leaves the folder under the pointer.
+            .on_mouse_down(
+                MouseButton::Navigate(NavigationDirection::Back),
+                cx.listener(|this, _, _, cx| this.model.update(cx, Column::up)),
+            )
+            // The rows take the right button before this does.
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(|this, event: &MouseDownEvent, _, cx| {
+                    this.model.update(cx, Column::deselect);
+                    cx.emit(Request::Menu(event.position));
+                }),
+            )
+            .child(panel(
+                self.side.id("local", "remote"),
+                heading,
+                body,
+                self.summary(cx),
+                cx,
+            ))
+    }
+}

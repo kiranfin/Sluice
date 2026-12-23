@@ -1,0 +1,100 @@
+//! The connector of the app: every protocol behind one interface, with a runtime of its own
+//! so that the app never needs one.
+
+use std::{io, sync::Arc};
+
+use sluice_core::Protocol;
+use tokio::runtime::{Handle, Runtime};
+
+use crate::{
+    Connector, Identity, Pending, RemoteError, RemoteFs, Target,
+    files::{Files, run},
+    ftp::{self, FtpDialer, Roots, Security},
+    sftp::SftpDialer,
+    ssh::{Credential, probe_host_key},
+    wire::Dialer,
+};
+
+/// Opens SFTP, FTPS and FTP connections.
+pub struct NetworkConnector {
+    handle: Handle,
+    // Only taken out when the connector is dropped.
+    runtime: Option<Runtime>,
+    roots: Roots,
+}
+
+impl Drop for NetworkConnector {
+    fn drop(&mut self) {
+        // Does not wait, so that dropping is safe inside another runtime too.
+        if let Some(runtime) = self.runtime.take() {
+            runtime.shutdown_background();
+        }
+    }
+}
+
+impl NetworkConnector {
+    /// A connector with two network threads.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the threads cannot be started.
+    pub fn new() -> io::Result<Self> {
+        let runtime = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(2)
+            .thread_name("sluice-network")
+            .enable_all()
+            .build()?;
+        Ok(Self {
+            handle: runtime.handle().clone(),
+            runtime: Some(runtime),
+            roots: Roots::default(),
+        })
+    }
+}
+
+/// Opens the browsing connection and keeps the dialer for those of the transfers.
+async fn open<D: Dialer>(runtime: Handle, dialer: D) -> Result<Arc<dyn RemoteFs>, RemoteError> {
+    let browse = dialer.dial().await?;
+    Ok(Arc::new(Files::new(runtime, browse, dialer)))
+}
+
+impl Connector for NetworkConnector {
+    fn identify(&self, target: Target) -> Pending<Identity> {
+        let roots = self.roots.clone();
+        run(&self.handle, async move {
+            match target.protocol {
+                Protocol::Sftp => {
+                    let key = probe_host_key(&target.host, target.port).await?;
+                    Ok(Identity::Key(key))
+                }
+                Protocol::Ftps => ftp::identify(&target, &roots).await,
+                Protocol::Ftp => Ok(Identity::Unprotected),
+            }
+        })
+    }
+
+    fn connect(
+        &self,
+        target: Target,
+        trusted: Identity,
+        credential: Credential,
+    ) -> Pending<Arc<dyn RemoteFs>> {
+        let runtime = self.handle.clone();
+        let roots = self.roots.clone();
+        // Transfers log in again with the same data, against the same trusted identity.
+        run(&self.handle, async move {
+            if target.protocol == Protocol::Sftp {
+                let Identity::Key(key) = trusted else {
+                    return Err(RemoteError::NoHostKey);
+                };
+                return open(runtime, SftpDialer::new(target, key, credential)).await;
+            }
+            // FTP knows no key files.
+            let Credential::Password(password) = credential else {
+                return Err(RemoteError::AuthRejected);
+            };
+            let security = Security::of(target.protocol, trusted)?;
+            open(runtime, FtpDialer::new(target, security, password, roots)).await
+        })
+    }
+}

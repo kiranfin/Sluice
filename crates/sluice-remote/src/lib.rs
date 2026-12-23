@@ -1,8 +1,36 @@
 //! Remote access of Sluice.
 //!
-//! So far this holds the SSH foundation: a connection that checks the host key before
-//! anything secret is sent, with SFTP and terminal channels on top.
+//! The app talks to [`Connector`] and [`RemoteFs`] and never learns how a protocol works.
+//! SFTP, FTPS and FTP are behind it. SFTP and FTPS check who the server is before anything
+//! secret is sent.
 
+mod error;
+mod files;
+mod fs;
+mod ftp;
+mod network;
+mod ops;
+mod plan;
+mod sftp;
+mod shell;
 pub mod ssh;
+mod target;
+mod transfer;
+mod wire;
+
+#[cfg(test)]
+mod tests;
+
+pub use error::RemoteError;
+pub use fs::{Connector, Identity, Pending, RemoteFs};
+pub use network::NetworkConnector;
+pub use plan::{Folder, Plan, PlannedFile, Skip, plan_download, plan_upload};
+pub use shell::{Shell, ShellInput, ShellOutput, ShellPeer, ShellRequest};
+pub use target::Target;
+pub use transfer::{Control, Job, Phase, Receipt, Replace};
 
 pub use russh_sftp;
+
+#[cfg(test)]
+#[path = "../../../tests/servers/test_server.rs"]
+mod test_server;

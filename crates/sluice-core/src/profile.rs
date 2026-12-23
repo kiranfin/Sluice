@@ -1,0 +1,201 @@
+//! A saved server.
+
+use std::{
+    path::PathBuf,
+    sync::atomic::{AtomicU32, Ordering},
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+use serde::{Deserialize, Serialize};
+
+use crate::{IgnoreRules, ServerIcon};
+
+/// How files travel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Protocol {
+    /// Over SSH.
+    #[default]
+    Sftp,
+    /// FTP with TLS.
+    Ftps,
+    /// Plain FTP, unencrypted.
+    Ftp,
+}
+
+impl Protocol {
+    /// The port the protocol normally uses.
+    #[must_use]
+    pub const fn default_port(self) -> u16 {
+        match self {
+            Self::Sftp => 22,
+            Self::Ftps | Self::Ftp => 21,
+        }
+    }
+}
+
+/// How Sluice proves who the user is. The secret itself is never part of a profile.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", tag = "method")]
+pub enum Login {
+    /// A password kept in the Windows Credential Manager.
+    #[default]
+    Password,
+    /// A private key file that stays where it is.
+    KeyFile {
+        /// Path of the key.
+        path: PathBuf,
+    },
+    /// Ask for the password every time.
+    Ask,
+}
+
+/// A text that has not been handed out before, for ids and temporary file names.
+#[must_use]
+pub fn unique_id() -> String {
+    static COUNTER: AtomicU32 = AtomicU32::new(0);
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |since| since.as_nanos());
+    let count = COUNTER.fetch_add(1, Ordering::Relaxed);
+    format!("{nanos:x}-{count:x}")
+}
+
+/// Names a saved server, also in the Credential Manager.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct ServerId(pub String);
+
+impl ServerId {
+    /// An id no other server has had.
+    #[must_use]
+    pub fn new() -> Self {
+        Self(unique_id())
+    }
+}
+
+impl Default for ServerId {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// A saved server with the folder pair it links.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ServerProfile {
+    /// Stable identity.
+    pub id: ServerId,
+    /// What the user calls it.
+    pub name: String,
+    /// How files travel.
+    #[serde(default)]
+    pub protocol: Protocol,
+    /// Host name or IP address.
+    pub host: String,
+    /// TCP port.
+    pub port: u16,
+    /// Login name.
+    pub user: String,
+    /// How to log in.
+    #[serde(default)]
+    pub login: Login,
+    /// Folder of this PC that opens with the server.
+    #[serde(default)]
+    pub local_dir: Option<PathBuf>,
+    /// Folder of the server that opens first.
+    #[serde(default)]
+    pub remote_dir: Option<String>,
+    /// Names that are neither compared nor uploaded with a folder.
+    #[serde(default)]
+    pub ignore: IgnoreRules,
+    /// The picture in the lists.
+    #[serde(default)]
+    pub icon: ServerIcon,
+    /// Number of the color of that picture.
+    #[serde(default)]
+    pub color: u8,
+    /// Last successful login in seconds since 1970.
+    #[serde(default)]
+    pub last_connected: Option<i64>,
+}
+
+impl ServerProfile {
+    /// `user@host`, with the port only where it is unusual.
+    #[must_use]
+    pub fn address(&self) -> String {
+        let user = if self.user.is_empty() {
+            String::new()
+        } else {
+            format!("{}@", self.user)
+        };
+        if self.port == self.protocol.default_port() {
+            format!("{user}{}", self.host)
+        } else {
+            format!("{user}{}:{}", self.host, self.port)
+        }
+    }
+
+    /// Whether both lead to the same account, whatever they are called.
+    #[must_use]
+    pub fn same_account(&self, other: &Self) -> bool {
+        self.protocol == other.protocol
+            && self.host.eq_ignore_ascii_case(&other.host)
+            && self.port == other.port
+            && self.user == other.user
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use super::*;
+
+    pub(crate) fn profile(host: &str) -> ServerProfile {
+        ServerProfile {
+            id: ServerId::new(),
+            name: "web".into(),
+            protocol: Protocol::Sftp,
+            host: host.into(),
+            port: 22,
+            user: "deploy".into(),
+            login: Login::Password,
+            local_dir: None,
+            remote_dir: None,
+            ignore: IgnoreRules::default(),
+            icon: ServerIcon::default(),
+            color: 0,
+            last_connected: None,
+        }
+    }
+
+    #[test]
+    fn ids_never_repeat() {
+        assert_ne!(ServerId::new(), ServerId::new());
+    }
+
+    #[test]
+    fn the_address_names_only_unusual_ports() {
+        let mut server = profile("example.net");
+        assert_eq!(server.address(), "deploy@example.net");
+        server.port = 2222;
+        assert_eq!(server.address(), "deploy@example.net:2222");
+        server.user.clear();
+        assert_eq!(server.address(), "example.net:2222");
+    }
+
+    #[test]
+    fn a_server_saved_without_an_icon_gets_the_usual_one() {
+        let mut saved = serde_json::to_value(profile("example.net")).unwrap();
+        saved.as_object_mut().unwrap().remove("icon");
+        let loaded: ServerProfile = serde_json::from_value(saved).unwrap();
+        assert_eq!(loaded.icon, ServerIcon::Server);
+    }
+
+    #[test]
+    fn the_same_account_ignores_name_and_host_case() {
+        let a = profile("Example.net");
+        let mut b = profile("example.net");
+        b.name = "other".into();
+        assert!(a.same_account(&b));
+        b.user = "root".into();
+        assert!(!a.same_account(&b));
+    }
+}

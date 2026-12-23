@@ -1,0 +1,231 @@
+//! What is typed into the server form, and the profile it becomes.
+
+use std::path::PathBuf;
+
+use sluice_core::{IgnoreRules, Login, Protocol, ServerIcon, ServerId, ServerProfile};
+
+use crate::strings;
+
+/// How the form says to log in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(super) enum LoginChoice {
+    #[default]
+    Password,
+    KeyFile,
+}
+
+/// The raw content of the form.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Draft {
+    pub(super) name: String,
+    pub(super) icon: ServerIcon,
+    /// `None` until one is chosen for a new server, which then gets the next in line.
+    pub(super) color: Option<u8>,
+    pub(super) protocol: Protocol,
+    pub(super) host: String,
+    pub(super) port: String,
+    pub(super) user: String,
+    pub(super) login: LoginChoice,
+    pub(super) ask: bool,
+    pub(super) key: Option<PathBuf>,
+    pub(super) local_dir: Option<PathBuf>,
+    pub(super) remote_dir: String,
+    pub(super) ignore: String,
+}
+
+/// The empty form for a new server.
+impl Default for Draft {
+    fn default() -> Self {
+        Self {
+            name: String::new(),
+            icon: ServerIcon::default(),
+            color: None,
+            protocol: Protocol::Sftp,
+            host: String::new(),
+            port: String::new(),
+            user: String::new(),
+            login: LoginChoice::default(),
+            ask: false,
+            key: None,
+            local_dir: None,
+            remote_dir: String::new(),
+            ignore: IgnoreRules::default().to_text(),
+        }
+    }
+}
+
+impl Draft {
+    /// The content of the form for a saved server.
+    pub(super) fn of(server: &ServerProfile) -> Self {
+        let (login, key) = match &server.login {
+            // Only SFTP knows key files; an imported FTP server may still name one.
+            Login::KeyFile { path } if server.protocol == Protocol::Sftp => {
+                (LoginChoice::KeyFile, Some(path.clone()))
+            }
+            Login::KeyFile { .. } | Login::Password | Login::Ask => (LoginChoice::Password, None),
+        };
+        Self {
+            name: server.name.clone(),
+            icon: server.icon,
+            color: Some(server.color),
+            protocol: server.protocol,
+            host: server.host.clone(),
+            port: server.port.to_string(),
+            user: server.user.clone(),
+            login,
+            ask: server.login == Login::Ask,
+            key,
+            local_dir: server.local_dir.clone(),
+            remote_dir: server.remote_dir.clone().unwrap_or_default(),
+            ignore: server.ignore.to_text(),
+        }
+    }
+
+    fn login(&self) -> Result<Login, &'static str> {
+        Ok(match (self.login, &self.key) {
+            (LoginChoice::KeyFile, Some(path)) => Login::KeyFile { path: path.clone() },
+            (LoginChoice::KeyFile, None) => return Err(strings::NEED_KEY),
+            (LoginChoice::Password, _) if self.ask => Login::Ask,
+            (LoginChoice::Password, _) => Login::Password,
+        })
+    }
+
+    /// Changes the protocol and what depends on it. Returns the port to show instead, if
+    /// the field held the usual one.
+    pub(super) fn switch(&mut self, protocol: Protocol) -> Option<String> {
+        let usual = self.port.trim() == self.protocol.default_port().to_string();
+        self.protocol = protocol;
+        if protocol != Protocol::Sftp {
+            self.login = LoginChoice::Password;
+        }
+        usual.then(|| protocol.default_port().to_string())
+    }
+
+    /// The profile to save, replacing `old` if given, or why the form is not complete.
+    /// `next_color` is for a new server without a chosen one.
+    pub(super) fn profile(
+        &self,
+        old: Option<&ServerProfile>,
+        next_color: u8,
+    ) -> Result<ServerProfile, &'static str> {
+        let protocol = self.protocol;
+        let host = self.host.trim();
+        if host.is_empty() {
+            return Err(strings::NEED_HOST);
+        }
+        let port = match self.port.trim() {
+            "" => protocol.default_port(),
+            text => text
+                .parse()
+                .ok()
+                .filter(|port| *port > 0)
+                .ok_or(strings::NEED_PORT)?,
+        };
+        let user = self.user.trim();
+        if user.is_empty() {
+            return Err(strings::NEED_USER);
+        }
+        let name = match self.name.trim() {
+            "" => host,
+            name => name,
+        };
+        let remote_dir = self.remote_dir.trim();
+        Ok(ServerProfile {
+            id: old.map_or_else(ServerId::new, |server| server.id.clone()),
+            name: name.to_owned(),
+            protocol,
+            host: host.to_owned(),
+            port,
+            user: user.to_owned(),
+            login: self.login()?,
+            local_dir: self.local_dir.clone(),
+            remote_dir: (!remote_dir.is_empty()).then(|| remote_dir.to_owned()),
+            ignore: IgnoreRules::parse(&self.ignore),
+            icon: self.icon,
+            color: self.color.unwrap_or(next_color),
+            last_connected: old.and_then(|server| server.last_connected),
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn filled() -> Draft {
+        Draft {
+            host: " web.example.net ".into(),
+            user: "deploy".into(),
+            ..Draft::default()
+        }
+    }
+
+    #[test]
+    fn a_missing_name_and_port_get_defaults() {
+        let profile = filled().profile(None, 2).unwrap();
+        assert_eq!(profile.name, "web.example.net");
+        assert_eq!(profile.port, 22);
+        assert_eq!(profile.color, 2);
+        assert_eq!(profile.login, Login::Password);
+        assert_eq!(profile.remote_dir, None);
+    }
+
+    #[test]
+    fn says_what_is_missing() {
+        let without = |change: fn(&mut Draft)| {
+            let mut draft = filled();
+            change(&mut draft);
+            draft.profile(None, 0).err()
+        };
+        assert_eq!(without(|d| d.host.clear()), Some(strings::NEED_HOST));
+        assert_eq!(without(|d| d.user.clear()), Some(strings::NEED_USER));
+        assert_eq!(without(|d| d.port = "0".into()), Some(strings::NEED_PORT));
+        assert_eq!(
+            without(|d| d.port = "70000".into()),
+            Some(strings::NEED_PORT)
+        );
+        let key = without(|d| d.login = LoginChoice::KeyFile);
+        assert_eq!(key, Some(strings::NEED_KEY));
+    }
+
+    #[test]
+    fn another_protocol_brings_its_port_and_drops_the_key_file() {
+        let mut draft = filled();
+        draft.login = LoginChoice::KeyFile;
+        draft.port = "22".into();
+
+        assert_eq!(draft.switch(Protocol::Ftps), Some("21".into()));
+        assert_eq!(draft.login, LoginChoice::Password);
+
+        draft.port = "2121".into();
+        assert_eq!(draft.switch(Protocol::Ftp), None, "an unusual port stays");
+        draft.port.clear();
+        assert_eq!(draft.profile(None, 0).unwrap().port, 21);
+    }
+
+    #[test]
+    fn editing_keeps_identity_look_and_history() {
+        let mut saved = filled().profile(None, 3).unwrap();
+        saved.last_connected = Some(5);
+        let mut draft = Draft::of(&saved);
+        draft.ask = true;
+
+        let changed = draft.profile(Some(&saved), 0).unwrap();
+
+        assert_eq!(changed.id, saved.id);
+        assert_eq!((changed.color, changed.last_connected), (3, Some(5)));
+        assert_eq!(changed.login, Login::Ask);
+    }
+
+    #[test]
+    fn a_chosen_look_replaces_the_old_one() {
+        let saved = filled().profile(None, 3).unwrap();
+        let mut draft = Draft::of(&saved);
+        draft.icon = ServerIcon::Cloud;
+        draft.color = Some(5);
+
+        let changed = draft.profile(Some(&saved), 0).unwrap();
+
+        assert_eq!((changed.icon, changed.color), (ServerIcon::Cloud, 5));
+    }
+}

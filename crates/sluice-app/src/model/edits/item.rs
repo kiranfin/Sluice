@@ -1,0 +1,160 @@
+//! One server file that is being edited.
+
+use std::{path::PathBuf, sync::Arc};
+
+use gpui_kit::SharedString;
+use sluice_core::{FileState, RemotePath, SaveWatch, ServerId, Stamp, name_beside};
+use sluice_remote::{Control, RemoteFs, Replace};
+
+use super::workspace::{Record, Workspace};
+
+/// Where an edit stands.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum EditState {
+    /// The file is on its way to this PC.
+    Downloading,
+    /// The editor has it; saving uploads it.
+    Open,
+    /// A save is on its way to the server.
+    Uploading,
+    /// The server file is not what was last seen; holds what is there now.
+    Conflict(Option<Stamp>),
+    /// Only writing into the file itself would work, which needs the user's word.
+    AwaitsDirect,
+    /// The user did not want to upload yet.
+    Held,
+    /// The last upload did not work; the text says why.
+    Failed(SharedString),
+    /// Left behind by an earlier run and offered to the user.
+    Left,
+    /// Taken up again, waiting for its server to be connected.
+    Parked,
+}
+
+/// A server file with its copy on this PC.
+pub struct Edit {
+    /// Stays the same while other edits come and go.
+    pub id: u64,
+    /// The server the file is on.
+    pub server: ServerId,
+    /// Its name, for when it has been removed.
+    pub server_name: String,
+    /// The file on the server.
+    pub remote: RemotePath,
+    /// Where the edit stands.
+    pub state: EditState,
+    /// When a save last arrived on the server.
+    pub uploaded_at: Option<i64>,
+    pub(super) workspace: Workspace,
+    /// Name of the copy, which stays when the remote name changes.
+    pub(super) copy: String,
+    pub(super) files: Option<Arc<dyn RemoteFs>>,
+    pub(super) control: Arc<Control>,
+    pub(super) expected: Option<Stamp>,
+    pub(super) uploaded: Option<FileState>,
+    pub(super) watch: Option<SaveWatch>,
+    /// The user allowed writing into the file itself.
+    pub(super) direct: bool,
+    /// Number of the version beside the file that is being tried.
+    pub(super) beside: Option<u32>,
+    /// Ends as soon as the upload under way is through.
+    pub(super) ending: bool,
+}
+
+impl Edit {
+    pub(super) fn new(
+        id: u64,
+        workspace: Workspace,
+        (server, server_name): (ServerId, String),
+        remote: RemotePath,
+    ) -> Self {
+        Self {
+            id,
+            server,
+            server_name,
+            copy: remote.name().to_owned(),
+            remote,
+            state: EditState::Downloading,
+            uploaded_at: None,
+            workspace,
+            files: None,
+            control: Arc::default(),
+            expected: None,
+            uploaded: None,
+            watch: None,
+            direct: false,
+            beside: None,
+            ending: false,
+        }
+    }
+
+    /// An edit as an earlier run wrote it down.
+    pub(super) fn left(id: u64, workspace: Workspace, record: Record) -> Self {
+        let remote = RemotePath::parse(&record.remote);
+        let owner = (ServerId(record.server), record.server_name);
+        let mut edit = Self::new(id, workspace, owner, remote);
+        edit.state = EditState::Left;
+        edit.copy = record.copy;
+        edit.expected = record.expected;
+        edit.uploaded = record.uploaded;
+        edit
+    }
+
+    /// The name of the server file.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        self.remote.name()
+    }
+
+    /// The copy on this PC.
+    #[must_use]
+    pub fn file(&self) -> PathBuf {
+        self.workspace.path(&self.copy)
+    }
+
+    /// Whether the editor still counts as having it.
+    #[must_use]
+    pub fn is_open(&self) -> bool {
+        !self.ending && self.state != EditState::Left
+    }
+
+    /// Whether the copy holds something that is not on the server.
+    #[must_use]
+    pub fn has_unsent(&self) -> bool {
+        let now = FileState::read(&self.file());
+        self.uploaded.is_some() && now.is_some() && now != self.uploaded
+    }
+
+    /// Where the next upload goes.
+    pub(super) fn target(&self) -> RemotePath {
+        let beside = self.beside.and_then(|number| {
+            let name = name_beside(self.name(), number);
+            self.remote.parent()?.join(&name)
+        });
+        beside.unwrap_or_else(|| self.remote.clone())
+    }
+
+    /// What the next upload may replace.
+    pub(super) fn replace(&self) -> Replace {
+        match (self.beside, self.expected) {
+            (None, Some(expected)) => Replace::Only(expected),
+            _ => Replace::Nothing,
+        }
+    }
+
+    /// Writes down what a later run needs to know.
+    pub(super) fn save(&self) {
+        let record = Record {
+            server: self.server.0.clone(),
+            server_name: self.server_name.clone(),
+            remote: self.remote.as_str().to_owned(),
+            copy: self.copy.clone(),
+            expected: self.expected,
+            uploaded: self.uploaded,
+        };
+        if let Err(error) = self.workspace.save(&record) {
+            // Only the offer after a crash is lost.
+            tracing::warn!(%error, "an edit was not written down");
+        }
+    }
+}
