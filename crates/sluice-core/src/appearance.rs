@@ -2,6 +2,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::AccentColor;
+
 /// Color scheme of the whole app.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum ColorScheme {
@@ -12,6 +14,18 @@ pub enum ColorScheme {
     Aubergine,
     /// Light.
     Hell,
+    /// Deep blue dark.
+    Mitternacht,
+    /// Green dark.
+    Wald,
+    /// Brown dark.
+    Espresso,
+    /// Pure black.
+    Schwarz,
+    /// Warm light.
+    Sand,
+    /// Cool light.
+    Nebel,
     /// One of the user's own, by the name of its file.
     Own(String),
 }
@@ -26,6 +40,9 @@ pub enum Accent {
     Blue,
     /// Peach.
     Peach,
+    /// One of the user's own, from the color wheel.
+    #[serde(untagged)]
+    Custom(AccentColor),
 }
 
 /// How tightly file lists are packed.
@@ -93,6 +110,16 @@ pub struct Appearance {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_accent_is_saved_by_name_or_as_its_color_code() {
+        let own = Accent::Custom(AccentColor::new(0x33, 0x66, 0xCC));
+        for (accent, saved) in [(Accent::Blue, r#""Blue""#), (own, r##""#3366CC""##)] {
+            assert_eq!(serde_json::to_string(&accent).unwrap(), saved);
+            assert_eq!(serde_json::from_str::<Accent>(saved).unwrap(), accent);
+        }
+        assert!(serde_json::from_str::<Accent>(r#""Purple""#).is_err());
+    }
 
     #[test]
     fn denser_lists_have_lower_rows() {

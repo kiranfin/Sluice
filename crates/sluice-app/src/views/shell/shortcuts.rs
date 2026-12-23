@@ -4,7 +4,7 @@
 use gpui_kit::{Context, Keystroke, Window};
 use sluice_core::Chord;
 
-use super::{Page, Shell, closing::Leave};
+use super::{Shell, closing::Leave};
 use crate::views::{
     files::Command,
     keys::{self, Action},
@@ -23,15 +23,14 @@ impl Shell {
     /// Whether a dialog is open that a question about an edit waits behind.
     pub(super) fn asks_first(&self, cx: &Context<Self>) -> bool {
         let tab = self.tabs.front();
-        let about_tab = self.page == Page::Files
-            && (tab.session.read(cx).awaits_user()
-                || tab.files.read(cx).has_question()
-                || self.transfers.read(cx).awaiting_direct().next().is_some());
+        let about_tab = tab.session.read(cx).awaits_user()
+            || tab.files.read(cx).has_question()
+            || self.transfers.read(cx).awaiting_direct().next().is_some();
         self.managing
             || self.closing.is_some()
             || self.settings.read(cx).is_open()
             || self.search.read(cx).is_open()
-            || tab.terminal.read(cx).asks()
+            || (!tab.detached.is_detached() && tab.terminal.read(cx).asks())
             || about_tab
     }
 
@@ -58,6 +57,10 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // Keys are caught for the whole app; a terminal window has rules of its own.
+        if window.window_handle() != self.main {
+            return self.away_shortcut(stroke, window, cx);
+        }
         if self.taken_by_dialog(stroke, window, cx) {
             cx.stop_propagation();
             return;
@@ -77,6 +80,11 @@ impl Shell {
             }
             return;
         }
+        self.file_command(stroke, window, cx);
+    }
+
+    /// Runs what a key of the file list does, also with the keyboard outside of it.
+    fn file_command(&mut self, stroke: &Keystroke, window: &mut Window, cx: &mut Context<Self>) {
         let command = Command::ALL
             .into_iter()
             .find(|command| command.works_everywhere(cx) && command.takes(stroke, cx));
@@ -101,7 +109,7 @@ impl Shell {
         cx: &mut Context<Self>,
     ) {
         let back = keys::matches(&PREVIOUS_TAB, stroke);
-        let own = [Action::NextTab, Action::Terminal]
+        let own = [Action::NextTab, Action::Terminal, Action::DetachTerminal]
             .into_iter()
             .find(|action| action.takes(stroke, cx))
             .or(back.then_some(Action::NextTab));
@@ -111,6 +119,43 @@ impl Shell {
         }
         let terminal = self.tabs.front().terminal.clone();
         if terminal.update(cx, |terminal, cx| terminal.take_key(stroke, window, cx)) {
+            cx.stop_propagation();
+        }
+    }
+
+    /// In a terminal window every key goes to the shell. The key of the terminal leads back
+    /// to the main window.
+    fn away_shortcut(&mut self, stroke: &Keystroke, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(index) = self.tab_in(window) else {
+            return;
+        };
+        let (id, terminal) = (
+            self.tabs.list[index].id,
+            self.tabs.list[index].terminal.clone(),
+        );
+        // The question about a paste takes its own keys.
+        if terminal.read(cx).asks() {
+            return;
+        }
+        if Action::Terminal.takes(stroke, cx) {
+            cx.stop_propagation();
+            // The main window is there as long as the shell is.
+            self.main
+                .update(cx, |_, main, _| main.activate_window())
+                .ok();
+        } else if Action::DetachTerminal.takes(stroke, cx) {
+            cx.stop_propagation();
+            // Once this window's key is done with.
+            let (main, shell) = (self.main, cx.entity());
+            cx.defer(move |cx| {
+                main.update(cx, |_, main, cx| {
+                    shell.update(cx, |shell, cx| shell.dock_terminal(id, main, cx));
+                })
+                .ok();
+            });
+        } else if terminal.read(cx).has_keyboard(window)
+            && terminal.update(cx, |terminal, cx| terminal.take_key(stroke, window, cx))
+        {
             cx.stop_propagation();
         }
     }
@@ -141,6 +186,8 @@ impl Shell {
             }),
             Action::ShowHidden => self.toggle_hidden(cx),
             Action::Terminal => self.go_to_terminal(window, cx),
+            Action::Sidebar => self.toggle_sidebar_narrow(cx),
+            Action::DetachTerminal => self.toggle_detached(window, cx),
         }
     }
 }

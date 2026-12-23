@@ -1,13 +1,14 @@
-//! The area below the file lists, with the transfers or the terminal of the front tab.
+//! The area below the file lists, with the transfers or, if it is its place, the terminal
+//! of the front tab.
 
 use gpui_kit::{AnyElement, App, Context, IntoElement as _, Window};
 
-use sluice_core::Protocol;
+use sluice_core::TerminalPlace;
 
-use super::{Page, Shell, queue};
+use super::{Shell, queue};
 use crate::{
     components::{DockTab, IconButton, Limits, Split, dock},
-    model::{Terminal, Transfers},
+    model::Transfers,
     strings,
 };
 
@@ -25,42 +26,17 @@ const HEIGHTS: (f32, f32) = (80., 640.);
 const PAGE_MIN: f32 = 200.;
 
 impl Shell {
-    /// Whether the front tab can have a terminal.
-    pub(super) fn can_terminal(&self, cx: &App) -> bool {
-        self.page == Page::Files && Terminal::available(&self.tabs.front().session, cx)
-    }
-
-    /// Whether the terminal is mentioned at all. FTP and FTPS have no shell.
-    pub(super) fn offers_terminal(&self, cx: &App) -> bool {
-        let session = self.tabs.front().session.read(cx);
-        session
-            .server(cx)
-            .is_none_or(|server| server.protocol == Protocol::Sftp)
-    }
-
-    /// Whether the terminal of the front tab is on screen.
-    pub(super) fn terminal_shown(&self, cx: &App) -> bool {
-        self.lower == Lower::Terminal && self.transfers.read(cx).is_open() && self.can_terminal(cx)
-    }
-
     /// Whether the transfers are on screen.
     pub(super) fn queue_shown(&self, cx: &App) -> bool {
-        self.page == Page::Files && self.transfers.read(cx).is_open() && !self.terminal_shown(cx)
+        self.transfers.read(cx).is_open() && !self.terminal_below(cx)
     }
 
-    pub(super) fn terminal_has_keyboard(&self, window: &Window, cx: &App) -> bool {
-        self.terminal_shown(cx) && self.tabs.front().terminal.read(cx).has_keyboard(window)
+    /// Whether the lower area shows the terminal.
+    fn terminal_below(&self, cx: &App) -> bool {
+        self.terminal_place() == TerminalPlace::Bottom && self.terminal_shown(cx)
     }
 
-    /// Puts the keyboard into the terminal, if it is on screen.
-    pub(super) fn focus_terminal(&self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.terminal_shown(cx) {
-            let terminal = self.tabs.front().terminal.clone();
-            terminal.update(cx, |terminal, cx| terminal.take_keyboard(window, cx));
-        }
-    }
-
-    fn open_lower(&mut self, what: Lower, cx: &mut Context<Self>) {
+    pub(super) fn open_lower(&mut self, what: Lower, cx: &mut Context<Self>) {
         self.lower = what;
         self.transfers
             .update(cx, |transfers, cx| transfers.set_open(true, cx));
@@ -68,7 +44,7 @@ impl Shell {
     }
 
     pub(super) fn close_lower(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let typing = self.terminal_has_keyboard(window, cx);
+        let typing = self.terminal_below(cx) && self.terminal_has_keyboard(window, cx);
         // Transfers that open it on their own are what it then shows.
         self.lower = Lower::Transfers;
         self.transfers
@@ -88,26 +64,8 @@ impl Shell {
         }
     }
 
-    pub(super) fn toggle_terminal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.terminal_shown(cx) {
-            self.close_lower(window, cx);
-        } else if self.can_terminal(cx) {
-            self.open_lower(Lower::Terminal, cx);
-            self.focus_terminal(window, cx);
-        }
-    }
-
-    /// The key of the terminal: goes there, or closes it if the keyboard is there already.
-    pub(super) fn go_to_terminal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.terminal_shown(cx) && !self.terminal_has_keyboard(window, cx) {
-            self.focus_terminal(window, cx);
-        } else {
-            self.toggle_terminal(window, cx);
-        }
-    }
-
     fn lower_tabs(&self, cx: &mut Context<Self>) -> Vec<DockTab> {
-        let terminal = self.terminal_shown(cx);
+        let terminal = self.terminal_below(cx);
         let view = cx.entity();
         let to_queue = view.clone();
         let label = strings::transfers_tab(self.transfers.read(cx).active());
@@ -119,13 +77,16 @@ impl Shell {
                 to_queue.update(cx, |this, cx| this.open_lower(Lower::Transfers, cx));
             },
         )];
-        if self.can_terminal(cx) {
+        if self.terminal_place() == TerminalPlace::Bottom && self.can_terminal(cx) {
             tabs.push(DockTab::new(
                 "dock-terminal",
                 strings::TERMINAL,
                 terminal,
                 move |window, cx| {
                     view.update(cx, |this, cx| {
+                        if this.front_detached() {
+                            return this.raise_terminal(cx);
+                        }
                         this.open_lower(Lower::Terminal, cx);
                         this.focus_terminal(window, cx);
                     });
@@ -136,14 +97,15 @@ impl Shell {
     }
 
     fn lower_panel(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        if self.page != Page::Files || !self.transfers.read(cx).is_open() {
+        if !self.transfers.read(cx).is_open() {
             return None;
         }
-        let terminal = self.terminal_shown(cx);
-        let mut tools = Vec::new();
-        if !terminal {
-            tools.extend(self.queue_tools(cx));
-        }
+        let terminal = self.terminal_below(cx);
+        let mut tools = if terminal {
+            self.terminal_tools(cx)
+        } else {
+            self.queue_tools(cx)
+        };
         let close = IconButton::new(
             "close-queue",
             "close",

@@ -13,7 +13,7 @@ pub use fakes::{FakeConnector, MemorySecrets};
 use gpui_kit::{
     AppContext as _, ExternalPaths, FileDropEvent, Modifiers, TestAppContext, VisualTestContext,
     base::Root,
-    point, px,
+    point, px, size,
     test::{ClickOptions, TestWindowExt},
 };
 use server::FakeServer;
@@ -185,6 +185,12 @@ impl App<'_> {
         self.cx.update(TestWindowExt::render_frame);
         self.cx.run_until_parked();
         self.cx.update(TestWindowExt::render_frame);
+    }
+
+    /// Gives the window another size, as dragging its border does.
+    pub fn resize(&mut self, width: f32, height: f32) {
+        self.cx.simulate_resize(size(px(width), px(height)));
+        self.settle();
     }
 
     /// Lets the delays pass that collect arrivals and redraws.

@@ -20,7 +20,7 @@ Approved mockup: `docs/mockup-desktop/` (behaviour, look and German texts come f
   `cargo nextest run --workspace --run-ignored all`. See `tests/servers/README.md`.
 - Dependencies: `cargo audit` and `cargo deny check`
 - Screenshots: `cargo build -p sluice-app --features driver`, then pipe driver commands into the
-  program with `GPUI_KIT_DRIVER=stdin` (for example `click label:Bausteine`,
+  program with `GPUI_KIT_DRIVER=stdin` (for example `click id:new-server`,
   `resize 1100 760`, `screenshot artifacts/x.png`, `quit`). Point `SLUICE_DATA_DIR`, `APPDATA`
   and `USERPROFILE` at a scratch folder, so that no real data appears or changes. `cargo test`
   rebuilds the program without the driver, so build it again afterwards.
@@ -78,11 +78,11 @@ asking.
 - Design system: https://claude.ai/artifact/MbsSPAJfKGaDgxsvCBkESJ (source of truth for tokens
   and components).
 - Tokens in code: `crates/sluice-app/themes/*.json`. Components:
-  `crates/sluice-app/src/components`. Showcase: the "Bausteine" page of the app.
+  `crates/sluice-app/src/components`.
 - Views use only our components, never the GPUI Kit widgets directly. No colors in views that
   do not come from the theme.
 - When tokens or components change, update the design system artifact too.
-- UI checks replace the web-only design tools: driver screenshots of every view in all three
+- UI checks replace the web-only design tools: driver screenshots of every view in all built-in
   themes at 1440x900 and 1100x760, compared with the mockup.
 - Every data driven screen has loading, empty, error and success states.
 - Look and feel: calm, precise, safe by default.

@@ -1,7 +1,7 @@
 //! The values each setting offers, for the dialog and for the view menu.
 
 use gpui_kit::SharedString;
-use sluice_core::{Accent, ColorScheme, Density, Panes};
+use sluice_core::{Accent, ColorScheme, Density, Panes, TerminalPlace};
 
 use crate::{strings, theme::OwnSchemes};
 
@@ -11,6 +11,12 @@ pub(crate) fn schemes(own: &OwnSchemes) -> Vec<(ColorScheme, SharedString)> {
         (ColorScheme::Graphit, strings::SCHEME_GRAPHIT),
         (ColorScheme::Aubergine, strings::SCHEME_AUBERGINE),
         (ColorScheme::Hell, strings::SCHEME_HELL),
+        (ColorScheme::Mitternacht, strings::SCHEME_MITTERNACHT),
+        (ColorScheme::Wald, strings::SCHEME_WALD),
+        (ColorScheme::Espresso, strings::SCHEME_ESPRESSO),
+        (ColorScheme::Schwarz, strings::SCHEME_SCHWARZ),
+        (ColorScheme::Sand, strings::SCHEME_SAND),
+        (ColorScheme::Nebel, strings::SCHEME_NEBEL),
     ];
     let built_in = built_in.map(|(scheme, name)| (scheme, SharedString::from(name)));
     let own = own.names().map(|name| {
@@ -27,13 +33,41 @@ pub(crate) const DENSITIES: [(Density, &str); 3] = [
     (Density::Airy, strings::DENSITY_AIRY),
 ];
 
-pub(super) const ACCENTS: [(Accent, &str); 3] = [
-    (Accent::Neutral, strings::ACCENT_NEUTRAL),
-    (Accent::Blue, strings::ACCENT_BLUE),
-    (Accent::Peach, strings::ACCENT_PEACH),
+/// What the field for the accent offers; a color of one's own is then set on the wheel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum AccentPick {
+    Neutral,
+    Blue,
+    Peach,
+    Own,
+}
+
+impl AccentPick {
+    /// What the field shows for `accent`.
+    pub(super) fn of(accent: Accent) -> Self {
+        match accent {
+            Accent::Neutral => Self::Neutral,
+            Accent::Blue => Self::Blue,
+            Accent::Peach => Self::Peach,
+            Accent::Custom(_) => Self::Own,
+        }
+    }
+}
+
+pub(super) const ACCENTS: [(AccentPick, &str); 4] = [
+    (AccentPick::Neutral, strings::ACCENT_NEUTRAL),
+    (AccentPick::Blue, strings::ACCENT_BLUE),
+    (AccentPick::Peach, strings::ACCENT_PEACH),
+    (AccentPick::Own, strings::ACCENT_OWN),
 ];
 
 pub(super) const PANES: [(Panes, &str); 2] = [
     (Panes::Both, strings::PANES_BOTH),
     (Panes::ServerOnly, strings::PANES_SERVER),
+];
+
+pub(super) const PLACES: [(TerminalPlace, &str); 3] = [
+    (TerminalPlace::Bottom, strings::PLACE_BOTTOM),
+    (TerminalPlace::Left, strings::PLACE_LEFT),
+    (TerminalPlace::Right, strings::PLACE_RIGHT),
 ];

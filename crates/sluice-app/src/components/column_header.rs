@@ -14,13 +14,30 @@ use crate::{strings, theme};
 
 /// Space at both sides of every column.
 pub(super) const CELL_PADDING: f32 = 8.;
-/// The name keeps this much of a narrow list, so the columns behind it are cut off first.
+/// The name keeps this much of a narrow list. The columns behind it give way, and in a
+/// very narrow one they are cut off at the right.
 pub(super) const NAME_MIN: f32 = 140.;
+/// How much sooner size and date give way than the status.
+const EARLY_SHRINK: f32 = 10.;
 /// Width of the strip that takes the pointer between two headings.
 const GRIP_WIDTH: f32 = 8.;
 
 type PickHandler = Rc<dyn Fn(SortKey, &mut Window, &mut App)>;
 type ResizeHandler = Rc<dyn Fn(SortKey, u16, &mut Window, &mut App)>;
+
+/// The box of the column `key`, the same in the header and in the rows, so that both give
+/// way alike in a narrow list. Size and date go first, so that the status stays readable.
+pub(super) fn column_box(key: SortKey, width: u16) -> Div {
+    let least = px(f32::from(ColumnWidths::MIN));
+    let mut column = div().w(px(f32::from(width))).min_w(least);
+    let shrink = if key == SortKey::Status {
+        1.
+    } else {
+        EARLY_SHRINK
+    };
+    column.style().flex_shrink = Some(shrink);
+    column
+}
 
 /// The column border being dragged.
 struct Grip {
@@ -118,11 +135,9 @@ impl ColumnHeader {
             .cursor_col_resize()
             .on_drag(Grip { header, key }, |_, _, _, cx| cx.new(|_| Empty))
             .test_support();
-        div()
+        column_box(key, width)
             .relative()
-            .w(px(f32::from(width)))
             .h_full()
-            .flex_shrink_0()
             .on_drag_move::<Grip>(move |event: &DragMoveEvent<Grip>, window, cx| {
                 let drag = event.drag(cx);
                 if drag.header != header || drag.key != key {

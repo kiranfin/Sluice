@@ -3,7 +3,7 @@
 use gpui_kit::{App, Context, SharedString, Window};
 use sluice_core::Settings;
 
-use super::{Page, Shell, closing::Leave, menus::Menu};
+use super::{Shell, closing::Leave, menus::Menu};
 use crate::{
     components::{MenuItem, MenuLine},
     model::{Phase, Transfers},
@@ -115,16 +115,18 @@ impl Shell {
         lines
     }
 
-    /// The entries for what the lower area shows.
-    fn lower_lines(&self, cx: &Context<Self>) -> [MenuItem; 2] {
-        let queue = Self::item(strings::TRANSFERS, Self::toggle_queue, cx)
-            .checked(self.queue_shown(cx))
-            .enabled(self.page == Page::Files);
+    /// The entries for the transfers and the terminal.
+    fn lower_lines(&self, cx: &Context<Self>) -> [MenuItem; 3] {
+        let queue =
+            Self::item(strings::TRANSFERS, Self::toggle_queue, cx).checked(self.queue_shown(cx));
         let terminal = Self::item(strings::TERMINAL, Self::toggle_terminal, cx)
             .shortcut(Action::Terminal.written(cx))
             .checked(self.terminal_shown(cx))
             .enabled(self.can_terminal(cx));
-        [queue, terminal]
+        let own = Self::action_item(Action::DetachTerminal, cx)
+            .checked(self.front_detached())
+            .enabled(self.can_terminal(cx) || self.front_detached());
+        [queue, terminal, own]
     }
 
     fn view_lines(&self, cx: &mut Context<Self>) -> Vec<MenuLine> {
@@ -136,19 +138,13 @@ impl Shell {
             |settings| settings.layout.sidebar = !settings.layout.sidebar,
             cx,
         );
-        let [queue, terminal] = self.lower_lines(cx);
+        let [queue, terminal, own] = self.lower_lines(cx);
         let hidden = Self::action_item(Action::ShowHidden, cx).checked(hidden);
         let next = Self::action_item(Action::NextTab, cx).enabled(self.tabs.list.len() > 1);
-        let showing = self.page == Page::Gallery;
-        let back = if showing { Page::Files } else { Page::Gallery };
-        let gallery = Self::item(
-            strings::PAGE_GALLERY,
-            move |this, _, cx| this.show(back, cx),
-            cx,
-        )
-        .checked(showing);
         let mut lines = vec![MenuLine::Item(sidebar), MenuLine::Item(queue)];
-        lines.extend(self.offers_terminal(cx).then_some(MenuLine::Item(terminal)));
+        if self.offers_terminal(cx) {
+            lines.extend([MenuLine::Item(terminal), MenuLine::Item(own)]);
+        }
         lines.extend([
             MenuLine::Item(hidden),
             MenuLine::Separator,
@@ -156,12 +152,7 @@ impl Shell {
             MenuLine::Separator,
         ]);
         lines.extend(self.look_lines(cx));
-        lines.extend([
-            MenuLine::Separator,
-            self.command_line(Command::Refresh, cx),
-            MenuLine::Separator,
-            MenuLine::Item(gallery),
-        ]);
+        lines.extend([MenuLine::Separator, self.command_line(Command::Refresh, cx)]);
         lines
     }
 

@@ -1,9 +1,7 @@
 //! Texts of the settings, the help and the written keys.
 
-/// Heading of the dialog and, with an ellipsis, its menu entry.
+/// Heading of the dialog and its menu entry.
 pub const SETTINGS: &str = "Einstellungen";
-/// Menu entry.
-pub const SETTINGS_ENTRY: &str = "Einstellungen …";
 /// Page of the settings.
 pub const PAGE_LOOK: &str = "Aussehen";
 /// Page of the settings.
@@ -27,6 +25,18 @@ pub const SCHEME_GRAPHIT: &str = "Graphit";
 pub const SCHEME_AUBERGINE: &str = "Aubergine";
 /// Setting value.
 pub const SCHEME_HELL: &str = "Hell";
+/// Setting value.
+pub const SCHEME_MITTERNACHT: &str = "Mitternacht";
+/// Setting value.
+pub const SCHEME_WALD: &str = "Wald";
+/// Setting value.
+pub const SCHEME_ESPRESSO: &str = "Espresso";
+/// Setting value.
+pub const SCHEME_SCHWARZ: &str = "Schwarz";
+/// Setting value.
+pub const SCHEME_SAND: &str = "Sand";
+/// Setting value.
+pub const SCHEME_NEBEL: &str = "Nebel";
 /// Setting name: the files with colors of one's own.
 pub const OWN_SCHEMES: &str = "Eigene Schemata";
 /// Button that writes a file to change.
@@ -55,6 +65,12 @@ pub const ACCENT_NEUTRAL: &str = "Wie das Farbschema";
 pub const ACCENT_BLUE: &str = "Blau";
 /// Setting value.
 pub const ACCENT_PEACH: &str = "Pfirsich";
+/// Setting value: a color from the wheel.
+pub const ACCENT_OWN: &str = "Eigene Farbe";
+/// Name of the slider below the color wheel.
+pub const BRIGHTNESS: &str = "Helligkeit";
+/// Name of the field that takes a color as `#RRGGBB`.
+pub const COLOR_CODE: &str = "Farbcode";
 /// Setting value.
 pub const DENSITY_COMPACT: &str = "Kompakt";
 /// Setting value.
@@ -73,6 +89,10 @@ pub const SHOW_BOTTOM: &str = "Unteren Bereich anzeigen";
 pub const SHOW_HIDDEN_FILES: &str = "Versteckte Dateien anzeigen";
 /// Menu entry that shows or hides the list of servers.
 pub const SIDEBAR: &str = "Serverliste";
+/// Button of the list of servers, and what keys can be given to.
+pub const COLLAPSE_SIDEBAR: &str = "Serverliste einklappen";
+/// Button of the narrow list.
+pub const EXPAND_SIDEBAR: &str = "Serverliste ausklappen";
 
 /// Menu of the title line.
 pub const MENU_HELP: &str = "Hilfe";

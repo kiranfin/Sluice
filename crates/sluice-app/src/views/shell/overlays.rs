@@ -2,7 +2,7 @@
 
 use gpui_kit::{AnyElement, AppContext as _, Context, Entity, IntoElement as _, Window};
 
-use super::{Page, Shell};
+use super::Shell;
 use crate::{
     model::{Catalog, Transfers},
     services::Services,
@@ -41,7 +41,6 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Vec<AnyElement> {
-        let on_files = self.page == Page::Files;
         let tab = self.tabs.front();
         let manager = self
             .managing
@@ -51,11 +50,9 @@ impl Shell {
         let search = self.search.read(cx).is_open();
         let search = search.then(|| self.search.clone().into_any_element());
         // Questions about the connection lie above everything else.
-        let question = on_files
-            .then(|| tab.files.update(cx, |files, cx| files.dialog(window, cx)))
-            .flatten();
-        let keys = on_files.then(|| tab.keys.clone().into_any_element());
-        let prompt = on_files.then(|| tab.prompt.clone().into_any_element());
+        let question = tab.files.update(cx, |files, cx| files.dialog(window, cx));
+        let keys = Some(tab.keys.clone().into_any_element());
+        let prompt = Some(tab.prompt.clone().into_any_element());
         let edit = self.edit_dialog(window, cx);
         [
             manager,

@@ -64,10 +64,12 @@ pub(crate) enum Action {
     Settings,
     ShowHidden,
     Terminal,
+    Sidebar,
+    DetachTerminal,
 }
 
 impl Action {
-    pub(crate) const ALL: [Self; 10] = [
+    pub(crate) const ALL: [Self; 12] = [
         Self::NewTab,
         Self::CloseTab,
         Self::NextTab,
@@ -78,6 +80,8 @@ impl Action {
         Self::Settings,
         Self::ShowHidden,
         Self::Terminal,
+        Self::Sidebar,
+        Self::DetachTerminal,
     ];
 
     /// Name in the settings file.
@@ -93,6 +97,8 @@ impl Action {
             Self::Settings => "settings",
             Self::ShowHidden => "show-hidden",
             Self::Terminal => "terminal",
+            Self::Sidebar => "collapse-sidebar",
+            Self::DetachTerminal => "detach-terminal",
         }
     }
 
@@ -106,7 +112,7 @@ impl Action {
             Self::Settings => Some(Chord::ctrl(",")),
             Self::ShowHidden => Some(Chord::ctrl("h")),
             Self::Terminal => Some(Chord::ctrl("ö")),
-            Self::NewServer | Self::Import => None,
+            Self::NewServer | Self::Import | Self::Sidebar | Self::DetachTerminal => None,
         }
     }
 
@@ -144,6 +150,8 @@ impl Action {
             Self::Settings => strings::SETTINGS,
             Self::ShowHidden => strings::SHOW_HIDDEN,
             Self::Terminal => strings::TERMINAL,
+            Self::Sidebar => strings::COLLAPSE_SIDEBAR,
+            Self::DetachTerminal => strings::DETACH_TERMINAL,
         }
     }
 }

@@ -42,11 +42,11 @@ mod tests {
 
     #[test]
     fn a_part_of_the_look_or_layout_keeps_the_rest_at_its_default() {
-        let saved = r#"{"appearance":{"scheme":"Hell"},"layout":{"split":500}}"#;
+        let saved = r#"{"appearance":{"scheme":"Hell"},"layout":{"split_share":500}}"#;
         let settings: Settings = serde_json::from_str(saved).unwrap();
         assert_eq!(settings.appearance.scheme, ColorScheme::Hell);
         assert_eq!(settings.appearance.density, Density::Compact);
-        assert_eq!(settings.layout.split, Some(500));
+        assert_eq!(settings.layout.split_share, Some(500));
         assert_eq!(
             settings.layout.bottom_height,
             Layout::default().bottom_height

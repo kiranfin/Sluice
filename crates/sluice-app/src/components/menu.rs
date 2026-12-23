@@ -17,6 +17,9 @@ use crate::theme;
 
 type Handler = Rc<dyn Fn(&mut Window, &mut App)>;
 
+/// What a menu leaves of the window's height: the title line above it and a bit below.
+const MARGIN: f32 = 48.;
+
 /// One line of a menu.
 pub enum MenuLine {
     /// Something that can be chosen.
@@ -122,9 +125,13 @@ impl OpenMenu {
         cx: &mut Context<T>,
     ) -> Self {
         let back = window.focused(cx);
+        // Left to itself the toolkit caps a long menu at half the window.
+        let height = window.viewport_size().height - px(MARGIN);
         let menu = PopupMenu::build(window, cx, move |menu, _, _| {
             let menu = menu
                 .min_w(px(220.))
+                .max_h(height)
+                .scrollable(true)
                 .when_some(back, PopupMenu::action_context);
             lines.into_iter().fold(menu, |menu, line| match line {
                 MenuLine::Item(item) => menu.item(item.build()),

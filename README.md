@@ -2,12 +2,12 @@
 
 A fast, calm SFTP, FTPS and FTP client for Windows 11.
 
-Version 0.7.0 connects to SFTP, FTPS and FTP servers, several at once in tabs, shows the local and the server
+Version 0.7.1 connects to SFTP, FTPS and FTP servers, several at once in tabs, shows the local and the server
 folder side by side, marks what differs and transfers files and folders in both directions. Look,
 layout, sizes and shortcuts can be set and are kept, and Strg+K searches files, servers and
 commands. It can import your servers from FileZilla. Server
 files can be edited in your editor, and every save is uploaded. SFTP tabs have an SSH terminal
-below the files.
+below or beside the files, or in a window of its own.
 
 ## Run
 
@@ -24,7 +24,8 @@ past transfers, your color schemes, copies of the files being edited and a log i
 ## Color schemes of your own
 
 A file `themes/<name>.json` in the data folder is a scheme called `<name>`. It names the built-in
-scheme it starts from (`graphit`, `aubergine` or `hell`) and the colors that differ:
+scheme it starts from (`graphit`, `aubergine`, `hell`, `mitternacht`, `wald`, `espresso`,
+`schwarz`, `sand` or `nebel`) and the colors that differ:
 
     { "base": "graphit", "bg": "#0B120D", "panel": "#111A14" }
 

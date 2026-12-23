@@ -1,5 +1,5 @@
 //! The window: title line with menus and tabs and the toolbar above, servers on the left,
-//! the page of the front tab beside them and the status bar below.
+//! the files of the front tab beside them and the status bar below.
 
 mod closing;
 mod connect;
@@ -16,17 +16,18 @@ mod sidebar;
 mod status_bar;
 mod tab_bar;
 mod tabs;
+mod terminal_place;
+mod terminal_window;
 mod toolbar;
 
 use gpui_kit::{
-    AnyElement, AppContext as _, Context, Entity, FocusHandle, FontFeatures, IntoElement,
-    ParentElement as _, Render, Styled as _, Subscription, Window, div,
+    AnyElement, AnyWindowHandle, App, AppContext as _, Context, Div, Entity, FocusHandle,
+    FontFeatures, IntoElement, ParentElement as _, Render, Styled as _, Subscription, Window, div,
     prelude::FluentBuilder as _, px, relative,
 };
 use sluice_core::ServerId;
 
 use super::{
-    gallery::Gallery,
     keys,
     search::SearchDialog,
     servers::{Servers, ServersEvent},
@@ -42,13 +43,7 @@ use closing::Closing;
 use dock::Lower;
 use menus::Menu;
 use tabs::Tabs;
-
-/// Which page is on screen.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Page {
-    Files,
-    Gallery,
-}
+use terminal_place::TerminalDock;
 
 /// Root view of the app.
 pub struct Shell {
@@ -57,13 +52,13 @@ pub struct Shell {
     transfers: Entity<Transfers>,
     edits: Entity<Edits>,
     tabs: Tabs,
-    page: Page,
     /// What the lower area shows.
     lower: Lower,
+    /// Where the terminal is.
+    terminal_dock: TerminalDock,
     /// Whether the server management lies over the page.
     managing: bool,
     servers: Entity<Servers>,
-    gallery: Entity<Gallery>,
     /// The settings and about dialogs.
     settings: Entity<SettingsDialog>,
     search: Entity<SearchDialog>,
@@ -79,7 +74,10 @@ pub struct Shell {
     edit_focus: FocusHandle,
     /// Where the keyboard goes back to once the question about an edit closes.
     edit_return: Option<FocusHandle>,
+    /// The window of the app, beside which terminals can have their own.
+    main: AnyWindowHandle,
     _keys: Subscription,
+    _closed_windows: Subscription,
 }
 
 impl Shell {
@@ -101,6 +99,7 @@ impl Shell {
         cx.observe(&edits, |_, _, cx| cx.notify()).detach();
         cx.observe_in(&catalog, window, |this, _, window, cx| {
             this.follow_settings(cx);
+            this.follow_place(window, cx);
             this.forget_removed(window, cx);
             cx.notify();
         })
@@ -115,17 +114,17 @@ impl Shell {
             view.update(cx, |this, cx| this.shortcut(&event.keystroke, window, cx))
                 .ok();
         });
+        let place = catalog.read(cx).settings().layout.terminal_place;
         let mut this = Self {
             services,
             catalog,
             transfers,
             edits,
             tabs: Tabs::default(),
-            page: Page::Files,
             lower: Lower::default(),
+            terminal_dock: TerminalDock::new(place),
             managing: false,
             servers,
-            gallery: cx.new(|cx| Gallery::new(window, cx)),
             settings,
             search,
             menu: None,
@@ -135,7 +134,9 @@ impl Shell {
             closing_focus: cx.focus_handle(),
             edit_focus: cx.focus_handle(),
             edit_return: None,
+            main: window.window_handle(),
             _keys: keys,
+            _closed_windows: terminal_window::follow_closing(cx.entity().downgrade(), cx),
         };
         this.restore_tabs(window, cx);
         if this.catalog.read(cx).servers().is_empty() {
@@ -155,11 +156,6 @@ impl Shell {
         if look != shown.appearance || colors != shown.colors {
             theme::apply(look, colors, cx);
         }
-    }
-
-    fn show(&mut self, page: Page, cx: &mut Context<Self>) {
-        self.page = page;
-        cx.notify();
     }
 
     /// Opens the server management on `server`, or on an empty form.
@@ -195,12 +191,12 @@ impl Shell {
     }
 
     /// Whether the front tab is for this server.
-    fn chosen_in_front(&self, id: &ServerId, cx: &gpui_kit::App) -> bool {
+    fn chosen_in_front(&self, id: &ServerId, cx: &App) -> bool {
         self.tabs.front().session.read(cx).chosen() == Some(id)
     }
 
     /// Whether the connection of the front tab is open.
-    fn live(&self, cx: &gpui_kit::App) -> bool {
+    fn live(&self, cx: &App) -> bool {
         let session = self.tabs.front().session.read(cx);
         matches!(session.phase(), Phase::Connected(_))
     }
@@ -212,39 +208,43 @@ impl Shell {
     }
 }
 
+/// The root of a window: the background and the letters everything in it inherits.
+fn surface(cx: &App) -> Div {
+    let theme = theme::current(cx);
+    div()
+        .size_full()
+        .flex()
+        .flex_col()
+        .bg(theme.colors.bg)
+        .text_color(theme.colors.text)
+        .font_family(theme.appearance.typeface.family())
+        .text_size(px(13.))
+        .line_height(relative(1.4))
+        .font_features(FontFeatures(std::sync::Arc::new(vec![("tnum".into(), 1)])))
+}
+
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = theme::current(cx);
-        let (bg, text) = (theme.colors.bg, theme.colors.text);
-        let family = theme.appearance.typeface.family();
-        let content = match self.page {
-            Page::Files => self.tabs.front().files.clone().into_any_element(),
-            Page::Gallery => self.gallery.clone().into_any_element(),
-        };
+        let content = self.tabs.front().files.clone().into_any_element();
         let dialogs = self.over_the_page(window, cx);
         let sidebar = self.catalog.read(cx).settings().layout.sidebar;
         let page = div()
-            .flex_1()
-            .min_w_0()
-            .flex()
-            .flex_col()
-            .gap(px(8.))
-            .pr(px(10.))
-            .when(!sidebar, |this| this.pl(px(10.)))
-            .children(self.problem(cx))
-            .children(self.edit_notice(cx))
-            .child(div().flex_1().min_h_0().child(self.with_lower(content, cx)));
-        div()
-            .relative()
             .size_full()
             .flex()
             .flex_col()
-            .bg(bg)
-            .text_color(text)
-            .font_family(family)
-            .text_size(px(13.))
-            .line_height(relative(1.4))
-            .font_features(FontFeatures(std::sync::Arc::new(vec![("tnum".into(), 1)])))
+            .gap(px(8.))
+            .children(self.problem(cx))
+            .children(self.edit_notice(cx))
+            .child(div().flex_1().min_h_0().child(self.with_lower(content, cx)))
+            .into_any_element();
+        let page = div()
+            .flex_1()
+            .min_w_0()
+            .pr(px(10.))
+            .when(!sidebar, |this| this.pl(px(10.)))
+            .child(self.with_side(page, cx));
+        surface(cx)
+            .relative()
             .child(self.title(cx))
             .child(self.toolbar(window, cx))
             .child(

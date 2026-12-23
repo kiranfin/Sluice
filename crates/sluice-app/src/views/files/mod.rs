@@ -27,7 +27,7 @@ use gpui_kit::{
     InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _, Render, SharedString,
     Styled as _, Window, div, px,
 };
-use sluice_core::{Panes, RemotePath, ServerId, ServerProfile};
+use sluice_core::{Layout, Panes, RemotePath, ServerId, ServerProfile};
 use sluice_remote::RemoteFs;
 
 use crate::{
@@ -218,7 +218,7 @@ impl Files {
 
     fn columns(&self, cx: &mut Context<Self>) -> AnyElement {
         let layout = &self.catalog.read(cx).settings().layout;
-        let width = layout.split.map(f32::from);
+        let share = Layout::share(layout.split_share.unwrap_or(Layout::WHOLE / 2));
         if layout.panes == Panes::ServerOnly {
             return div()
                 .flex_1()
@@ -233,17 +233,15 @@ impl Files {
         let catalog = self.catalog.clone();
         let split = Split::columns(
             "split-columns",
-            width,
+            share,
             limits,
             self.local.clone(),
             self.remote.clone(),
         )
-        .on_resize(move |width, _, cx| {
-            // Widths of a window are far below the largest number that fits.
-            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-            let width = width.round() as u16;
+        .on_resize(move |share, _, cx| {
+            let share = Some(Layout::thousandths(share));
             catalog.update(cx, |catalog, cx| {
-                catalog.drag_settings(|settings| settings.layout.split = Some(width), cx);
+                catalog.drag_settings(|settings| settings.layout.split_share = share, cx);
             });
         });
         div().flex_1().min_h_0().child(split).into_any_element()

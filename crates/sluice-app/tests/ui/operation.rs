@@ -27,7 +27,7 @@ fn settings_survive_a_restart(cx: &mut TestAppContext) {
 
     let mut again = world.start(cx);
     again.click("close-manager");
-    assert!(!again.has("nav-add"), "the list of servers stays hidden");
+    assert!(!again.has("new-server"), "the list of servers stays hidden");
     assert!(again.has("close-queue"), "the transfers stay open");
 }
 
@@ -79,8 +79,8 @@ fn dragged_sizes_are_saved(cx: &mut TestAppContext) {
     assert!(app.width(("local-sort", 1_usize)) > before);
     let size = App::saved_setting(&world, "/layout/local_columns/size");
     assert_eq!(size, 118);
-    let split = App::saved_setting(&world, "/layout/split");
-    assert!(split.as_u64().is_some(), "{split}");
+    let split = App::saved_setting(&world, "/layout/split_share");
+    assert!(split.as_u64().is_some_and(|share| share < 500), "{split}");
     let height = App::saved_setting(&world, "/layout/bottom_height");
     assert_eq!(height, 250);
 }

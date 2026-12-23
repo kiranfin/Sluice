@@ -1,0 +1,46 @@
+{
+  "bg": "#F1EAE0",
+  "panel": "#FCF8F2",
+  "float": "#FFFCF7",
+  "control": "#2E241817",
+  "control-hover": "#2E241826",
+  "line": "#E7DDD0",
+  "line-strong": "#A8998A",
+  "text": "#2E2418",
+  "muted": "#665747",
+  "selection": "#F3E0C6",
+  "ok": "#2F6B3A",
+  "bad": "#A62B1B",
+  "primary": "#94501A",
+  "primary-ink": "#FFFFFF",
+  "danger": "#C2372B",
+  "danger-ink": "#FFFFFF",
+  "accent": "#94501A",
+  "shadow": "#4A36202E",
+  "veil": "#00000047",
+  "kind-folder": "#2B52E0",
+  "kind-code": "#A8420A",
+  "kind-image": "#7A35B8",
+  "kind-text": "#4E5666",
+  "kind-config": "#0B6B55",
+  "status-new": "#2445BF",
+  "ansi": [
+    "#2E2418", "#B3261E", "#14734A", "#7A4B00",
+    "#2445BF", "#7A35B8", "#0B6B78", "#6A7385",
+    "#4E5666", "#C2372B", "#0F8052", "#8F5A00",
+    "#2B52E0", "#8F47CF", "#0E7C8C", "#8B93A3"
+  ],
+  "status-changed": "#7A4B00",
+  "accents": {
+    "blue": {
+      "primary": "#1F5FBF",
+      "primary-ink": "#FFFFFF",
+      "accent": "#1F5FBF"
+    },
+    "peach": {
+      "primary": "#B4470B",
+      "primary-ink": "#FFFFFF",
+      "accent": "#B4470B"
+    }
+  }
+}

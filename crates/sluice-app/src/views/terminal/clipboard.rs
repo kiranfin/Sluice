@@ -2,17 +2,16 @@
 //! could run something at once.
 
 use gpui_kit::{
-    AnyElement, ClipboardItem, Context, IntoElement as _, MouseDownEvent, ParentElement as _,
-    Styled as _, Window, div,
+    AnyElement, ClipboardItem, Context, IntoElement as _, ParentElement as _, Styled as _, Window,
+    div,
 };
 use sluice_core::{paste_asks, pasted_lines};
 
 use super::TerminalView;
 use crate::{
-    components::{ActionButton, ButtonKind, Dialog, MenuItem, MenuLine, OpenMenu, mono_box},
+    components::{ActionButton, ButtonKind, Dialog, mono_box},
     model::{Screen, ShellStatus},
     strings, theme,
-    views::keys::{self, TerminalKey},
 };
 
 /// How many pasted lines the question shows before it only counts the rest.
@@ -24,7 +23,7 @@ impl TerminalView {
         self.paste.is_some()
     }
 
-    fn selected(&self, cx: &Context<Self>) -> Option<String> {
+    pub(super) fn selected(&self, cx: &Context<Self>) -> Option<String> {
         self.terminal
             .read(cx)
             .screen()
@@ -59,10 +58,18 @@ impl TerminalView {
     }
 
     /// Nothing can be pasted into a shell that is no longer open.
-    pub(super) fn drop_question(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn drop_question(&mut self, cx: &Context<Self>) {
         let open = *self.terminal.read(cx).status() == ShellStatus::Open;
-        if !open && self.paste.take().is_some() && self.paste_focus.is_focused(window) {
-            self.take_keyboard(window, cx);
+        if !open && self.paste.take().is_some() {
+            self.question_dropped = true;
+        }
+    }
+
+    /// Takes the keyboard back from a question that is gone, in the window it was in.
+    pub(super) fn return_keyboard(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if std::mem::take(&mut self.question_dropped) && self.paste_focus.is_focused(window) {
+            let focus = self.focus.clone();
+            window.defer(cx, move |window, cx| focus.focus(window, cx));
         }
     }
 
@@ -102,45 +109,5 @@ impl TerminalView {
                 .buttons([confirm, cancel])
                 .into_any_element(),
         )
-    }
-
-    fn menu_item(
-        key: TerminalKey,
-        run: impl Fn(&mut Self, &mut Window, &mut Context<Self>) + 'static,
-        cx: &Context<Self>,
-    ) -> MenuItem {
-        let view = cx.entity();
-        MenuItem::new(key.label(), move |window, cx| {
-            view.update(cx, |this, cx| run(this, window, cx));
-        })
-        .shortcut(Some(keys::label(&key.keys())))
-    }
-
-    /// The menu of the right mouse button.
-    pub(super) fn open_menu(
-        &mut self,
-        event: &MouseDownEvent,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        self.take_keyboard(window, cx);
-        let copy = |this: &mut Self, _: &mut Window, cx: &mut Context<Self>| this.copy(cx);
-        let copy =
-            Self::menu_item(TerminalKey::Copy, copy, cx).enabled(self.selected(cx).is_some());
-        let open = *self.terminal.read(cx).status() == ShellStatus::Open;
-        let paste = Self::menu_item(TerminalKey::Paste, Self::paste_clipboard, cx).enabled(open);
-        let close = |this: &mut Self, cx: &mut Context<Self>| {
-            this.menu = None;
-            cx.notify();
-        };
-        let lines = vec![MenuLine::Item(copy), MenuLine::Item(paste)];
-        self.menu = Some(OpenMenu::new(
-            lines,
-            Some(event.position),
-            close,
-            window,
-            cx,
-        ));
-        cx.notify();
     }
 }

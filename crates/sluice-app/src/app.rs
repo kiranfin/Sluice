@@ -40,7 +40,7 @@ fn start_log() {
     }
 }
 
-/// Runs the app until its window is closed.
+/// Runs the app until its main window is closed.
 pub fn run() {
     start_log();
     let services = match services::Services::system() {
@@ -55,7 +55,6 @@ pub fn run() {
         .run(|cx| {
             init(cx);
             open_main_window(services, cx);
-            cx.on_window_closed(|cx, _| cx.quit()).detach();
             cx.activate(true);
         });
 }
@@ -83,6 +82,14 @@ fn open_main_window(services: services::Services, cx: &mut App) {
         ..WindowOptions::default()
     };
     gpui_kit::open_window(options, cx, |window, cx| {
+        // Terminals can have windows of their own, which close without ending the app.
+        let main = window.window_handle().window_id();
+        cx.on_window_closed(move |cx, closed| {
+            if closed == main {
+                cx.quit();
+            }
+        })
+        .detach();
         cx.new(|cx| Shell::new(services, window, cx))
     })
     .detach();

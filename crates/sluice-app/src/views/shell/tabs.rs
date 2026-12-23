@@ -4,13 +4,13 @@
 use gpui_kit::{AppContext as _, Context, Entity, ScrollHandle, Subscription, Window};
 use sluice_core::ServerId;
 
-use super::{Page, Shell};
+use super::{Shell, terminal_window::Detached};
 use crate::{
     model::{SavedTabs, Session, Terminal, front_after_close},
     views::{
         files::{Files, FilesEvent},
         prompt::{Cancelled, Prompt},
-        terminal::TerminalView,
+        terminal::{TerminalEvent, TerminalView},
         trust::KeyQuestion,
     },
 };
@@ -24,8 +24,10 @@ pub(super) struct Tab {
     pub(super) prompt: Entity<Prompt>,
     pub(super) keys: Entity<KeyQuestion>,
     pub(super) terminal: Entity<TerminalView>,
+    /// Where that terminal is drawn.
+    pub(super) detached: Detached,
     /// What the window listens to, for as long as the tab is open.
-    _subscriptions: [Subscription; 6],
+    _subscriptions: Vec<Subscription>,
 }
 
 /// The open tabs from left to right. There is always one, except while the window is built.
@@ -70,38 +72,62 @@ impl Shell {
         });
         let prompt = cx.new(|cx| Prompt::new(session.clone(), window, cx));
         let keys = cx.new(|cx| KeyQuestion::new(session.clone(), cx));
-        let terminal = cx.new(|cx| TerminalView::new(session.clone(), window, cx));
-        let subscriptions = [
-            cx.observe_in(&session, window, move |this, session, window, cx| {
-                this.attach_edits(&session, cx);
-                this.remember_tabs(cx);
-                this.leave_terminal(id, window, cx);
-                cx.notify();
-            }),
-            // Its question is drawn here.
-            cx.observe(&terminal, |_, _, cx| cx.notify()),
-            // The dialogs of the file view are drawn here, above everything.
-            cx.observe(&files, |_, _, cx| cx.notify()),
-            cx.subscribe_in(&files, window, |this, _, event, window, cx| match event {
-                FilesEvent::NewServer => this.manage(None, window, cx),
-                FilesEvent::Connect(server) => this.connect(server.clone(), false, window, cx),
-            }),
-            cx.subscribe(&prompt, move |this, _, _: &Cancelled, cx| {
-                this.disconnect_tab(id, cx);
-            }),
-            cx.subscribe(&keys, move |this, _, _: &Cancelled, cx| {
-                this.disconnect_tab(id, cx);
-            }),
-        ];
-        Tab {
+        let catalog = self.catalog.clone();
+        let terminal = cx.new(|cx| TerminalView::new(session.clone(), catalog, cx));
+        let tab = Tab {
             id,
             session,
             files,
             prompt,
             keys,
             terminal,
-            _subscriptions: subscriptions,
+            detached: Detached::No,
+            _subscriptions: Vec::new(),
+        };
+        let listening = Self::listen(&tab, window, cx);
+        Tab {
+            _subscriptions: listening,
+            ..tab
         }
+    }
+
+    /// What the window listens to in `tab`.
+    fn listen(tab: &Tab, window: &mut Window, cx: &mut Context<Self>) -> Vec<Subscription> {
+        let id = tab.id;
+        vec![
+            cx.observe_in(&tab.session, window, move |this, session, window, cx| {
+                this.attach_edits(&session, cx);
+                this.remember_tabs(cx);
+                this.leave_terminal(id, window, cx);
+                cx.notify();
+            }),
+            // Its question is drawn here.
+            cx.observe(&tab.terminal, |_, _, cx| cx.notify()),
+            cx.subscribe_in(
+                &tab.terminal,
+                window,
+                move |this, _, event, window, cx| match event {
+                    TerminalEvent::Detach => this.detach_terminal(window, cx),
+                    TerminalEvent::Dock => this.dock_terminal(id, window, cx),
+                },
+            ),
+            // The dialogs of the file view are drawn here, above everything.
+            cx.observe(&tab.files, |_, _, cx| cx.notify()),
+            cx.subscribe_in(
+                &tab.files,
+                window,
+                |this, _, event, window, cx| match event {
+                    FilesEvent::NewServer => this.manage(None, window, cx),
+                    FilesEvent::Connect(server) => this.connect(server.clone(), false, window, cx),
+                },
+            ),
+            cx.subscribe(&tab.prompt, move |this, _, _: &Cancelled, cx| {
+                this.disconnect_tab(id, cx);
+            }),
+            cx.subscribe(&tab.keys, move |this, _, _: &Cancelled, cx| {
+                this.disconnect_tab(id, cx);
+            }),
+        ]
     }
 
     /// Opens the tabs of the last time, without connecting any of them.
@@ -148,15 +174,13 @@ impl Shell {
             if typing {
                 self.focus_terminal(window, cx);
             }
-        } else if self.page != Page::Files {
-            self.bring_front(window, cx);
         }
     }
 
     /// Closes a tab without asking. The last one makes way for an empty one.
     pub(super) fn drop_tab(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
         let was_front = index == self.tabs.front;
-        self.tabs.list.remove(index);
+        self.tabs.list.remove(index).detached.close(cx);
         if self.tabs.list.is_empty() {
             let tab = self.new_tab(None, window, cx);
             self.tabs.list.push(tab);
@@ -189,7 +213,6 @@ impl Shell {
     }
 
     fn bring_front(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.page = Page::Files;
         self.menu = None;
         self.context = None;
         let tab = self.tabs.front();

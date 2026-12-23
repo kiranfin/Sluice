@@ -3,7 +3,7 @@
 use gpui_kit::{Context, SharedString, Window};
 use sluice_core::{EntryKind, FileKind};
 
-use super::{Page, Shell};
+use super::Shell;
 use crate::{
     strings,
     views::{
@@ -103,7 +103,6 @@ impl Shell {
     pub(super) fn found(&mut self, target: &Target, window: &mut Window, cx: &mut Context<Self>) {
         match target {
             Target::File(side, name) => {
-                self.page = Page::Files;
                 let files = self.tabs.front().files.clone();
                 files.update(cx, |files, cx| files.reveal(*side, name, window, cx));
             }

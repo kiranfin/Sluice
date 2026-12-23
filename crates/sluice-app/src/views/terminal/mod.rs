@@ -3,26 +3,38 @@
 
 mod clipboard;
 mod input;
+mod menu;
 mod pointer;
 
 use gpui_kit::{
-    AnyElement, AppContext as _, Bounds, Context, ElementInputHandler, Entity, FocusHandle,
-    InteractiveElement as _, IntoElement, Keystroke, MouseButton, ParentElement as _, Render,
-    Styled as _, Window, base::TestSupportExt as _, div, prelude::FluentBuilder as _, px, size,
+    AnyElement, AppContext as _, Bounds, Context, ElementInputHandler, Entity, EventEmitter,
+    FocusHandle, InteractiveElement as _, IntoElement, Keystroke, MouseButton, ParentElement as _,
+    Render, Styled as _, Window, base::TestSupportExt as _, div, prelude::FluentBuilder as _, px,
+    size,
 };
 use sluice_core::{KeyPress, TerminalSize};
 
 use super::keys::TerminalKey;
 use crate::{
     components::{ActionButton, ButtonKind, GridContent, GridGeometry, OpenMenu, terminal_grid},
-    model::{Screen, Session, ShellStatus, Terminal},
+    model::{Catalog, Screen, Session, ShellStatus, Terminal},
     strings, theme,
 };
 use pointer::Pointer;
 
+/// What the terminal asks of the window that owns its tab.
+pub(crate) enum TerminalEvent {
+    /// Move into a window of its own.
+    Detach,
+    /// Come back into the main window.
+    Dock,
+}
+
 /// The terminal of a tab.
 pub(crate) struct TerminalView {
     terminal: Entity<Terminal>,
+    /// Holds where the terminal is, which its menu can change.
+    catalog: Entity<Catalog>,
     focus: FocusHandle,
     /// Where the cells were drawn last.
     grid: Option<GridGeometry>,
@@ -32,31 +44,48 @@ pub(crate) struct TerminalView {
     paste_focus: FocusHandle,
     /// The menu of the right mouse button.
     menu: Option<OpenMenu>,
+    /// Whether it is drawn in a window of its own.
+    detached: bool,
+    /// The question about a paste was given up, and the keyboard may still be on it.
+    question_dropped: bool,
 }
+
+impl EventEmitter<TerminalEvent> for TerminalView {}
 
 impl TerminalView {
     pub(crate) fn new(
         session: Entity<Session>,
-        window: &mut Window,
+        catalog: Entity<Catalog>,
         cx: &mut Context<Self>,
     ) -> Self {
         let terminal = cx.new(|cx| Terminal::new(session, cx));
-        cx.observe_in(&terminal, window, |this, _, window, cx| {
+        // Not bound to a window: the terminal can be drawn in another one.
+        cx.observe(&terminal, |this, _, cx| {
             // What the pointer was over may have moved.
             this.pointer.link = None;
-            this.drop_question(window, cx);
+            this.drop_question(cx);
             cx.notify();
         })
         .detach();
         Self {
             terminal,
+            catalog,
             focus: cx.focus_handle(),
             grid: None,
             pointer: Pointer::default(),
             paste: None,
             paste_focus: cx.focus_handle(),
             menu: None,
+            detached: false,
+            question_dropped: false,
         }
+    }
+
+    pub(crate) fn set_detached(&mut self, detached: bool, cx: &mut Context<Self>) {
+        self.detached = detached;
+        // Its menu belongs to the window it was opened in.
+        self.menu = None;
+        cx.notify();
     }
 
     pub(crate) fn has_keyboard(&self, window: &Window) -> bool {
@@ -163,7 +192,12 @@ impl TerminalView {
     fn cover(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let muted = theme::current(cx).colors.muted;
         let cover = div().absolute().inset_0().flex().flex_col().gap(px(8.));
-        match self.terminal.read(cx).status() {
+        let terminal = self.terminal.read(cx);
+        if *terminal.status() == ShellStatus::Closed && !terminal.connected(cx) {
+            let note = strings::SHELL_NOT_CONNECTED;
+            return Some(cover.text_color(muted).child(note).into_any_element());
+        }
+        match terminal.status() {
             ShellStatus::Closed | ShellStatus::Opening => Some(
                 cover
                     .text_color(muted)
@@ -221,6 +255,7 @@ impl TerminalView {
 
 impl Render for TerminalView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.return_keyboard(window, cx);
         let pointing = self.pointer.link.is_some() && self.pointer.control;
         let grid = div()
             .id("terminal-grid")

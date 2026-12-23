@@ -1,5 +1,6 @@
 //! Core of Sluice: models and rules without any user interface or network code.
 
+mod accent;
 mod appearance;
 mod compare;
 mod edit;
@@ -22,6 +23,7 @@ mod store;
 mod synced;
 mod terminal;
 
+pub use accent::{AccentColor, Hsv, READABLE};
 pub use appearance::{Accent, Appearance, ColorScheme, Density, Typeface};
 pub use compare::{Mark, Stamp, compare};
 pub use edit::{FileState, Launch, SaveWatch, name_beside};
@@ -30,7 +32,7 @@ pub use file_kind::FileKind;
 pub use filezilla::{Import, ImportError, ImportedServer, parse_sitemanager};
 pub use ignore::IgnoreRules;
 pub use known_hosts::{HostKey, KnownHost, KnownHosts, Trust};
-pub use layout::{ColumnWidths, Layout, Panes};
+pub use layout::{ColumnWidths, Layout, Panes, TerminalPlace};
 pub use link::Link;
 pub use local::list_folder;
 pub use names::{NameError, check_name};

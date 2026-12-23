@@ -22,8 +22,6 @@ pub use transfer::*;
 
 /// Name of the app.
 pub const APP_NAME: &str = "Sluice";
-/// Menu entry for the component gallery.
-pub const PAGE_GALLERY: &str = "Bausteine";
 
 /// Window button.
 pub const MINIMIZE: &str = "Minimieren";
@@ -69,6 +67,3 @@ pub const STATUS_NEW: &str = "Neu";
 pub const STATUS_CHANGED: &str = "Geändert";
 /// File status.
 pub const STATUS_SERVER_NEWER: &str = "Server neuer";
-
-/// Gallery heading.
-pub const GALLERY_FINGERPRINT: &str = "Fingerabdruck (ED25519)";

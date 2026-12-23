@@ -3,7 +3,7 @@
 use gpui_kit::{Context, Window};
 use sluice_core::ServerId;
 
-use super::{Page, Shell};
+use super::Shell;
 use crate::{
     model::{Destination, Occupant, Phase, destination},
     views::files::Files,
@@ -19,7 +19,6 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.page = Page::Files;
         let tabs: Vec<_> = self
             .tabs
             .list

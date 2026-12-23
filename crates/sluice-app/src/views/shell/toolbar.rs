@@ -5,7 +5,7 @@ use gpui_kit::{
     div, px,
 };
 
-use super::{Page, Shell};
+use super::Shell;
 use crate::{
     components::{ToolButton, search_button, tool_separator},
     strings,
@@ -21,7 +21,7 @@ impl Shell {
     /// Whether the file lists are on screen, and not a question about the server.
     pub(super) fn shows_files(&self, cx: &App) -> bool {
         let asking = self.tabs.front().session.read(cx).awaits_user();
-        self.page == Page::Files && !asking && !self.managing
+        !asking && !self.managing
     }
 
     pub(super) fn can(&self, command: Command, cx: &App) -> bool {
@@ -47,7 +47,6 @@ impl Shell {
             cx.listener(|this, _, window, cx| this.toggle_queue(window, cx)),
         )
         .switched_on(self.queue_shown(cx))
-        .enabled(self.page == Page::Files)
         .icon_only(width < px(TRANSFERS_LABEL_FROM));
         let search = search_button(
             "nav-search",

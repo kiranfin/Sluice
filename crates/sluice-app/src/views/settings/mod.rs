@@ -1,6 +1,7 @@
 //! The settings dialog and the box that says what Sluice is. Changes apply at once and are
 //! saved, so there is nothing to confirm.
 
+mod accent;
 mod editor;
 mod keys;
 mod options;
@@ -25,7 +26,7 @@ use keys::Listening;
 pub(crate) use options::{DENSITIES, schemes};
 use pages::Choices;
 
-const SETTINGS_WIDTH: f32 = 620.;
+const SETTINGS_WIDTH: f32 = 780.;
 const ABOUT_WIDTH: f32 = 340.;
 
 /// A page of the settings.

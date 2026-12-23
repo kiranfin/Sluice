@@ -14,11 +14,11 @@ use gpui_kit::{
     prelude::FluentBuilder as _,
     px, uniform_list,
 };
-use sluice_core::{ColumnWidths, FileKind};
+use sluice_core::{ColumnWidths, FileKind, SortKey};
 
 use super::{
     DragChip, DropTarget, FieldState, Status,
-    column_header::{CELL_PADDING, NAME_MIN},
+    column_header::{CELL_PADDING, NAME_MIN, column_box},
     file_icon, status_text,
 };
 use crate::theme;
@@ -208,21 +208,20 @@ impl RenderOnce for FileRow {
 impl FileRow {
     /// What stands behind the name: size, date and status.
     fn cells(&self, cx: &App) -> Vec<Div> {
-        let cell = |width: u16| {
-            let width = px(f32::from(width));
-            div().w(width).flex_shrink_0().px(px(CELL_PADDING))
-        };
         let entry = &self.entry;
-        let size = cell(self.widths.size)
-            .flex()
-            .justify_end()
-            .child(entry.size.clone());
-        let date = cell(self.widths.modified)
-            .truncate()
-            .child(entry.date.clone());
+        let text = || div().w_full().px(px(CELL_PADDING)).truncate();
+        let size = column_box(SortKey::Size, self.widths.size).child(
+            div()
+                .flex()
+                .justify_end()
+                .px(px(CELL_PADDING))
+                .child(div().min_w_0().truncate().child(entry.size.clone())),
+        );
+        let date = column_box(SortKey::Modified, self.widths.modified)
+            .child(text().child(entry.date.clone()));
         let status = self.with_status.then(|| {
             let status = entry.status.map(|status| status_text(status, cx));
-            cell(self.widths.status).truncate().children(status)
+            column_box(SortKey::Status, self.widths.status).child(text().children(status))
         });
         [size, date].into_iter().chain(status).collect()
     }

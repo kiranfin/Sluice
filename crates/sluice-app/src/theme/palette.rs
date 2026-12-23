@@ -2,18 +2,30 @@
 
 use gpui_kit::Rgba;
 use serde::Deserialize;
-use sluice_core::{Accent, ColorScheme};
+use sluice_core::{Accent, AccentColor, ColorScheme};
 
 const GRAPHIT: &str = include_str!("../../themes/graphit.json");
 const AUBERGINE: &str = include_str!("../../themes/aubergine.json");
 const HELL: &str = include_str!("../../themes/hell.json");
+const MITTERNACHT: &str = include_str!("../../themes/mitternacht.json");
+const WALD: &str = include_str!("../../themes/wald.json");
+const ESPRESSO: &str = include_str!("../../themes/espresso.json");
+const SCHWARZ: &str = include_str!("../../themes/schwarz.json");
+const SAND: &str = include_str!("../../themes/sand.json");
+const NEBEL: &str = include_str!("../../themes/nebel.json");
 
 /// The schemes that come with Sluice: how a file of the user names them, and their colors.
 /// Graphit is first, as the one to fall back to.
-pub(super) const BUILT_IN: [(&str, ColorScheme, &str); 3] = [
+pub(super) const BUILT_IN: [(&str, ColorScheme, &str); 9] = [
     ("graphit", ColorScheme::Graphit, GRAPHIT),
     ("aubergine", ColorScheme::Aubergine, AUBERGINE),
     ("hell", ColorScheme::Hell, HELL),
+    ("mitternacht", ColorScheme::Mitternacht, MITTERNACHT),
+    ("wald", ColorScheme::Wald, WALD),
+    ("espresso", ColorScheme::Espresso, ESPRESSO),
+    ("schwarz", ColorScheme::Schwarz, SCHWARZ),
+    ("sand", ColorScheme::Sand, SAND),
+    ("nebel", ColorScheme::Nebel, NEBEL),
 ];
 
 macro_rules! palette {
@@ -134,10 +146,27 @@ impl Palette {
             Accent::Neutral => return,
             Accent::Blue => self.accents.blue,
             Accent::Peach => self.accents.peach,
+            Accent::Custom(color) => self.own_accent(color),
         };
         self.primary = colors.primary;
         self.primary_ink = colors.primary_ink;
         self.accent = colors.accent;
+    }
+
+    /// Main buttons take the chosen color as it is. Focus rings, progress and icons stand
+    /// on the panel, so there its lightness is moved until it can be seen.
+    fn own_accent(&self, color: AccentColor) -> AccentColors {
+        AccentColors {
+            primary: rgba(color),
+            primary_ink: rgba(color.ink()),
+            accent: rgba(color.readable_on(opaque(self.panel))),
+        }
+    }
+
+    /// The color of the main buttons, to start the color wheel with.
+    #[must_use]
+    pub fn main_color(&self) -> AccentColor {
+        opaque(self.primary)
     }
 
     /// Whether the background is bright, which the toolkit's own parts have to know.
@@ -147,36 +176,85 @@ impl Palette {
     }
 }
 
+fn rgba(color: AccentColor) -> Rgba {
+    gpui_kit::rgb(u32::from_be_bytes([0, color.red, color.green, color.blue]))
+}
+
+/// A color of a theme without its transparency.
+fn opaque(color: Rgba) -> AccentColor {
+    let [red, green, blue] = [color.r, color.g, color.b].map(|share| {
+        // A share of a color is between nothing and full.
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let byte = (share.clamp(0., 1.) * 255.).round() as u8;
+        byte
+    });
+    AccentColor::new(red, green, blue)
+}
+
 #[cfg(test)]
 mod tests {
+    use sluice_core::READABLE;
+
     use super::*;
 
-    const SCHEMES: [ColorScheme; 3] = [
-        ColorScheme::Graphit,
-        ColorScheme::Aubergine,
-        ColorScheme::Hell,
-    ];
+    const LIGHT: [ColorScheme; 3] = [ColorScheme::Hell, ColorScheme::Sand, ColorScheme::Nebel];
+
+    fn schemes() -> impl Iterator<Item = ColorScheme> {
+        BUILT_IN.iter().map(|(_, scheme, _)| scheme.clone())
+    }
 
     #[test]
     fn every_scheme_file_provides_every_token() {
-        for scheme in SCHEMES {
+        for scheme in schemes() {
             let palette = Palette::load(&scheme, Accent::Neutral);
-            assert_ne!(palette.text, palette.bg, "{scheme:?}");
-            assert_eq!(
-                palette.is_light(),
-                scheme == ColorScheme::Hell,
-                "{scheme:?}"
-            );
+            assert_eq!(palette.is_light(), LIGHT.contains(&scheme), "{scheme:?}");
+        }
+    }
+
+    #[test]
+    fn texts_can_be_read_on_every_surface_they_stand_on() {
+        for scheme in schemes() {
+            let c = Palette::load(&scheme, Accent::Neutral);
+            for (ink, surface) in [c.text, c.muted]
+                .into_iter()
+                .flat_map(|ink| [(ink, c.bg), (ink, c.panel)])
+            {
+                let ratio = opaque(ink).contrast(opaque(surface));
+                assert!(ratio >= READABLE, "{scheme:?}: {ratio}");
+            }
         }
     }
 
     #[test]
     fn an_accent_replaces_the_main_button_colors() {
-        for scheme in SCHEMES {
+        for scheme in schemes() {
             let neutral = Palette::load(&scheme, Accent::Neutral);
-            let blue = Palette::load(&scheme, Accent::Blue);
-            assert_ne!(neutral.primary, blue.primary, "{scheme:?}");
-            assert_eq!(neutral.bg, blue.bg, "{scheme:?}");
+            let peach = Palette::load(&scheme, Accent::Peach);
+            assert_ne!(neutral.primary, peach.primary, "{scheme:?}");
+            assert_eq!(neutral.bg, peach.bg, "{scheme:?}");
+        }
+    }
+
+    #[test]
+    fn a_color_of_ones_own_can_be_seen_in_every_scheme() {
+        let colors = [
+            "#000000", "#000080", "#FFFF00", "#FFFFFF", "#7F7F7F", "#FF0044",
+        ];
+        for (scheme, color) in schemes().flat_map(|s| colors.map(|color| (s.clone(), color))) {
+            let color = AccentColor::parse(color).unwrap_or(AccentColor::WHITE);
+            let c = Palette::load(&scheme, Accent::Custom(color));
+            let told = |ink, surface| opaque(ink).contrast(opaque(surface));
+            assert_eq!(opaque(c.primary), color, "buttons keep it");
+            assert!(
+                told(c.primary_ink, c.primary) >= READABLE,
+                "{scheme:?} {}",
+                color.text()
+            );
+            assert!(
+                told(c.accent, c.panel) >= READABLE,
+                "{scheme:?} {}",
+                color.text()
+            );
         }
     }
 }

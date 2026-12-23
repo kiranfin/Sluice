@@ -1,4 +1,4 @@
-//! Icons and fonts built into the program.
+//! Icons, images and fonts built into the program.
 
 use std::borrow::Cow;
 
@@ -19,10 +19,15 @@ const ICONS: &[(&str, &[u8])] = embedded!(
     "check.svg",
     "close.svg",
     "code.svg",
+    "collapse.svg",
     "config.svg",
+    "dock-bottom.svg",
+    "dock-left.svg",
+    "dock-right.svg",
     "down.svg",
     "download.svg",
     "edit.svg",
+    "expand.svg",
     "find.svg",
     "folder.svg",
     "image.svg",
@@ -33,6 +38,7 @@ const ICONS: &[(&str, &[u8])] = embedded!(
     "parent.svg",
     "pc.svg",
     "plus.svg",
+    "pop-out.svg",
     "rename.svg",
     "retry.svg",
     "server.svg",
@@ -45,6 +51,8 @@ const ICONS: &[(&str, &[u8])] = embedded!(
     "upload.svg",
     "warn.svg"
 );
+
+const IMAGES: &[(&str, &[u8])] = embedded!("images", "color-wheel.png");
 
 const FONTS: &[(&str, &[u8])] = embedded!(
     "fonts",
@@ -59,12 +67,13 @@ const FONTS: &[(&str, &[u8])] = embedded!(
     "GeistMono-SemiBold.ttf"
 );
 
-/// Sluice's own icons, then whatever the UI kit ships.
+/// Sluice's own icons and images, then whatever the UI kit ships.
 pub(crate) struct Assets;
 
 impl AssetSource for Assets {
     fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
-        match ICONS.iter().find(|(name, _)| *name == path) {
+        let mut own = ICONS.iter().chain(IMAGES);
+        match own.find(|(name, _)| *name == path) {
             Some((_, bytes)) => Ok(Some(Cow::Borrowed(bytes))),
             None => gpui_kit::assets::Assets.load(path),
         }

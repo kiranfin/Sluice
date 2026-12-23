@@ -3,11 +3,12 @@
 use gpui_kit::{
     AnyElement, Context, Entity, IntoElement as _, ParentElement as _, Styled as _, Window, div, px,
 };
-use sluice_core::{Accent, ColorScheme, Density, Panes, Typeface};
+use sluice_core::{Accent, ColorScheme, Density, Panes, TerminalPlace, Typeface};
 
 use super::{
     Listening, Open, SettingsDialog, SettingsPage,
-    options::{ACCENTS, DENSITIES, PANES, schemes},
+    accent::OwnAccent,
+    options::{ACCENTS, AccentPick, DENSITIES, PANES, PLACES, schemes},
 };
 use crate::{
     components::{CheckRow, Choice, Segmented, form_row},
@@ -16,16 +17,19 @@ use crate::{
 };
 
 /// Every page has this height, so that the dialog does not jump.
-const HEIGHT: f32 = 330.;
+const HEIGHT: f32 = 480.;
 const PAGES_WIDTH: f32 = 150.;
 
 /// The select fields, which live as long as the dialog is open.
 pub(super) struct Choices {
     scheme: Choice<ColorScheme>,
-    accent: Choice<Accent>,
+    accent: Choice<AccentPick>,
+    /// The color wheel, while the accent is one's own.
+    pub(super) wheel: Option<OwnAccent>,
     typeface: Choice<Typeface>,
     density: Choice<Density>,
     panes: Choice<Panes>,
+    place: Choice<TerminalPlace>,
 }
 
 impl Choices {
@@ -37,7 +41,9 @@ impl Choices {
         let catalog = catalog.read(cx);
         let settings = catalog.settings();
         let (look, panes) = (settings.appearance.clone(), settings.layout.panes);
+        let place = settings.layout.terminal_place;
         let schemes = schemes(catalog.schemes());
+        let (accent, wheel) = accent_choices(look.accent, window, cx);
         macro_rules! choice {
             ($options:expr, $chosen:expr, $($field:ident).+) => {
                 Choice::new(
@@ -55,12 +61,30 @@ impl Choices {
             .map(|face| (face, face.family()));
         Self {
             scheme: choice!(schemes, look.scheme, appearance.scheme),
-            accent: choice!(ACCENTS, look.accent, appearance.accent),
+            accent,
+            wheel,
             typeface: choice!(typefaces, look.typeface, appearance.typeface),
             density: choice!(DENSITIES, look.density, appearance.density),
             panes: choice!(PANES, panes, layout.panes),
+            place: choice!(PLACES, place, layout.terminal_place),
         }
     }
+}
+
+/// The select field of the accent and the wheel below it.
+fn accent_choices(
+    accent: Accent,
+    window: &mut Window,
+    cx: &mut Context<SettingsDialog>,
+) -> (Choice<AccentPick>, Option<OwnAccent>) {
+    let choice = Choice::new(
+        &ACCENTS,
+        &AccentPick::of(accent),
+        SettingsDialog::pick_accent,
+        window,
+        cx,
+    );
+    (choice, OwnAccent::of(accent, window, cx))
 }
 
 impl SettingsDialog {
@@ -104,16 +128,28 @@ impl SettingsDialog {
     }
 
     fn look(choices: &Choices, cx: &mut Context<Self>) -> AnyElement {
-        column([
-            form_row(strings::SCHEME, choices.scheme.element("choice-scheme")),
-            form_row(strings::ACCENT, choices.accent.element("choice-accent")),
-            form_row(
+        let wheel = choices.wheel.as_ref().map(OwnAccent::row);
+        let rows = [
+            Some(form_row(
+                strings::SCHEME,
+                choices.scheme.element("choice-scheme"),
+            )),
+            Some(form_row(
+                strings::ACCENT,
+                choices.accent.element("choice-accent"),
+            )),
+            wheel,
+            Some(form_row(
                 strings::TYPEFACE,
                 choices.typeface.element("choice-typeface"),
-            ),
-            form_row(strings::DENSITY, choices.density.element("choice-density")),
-            Self::own_schemes(cx),
-        ])
+            )),
+            Some(form_row(
+                strings::DENSITY,
+                choices.density.element("choice-density"),
+            )),
+            Some(Self::own_schemes(cx)),
+        ];
+        column(rows.into_iter().flatten())
     }
 
     fn layout(&self, choices: &Choices, cx: &mut Context<Self>) -> AnyElement {
@@ -148,6 +184,7 @@ impl SettingsDialog {
         );
         column([
             form_row(strings::PANES, choices.panes.element("choice-panes")),
+            form_row(strings::TERMINAL, choices.place.element("choice-terminal")),
             sidebar.into_any_element(),
             bottom.into_any_element(),
             hidden.into_any_element(),
@@ -155,7 +192,7 @@ impl SettingsDialog {
     }
 }
 
-fn column<const N: usize>(rows: [AnyElement; N]) -> AnyElement {
+fn column(rows: impl IntoIterator<Item = AnyElement>) -> AnyElement {
     div()
         .flex()
         .flex_col()

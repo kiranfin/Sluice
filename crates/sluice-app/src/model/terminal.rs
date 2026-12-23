@@ -72,6 +72,11 @@ impl Terminal {
                 .is_some_and(|server| server.protocol == Protocol::Sftp)
     }
 
+    /// Whether its connection can have a shell right now.
+    pub(crate) fn connected(&self, cx: &gpui_kit::App) -> bool {
+        Self::available(&self.session, cx)
+    }
+
     pub(crate) fn status(&self) -> &ShellStatus {
         &self.status
     }
@@ -192,6 +197,8 @@ impl Terminal {
         if self.status != ShellStatus::Closed && !same {
             self.reset(cx);
         }
+        // A terminal on screen starts a new shell when its connection is back.
+        cx.notify();
     }
 
     /// Sends what was typed. The screen goes back to the end, as the answer appears there.

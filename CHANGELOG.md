@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.7.1 (in development)
+
+Layout, terminal placement and look.
+
+- The terminal can be below the file lists, left or right of them. Change it with the buttons in
+  its heading, its right click menu or under "Einstellungen", "Layout". At the side it takes the
+  whole height, so the transfers stay visible next to it.
+- The terminal of a tab can move into a window of its own ("Terminal in eigenem Fenster"), also
+  onto a second screen. "Andocken" or closing that window brings it back, and the shell runs on
+  the whole time. Several tabs can each have their window. Its place on screen is not remembered.
+- The server list can be folded into a narrow column of icons, with the button above it or a
+  shortcut of your own ("Serverliste einklappen").
+- Six more color schemes: Mitternacht, Wald, Espresso, Schwarz, Sand and Nebel.
+- Any accent color from a color wheel ("Akzentfarbe", "Eigene Farbe"), with a brightness slider
+  and a field for the color code. Where it would be hard to read on the background, focus rings,
+  progress bars and icons use a lighter or darker step of it.
+- Larger select fields, text fields and settings window.
+- The two file lists keep their proportion when the window changes size. Before, the left one
+  kept its width in pixels. The split starts equal again once after this update.
+- In a narrow list the date and size columns give way first, so that "Status" stays readable.
+- The page "Bausteine" is gone.
+
 ## 0.7.0 (in development)
 
 Search and customising (milestone 6).

@@ -40,6 +40,8 @@ editor, jump hosts, port forwarding, SSH agent.
 - Each tab holds one connection. The tabs of the last time open again at start and connect only
   when asked to.
 - File rows are 26 px high unless changed in the settings.
+- The server list can be hidden or folded into a column of icons. The two file lists keep their
+  proportion when the window changes size.
 
 ### Search, shortcuts and color schemes
 
@@ -49,6 +51,9 @@ editor, jump hosts, port forwarding, SSH agent.
   fields and copy and paste stay as they are. A letter only counts together with Ctrl.
 - A color scheme of one's own is a file in `themes/` that starts from a built-in one and names
   the colors that differ. A file with an unknown name in it is not used and is reported.
+- The accent follows the color scheme, is blue or peach, or any color from a color wheel. Main
+  buttons show the chosen color as it is, with black or white text. Focus rings, progress bars
+  and icons move its lightness until it has a contrast of 4.5:1 on the panels.
 
 ### Comparison ("Neu", "Geändert")
 
@@ -85,10 +90,16 @@ editor, jump hosts, port forwarding, SSH agent.
 
 ### Terminal
 
-- One shell per tab, below the files, sharing that area with the transfers. It starts when first
-  opened, in the home folder of the account, and runs on while another tab is in front.
+- One shell per tab. It starts when first opened, in the home folder of the account, and runs on
+  while another tab is in front.
+- Its place is below the files, sharing that area with the transfers, or left or right of files
+  and transfers over their whole height.
+- The terminal of a tab can move into its own window and stays with that tab and server. Docking
+  or closing the window puts it back, closing the tab closes the window, and only closing the
+  main window quits. After a disconnect the window stays and gets a new shell on reconnect.
 - With the keyboard in it, everything goes to the shell except Ctrl Tab, Ctrl Ö (to the terminal
-  and away) and Ctrl Shift C and V.
+  and away), Ctrl Shift C and V and a shortcut set for its own window. In that window only
+  Ctrl Ö and that shortcut lead out, back to the main window.
 
 ### Security
 
@@ -123,6 +134,7 @@ files being edited), `themes/`, `logs/`.
 | 4 Terminal | 0.5.0 | Shell below the files, colours, resize, scrollback, copy and paste |
 | 5 FTPS and FTP | 0.6.0 | Same features without terminal, certificate dialog, plain FTP warning |
 | 6 Customise and search | 0.7.0 | Own themes, shortcut editor, Ctrl K |
+| 6a Layout and look | 0.7.1 | Terminal placement and window, icon rail, more themes, color wheel |
 | 7 Hardening | 1.0.0 (on Kiran's word) | Connection loss, large folders and files, UX and security review |
 
 Each milestone ends with something that can be tried. Tests never touch real servers.

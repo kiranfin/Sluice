@@ -22,22 +22,24 @@ type ResizeHandler = Rc<dyn Fn(f32, &mut Window, &mut App)>;
 /// The divider being dragged, told apart by the id of its split.
 struct Divider(&'static str);
 
-/// How small the areas of a split may get.
+/// How small the areas of a split may get, in pixels.
 #[derive(Debug, Clone, Copy)]
 pub struct Limits {
-    /// The area that keeps its size.
+    /// The smallest and largest size of the area the divider sizes: the left or the lower.
     pub sized: (f32, f32),
-    /// The area that takes the rest.
+    /// The smallest size of the other one.
     pub rest: f32,
 }
 
-/// Two areas side by side or one above the other. One of them keeps a size of its own and
-/// the other takes the rest.
+/// Two areas side by side or one above the other. Side by side each has a share of the
+/// room, so that they keep their proportion; one above the other the lower one keeps its
+/// height and the upper one takes the rest.
 #[derive(IntoElement)]
 pub struct Split {
     id: &'static str,
     axis: Axis,
-    size: Option<f32>,
+    /// The share of the left area from 0 to 1, or the height of the lower one.
+    size: f32,
     limits: Limits,
     first: AnyElement,
     second: AnyElement,
@@ -45,10 +47,10 @@ pub struct Split {
 }
 
 impl Split {
-    /// `first` left of `second`. Without a `width` the two share the room equally.
+    /// `first` left of `second`, with `share` of the room for the first, from 0 to 1.
     pub fn columns(
         id: &'static str,
-        width: Option<f32>,
+        share: f32,
         limits: Limits,
         first: impl IntoElement,
         second: impl IntoElement,
@@ -56,7 +58,7 @@ impl Split {
         Self {
             id,
             axis: Axis::Horizontal,
-            size: width,
+            size: share,
             limits,
             first: first.into_any_element(),
             second: second.into_any_element(),
@@ -74,11 +76,12 @@ impl Split {
     ) -> Self {
         Self {
             axis: Axis::Vertical,
-            ..Self::columns(id, Some(height), limits, top, bottom)
+            ..Self::columns(id, height, limits, top, bottom)
         }
     }
 
-    /// Called with the new size of the sized area while the divider is dragged.
+    /// Called while the divider is dragged, with the new share of the left area or the new
+    /// height of the lower one.
     #[must_use]
     pub fn on_resize(mut self, on_resize: impl Fn(f32, &mut Window, &mut App) + 'static) -> Self {
         self.on_resize = Rc::new(on_resize);
@@ -141,7 +144,8 @@ fn divider(id: &'static str, axis: Axis) -> impl IntoElement {
         .test_support()
 }
 
-/// The size the pointer asks for, within the limits of both areas.
+/// What the pointer asks for, within the limits of both areas: a share of the room without
+/// the gap side by side, else a height.
 fn asked(event: &DragMoveEvent<Divider>, axis: Axis, limits: Limits) -> f32 {
     let (bounds, pointer) = (event.bounds, event.event.position);
     let (room, wanted): (Pixels, Pixels) = match axis {
@@ -149,28 +153,36 @@ fn asked(event: &DragMoveEvent<Divider>, axis: Axis, limits: Limits) -> f32 {
         Axis::Vertical => (bounds.size.height, bounds.bottom() - pointer.y),
     };
     let (min, max) = limits.sized;
-    let most = (f32::from(room) - limits.rest - GAP).min(max).max(min);
-    (f32::from(wanted) - GAP / 2.).clamp(min, most)
+    let room = f32::from(room) - GAP;
+    let most = (room - limits.rest).min(max).max(min);
+    let size = (f32::from(wanted) - GAP / 2.).clamp(min, most);
+    match axis {
+        Axis::Horizontal => size / room.max(1.),
+        Axis::Vertical => size,
+    }
 }
 
 impl RenderOnce for Split {
     fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
         let (axis, limits, id) = (self.axis, self.limits, self.id);
-        let sized = |size: f32| {
-            area(axis, limits.sized.0)
-                .flex_basis(px(size))
-                .flex_grow_0()
+        // Far above 1 in sum: below it flexbox hands out only that part of the room.
+        let grown = |share: f32, min: f32| {
+            area(axis, min)
+                .flex_basis(px(0.))
+                .flex_grow(share * 1000.)
                 .flex_shrink_1()
         };
-        let (first, second) = match (axis, self.size) {
-            (Axis::Horizontal, Some(width)) => (sized(width), area(axis, limits.rest).flex_1()),
-            (Axis::Horizontal, None) => (
-                area(axis, limits.sized.0).flex_1(),
-                area(axis, limits.rest).flex_1(),
+        let (first, second) = match axis {
+            Axis::Horizontal => (
+                grown(self.size, limits.sized.0),
+                grown(1. - self.size, limits.rest),
             ),
-            (Axis::Vertical, height) => (
+            Axis::Vertical => (
                 area(axis, limits.rest).flex_1(),
-                sized(height.unwrap_or(limits.sized.0)),
+                area(axis, limits.sized.0)
+                    .flex_basis(px(self.size))
+                    .flex_grow_0()
+                    .flex_shrink_1(),
             ),
         };
         let on_resize = self.on_resize;

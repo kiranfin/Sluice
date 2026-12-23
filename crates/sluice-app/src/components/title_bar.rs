@@ -1,8 +1,8 @@
-//! The top line of the window, which replaces the Windows title bar.
+//! The top line of a window, which replaces the Windows title bar.
 
 use gpui_kit::{
-    AnyElement, App, InteractiveElement as _, IntoElement, ParentElement as _, Rgba,
-    StatefulInteractiveElement as _, Styled as _, WindowControlArea, div, px,
+    AnyElement, App, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _, Rgba,
+    SharedString, StatefulInteractiveElement as _, Styled as _, WindowControlArea, div, px,
 };
 
 use super::icon::icon;
@@ -22,30 +22,6 @@ pub fn title_bar(
     cx: &App,
 ) -> AnyElement {
     let c = &theme::current(cx).colors;
-    let plain = (c.control, c.text);
-    let controls = [
-        control(
-            WindowControlArea::Min,
-            "minimize",
-            strings::MINIMIZE,
-            plain,
-            c.muted,
-        ),
-        control(
-            WindowControlArea::Max,
-            "maximize",
-            strings::MAXIMIZE,
-            plain,
-            c.muted,
-        ),
-        control(
-            WindowControlArea::Close,
-            "close",
-            strings::CLOSE,
-            (c.danger, c.danger_ink),
-            c.muted,
-        ),
-    ];
     let divider = div()
         .w(px(1.))
         .h(px(18.))
@@ -68,15 +44,52 @@ pub fn title_bar(
         .child(divider)
         .child(tabs)
         .child(div().flex_shrink_0().pl(px(2.)).child(add))
+        .child(drag_area())
+        .children(window_buttons(cx))
+        .into_any_element()
+}
+
+/// The top line of a window beside the main one: its name, `action` and the window buttons.
+pub fn window_bar(name: impl Into<SharedString>, action: AnyElement, cx: &App) -> AnyElement {
+    div()
+        .h(px(HEIGHT))
+        .flex_shrink_0()
+        .flex()
+        .items_center()
         .child(
             div()
-                .h_full()
-                .flex_1()
-                .min_w(px(DRAG_WIDTH))
-                .window_control_area(WindowControlArea::Drag),
+                .min_w_0()
+                .truncate()
+                .px(px(14.))
+                .font_weight(FontWeight::MEDIUM)
+                .window_control_area(WindowControlArea::Drag)
+                .child(name.into()),
         )
-        .children(controls)
+        .child(drag_area())
+        .child(div().flex_shrink_0().pr(px(8.)).child(action))
+        .children(window_buttons(cx))
         .into_any_element()
+}
+
+/// Free space that moves the window.
+fn drag_area() -> impl IntoElement {
+    div()
+        .h_full()
+        .flex_1()
+        .min_w(px(DRAG_WIDTH))
+        .window_control_area(WindowControlArea::Drag)
+}
+
+fn window_buttons(cx: &App) -> [AnyElement; 3] {
+    let c = &theme::current(cx).colors;
+    let plain = (c.control, c.text);
+    let close = (c.danger, c.danger_ink);
+    [
+        (WindowControlArea::Min, "minimize", strings::MINIMIZE, plain),
+        (WindowControlArea::Max, "maximize", strings::MAXIMIZE, plain),
+        (WindowControlArea::Close, "close", strings::CLOSE, close),
+    ]
+    .map(|(area, name, label, hover)| control(area, name, label, hover, c.muted).into_any_element())
 }
 
 fn logo(fill: Rgba, ink: Rgba) -> impl IntoElement {
