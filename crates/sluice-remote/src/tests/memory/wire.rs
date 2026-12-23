@@ -74,6 +74,10 @@ impl Wire for MemoryWire {
         self.state().is_ok()
     }
 
+    fn rewind(&self) -> u64 {
+        8 * 1024 * 1024
+    }
+
     async fn home(&self) -> Result<RemotePath, RemoteError> {
         Ok(RemotePath::root())
     }
@@ -204,6 +208,9 @@ impl Wire for MemoryWire {
 
     async fn writer(&self, path: &RemotePath, offset: u64) -> Result<Writer, RemoteError> {
         let mut state = self.state()?;
+        if offset > 0 && !state.continues_uploads {
+            return Err(RemoteError::Protocol("restart not permitted".into()));
+        }
         let real = Self::real(&state, path.as_str());
         if !state.items.contains_key(&real) {
             Self::open_folder(&state, &real)?;

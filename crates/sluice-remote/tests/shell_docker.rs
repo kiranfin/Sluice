@@ -11,21 +11,22 @@ mod test_server;
 use std::time::Duration;
 
 use secrecy::SecretString;
-use sluice_core::TerminalSize;
-use sluice_remote::ssh::{Credential, Target};
-use sluice_remote::{Connector, SftpConnector, Shell};
+use sluice_core::{Protocol, TerminalSize};
+use sluice_remote::ssh::Credential;
+use sluice_remote::{Connector, NetworkConnector, Shell, Target};
 use tokio::time::timeout;
 
 /// A shell of the test account, and the connector whose threads carry it.
-async fn shell() -> (Shell, SftpConnector) {
-    let connector = SftpConnector::new().expect("network threads");
+async fn shell() -> (Shell, NetworkConnector) {
+    let connector = NetworkConnector::new().expect("network threads");
     let target = Target {
+        protocol: Protocol::Sftp,
         host: test_server::HOST.into(),
         port: test_server::SSH_PORT,
         user: test_server::USER.into(),
     };
     let key = connector
-        .host_key(target.host.clone(), target.port)
+        .identify(target.clone())
         .await
         .expect("test server is running");
     let password = Credential::Password(SecretString::from(test_server::PASSWORD.to_owned()));

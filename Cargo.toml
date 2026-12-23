@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/sluice-core", "crates/sluice-remote", "crates/sluice-app"]
 
 [workspace.package]
-version = "0.5.0"
+version = "0.6.0"
 edition = "2024"
 rust-version = "1.100"
 publish = false
@@ -28,10 +28,12 @@ tracing = "0.1"
 trash = { version = "5.4", default-features = false, features = ["coinit_apartmentthreaded"] }
 
 # Network
-# Only here for its feature: russh's crypto library then builds on Windows without NASM.
+# russh's crypto library, which then builds on Windows without NASM; also hashes certificates.
 aws-lc-rs = { version = "1.20", features = ["prebuilt-nasm"] }
 russh = "0.66"
 russh-sftp = "4.0"
+# The root certificates Windows trusts, for FTPS.
+rustls-native-certs = "0.8"
 suppaftp = { version = "13.1", features = ["tokio-rustls-aws-lc-rs"] }
 tokio = { version = "1.55", features = ["fs", "io-util", "macros", "rt-multi-thread", "sync", "time", "net"] }
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }

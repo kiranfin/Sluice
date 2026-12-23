@@ -43,7 +43,7 @@ impl<T: Clone + PartialEq + 'static> Choice<T> {
     pub fn new<V: 'static>(
         options: &[(T, &'static str)],
         chosen: &T,
-        on_pick: impl Fn(&mut V, T, &mut Context<V>) + 'static,
+        on_pick: impl Fn(&mut V, T, &mut Window, &mut Context<V>) + 'static,
         window: &mut Window,
         cx: &mut Context<V>,
     ) -> Self {
@@ -57,10 +57,10 @@ impl<T: Clone + PartialEq + 'static> Choice<T> {
             })
             .collect();
         let state = cx.new(|cx| SelectState::new(items, index, window, cx));
-        let picked = cx.subscribe(&state, move |view, _, event, cx| {
+        let picked = cx.subscribe_in(&state, window, move |view, _, event, window, cx| {
             let SelectEvent::Confirm(value) = event;
             if let Some(value) = value {
-                on_pick(view, value.clone(), cx);
+                on_pick(view, value.clone(), window, cx);
             }
         });
         Self {

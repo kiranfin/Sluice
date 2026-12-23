@@ -5,8 +5,8 @@ mod login;
 use std::sync::Arc;
 
 use gpui_kit::{Context, Entity, SharedString};
-use sluice_core::{HostKey, KnownHost, Protocol, ServerId, ServerProfile, Trust};
-use sluice_remote::{RemoteError, RemoteFs};
+use sluice_core::{HostKey, KnownHost, ServerId, ServerProfile, Trust};
+use sluice_remote::{Identity, RemoteError, RemoteFs, Target};
 
 use super::{Catalog, now};
 use crate::{services::Services, strings};
@@ -63,7 +63,8 @@ pub struct Session {
     catalog: Entity<Catalog>,
     server: Option<ServerId>,
     phase: Phase,
-    trusted: Option<HostKey>,
+    /// What the server has to prove to be before a password goes to it.
+    trusted: Option<Identity>,
     attempt: u64,
 }
 
@@ -143,32 +144,34 @@ impl Session {
         let Some(server) = self.profile(cx) else {
             return self.enter(Phase::Idle, cx);
         };
-        if server.protocol != Protocol::Sftp {
-            return self.enter(Phase::Failed(strings::PROTOCOL_LATER.into()), cx);
-        }
         self.enter(Phase::Connecting, cx);
         let attempt = self.attempt;
-        let key = self.services.connector.host_key(server.host, server.port);
+        let identity = self.services.connector.identify(target(&server));
         cx.spawn(async move |this, cx| {
-            let key = key.await;
+            let identity = identity.await;
             // The session is gone when the window closes; then nobody waits for this.
-            this.update(cx, |this, cx| this.judge_key(attempt, key, cx))
+            this.update(cx, |this, cx| this.judge(attempt, identity, cx))
                 .ok();
         })
         .detach();
     }
 
-    fn judge_key(
+    /// Goes on if there is nothing to ask about who the server is.
+    fn judge(
         &mut self,
         attempt: u64,
-        key: Result<HostKey, RemoteError>,
+        identity: Result<Identity, RemoteError>,
         cx: &mut Context<Self>,
     ) {
         let Some(server) = self.profile(cx).filter(|_| attempt == self.attempt) else {
             return;
         };
-        let key = match key {
-            Ok(key) => key,
+        let key = match identity {
+            Ok(Identity::Key(key)) => key,
+            Ok(identity) => {
+                self.trusted = Some(identity);
+                return self.log_in(cx);
+            }
             Err(error) => return self.fail(&error, cx),
         };
         let trust = self
@@ -188,7 +191,7 @@ impl Session {
                 self.enter(phase, cx);
             }
             Some(Trust::Trusted) => {
-                self.trusted = Some(key);
+                self.trusted = Some(Identity::Key(key));
                 self.log_in(cx);
             }
         }
@@ -219,7 +222,7 @@ impl Session {
         self.catalog.update(cx, |catalog, cx| {
             catalog.trust(&server.host, server.port, key.clone(), now(), cx);
         });
-        self.trusted = Some(key);
+        self.trusted = Some(Identity::Key(key));
         self.log_in(cx);
     }
 
@@ -233,5 +236,15 @@ impl Session {
     fn fail(&mut self, error: &RemoteError, cx: &mut Context<Self>) {
         tracing::warn!(%error, "connection failed");
         self.enter(Phase::Failed(strings::remote_error(error)), cx);
+    }
+}
+
+/// Where a saved server is.
+fn target(server: &ServerProfile) -> Target {
+    Target {
+        protocol: server.protocol,
+        host: server.host.clone(),
+        port: server.port,
+        user: server.user.clone(),
     }
 }

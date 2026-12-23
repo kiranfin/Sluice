@@ -4,8 +4,10 @@ use std::path::PathBuf;
 
 use gpui_kit::{
     AnyElement, Context, InteractiveElement as _, IntoElement as _, ParentElement as _,
-    PathPromptOptions, StatefulInteractiveElement as _, Styled as _, div, px,
+    PathPromptOptions, StatefulInteractiveElement as _, Styled as _, base::TestSupportExt as _,
+    div, px,
 };
+use sluice_core::Protocol;
 
 use super::{Servers, draft::LoginChoice, form::Form};
 use crate::{
@@ -81,11 +83,12 @@ impl Servers {
     }
 
     fn login_row(&self, cx: &mut Context<Self>) -> AnyElement {
-        let choices = [
-            (Way::Password, strings::LOGIN_PASSWORD),
-            (Way::KeyFile, strings::LOGIN_KEY),
-            (Way::Ask, strings::LOGIN_ASK),
-        ];
+        let mut choices = vec![(Way::Password, strings::LOGIN_PASSWORD)];
+        // Key files belong to SSH.
+        if self.form.protocol == Protocol::Sftp {
+            choices.push((Way::KeyFile, strings::LOGIN_KEY));
+        }
+        choices.push((Way::Ask, strings::LOGIN_ASK));
         let chosen = match (self.form.login, self.form.ask) {
             (LoginChoice::KeyFile, _) => Way::KeyFile,
             (LoginChoice::Password, true) => Way::Ask,
@@ -146,6 +149,10 @@ impl Servers {
         let error = form
             .error
             .map(|error| form_row("", div().text_color(bad).child(error)));
+        let plain = (form.protocol == Protocol::Ftp).then(|| {
+            let warning = div().id("ftp-warning").test_support();
+            warning.text_color(bad).child(strings::FTP_WARNING)
+        });
         let ignore = TextField::new("ignore", strings::FIELD_IGNORE, &form.ignore)
             .in_row()
             .note(strings::IGNORE_NOTE);
@@ -160,6 +167,11 @@ impl Servers {
             .gap(px(9.))
             .py(px(1.))
             .child(TextField::new("name", strings::FIELD_NAME, &form.name).in_row())
+            .child(form_row(
+                strings::FIELD_PROTOCOL,
+                form.protocols.element("protocol"),
+            ))
+            .children(plain)
             .child(self.address_row())
             .children(error)
             .child(TextField::new("user", strings::FIELD_USER, &form.user).in_row())

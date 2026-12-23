@@ -55,8 +55,9 @@ fn server(fields: &xml::Fields) -> Option<ImportedServer> {
     let protocol = match fields.get("Protocol") {
         "1" => Protocol::Sftp,
         // 0 means "TLS if the server offers it"; Sluice then insists on TLS.
-        "" | "0" | "3" | "4" => Protocol::Ftps,
+        "" | "0" | "4" => Protocol::Ftps,
         "6" => Protocol::Ftp,
+        // Among them 3, FTPS that is encrypted from the first byte, which Sluice cannot do.
         _ => return None,
     };
     let host = fields.get("Host").trim().to_owned();

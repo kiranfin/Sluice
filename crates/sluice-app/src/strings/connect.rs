@@ -1,7 +1,5 @@
 //! Texts on the way to a server: errors, fingerprints and secrets.
 
-/// Shown for FTP and FTPS servers until they are supported.
-pub const PROTOCOL_LATER: &str = "FTP und FTPS kann Sluice noch nicht. Das kommt später.";
 /// The server refused the key file.
 pub const KEY_REJECTED: &str = "Der Server hat den Schlüssel abgelehnt.";
 /// The trusted keys are damaged.
@@ -28,6 +26,24 @@ pub const SECRET_UNSAVED: &str =
 pub const UNKNOWN_SERVER: &str = "Unbekannter Server";
 /// Heading of the dialog about a changed key.
 pub const CONNECTION_STOPPED: &str = "Verbindung gestoppt";
+
+/// Explanation for a certificate that cannot be verified.
+pub const UNKNOWN_CERTIFICATE_BODY: &str = "Windows kann das Zertifikat dieses Servers nicht \
+     prüfen, zum Beispiel weil er es selbst ausgestellt hat. Vergleiche den Fingerabdruck mit \
+     dem, den dein Anbieter angibt. Stimmt er überein, merkt Sluice ihn sich.";
+/// Changed certificate explanation.
+pub const CHANGED_CERTIFICATE_BODY: &str = "Sluice hat die Verbindung gestoppt und kein Passwort \
+     gesendet. Entweder hat der Server ein neues Zertifikat, oder jemand gibt sich als dein \
+     Server aus.";
+/// Heading of a certificate's fingerprint.
+pub const CERTIFICATE_LABEL: &str = "Fingerabdruck des Zertifikats (SHA-256)";
+/// Accepts a changed certificate.
+pub const ACCEPT_NEW_CERTIFICATE: &str = "Neues Zertifikat übernehmen";
+/// What happened when a certificate changed.
+#[must_use]
+pub fn changed_certificate_title(name: &str) -> String {
+    format!("{name} meldet sich mit einem anderen Zertifikat")
+}
 
 /// Question about a key never seen before.
 #[must_use]

@@ -151,15 +151,14 @@ impl Shell {
             cx,
         )
         .checked(showing);
-        let mut lines = vec![
-            MenuLine::Item(sidebar),
-            MenuLine::Item(queue),
-            MenuLine::Item(terminal),
+        let mut lines = vec![MenuLine::Item(sidebar), MenuLine::Item(queue)];
+        lines.extend(self.offers_terminal(cx).then_some(MenuLine::Item(terminal)));
+        lines.extend([
             MenuLine::Item(hidden),
             MenuLine::Separator,
             MenuLine::Item(next),
             MenuLine::Separator,
-        ];
+        ]);
         lines.extend(self.look_lines(cx));
         lines.extend([
             MenuLine::Separator,

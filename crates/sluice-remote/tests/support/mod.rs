@@ -1,5 +1,7 @@
 //! A throwaway folder on the test server and on this PC, and a proxy that cuts the line.
 
+#![allow(dead_code, reason = "each test file uses a part of the helpers")]
+
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -10,11 +12,11 @@ use std::{
 };
 
 use secrecy::SecretString;
-use sluice_core::{HostKey, RemotePath};
+use sluice_core::{HostKey, Protocol, RemotePath};
 use sluice_remote::russh_sftp::client::SftpSession;
 use sluice_remote::russh_sftp::protocol::FileAttributes;
-use sluice_remote::ssh::{Connection, Credential, Target};
-use sluice_remote::{Connector, Job, RemoteFs, Replace, SftpConnector};
+use sluice_remote::ssh::{Connection, Credential, probe_host_key};
+use sluice_remote::{Connector, Identity, Job, NetworkConnector, RemoteFs, Replace, Target};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt, copy},
     net::{TcpListener, TcpStream},
@@ -33,7 +35,7 @@ pub fn pattern(length: usize) -> Vec<u8> {
 pub struct TempFolder(pub PathBuf);
 
 impl TempFolder {
-    fn new() -> Self {
+    pub fn new() -> Self {
         let path = std::env::temp_dir().join(format!("sluice-it-{}", sluice_core::unique_id()));
         fs::create_dir_all(&path).expect("temp folder");
         Self(path)
@@ -60,7 +62,7 @@ pub struct Sandbox {
     target: Target,
     key: HostKey,
     // The connections run on its threads.
-    _connector: SftpConnector,
+    _connector: NetworkConnector,
 }
 
 fn password() -> Credential {
@@ -69,18 +71,18 @@ fn password() -> Credential {
 
 impl Sandbox {
     pub async fn new(port: u16) -> Self {
-        let connector = SftpConnector::new().expect("network threads");
+        let connector = NetworkConnector::new().expect("network threads");
         let target = Target {
+            protocol: Protocol::Sftp,
             host: test_server::HOST.into(),
             port,
             user: test_server::USER.into(),
         };
-        let key = connector
-            .host_key(target.host.clone(), port)
+        let key = probe_host_key(&target.host, port)
             .await
             .expect("test server is running");
         let files = connector
-            .connect(target.clone(), key.clone(), password())
+            .connect(target.clone(), Identity::Key(key.clone()), password())
             .await
             .expect("login");
         let home = files.home().await.expect("home");

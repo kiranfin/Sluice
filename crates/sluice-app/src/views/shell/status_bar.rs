@@ -19,7 +19,8 @@ fn part() -> Div {
 
 impl Shell {
     pub(super) fn status_bar(&self, cx: &mut Context<Self>) -> AnyElement {
-        let muted = theme::current(cx).colors.muted;
+        let colors = &theme::current(cx).colors;
+        let (muted, bad) = (colors.muted, colors.bad);
         let session = self.tabs.front().session.read(cx);
         let live = matches!(session.phase(), Phase::Connected(_));
         let server = session.server(cx).filter(|_| live);
@@ -28,12 +29,10 @@ impl Shell {
             (Phase::Connecting, _) => strings::CONNECTING.to_owned(),
             _ => strings::NOT_CONNECTED.to_owned(),
         };
-        let how = server.map(|server| {
-            part().child(match server.protocol {
-                Protocol::Sftp => strings::SAFE_SFTP,
-                Protocol::Ftps => strings::SAFE_FTPS,
-                Protocol::Ftp => strings::HOW_FTP,
-            })
+        let how = server.map(|server| match server.protocol {
+            Protocol::Sftp => part().child(strings::SAFE_SFTP),
+            Protocol::Ftps => part().child(strings::SAFE_FTPS),
+            Protocol::Ftp => part().text_color(bad).child(strings::HOW_FTP),
         });
         let connection = part().child(connection_dot(live, cx)).child(text);
         let edit = self.edit_status(cx);

@@ -13,19 +13,8 @@ use sluice_core::HostKey;
 
 pub use auth::Credential;
 
-use crate::RemoteError;
+use crate::{RemoteError, Target};
 use host_key::{HostKeyCheck, Seen};
-
-/// Where to connect and as whom.
-#[derive(Debug, Clone)]
-pub struct Target {
-    /// Host name or IP address.
-    pub host: String,
-    /// TCP port.
-    pub port: u16,
-    /// Login name.
-    pub user: String,
-}
 
 /// Data the server may send before it has to wait for us. The default of 2 MiB made
 /// downloads noticeably slower than OpenSSH.

@@ -14,8 +14,10 @@ use std::time::{Duration, Instant};
 
 use secrecy::SecretString;
 use sha2::{Digest, Sha256};
+use sluice_core::Protocol;
+use sluice_remote::Target;
 use sluice_remote::russh_sftp::client::SftpSession;
-use sluice_remote::ssh::{Connection, Credential, Target, probe_host_key};
+use sluice_remote::ssh::{Connection, Credential, probe_host_key};
 use tokio::fs::File;
 use tokio::io::{AsyncReadExt, AsyncWriteExt, BufReader, BufWriter};
 
@@ -32,6 +34,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
 
     let host_key = probe_host_key(test_server::HOST, test_server::SSH_PORT).await?;
     let target = Target {
+        protocol: Protocol::Sftp,
         host: test_server::HOST.into(),
         port: test_server::SSH_PORT,
         user: test_server::USER.into(),

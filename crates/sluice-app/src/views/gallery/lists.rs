@@ -39,7 +39,7 @@ impl Lists {
         Self {
             path: field("/var/www/portfolio", window, cx),
             name: field("index.html", window, cx),
-            choice: Choice::new(&DENSITIES, &Density::Compact, |_, _, _| {}, window, cx),
+            choice: Choice::new(&DENSITIES, &Density::Compact, |_, _, _, _| {}, window, cx),
             split: None,
         }
     }

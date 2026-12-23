@@ -2,11 +2,11 @@
 
 A fast, calm SFTP, FTPS and FTP client for Windows 11.
 
-Version 0.5.0 connects to SFTP servers, several at once in tabs, shows the local and the server
+Version 0.6.0 connects to SFTP, FTPS and FTP servers, several at once in tabs, shows the local and the server
 folder side by side, marks what differs and transfers files and folders in both directions. Look,
 layout and sizes can be set and are kept. It can import your servers from FileZilla. Server
-files can be edited in your editor, and every save is uploaded. Each tab has an SSH terminal below
-the files. It cannot connect to FTP or FTPS servers yet.
+files can be edited in your editor, and every save is uploaded. SFTP tabs have an SSH terminal
+below the files.
 
 ## Run
 
@@ -16,7 +16,7 @@ The toolchain in `rust-toolchain.toml` is installed automatically by rustup.
 
 ## Your data
 
-Sluice keeps its server list, the trusted server keys, the settings, the open tabs, a record of
+Sluice keeps its server list, the trusted server keys and certificates, the settings, the open tabs, a record of
 past transfers, copies of the files being edited and a log in `%APPDATA%\Sluice`. Passwords are in the Windows Credential Manager under "Sluice". Set
 `SLUICE_DATA_DIR` to use another folder.
 

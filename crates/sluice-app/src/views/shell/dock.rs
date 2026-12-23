@@ -2,6 +2,8 @@
 
 use gpui_kit::{AnyElement, App, Context, IntoElement as _, Window};
 
+use sluice_core::Protocol;
+
 use super::{Page, Shell, queue};
 use crate::{
     components::{DockTab, IconButton, Limits, Split, dock},
@@ -26,6 +28,14 @@ impl Shell {
     /// Whether the front tab can have a terminal.
     pub(super) fn can_terminal(&self, cx: &App) -> bool {
         self.page == Page::Files && Terminal::available(&self.tabs.front().session, cx)
+    }
+
+    /// Whether the terminal is mentioned at all. FTP and FTPS have no shell.
+    pub(super) fn offers_terminal(&self, cx: &App) -> bool {
+        let session = self.tabs.front().session.read(cx);
+        session
+            .server(cx)
+            .is_none_or(|server| server.protocol == Protocol::Sftp)
     }
 
     /// Whether the terminal of the front tab is on screen.

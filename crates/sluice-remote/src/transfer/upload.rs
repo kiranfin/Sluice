@@ -6,13 +6,13 @@ use sluice_core::{RemotePath, Stamp};
 use tokio::{fs::File, io::AsyncSeekExt};
 
 use super::{
-    Control, REWIND, Receipt, Replace, Task,
+    Control, Receipt, Replace, Task,
     copy::{CopyError, copy},
     part_name,
 };
 use crate::{
     RemoteError, ops,
-    wire::{Node, NodeKind, Wire},
+    wire::{Node, NodeKind, Wire, Writer},
 };
 
 pub(super) struct Upload {
@@ -82,11 +82,14 @@ impl Upload {
 
     /// The file to replace, and what is there now. A link is followed, so that it stays one.
     async fn target<W: Wire>(&self, wire: &W) -> Result<(RemotePath, Option<Node>), RemoteError> {
-        let target = match wire.peek(&self.to).await? {
-            Some(node) if node.kind == NodeKind::Link => wire.resolve(&self.to).await?,
-            _ => self.to.clone(),
+        let (target, existing) = match wire.peek(&self.to).await? {
+            Some(node) if node.kind == NodeKind::Link => {
+                let real = wire.resolve(&self.to).await?;
+                let existing = wire.stat(&real).await?;
+                (real, existing)
+            }
+            seen => (self.to.clone(), seen),
         };
-        let existing = wire.stat(&target).await?;
         if existing.is_some_and(|node| node.kind == NodeKind::Folder) {
             return Err(RemoteError::AlreadyExists);
         }
@@ -106,12 +109,35 @@ impl Upload {
         if let Some((part, made_from)) = &self.part
             && *made_from == source
         {
-            let there = wire.peek(part).await?.map_or(0, |node| node.size);
-            return Ok((part.clone(), there.min(source.size).saturating_sub(REWIND)));
+            // Our own temporary file, so never a link.
+            let there = wire.stat(part).await?.map_or(0, |node| node.size);
+            let kept = there.min(source.size).saturating_sub(wire.rewind());
+            return Ok((part.clone(), kept));
         }
         let folder = target.parent().unwrap_or_else(RemotePath::root);
         let part = folder.join(&part_name()).ok_or(RemoteError::NotFound)?;
         Ok((part, 0))
+    }
+
+    /// Opens the file the copy goes into, and says from where it is written.
+    async fn open<W: Wire>(
+        &mut self,
+        wire: &W,
+        target: &RemotePath,
+        source: Stamp,
+    ) -> Result<(RemotePath, u64, Writer), RemoteError> {
+        let (written, offset) = self.resume(wire, target, source).await?;
+        match wire.writer(&written, offset).await {
+            // Not every server continues an upload: ProFTPD does not unless told to.
+            Err(RemoteError::Protocol(why)) if offset > 0 && wire.is_alive() => {
+                tracing::warn!(%why, "the upload starts over");
+                self.discard(wire).await;
+                let (written, offset) = self.resume(wire, target, source).await?;
+                let writer = wire.writer(&written, offset).await?;
+                Ok((written, offset, writer))
+            }
+            opened => Ok((written, offset, opened?)),
+        }
     }
 }
 
@@ -122,8 +148,7 @@ impl<W: Wire> Task<W> for Upload {
         let (mut file, source) = open_source(&self.from).await?;
         let (target, existing) = self.target(wire).await?;
         self.check(existing)?;
-        let (written, offset) = self.resume(wire, &target, source).await?;
-        let mut writer = match wire.writer(&written, offset).await {
+        let (written, offset, mut writer) = match self.open(wire, &target, source).await {
             // Only the folder is closed to us if the file itself exists.
             Err(RemoteError::PermissionDenied) if !self.direct && existing.is_some() => {
                 return Err(RemoteError::NeedsDirectWrite);
@@ -154,7 +179,7 @@ impl<W: Wire> Task<W> for Upload {
     }
 
     async fn commit(&mut self, wire: &W, sent: Sent) -> Result<Receipt, RemoteError> {
-        let arrived = wire.peek(&sent.written).await?.map_or(0, |node| node.size);
+        let arrived = wire.stat(&sent.written).await?.map_or(0, |node| node.size);
         if arrived != sent.source.size {
             return Err(RemoteError::Incomplete {
                 expected: sent.source.size,

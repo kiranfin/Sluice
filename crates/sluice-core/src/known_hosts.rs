@@ -13,6 +13,17 @@ pub struct HostKey {
     pub fingerprint: String,
 }
 
+impl HostKey {
+    /// The [`HostKey::algorithm`] of a TLS certificate, which the user judges like a key.
+    pub const CERTIFICATE: &str = "x509";
+
+    /// Whether this is the certificate of an FTPS server rather than an SSH key.
+    #[must_use]
+    pub fn is_certificate(&self) -> bool {
+        self.algorithm == Self::CERTIFICATE
+    }
+}
+
 /// A trusted key.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct KnownHost {

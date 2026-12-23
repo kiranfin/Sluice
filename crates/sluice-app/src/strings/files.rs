@@ -91,6 +91,13 @@ pub fn remote_error(error: &RemoteError) -> gpui_kit::SharedString {
         RemoteError::KeyUnreadable(_) => "Die Schlüsseldatei kann nicht gelesen werden. Sluice \
              versteht Schlüssel von OpenSSH und PuTTY."
             .into(),
+        RemoteError::NoTls => "Der Server bietet keine verschlüsselte Verbindung an, deshalb \
+             hat Sluice nichts gesendet. Wenn du unverschlüsselt verbinden willst, stell beim \
+             Server FTP ein."
+            .into(),
+        RemoteError::LinkUnfollowed => "Sluice kann nicht feststellen, wohin dieser Link führt. \
+             Öffne das Ziel selbst."
+            .into(),
         RemoteError::NoShell => "Der Server bietet keine Shell an.".into(),
         RemoteError::PermissionDenied => "Du hast keinen Zugriff auf diesen Ordner.".into(),
         RemoteError::NotFound => NO_SUCH_FOLDER.into(),

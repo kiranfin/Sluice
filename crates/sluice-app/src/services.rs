@@ -11,7 +11,7 @@ use std::{
 };
 
 use sluice_core::{Launch, Store};
-use sluice_remote::{Connector, SftpConnector};
+use sluice_remote::{Connector, NetworkConnector};
 
 use crate::secrets::{SecretStore, WindowsSecrets};
 
@@ -113,7 +113,7 @@ impl Services {
     pub fn system() -> io::Result<Self> {
         let folder = |name: &str| std::env::var_os(name).map(PathBuf::from);
         Ok(Self {
-            connector: Arc::new(SftpConnector::new()?),
+            connector: Arc::new(NetworkConnector::new()?),
             secrets: Arc::new(WindowsSecrets),
             bin: Arc::new(WindowsBin),
             editor: Arc::new(WindowsEditor),

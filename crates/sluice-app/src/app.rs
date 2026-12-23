@@ -25,11 +25,14 @@ fn start_log() {
     });
     match file {
         Ok(file) => tracing_subscriber::fmt()
+            // Never below info: the FTP library writes the password at trace level.
+            .with_max_level(tracing::Level::INFO)
             .with_ansi(false)
             .with_writer(Mutex::new(file))
             .init(),
         Err(error) => {
             tracing_subscriber::fmt()
+                .with_max_level(tracing::Level::INFO)
                 .with_writer(std::io::stderr)
                 .init();
             tracing::warn!(%error, "no log file");

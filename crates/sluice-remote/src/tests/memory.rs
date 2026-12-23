@@ -25,12 +25,17 @@ pub(super) struct Item {
 }
 
 /// Everything the server holds, and what goes wrong on it.
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent faults of the fake server"
+)]
 pub(super) struct State {
     pub(super) items: BTreeMap<String, Item>,
     /// Folders that take no new files.
     pub(super) closed: HashSet<String>,
     pub(super) can_replace: bool,
     pub(super) keeps_times: bool,
+    pub(super) continues_uploads: bool,
     /// The connection drops once after this many more bytes.
     pub(super) cut_after: Option<usize>,
     /// The user cancels after this many more bytes.
@@ -66,6 +71,7 @@ impl Memory {
             closed: HashSet::new(),
             can_replace: true,
             keeps_times: true,
+            continues_uploads: true,
             cut_after: None,
             cancel_after: None,
             unreachable: false,

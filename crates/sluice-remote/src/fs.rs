@@ -4,10 +4,7 @@ use std::{future::Future, pin::Pin, sync::Arc};
 
 use sluice_core::{Entry, HostKey, RemotePath, TerminalSize};
 
-use crate::{
-    Control, Job, Receipt, RemoteError, Shell,
-    ssh::{Credential, Target},
-};
+use crate::{Control, Job, Receipt, RemoteError, Shell, Target, ssh::Credential};
 
 /// A network operation under way. It runs on its own and may be awaited anywhere.
 pub type Pending<T> = Pin<Box<dyn Future<Output = Result<T, RemoteError>> + Send>>;
@@ -37,16 +34,27 @@ pub trait RemoteFs: Send + Sync {
     fn shell(&self, size: TerminalSize) -> Pending<Shell>;
 }
 
+/// How a server proves that it is the one that is meant.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Identity {
+    /// Plain FTP proves nothing and protects nothing.
+    Unprotected,
+    /// A certificate that Windows trusts for this name.
+    Certified,
+    /// A key or certificate that only the user can judge.
+    Key(HostKey),
+}
+
 /// Opens connections.
 pub trait Connector: Send + Sync {
-    /// The key the server identifies itself with, read without logging in.
-    fn host_key(&self, host: String, port: u16) -> Pending<HostKey>;
+    /// What the server identifies itself with, read without logging in.
+    fn identify(&self, target: Target) -> Pending<Identity>;
 
-    /// Connects and logs in, but only if the server presents `trusted`.
+    /// Connects and logs in, but only to a server that proves to be `trusted`.
     fn connect(
         &self,
         target: Target,
-        trusted: HostKey,
+        trusted: Identity,
         credential: Credential,
     ) -> Pending<Arc<dyn RemoteFs>>;
 }

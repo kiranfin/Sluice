@@ -29,6 +29,7 @@ const SAMPLE: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
       <User>old</User><Pass encoding="crypt" pubkey="x">AAAA</Pass><Name>Alt</Name>
     </Server>
     <Server><Host>bucket</Host><Protocol>9</Protocol></Server>
+    <Server><Host>implicit.example.net</Host><Protocol>3</Protocol></Server>
   </Servers>
 </FileZilla3>"#;
 
@@ -45,7 +46,7 @@ fn finds_servers_in_folders_and_counts_what_it_skips() {
         .map(|server| server.profile.name.as_str())
         .collect();
     assert_eq!(names, ["Shop & Blog", "key.example.net", "Alt"]);
-    assert_eq!(found.skipped, 1);
+    assert_eq!(found.skipped, 2, "a bucket and implicit FTPS");
 }
 
 #[test]

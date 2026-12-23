@@ -1,5 +1,7 @@
 //! Texts of the server management, the import and dates.
 
+use sluice_core::Protocol;
+
 /// Status bar: an unencrypted connection.
 pub const HOW_FTP: &str = "FTP, unverschlüsselt";
 
@@ -15,6 +17,27 @@ pub const IMPORT: &str = "Aus FileZilla übernehmen …";
 pub const FIELD_NAME: &str = "Name";
 /// Field hint.
 pub const NAME_HINT: &str = "Sonst die Adresse";
+/// Field label.
+pub const FIELD_PROTOCOL: &str = "Protokoll";
+/// The protocols as offered in the form.
+pub const PROTOCOLS: [(Protocol, &str); 3] = [
+    (Protocol::Sftp, "SFTP (über SSH)"),
+    (Protocol::Ftps, "FTPS (verschlüsselt)"),
+    (Protocol::Ftp, "FTP (unverschlüsselt)"),
+];
+/// Below the protocol while it is plain FTP.
+pub const FTP_WARNING: &str =
+    "FTP überträgt Passwort und Dateien unverschlüsselt. Nimm es nur im eigenen Netz.";
+
+/// The name of a protocol.
+#[must_use]
+pub fn protocol_name(protocol: Protocol) -> &'static str {
+    match protocol {
+        Protocol::Sftp => "SFTP",
+        Protocol::Ftps => "FTPS",
+        Protocol::Ftp => "FTP",
+    }
+}
 /// Field label.
 pub const FIELD_HOST: &str = "Adresse";
 /// Field hint.

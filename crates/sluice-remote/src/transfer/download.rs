@@ -13,7 +13,7 @@ use tokio::{
 };
 
 use super::{
-    Control, REWIND, Receipt, Task,
+    Control, Receipt, Task,
     copy::{CopyError, copy},
     part_name,
 };
@@ -61,6 +61,7 @@ impl Download {
         &mut self,
         target: &Path,
         source: Stamp,
+        rewind: u64,
     ) -> Result<(PathBuf, File, u64), RemoteError> {
         let (path, resumed) = match &self.part {
             Some((path, made_from)) if *made_from == source => (path.clone(), true),
@@ -76,7 +77,7 @@ impl Download {
         self.part = Some((path.clone(), source));
         let there = file.metadata().await.map_err(RemoteError::local)?.len();
         let offset = if resumed {
-            there.min(source.size).saturating_sub(REWIND)
+            there.min(source.size).saturating_sub(rewind)
         } else {
             0
         };
@@ -101,7 +102,7 @@ impl<W: Wire> Task<W> for Download {
             modified: node.modified,
         };
         let target = target_of(&self.to).await?;
-        let (written, mut file, offset) = self.open_part(&target, source).await?;
+        let (written, mut file, offset) = self.open_part(&target, source, wire.rewind()).await?;
         let mut reader = wire.reader(&self.from, offset).await?;
         control.start(offset, source.size);
         copy(&mut reader, &mut file, control)

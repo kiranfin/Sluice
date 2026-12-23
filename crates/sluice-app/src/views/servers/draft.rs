@@ -18,6 +18,7 @@ pub(super) enum LoginChoice {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Draft {
     pub(super) name: String,
+    pub(super) protocol: Protocol,
     pub(super) host: String,
     pub(super) port: String,
     pub(super) user: String,
@@ -34,6 +35,7 @@ impl Default for Draft {
     fn default() -> Self {
         Self {
             name: String::new(),
+            protocol: Protocol::Sftp,
             host: String::new(),
             port: String::new(),
             user: String::new(),
@@ -51,11 +53,15 @@ impl Draft {
     /// The content of the form for a saved server.
     pub(super) fn of(server: &ServerProfile) -> Self {
         let (login, key) = match &server.login {
-            Login::KeyFile { path } => (LoginChoice::KeyFile, Some(path.clone())),
-            Login::Password | Login::Ask => (LoginChoice::Password, None),
+            // Only SFTP knows key files; an imported FTP server may still name one.
+            Login::KeyFile { path } if server.protocol == Protocol::Sftp => {
+                (LoginChoice::KeyFile, Some(path.clone()))
+            }
+            Login::KeyFile { .. } | Login::Password | Login::Ask => (LoginChoice::Password, None),
         };
         Self {
             name: server.name.clone(),
+            protocol: server.protocol,
             host: server.host.clone(),
             port: server.port.to_string(),
             user: server.user.clone(),
@@ -77,13 +83,24 @@ impl Draft {
         })
     }
 
+    /// Changes the protocol and what depends on it. Returns the port to show instead, if
+    /// the field held the usual one.
+    pub(super) fn switch(&mut self, protocol: Protocol) -> Option<String> {
+        let usual = self.port.trim() == self.protocol.default_port().to_string();
+        self.protocol = protocol;
+        if protocol != Protocol::Sftp {
+            self.login = LoginChoice::Password;
+        }
+        usual.then(|| protocol.default_port().to_string())
+    }
+
     /// The profile to save, replacing `old` if given, or why the form is not complete.
     pub(super) fn profile(
         &self,
         old: Option<&ServerProfile>,
         color: u8,
     ) -> Result<ServerProfile, &'static str> {
-        let protocol = old.map_or(Protocol::Sftp, |server| server.protocol);
+        let protocol = self.protocol;
         let host = self.host.trim();
         if host.is_empty() {
             return Err(strings::NEED_HOST);
@@ -160,6 +177,21 @@ mod tests {
         );
         let key = without(|d| d.login = LoginChoice::KeyFile);
         assert_eq!(key, Some(strings::NEED_KEY));
+    }
+
+    #[test]
+    fn another_protocol_brings_its_port_and_drops_the_key_file() {
+        let mut draft = filled();
+        draft.login = LoginChoice::KeyFile;
+        draft.port = "22".into();
+
+        assert_eq!(draft.switch(Protocol::Ftps), Some("21".into()));
+        assert_eq!(draft.login, LoginChoice::Password);
+
+        draft.port = "2121".into();
+        assert_eq!(draft.switch(Protocol::Ftp), None, "an unusual port stays");
+        draft.port.clear();
+        assert_eq!(draft.profile(None, 0).unwrap().port, 21);
     }
 
     #[test]

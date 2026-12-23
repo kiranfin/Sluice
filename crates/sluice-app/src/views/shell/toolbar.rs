@@ -104,7 +104,7 @@ impl Shell {
             .children(send)
             .child(tool_separator(cx))
             .children(change)
-            .child(terminal)
+            .children(self.offers_terminal(cx).then_some(terminal))
             .child(div().flex_1())
             .child(queue)
             .into_any_element()

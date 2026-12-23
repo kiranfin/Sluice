@@ -8,24 +8,26 @@ use sluice_core::{Entry, EntryKind, HostKey, RemotePath, TerminalSize};
 use tokio::io::AsyncSeekExt;
 
 use crate::{
-    RemoteError, Shell,
-    ssh::{Connection, Credential, Target},
+    RemoteError, Shell, Target,
+    ssh::{Connection, Credential},
     wire::{Dialer, Node, NodeKind, Reader, Wire, Writer},
 };
 
 /// How long one request may wait for its answer. Uploads queue several packets, which takes
 /// a while on a slow line.
 const REQUEST_SECONDS: u64 = 120;
+/// More than can be on its way at once, so that resuming leaves no gap.
+const REWIND: u64 = 8 * 1024 * 1024;
 
 /// Knows how to log in once more.
-pub(super) struct SftpDialer {
+pub(crate) struct SftpDialer {
     target: Target,
     trusted: HostKey,
     credential: Credential,
 }
 
 impl SftpDialer {
-    pub(super) fn new(target: Target, trusted: HostKey, credential: Credential) -> Self {
+    pub(crate) fn new(target: Target, trusted: HostKey, credential: Credential) -> Self {
         Self {
             target,
             trusted,
@@ -33,7 +35,7 @@ impl SftpDialer {
         }
     }
 
-    pub(super) async fn open(&self) -> Result<SftpWire, RemoteError> {
+    pub(crate) async fn open(&self) -> Result<SftpWire, RemoteError> {
         let connection = Connection::open(&self.target, &self.trusted, &self.credential).await?;
         let session = connection.sftp().await?;
         session.set_timeout(REQUEST_SECONDS);
@@ -57,7 +59,7 @@ impl Dialer for SftpDialer {
     }
 }
 
-pub(super) struct SftpWire {
+pub(crate) struct SftpWire {
     session: SftpSession,
     // Dropping the connection closes it, so it lives as long as the session.
     connection: Connection,
@@ -136,6 +138,10 @@ fn node(attributes: &FileAttributes) -> Node {
 impl Wire for SftpWire {
     fn is_alive(&self) -> bool {
         !self.connection.is_closed()
+    }
+
+    fn rewind(&self) -> u64 {
+        REWIND
     }
 
     async fn home(&self) -> Result<RemotePath, RemoteError> {

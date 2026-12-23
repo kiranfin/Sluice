@@ -31,6 +31,12 @@ pub enum RemoteError {
     /// The key file is missing or in an unknown format.
     #[error("the key file cannot be read: {0}")]
     KeyUnreadable(String),
+    /// The server offers no TLS. Nothing secret was sent.
+    #[error("the server offers no encrypted connection")]
+    NoTls,
+    /// The server does not say clearly enough where a link leads.
+    #[error("the link cannot be followed")]
+    LinkUnfollowed,
     /// The server takes logins but offers no shell.
     #[error("the server offers no shell")]
     NoShell,

@@ -46,7 +46,7 @@ impl Choices {
                 Choice::new(
                     &$options,
                     &$chosen,
-                    |this: &mut SettingsDialog, value, cx| {
+                    |this: &mut SettingsDialog, value, _, cx| {
                         this.change(|settings| settings.$($field).+ = value, cx);
                     },
                     window,

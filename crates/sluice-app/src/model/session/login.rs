@@ -4,13 +4,10 @@ use std::sync::Arc;
 
 use gpui_kit::Context;
 use secrecy::SecretString;
-use sluice_core::{Login, ServerProfile};
-use sluice_remote::{
-    RemoteError, RemoteFs,
-    ssh::{Credential, Target},
-};
+use sluice_core::{Login, Protocol, ServerProfile};
+use sluice_remote::{RemoteError, RemoteFs, ssh::Credential};
 
-use super::{Phase, SecretKind, SecretRequest, Session, now};
+use super::{Phase, SecretKind, SecretRequest, Session, now, target};
 use crate::strings;
 
 impl Session {
@@ -20,6 +17,10 @@ impl Session {
             return;
         };
         match &server.login {
+            // FTP knows no key files, but an imported server may name one.
+            Login::KeyFile { .. } if server.protocol != Protocol::Sftp => {
+                self.ask(SecretKind::Password, false, cx);
+            }
             Login::Ask => self.ask(SecretKind::Password, false, cx),
             Login::Password => match self.saved_secret(&server) {
                 Some(password) => self.try_login(Credential::Password(password), None, cx),
@@ -90,12 +91,10 @@ impl Session {
         self.enter(Phase::Connecting, cx);
         let attempt = self.attempt;
         let with_key = matches!(credential, Credential::KeyFile { .. });
-        let target = Target {
-            host: server.host,
-            port: server.port,
-            user: server.user,
-        };
-        let connecting = self.services.connector.connect(target, trusted, credential);
+        let connecting = self
+            .services
+            .connector
+            .connect(target(&server), trusted, credential);
         cx.spawn(async move |this, cx| {
             let outcome = connecting.await;
             // The session is gone when the window closes; then nobody waits for this.

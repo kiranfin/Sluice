@@ -8,11 +8,8 @@ use std::{
 
 use secrecy::{ExposeSecret as _, SecretString};
 use sluice_app::secrets::{SecretError, SecretStore};
-use sluice_core::{HostKey, ServerId};
-use sluice_remote::{
-    Connector, Pending, RemoteError, RemoteFs,
-    ssh::{Credential, Target},
-};
+use sluice_core::{HostKey, Protocol, ServerId};
+use sluice_remote::{Connector, Identity, Pending, RemoteError, RemoteFs, Target, ssh::Credential};
 
 use super::{
     FINGERPRINT, PASSWORD,
@@ -46,7 +43,8 @@ impl SecretStore for MemorySecrets {
     }
 }
 
-/// Accepts [`PASSWORD`] and presents [`FINGERPRINT`].
+/// Accepts [`PASSWORD`] and presents [`FINGERPRINT`], as a key over SFTP and as a
+/// certificate over FTPS. Only the certificate of `certified.test` is signed.
 #[derive(Default)]
 pub struct FakeConnector {
     pub logins: Mutex<usize>,
@@ -56,19 +54,26 @@ pub struct FakeConnector {
 }
 
 impl Connector for FakeConnector {
-    fn host_key(&self, _: String, _: u16) -> Pending<HostKey> {
-        Box::pin(async {
-            Ok(HostKey {
-                algorithm: "ssh-ed25519".into(),
+    fn identify(&self, target: Target) -> Pending<Identity> {
+        let key = |algorithm: &str| {
+            Identity::Key(HostKey {
+                algorithm: algorithm.into(),
                 fingerprint: FINGERPRINT.into(),
             })
-        })
+        };
+        let identity = match target.protocol {
+            Protocol::Sftp => key("ssh-ed25519"),
+            Protocol::Ftps if target.host == "certified.test" => Identity::Certified,
+            Protocol::Ftps => key(HostKey::CERTIFICATE),
+            Protocol::Ftp => Identity::Unprotected,
+        };
+        Box::pin(async { Ok(identity) })
     }
 
     fn connect(
         &self,
         to: Target,
-        _: HostKey,
+        _: Identity,
         credential: Credential,
     ) -> Pending<Arc<dyn RemoteFs>> {
         *self.logins.lock().unwrap() += 1;

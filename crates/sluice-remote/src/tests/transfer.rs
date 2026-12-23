@@ -48,6 +48,20 @@ async fn a_lost_connection_is_resumed_and_not_started_over() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn an_upload_starts_over_where_the_server_continues_none() {
+    let (server, folder) = (Memory::new(), TempFolder::new());
+    let content = pattern(LARGE);
+    let source = folder.file("big.bin", &content);
+    server.state().cut_after = Some(LARGE - 1024 * 1024);
+    server.state().continues_uploads = false;
+
+    run(&server, upload(&source, "/big.bin")).await.unwrap();
+
+    assert_eq!(server.data("/big.bin").unwrap(), content);
+    assert_eq!(server.paths(), ["/", "/big.bin"]);
+}
+
+#[tokio::test(start_paused = true)]
 async fn an_unreachable_server_is_given_up_after_a_few_attempts() {
     let (server, folder) = (Memory::new(), TempFolder::new());
     let source = folder.file("a", b"x");

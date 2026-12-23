@@ -112,10 +112,6 @@ pub(crate) trait Task<W: Wire>: Send {
     fn discard(&mut self, wire: &W) -> impl Future<Output = ()> + Send;
 }
 
-/// How much of an unfinished copy is written again when resuming: more than can be on its
-/// way at once, so that no gap survives.
-const REWIND: u64 = 8 * 1024 * 1024;
-
 /// A name for a temporary file that nothing else uses.
 pub(crate) fn part_name() -> String {
     format!(".sluice-{}.part", sluice_core::unique_id())

@@ -3,14 +3,14 @@
 use std::path::PathBuf;
 
 use gpui_kit::{Context, Entity, Subscription, Window};
-use sluice_core::{ServerId, ServerProfile};
+use sluice_core::{Protocol, ServerId, ServerProfile};
 
 use super::{
     Servers,
     draft::{Draft, LoginChoice},
 };
 use crate::{
-    components::{FieldEvent, FieldState, field_state},
+    components::{Choice, FieldEvent, FieldState, field_state},
     strings,
 };
 
@@ -23,6 +23,8 @@ pub(super) struct Form {
     pub(super) password: Entity<FieldState>,
     pub(super) remote_dir: Entity<FieldState>,
     pub(super) ignore: Entity<FieldState>,
+    pub(super) protocol: Protocol,
+    pub(super) protocols: Choice<Protocol>,
     pub(super) login: LoginChoice,
     pub(super) ask: bool,
     pub(super) key: Option<PathBuf>,
@@ -66,6 +68,8 @@ impl Form {
             password,
             remote_dir,
             ignore,
+            protocol: Protocol::default(),
+            protocols: protocol_choice(Protocol::default(), window, cx),
             login: LoginChoice::default(),
             ask: false,
             key: None,
@@ -87,6 +91,7 @@ impl Form {
         let text = |state: &Entity<FieldState>| state.read(cx).value().to_string();
         Draft {
             name: text(&self.name),
+            protocol: self.protocol,
             host: text(&self.host),
             port: text(&self.port),
             user: text(&self.user),
@@ -122,6 +127,32 @@ impl Form {
         self.key = draft.key;
         self.local_dir = draft.local_dir;
         self.error = None;
+        self.protocols = protocol_choice(draft.protocol, window, cx);
+        self.hint_port(draft.protocol, window, cx);
+    }
+
+    /// Takes another protocol over from the choice.
+    pub(super) fn pick_protocol(
+        &mut self,
+        protocol: Protocol,
+        window: &mut Window,
+        cx: &mut Context<Servers>,
+    ) {
+        let mut draft = self.draft(cx);
+        if let Some(port) = draft.switch(protocol) {
+            self.port
+                .update(cx, |state, cx| state.set_value(port, window, cx));
+        }
+        self.login = draft.login;
+        self.hint_port(protocol, window, cx);
+    }
+
+    /// An empty port field means the usual one of the protocol.
+    fn hint_port(&mut self, protocol: Protocol, window: &mut Window, cx: &mut Context<Servers>) {
+        self.protocol = protocol;
+        let hint = protocol.default_port().to_string();
+        self.port
+            .update(cx, |state, cx| state.set_placeholder(hint, window, cx));
     }
 
     pub(super) fn load(
@@ -149,4 +180,17 @@ impl Form {
         self.password
             .update(cx, |state, cx| state.set_placeholder(hint, window, cx));
     }
+}
+
+/// The select of the protocol, showing `chosen`.
+fn protocol_choice(
+    chosen: Protocol,
+    window: &mut Window,
+    cx: &mut Context<Servers>,
+) -> Choice<Protocol> {
+    let pick = |this: &mut Servers, protocol, window: &mut Window, cx: &mut Context<Servers>| {
+        this.form.pick_protocol(protocol, window, cx);
+        cx.notify();
+    };
+    Choice::new(&strings::PROTOCOLS, &chosen, pick, window, cx)
 }

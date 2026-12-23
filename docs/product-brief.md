@@ -85,7 +85,7 @@ editor, jump hosts, port forwarding, SSH agent.
 
 - Unknown host key: ask. Changed key: block, and nothing is sent before the check. FTPS
   certificates are verified; self signed ones use the same dialog and are pinned. FTPS never
-  falls back to FTP.
+  falls back to FTP. Only explicit FTPS (`AUTH TLS`); implicit FTPS is not spoken.
 - Passwords and key passphrases live only in the Windows Credential Manager. Key files stay
   where they are, only the path is stored. Secrets use types that cannot be printed.
 - Names from the server are untrusted: reject `..`, separators, drive and stream colons,

@@ -138,26 +138,27 @@ impl Servers {
             .into_iter()
             .map(|found| {
                 let profile = &found.profile;
+                let note = if found.locked {
+                    strings::LOCKED
+                } else {
+                    strings::protocol_name(profile.protocol)
+                };
                 (
                     profile.id.clone(),
                     profile.name.clone(),
                     profile.address(),
-                    found.locked,
+                    note,
                 )
             })
             .collect();
         let rows = rows
             .into_iter()
             .enumerate()
-            .map(|(index, (id, name, address, locked))| {
+            .map(|(index, (id, name, address, note))| {
                 let checked = picking.contains(&id);
                 let flip = cx.listener(move |this, _, _, cx| this.toggle(&id, cx));
-                let row = CheckRow::new(("import", index), name, checked, flip).detail(address);
-                if locked {
-                    row.side(strings::LOCKED)
-                } else {
-                    row
-                }
+                let row = CheckRow::new(("import", index), name, checked, flip);
+                row.detail(address).side(note)
             });
         let background = theme::current(cx).colors.bg;
         div()

@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.6.0 (in development)
+
+FTPS and FTP (milestone 5).
+
+- Sluice connects to FTPS and FTP servers. Comparison, transfers, renaming, deleting and editing
+  work as with SFTP. There is no terminal for them.
+- The server form has a field "Protokoll". Plain FTP is marked as unencrypted there and in the
+  status bar. FTPS and FTP log in with a password, stored or asked every time.
+- FTPS encrypts before anything is sent (explicit TLS 1.2) and never falls back to FTP.
+  Certificates that Windows trusts connect directly. Any other one is shown with its fingerprint,
+  remembered once accepted, and blocks the connection if it changes.
+- An interrupted upload continues where the server allows it and starts over where it does not.
+- On servers without `MLSD` (such as vsftpd) file times are asked one by one, so large folders
+  list more slowly there.
+- The import from FileZilla no longer takes over implicit FTPS (port 990), which Sluice does not
+  speak.
+
 ## 0.5.0 (in development)
 
 Terminal (milestone 4). SFTP only.

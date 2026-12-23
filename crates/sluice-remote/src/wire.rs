@@ -41,6 +41,9 @@ pub(crate) trait Wire: Send + Sync + 'static {
     /// Whether the connection still stands.
     fn is_alive(&self) -> bool;
 
+    /// How much of an unfinished copy is written again when resuming.
+    fn rewind(&self) -> u64;
+
     fn home(&self) -> impl Answer<RemotePath>;
 
     fn list(&self, folder: &RemotePath) -> impl Answer<Vec<Entry>>;

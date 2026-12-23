@@ -12,12 +12,13 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use secrecy::SecretString;
-use sluice_core::{EntryKind, HostKey, RemotePath};
-use sluice_remote::ssh::{Credential, Target};
-use sluice_remote::{Connector, RemoteError, RemoteFs, SftpConnector};
+use sluice_core::{EntryKind, HostKey, Protocol, RemotePath};
+use sluice_remote::ssh::Credential;
+use sluice_remote::{Connector, Identity, NetworkConnector, RemoteError, RemoteFs, Target};
 
 fn target() -> Target {
     Target {
+        protocol: Protocol::Sftp,
         host: test_server::HOST.into(),
         port: test_server::SSH_PORT,
         user: test_server::USER.into(),
@@ -38,18 +39,18 @@ fn key_file() -> Credential {
     }
 }
 
-fn connector() -> SftpConnector {
-    SftpConnector::new().expect("network threads")
+fn connector() -> NetworkConnector {
+    NetworkConnector::new().expect("network threads")
 }
 
-async fn host_key(connector: &SftpConnector) -> HostKey {
+async fn host_key(connector: &NetworkConnector) -> Identity {
     connector
-        .host_key(test_server::HOST.into(), test_server::SSH_PORT)
+        .identify(target())
         .await
         .expect("test server is running")
 }
 
-async fn connect(connector: &SftpConnector, credential: Credential) -> Arc<dyn RemoteFs> {
+async fn connect(connector: &NetworkConnector, credential: Credential) -> Arc<dyn RemoteFs> {
     let key = host_key(connector).await;
     connector
         .connect(target(), key, credential)
@@ -98,10 +99,10 @@ async fn a_missing_folder_is_reported_as_such() {
 #[tokio::test]
 #[ignore = "needs the Docker test servers"]
 async fn a_changed_host_key_blocks_the_login() {
-    let other = HostKey {
+    let other = Identity::Key(HostKey {
         algorithm: "ssh-ed25519".into(),
         fingerprint: "SHA256:another-key".into(),
-    };
+    });
     // A wrong password as well: had it been sent, the error would be `AuthRejected`.
     let result = connector()
         .connect(target(), other, password("wrong"))
@@ -124,7 +125,12 @@ async fn a_wrong_password_is_rejected() {
 #[tokio::test]
 #[ignore = "needs the Docker test servers"]
 async fn an_unused_port_is_unreachable() {
-    let result = connector().host_key(test_server::HOST.into(), 1).await;
+    let unused = Target {
+        port: 1,
+        ..target()
+    };
+
+    let result = connector().identify(unused).await;
 
     assert!(matches!(result, Err(RemoteError::Unreachable(_))));
 }

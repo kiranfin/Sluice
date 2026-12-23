@@ -42,6 +42,22 @@ fn algorithm(key: &HostKey) -> String {
         .to_uppercase()
 }
 
+/// The bytes of a certificate fingerprint in a line, so that two can be compared by eye.
+const BYTES_PER_LINE: usize = 16;
+
+/// A certificate fingerprint in even lines; a key fingerprint stays as it is.
+fn in_lines(value: &str) -> String {
+    let bytes: Vec<&str> = value.split(':').collect();
+    if bytes.len() <= BYTES_PER_LINE {
+        return value.to_owned();
+    }
+    let lines: Vec<String> = bytes
+        .chunks(BYTES_PER_LINE)
+        .map(|line| line.join(":"))
+        .collect();
+    lines.join(":\n")
+}
+
 fn fingerprint(label: String, value: &str, cx: &App) -> AnyElement {
     let muted = theme::current(cx).colors.muted;
     div()
@@ -49,7 +65,7 @@ fn fingerprint(label: String, value: &str, cx: &App) -> AnyElement {
         .flex_col()
         .gap(px(6.))
         .child(div().text_color(muted).child(label))
-        .child(mono_box(value.to_owned(), cx))
+        .child(mono_box(in_lines(value), cx))
         .into_any_element()
 }
 
@@ -102,11 +118,14 @@ impl KeyQuestion {
     }
 
     fn unknown(&self, name: &str, key: &HostKey, cx: &Context<Self>) -> Dialog {
-        let label = strings::fingerprint_label(&algorithm(key));
-        let blocks = vec![
-            text(strings::UNKNOWN_BODY),
-            fingerprint(label, &key.fingerprint, cx),
-        ];
+        let (body, label) = if key.is_certificate() {
+            let label = strings::CERTIFICATE_LABEL.to_owned();
+            (strings::UNKNOWN_CERTIFICATE_BODY, label)
+        } else {
+            let label = strings::fingerprint_label(&algorithm(key));
+            (strings::UNKNOWN_BODY, label)
+        };
+        let blocks = vec![text(body), fingerprint(label, &key.fingerprint, cx)];
         let session = self.session.clone();
         let trust = ActionButton::new("trust", strings::TRUST_AND_CONNECT, ButtonKind::Primary)
             .on_click(move |_, _, cx| session.update(cx, Session::trust));
@@ -134,17 +153,30 @@ impl KeyQuestion {
             confirmed,
             move |_, _, cx| ticking.update(cx, Session::toggle_confirmed),
         );
+        let certificate = presented.is_certificate();
+        let (body, heading, accept) = if certificate {
+            (
+                strings::CHANGED_CERTIFICATE_BODY,
+                strings::changed_certificate_title(name),
+                strings::ACCEPT_NEW_CERTIFICATE,
+            )
+        } else {
+            (
+                strings::CHANGED_BODY,
+                strings::changed_title(name),
+                strings::ACCEPT_NEW_KEY,
+            )
+        };
         let blocks = vec![
-            text(strings::CHANGED_BODY),
+            text(body),
             fingerprint(strings::known_since(&since), &known.key.fingerprint, cx),
             fingerprint(strings::REPORTED_NOW.to_owned(), &presented.fingerprint, cx),
             check.into_any_element(),
         ];
         let session = self.session.clone();
-        let accept = ActionButton::new("trust", strings::ACCEPT_NEW_KEY, ButtonKind::Secondary)
+        let accept = ActionButton::new("trust", accept, ButtonKind::Secondary)
             .enabled(confirmed)
             .on_click(move |_, _, cx| session.update(cx, Session::trust));
-        let heading = strings::changed_title(name);
         // Staying away is the main button: accepting a changed key is the exception.
         self.dialog(strings::CONNECTION_STOPPED, cx)
             .width(CHANGED_WIDTH)
@@ -178,5 +210,22 @@ impl Render for KeyQuestion {
             _ => return div(),
         };
         div().absolute().inset_0().child(dialog)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_long_fingerprint_breaks_between_bytes() {
+        let long = ["AB"; 32].join(":");
+
+        let lines = in_lines(&long);
+
+        let first = format!("{}:", ["AB"; 16].join(":"));
+        assert_eq!(lines.lines().next(), Some(first.as_str()));
+        assert_eq!(lines.replace('\n', ""), long);
+        assert_eq!(in_lines("SHA256:abc"), "SHA256:abc");
     }
 }
