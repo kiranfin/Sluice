@@ -1,26 +1,16 @@
-//! Texts of the server list, its form, the import and dates.
+//! Texts of the server management, the import and dates.
 
-/// Server list: shown without servers.
-pub const NO_SERVERS: &str = "Noch kein Server. Lege rechts deine erste Verbindung an.";
-/// Server list: never connected.
-pub const NEVER: &str = "Noch nie";
-/// Server list button.
-pub const CHANGE: &str = "Ändern";
-/// Server list: how the server is reached.
-pub const HOW_PASSWORD: &str = "SFTP, Passwort";
-/// Server list: how the server is reached.
-pub const HOW_KEY: &str = "SFTP, Schlüssel";
-/// Server list: how the server is reached.
-pub const HOW_ASK: &str = "SFTP, fragt nach";
-/// Server list: not yet supported.
-pub const HOW_FTPS: &str = "FTPS";
-/// Server list: unencrypted.
+/// Status bar: an unencrypted connection.
 pub const HOW_FTP: &str = "FTP, unverschlüsselt";
 
-/// Form heading.
-pub const NEW_CONNECTION: &str = "Neue Verbindung";
-/// Form heading.
-pub const EDIT_SERVER: &str = "Server ändern";
+/// Dialog heading.
+pub const MANAGE_TITLE: &str = "Server verwalten";
+/// Adds a server.
+pub const NEW_SERVER: &str = "Neuer Server";
+/// Empties the form for a new server.
+pub const NEW: &str = "Neu";
+/// Opens the import.
+pub const IMPORT: &str = "Aus FileZilla übernehmen …";
 /// Field label.
 pub const FIELD_NAME: &str = "Name";
 /// Field hint.
@@ -39,20 +29,38 @@ pub const FIELD_LOCAL_DIR: &str = "Ordner auf diesem PC";
 pub const FIELD_REMOTE_DIR: &str = "Ordner auf dem Server";
 /// Field hint.
 pub const REMOTE_DIR_HINT: &str = "Sonst der Startordner";
+/// Field label.
+pub const FIELD_LOGIN: &str = "Anmeldung";
 /// Login choice.
 pub const LOGIN_PASSWORD: &str = "Passwort";
 /// Login choice.
 pub const LOGIN_KEY: &str = "Schlüsseldatei";
-/// Keeps the password out of the Credential Manager.
-pub const ASK_EVERY_TIME: &str = "Jedes Mal nach dem Passwort fragen";
+/// Login choice that keeps the password out of the Credential Manager.
+pub const LOGIN_ASK: &str = "Immer fragen";
 /// Explanation below the password.
 pub const PASSWORD_NOTE: &str = "Wird in der Windows-Anmeldeinformationsverwaltung gespeichert.";
 /// Hint of the password field when one is saved.
 pub const PASSWORD_KEPT: &str = "Unverändert";
-/// Picks the key.
-pub const CHOOSE_KEY: &str = "Schlüsseldatei auswählen";
+/// Picks a file or folder.
+pub const BROWSE: &str = "Durchsuchen …";
+/// Shown while no key file is chosen.
+pub const NO_KEY_FILE: &str = "Noch keine Datei";
+/// Shown while a server has no folder of its own on this PC.
+pub const HOME_FOLDER: &str = "Sonst dein Benutzerordner";
 /// Form button.
 pub const SAVE: &str = "Speichern";
+/// Keeps nothing of what was typed.
+pub const DISCARD: &str = "Verwerfen";
+/// Heading of the question before changes are lost; `None` for a server never saved.
+#[must_use]
+pub fn unsaved_title(name: Option<&str>) -> String {
+    name.map_or_else(
+        || "Neuen Server speichern?".to_owned(),
+        |name| format!("Änderungen an {name} speichern?"),
+    )
+}
+/// Explanation of that question.
+pub const UNSAVED_BODY: &str = "Deine Eingaben sind noch nicht gespeichert.";
 /// Form button and dialog.
 pub const REMOVE: &str = "Entfernen";
 /// Remove dialog heading.
@@ -72,21 +80,19 @@ pub const NEED_USER: &str = "Gib den Benutzernamen ein.";
 /// Form validation.
 pub const NEED_KEY: &str = "Wähle eine Schlüsseldatei aus.";
 
-/// Import banner.
-#[must_use]
-pub fn found_in_filezilla(count: usize) -> String {
-    if count == 1 {
-        "1 weiterer Server in FileZilla gefunden".to_owned()
-    } else {
-        format!("{count} weitere Server in FileZilla gefunden")
-    }
-}
-/// Import banner explanation.
-pub const YOU_DECIDE: &str = "Du entscheidest, welche Sluice übernimmt.";
-/// Import banner button.
-pub const PICK: &str = "Auswählen";
 /// Import dialog heading.
 pub const IMPORT_TITLE: &str = "Server aus FileZilla übernehmen";
+/// Import dialog explanation.
+pub const IMPORT_INTRO: &str =
+    "Wähle aus, welche Server Sluice übernimmt. FileZilla bleibt unverändert.";
+/// Heading when the import has nothing to offer.
+pub const NOTHING_TO_IMPORT: &str = "Nichts zu übernehmen";
+/// Every entry of `FileZilla` is already saved.
+pub const ALL_IMPORTED: &str = "Alle Server aus FileZilla sind schon in Sluice.";
+/// `FileZilla` is not installed or has no servers.
+pub const NONE_IN_FILEZILLA: &str = "Auf diesem PC sind keine Server von FileZilla gespeichert.";
+/// Closes a note.
+pub const OK: &str = "OK";
 /// Import dialog button.
 #[must_use]
 pub fn import_count(count: usize) -> String {

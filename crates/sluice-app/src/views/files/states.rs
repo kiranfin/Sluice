@@ -12,6 +12,7 @@ use crate::{
 impl ColumnView {
     pub(super) fn body(&self, cx: &mut Context<Self>) -> AnyElement {
         match self.model.read(cx).listing().clone() {
+            Listing::Idle if self.offers_connections(cx) => self.welcome(cx),
             Listing::Idle => notice(strings::NOT_CONNECTED, false, None, cx),
             Listing::Loading => {
                 let text = match self.session.read(cx).phase() {

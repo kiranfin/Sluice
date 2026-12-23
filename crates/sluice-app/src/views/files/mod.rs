@@ -12,12 +12,14 @@ mod rows;
 mod side;
 mod states;
 mod status;
+mod welcome;
 
 use std::{sync::Arc, time::Duration};
 
 use gpui_kit::{
-    AppContext as _, Context, Entity, FocusHandle, InteractiveElement as _, IntoElement,
-    KeyDownEvent, ParentElement as _, Render, SharedString, Styled as _, Window, div, px,
+    AppContext as _, Context, Entity, EventEmitter, FocusHandle, InteractiveElement as _,
+    IntoElement, KeyDownEvent, ParentElement as _, Render, SharedString, Styled as _, Window, div,
+    px,
 };
 use sluice_core::ServerProfile;
 use sluice_remote::{Job, RemoteFs};
@@ -34,6 +36,12 @@ use side::{Request, Side};
 
 /// Arrivals are collected this long before the folders are read again.
 const REFRESH_DELAY: Duration = Duration::from_millis(300);
+
+/// What the file view asks of its owner.
+pub(crate) enum FilesEvent {
+    /// Open the form for a new server.
+    NewServer,
+}
 
 /// The file view. It points both columns at the folders of the connected server.
 pub(crate) struct Files {
@@ -63,6 +71,8 @@ pub(crate) struct Files {
     stale: [bool; 2],
 }
 
+impl EventEmitter<FilesEvent> for Files {}
+
 impl Files {
     pub(crate) fn new(
         services: Services,
@@ -74,7 +84,7 @@ impl Files {
     ) -> Self {
         let mut column = |side| {
             let model = cx.new(|cx| Column::new(catalog.clone(), cx));
-            cx.new(|cx| ColumnView::new(side, model, session.clone(), cx))
+            cx.new(|cx| ColumnView::new(side, model, session.clone(), catalog.clone(), cx))
         };
         let (local, remote) = (column(Side::Local), column(Side::Remote));
         let name = field_state("", false, window, cx);
@@ -104,7 +114,7 @@ impl Files {
         for view in [&local, &remote] {
             Self::listen(view, window, cx);
         }
-        Self {
+        let mut this = Self {
             services,
             catalog,
             session,
@@ -121,7 +131,10 @@ impl Files {
             dialog_focus: cx.focus_handle(),
             dialog_return: None,
             stale: [false; 2],
-        }
+        };
+        // This PC is on screen before any server is.
+        this.follow(cx);
+        this
     }
 
     fn listen(view: &Entity<ColumnView>, window: &mut Window, cx: &mut Context<Self>) {
@@ -148,6 +161,7 @@ impl Files {
             } => this.copy(from, entries.clone(), into, cx),
             Request::Upload { paths, into } => this.upload(paths.clone(), into.clone(), cx),
             Request::Activate(side) => this.activate(*side, cx),
+            Request::NewServer => cx.emit(FilesEvent::NewServer),
             Request::Menu(position) => {
                 let lines = this.context_menu(cx);
                 let close = |this: &mut Self, cx: &mut Context<Self>| {

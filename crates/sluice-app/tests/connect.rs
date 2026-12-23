@@ -57,7 +57,7 @@ fn a_changed_key_stays_blocked_until_it_was_checked(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn staying_disconnected_returns_to_the_list(cx: &mut TestAppContext) {
+fn staying_disconnected_sends_nothing(cx: &mut TestAppContext) {
     let world = World::new();
     world.seed_server();
     world.seed_known_key("SHA256:the-old-one");
@@ -66,7 +66,7 @@ fn staying_disconnected_returns_to_the_list(cx: &mut TestAppContext) {
     app.click(("server", 0_usize));
     app.click("leave");
 
-    assert!(app.has(("server", 0_usize)));
+    assert!(app.has("connect-again"));
     assert_eq!(*world.connector.logins.lock().unwrap(), 0);
 }
 
@@ -104,5 +104,21 @@ fn escape_closes_the_password_question(cx: &mut TestAppContext) {
     app.press("escape");
 
     assert!(!app.asks_for_secret());
-    assert!(app.has(("server", 0_usize)));
+    assert!(app.has("connect-again"));
+}
+
+#[gpui_kit::test]
+fn escape_on_an_unknown_key_trusts_nothing(cx: &mut TestAppContext) {
+    let world = World::new();
+    world.seed_server();
+    let mut app = world.start(cx);
+
+    app.click(("server", 0_usize));
+    assert!(app.has("trust"));
+    app.press("escape");
+
+    assert!(!app.has("trust"));
+    assert!(app.has("connect-again"));
+    assert_eq!(world.saved("known_hosts.json"), "");
+    assert_eq!(*world.connector.logins.lock().unwrap(), 0);
 }

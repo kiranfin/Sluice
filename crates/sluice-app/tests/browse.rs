@@ -124,6 +124,21 @@ fn the_menu_disconnects(cx: &mut TestAppContext) {
     app.click("menu-server");
     app.choose("Verbindung trennen");
 
-    assert!(app.has(("server", 0_usize)), "back on the server page");
-    assert!(!app.offers("refresh"));
+    assert!(app.has("connect-again"), "the server stays chosen");
+    assert!(!app.has(("remote-files", 0_usize)));
+
+    app.click("connect-again");
+    assert!(app.has(("remote-files", 0_usize)));
+}
+
+#[gpui_kit::test]
+fn this_pc_is_listed_before_any_connection(cx: &mut TestAppContext) {
+    let world = World::new();
+    world.seed_server();
+    std::fs::create_dir_all(world.folder.0.join("home/projects")).unwrap();
+    let mut app = world.start(cx);
+
+    assert!(app.has(("local-files", 0_usize)));
+    assert!(app.has(("server", 0_usize)), "the server side offers it");
+    assert!(!app.has("submit"), "no dialog opens by itself");
 }

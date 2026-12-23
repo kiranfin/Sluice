@@ -8,7 +8,7 @@ use secrecy::SecretString;
 
 use crate::{
     components::{
-        ActionButton, ButtonKind, CheckRow, FieldEvent, FieldState, TextField, dialog, field_state,
+        ActionButton, ButtonKind, CheckRow, Dialog, FieldEvent, FieldState, TextField, field_state,
     },
     model::{Phase, SecretKind, SecretRequest, Session},
     strings, theme,
@@ -140,13 +140,15 @@ impl Render for Prompt {
         let confirm = ActionButton::new("dialog-confirm", strings::CONNECT, ButtonKind::Primary)
             .on_click(cx.listener(|this, _, window, cx| this.submit(window, cx)));
         let view = cx.entity();
-        div().absolute().inset_0().child(dialog(
-            title,
-            body,
-            vec![cancel.into_any_element(), confirm.into_any_element()],
-            &self.focus,
-            move |_, cx| view.update(cx, |_, cx| cx.emit(Cancelled)),
-            cx,
-        ))
+        let mut dialog = Dialog::new(title, &self.focus, move |_, cx| {
+            view.update(cx, |_, cx| cx.emit(Cancelled));
+        });
+        for block in body {
+            dialog = dialog.child(block);
+        }
+        div()
+            .absolute()
+            .inset_0()
+            .child(dialog.buttons([confirm, cancel]))
     }
 }

@@ -58,6 +58,8 @@ palette! {
     accent,
     /// Shadow of floating surfaces.
     shadow,
+    /// Dims the window behind a dialog.
+    veil,
     /// Folder icon.
     kind_folder,
     /// Code icon.

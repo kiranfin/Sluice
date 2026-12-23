@@ -8,11 +8,14 @@ use gpui_kit::{
 };
 use sluice_core::{Import, ImportedServer, ServerId, parse_sitemanager};
 
-use super::Servers;
+use super::{Servers, ask::Ask};
 use crate::{
-    components::{ActionButton, ButtonKind, CheckRow, dialog},
+    components::{ActionButton, ButtonKind, CheckRow, Dialog},
     strings, theme,
 };
+
+/// Width of the import dialog.
+const IMPORT_WIDTH: f32 = 460.;
 
 /// `None` without a file, `Err` for one that cannot be understood.
 fn read(path: &std::path::Path) -> Result<Option<Import>, String> {
@@ -28,7 +31,7 @@ fn read(path: &std::path::Path) -> Result<Option<Import>, String> {
 
 impl Servers {
     /// Looks into `FileZilla`'s server list, which is only ever read.
-    pub(crate) fn read_filezilla(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn read_filezilla(&mut self, cx: &mut Context<Self>) {
         let Some(path) = self.services.filezilla.clone() else {
             return;
         };
@@ -68,13 +71,11 @@ impl Servers {
 
     pub(super) fn open_import(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let all = self.new_in_filezilla(cx);
+        if all.is_empty() {
+            return self.put_question(Ask::NothingToImport, window, cx);
+        }
         self.picking = Some(all.iter().map(|found| found.profile.id.clone()).collect());
-        self.dialog_focus.focus(window, cx);
-        cx.notify();
-    }
-
-    fn close_import(&mut self, cx: &mut Context<Self>) {
-        self.picking = None;
+        self.ask_focus.focus(window, cx);
         cx.notify();
     }
 
@@ -87,10 +88,11 @@ impl Servers {
         cx.notify();
     }
 
-    fn take_over(&mut self, cx: &mut Context<Self>) {
+    fn take_over(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(picking) = self.picking.take() else {
             return;
         };
+        let mut last = None;
         let mut color = self.catalog.read(cx).servers().len();
         let mut unsaved_secret = false;
         for found in &self.filezilla {
@@ -106,6 +108,7 @@ impl Servers {
                 tracing::error!(%error, "saving an imported password failed");
                 unsaved_secret = true;
             }
+            last = Some(profile.id.clone());
             self.catalog
                 .update(cx, |catalog, cx| catalog.save_server(profile, cx));
         }
@@ -113,7 +116,11 @@ impl Servers {
             self.catalog
                 .update(cx, |catalog, cx| catalog.warn(strings::SECRET_UNSAVED, cx));
         }
-        cx.notify();
+        self.close_question(window, cx);
+        // What is half typed stays in the form.
+        if !self.form.dirty(cx) {
+            self.show(last.as_ref(), window, cx);
+        }
     }
 
     fn import_rows(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -146,10 +153,14 @@ impl Servers {
                     row
                 }
             });
+        let background = theme::current(cx).colors.bg;
         div()
             .id("import-rows")
             .max_h(px(380.))
             .overflow_y_scroll()
+            .p(px(5.))
+            .rounded(px(10.))
+            .bg(background)
             .children(rows)
             .into_any_element()
     }
@@ -157,41 +168,30 @@ impl Servers {
     pub(super) fn import_dialog(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let count = self.picking.as_ref()?.len();
         let muted = theme::current(cx).colors.muted;
+        let quiet = |text: String| div().text_color(muted).child(text);
         let skipped = self.filezilla_skipped;
-        let note = (skipped > 0).then(|| {
-            div()
-                .text_color(muted)
-                .child(strings::skipped(skipped))
-                .into_any_element()
-        });
+        let note = (skipped > 0).then(|| quiet(strings::skipped(skipped)));
         let locked = self.new_in_filezilla(cx).iter().any(|found| found.locked);
-        let why = locked.then(|| {
-            div()
-                .text_color(muted)
-                .child(strings::LOCKED_WHY)
-                .into_any_element()
-        });
-        let body = std::iter::once(self.import_rows(cx))
-            .chain(why)
-            .chain(note)
-            .collect();
-        let cancel = ActionButton::new("dialog-cancel", strings::CANCEL, ButtonKind::Secondary)
-            .on_click(cx.listener(|this, _, _, cx| this.close_import(cx)));
+        let why = locked.then(|| quiet(strings::LOCKED_WHY.to_owned()));
         let confirm = ActionButton::new(
             "dialog-confirm",
             strings::import_count(count),
             ButtonKind::Primary,
         )
         .enabled(count > 0)
-        .on_click(cx.listener(|this, _, _, cx| this.take_over(cx)));
+        .on_click(cx.listener(|this, _, window, cx| this.take_over(window, cx)));
         let view = cx.entity();
-        Some(dialog(
-            strings::IMPORT_TITLE,
-            body,
-            vec![cancel.into_any_element(), confirm.into_any_element()],
-            &self.dialog_focus,
-            move |_, cx| view.update(cx, Servers::close_import),
-            cx,
-        ))
+        let cancel = move |window: &mut Window, cx: &mut gpui_kit::App| {
+            view.update(cx, |this, cx| this.close_question(window, cx));
+        };
+        let mut dialog = Dialog::new(strings::IMPORT_TITLE, &self.ask_focus, cancel)
+            .width(IMPORT_WIDTH)
+            .child(div().child(strings::IMPORT_INTRO))
+            .child(self.import_rows(cx));
+        for text in [why, note].into_iter().flatten() {
+            dialog = dialog.child(text);
+        }
+        let dialog = dialog.buttons([confirm, Self::cancel_button(cx)]);
+        Some(dialog.into_any_element())
     }
 }

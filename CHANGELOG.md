@@ -17,6 +17,12 @@ Transfer (milestone 2). SFTP only.
 - Delete (on this PC into the recycle bin), rename and new folder on both sides. A newer file is
   only overwritten after a question.
 - Dragging from Sluice into the Explorer is not possible yet.
+- A denser desktop look: menus in the title bar, a toolbar and compact file rows.
+- Servers are managed in a dialog. Changes are saved with "Speichern" or "Verbinden", and
+  switching or closing with unsaved changes asks first. Without any server it opens by itself.
+- Without a connection this PC stays on the left, and the right side offers the servers.
+- Unknown and changed server keys are asked about in a dialog. For a changed key, staying
+  disconnected is the main button.
 
 ## 0.2.0
 

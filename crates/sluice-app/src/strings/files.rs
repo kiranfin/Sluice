@@ -8,6 +8,15 @@ use sluice_remote::RemoteError;
 pub const CONNECTING: &str = "Verbindet …";
 /// Shown when the connection did not work.
 pub const NOT_CONNECTED: &str = "Nicht verbunden";
+/// Server side while no server is chosen.
+pub const CHOOSE_CONNECTION: &str = "Womit möchtest du dich verbinden?";
+/// Server side before the first server.
+pub const NO_SERVERS: &str = "Noch kein Server.";
+/// Connects again to the server that was left.
+#[must_use]
+pub fn connect_to(name: &str) -> String {
+    format!("Mit {name} verbinden")
+}
 
 /// Column heading and sort button.
 pub const COLUMN_NAME: &str = "Name";

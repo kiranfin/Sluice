@@ -15,6 +15,7 @@ macro_rules! embedded {
 
 const ICONS: &[(&str, &[u8])] = embedded!(
     "icons",
+    "ask.svg",
     "check.svg",
     "close.svg",
     "code.svg",
@@ -38,7 +39,8 @@ const ICONS: &[(&str, &[u8])] = embedded!(
     "trash.svg",
     "up.svg",
     "upload-all.svg",
-    "upload.svg"
+    "upload.svg",
+    "warn.svg"
 );
 
 const FONTS: &[(&str, &[u8])] = embedded!(

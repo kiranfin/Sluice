@@ -5,7 +5,8 @@ local and the remote folder side by side, uploads what changed, edits server fil
 SSH terminal.
 
 Product brief: `docs/product-brief.md`. Risk test results: `docs/milestone-0-results.md`.
-Approved mockup: `docs/mockup/` (behaviour and German texts come from there).
+Approved mockup: `docs/mockup-desktop/` (behaviour, look and German texts come from there).
+`docs/mockup/` is the earlier design.
 
 ## Stack and commands
 

@@ -26,7 +26,11 @@ fn only_the_ticked_servers_are_taken_from_filezilla(cx: &mut TestAppContext) {
     assert!(saved.contains("a.test") && !saved.contains("b.test"));
     assert_eq!(world.secrets.values(), ["one"]);
     assert_eq!(world.saved("sitemanager.xml"), SITEMANAGER);
-    assert!(app.has("pick-import"), "the other one is still offered");
+    app.click("pick-import");
+    assert!(
+        app.has(("import", 0_usize)),
+        "the other one is still offered"
+    );
 }
 
 #[gpui_kit::test]
@@ -35,11 +39,12 @@ fn removing_a_server_also_forgets_its_password(cx: &mut TestAppContext) {
     world.seed_server();
     let mut app = world.start(cx);
 
-    app.click(("edit-server", 0_usize));
+    app.click("nav-servers");
     app.click("remove");
     app.click("dialog-confirm");
 
-    assert!(!app.has(("server", 0_usize)));
+    assert!(!app.has(("manage-server", 0_usize)));
+    assert!(!app.has(("nav-server", 0_usize)));
     assert!(!world.saved("servers.json").contains("web.test"));
     assert_eq!(world.secrets.values(), [""; 0]);
 }
@@ -50,9 +55,9 @@ fn editing_keeps_the_saved_password(cx: &mut TestAppContext) {
     world.seed_server();
     let mut app = world.start(cx);
 
-    app.click(("edit-server", 0_usize));
+    app.click("nav-servers");
     app.fill("name", " (neu)");
-    app.click("submit");
+    app.click("save");
 
     assert!(world.saved("servers.json").contains("(neu)"));
     assert_eq!(world.secrets.values(), [common::PASSWORD]);
@@ -82,19 +87,24 @@ fn a_damaged_server_list_is_not_overwritten(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn escape_closes_the_dialogs_of_the_server_page(cx: &mut TestAppContext) {
+fn escape_closes_only_the_dialog_on_top(cx: &mut TestAppContext) {
     let world = World::new();
     world.seed_server();
     world.seed("sitemanager.xml", SITEMANAGER);
     let mut app = world.start(cx);
+    app.click("nav-servers");
 
     app.click("pick-import");
     app.press("escape");
     assert!(!app.has("dialog-confirm"), "import dialog");
+    assert!(app.has("submit"), "the management stays");
 
-    app.click(("edit-server", 0_usize));
     app.click("remove");
     app.press("escape");
     assert!(!app.has("dialog-confirm"), "remove dialog");
+    assert!(app.has("submit"));
+
+    app.press("escape");
+    assert!(!app.has("submit"), "now the management closes");
     assert!(world.saved("servers.json").contains("web.test"));
 }

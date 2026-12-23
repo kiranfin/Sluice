@@ -15,7 +15,7 @@ pub(super) enum LoginChoice {
 }
 
 /// The raw content of the form.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Draft {
     pub(super) name: String,
     pub(super) host: String,

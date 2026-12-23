@@ -24,8 +24,8 @@ Windows 11 desktop, pure Rust, GPUI with GPUI Kit.
 ## In 1.0
 
 SFTP, FTPS, FTP. Login by password or key file. Two columns with comparison. Transfer queue.
-Edit files with upload on save. SSH terminal. FileZilla import. Search (Ctrl K). Themes,
-accent, row height, font, layout and shortcuts.
+Edit files with upload on save. SSH terminal. FileZilla import. Tabs for several connections.
+Search (Ctrl K). Themes, accent, row height, font, layout and shortcuts.
 
 ## Not in 1.0
 
@@ -33,6 +33,13 @@ Installer, signing, auto update, macOS and Linux, cloud storage, two way sync, p
 editor, jump hosts, port forwarding, SSH agent.
 
 ## Behaviour that must be right
+
+### Window and tabs
+
+- Servers are managed in a dialog over the file lists.
+- Each tab holds one connection. The tabs of the last time open again at start and connect only
+  when asked to.
+- File rows are 26 px high unless changed in the settings.
 
 ### Comparison ("Neu", "Geändert")
 
@@ -90,10 +97,12 @@ Everything lives in `%APPDATA%\Sluice`: `settings.json`, `servers.json`, `known_
 | 0 Foundation | 0.1.0 | Project files, design system, workspace, component showcase, four risk tests |
 | 1 Connect and browse | 0.2.0 | Server list, logins, host key dialogs, FileZilla import, both columns |
 | 2 Transfer | 0.3.0 | Queue, upload, download, comparison, folder actions, drag and drop |
+| 2a Tabs | 0.3.1 | Several connections side by side |
+| 2b Operation and settings | 0.3.2 | Resizable areas, typed paths, inline rename, settings |
 | 3 Edit | 0.4.0 | Open in editor, upload on save, conflict question, recovery |
 | 4 Terminal | 0.5.0 | Shell below or right, colours, resize, scrollback, copy and paste |
 | 5 FTPS and FTP | 0.6.0 | Same features without terminal, certificate dialog, plain FTP warning |
-| 6 Customise and search | 0.7.0 | Settings, own themes, shortcut editor, Ctrl K |
+| 6 Customise and search | 0.7.0 | Own themes, shortcut editor, Ctrl K |
 | 7 Hardening | 1.0.0 (on Kiran's word) | Connection loss, large folders and files, UX and security review |
 
 Each milestone ends with something that can be tried. Tests never touch real servers.

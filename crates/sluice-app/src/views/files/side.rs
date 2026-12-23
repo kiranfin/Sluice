@@ -69,4 +69,6 @@ pub(super) enum Request {
     Activate(Side),
     /// Show the menu of the right mouse button here.
     Menu(Point<Pixels>),
+    /// There is no server yet: create the first one.
+    NewServer,
 }

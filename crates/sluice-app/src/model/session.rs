@@ -93,6 +93,12 @@ impl Session {
         self.attempt
     }
 
+    /// The id of the chosen server, also after it has been removed.
+    #[must_use]
+    pub fn chosen(&self) -> Option<&ServerId> {
+        self.server.as_ref()
+    }
+
     /// The chosen server.
     #[must_use]
     pub fn server<'a>(&self, cx: &'a gpui_kit::App) -> Option<&'a ServerProfile> {
@@ -196,12 +202,17 @@ impl Session {
         self.log_in(cx);
     }
 
-    /// Gives up on the current server.
+    /// Gives up on the current server. It stays chosen, so that it can be opened again.
     pub fn disconnect(&mut self, cx: &mut Context<Self>) {
         self.attempt += 1;
-        self.server = None;
         self.trusted = None;
         self.enter(Phase::Idle, cx);
+    }
+
+    /// Disconnects from a server that has been removed.
+    pub fn forget(&mut self, cx: &mut Context<Self>) {
+        self.server = None;
+        self.disconnect(cx);
     }
 
     fn fail(&mut self, error: &RemoteError, cx: &mut Context<Self>) {

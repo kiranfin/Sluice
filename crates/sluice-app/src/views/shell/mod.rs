@@ -7,8 +7,6 @@ mod sidebar;
 mod status_bar;
 mod toolbar;
 
-use std::rc::Rc;
-
 use gpui_kit::{
     AnyElement, AppContext as _, Context, Entity, FontFeatures, IntoElement, ParentElement as _,
     Render, Styled as _, Window, div, px, relative,
@@ -16,15 +14,15 @@ use gpui_kit::{
 use sluice_core::ServerId;
 
 use super::{
-    files::Files,
+    files::{Files, FilesEvent},
     gallery::Gallery,
     prompt::{Cancelled, Prompt},
     servers::{Servers, ServersEvent},
-    trust::trust_page,
+    trust::KeyQuestion,
 };
 use crate::{
     components::{OpenMenu, strip},
-    model::{Catalog, Session, Transfers},
+    model::{Catalog, Phase, Session, Transfers},
     services::Services,
     theme,
 };
@@ -34,7 +32,6 @@ use menus::Menu;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Page {
     Files,
-    Servers,
     Gallery,
 }
 
@@ -44,9 +41,12 @@ pub struct Shell {
     session: Entity<Session>,
     transfers: Entity<Transfers>,
     page: Page,
+    /// Whether the server management lies over the page.
+    managing: bool,
     files: Entity<Files>,
     servers: Entity<Servers>,
     prompt: Entity<Prompt>,
+    keys: Entity<KeyQuestion>,
     gallery: Entity<Gallery>,
     /// The open menu of the title line.
     menu: Option<(Menu, OpenMenu)>,
@@ -55,7 +55,7 @@ pub struct Shell {
 }
 
 impl Shell {
-    /// The app as it starts: on the server list.
+    /// The app as it starts: on the files, and without a server with the form for one.
     #[must_use]
     pub fn new(services: Services, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let catalog = cx.new(|_| Catalog::load(services.store.clone()));
@@ -73,56 +73,88 @@ impl Shell {
         });
         let servers = cx.new(|cx| Servers::new(services, catalog.clone(), window, cx));
         let prompt = cx.new(|cx| Prompt::new(session.clone(), window, cx));
+        let keys = cx.new(|cx| KeyQuestion::new(session.clone(), window, cx));
         cx.observe(&session, |_, _, cx| cx.notify()).detach();
         cx.observe(&transfers, |_, _, cx| cx.notify()).detach();
         // The dialogs of the file view are drawn here, above everything.
         cx.observe(&files, |_, _, cx| cx.notify()).detach();
         cx.observe(&catalog, |this, _, cx| this.forget_removed(cx))
             .detach();
-        cx.subscribe(&servers, |this, _, event, cx| {
-            let ServersEvent::Connect(id) = event;
-            this.connect(id.clone(), cx);
+        cx.subscribe(&servers, |this, _, event, cx| this.managed(event, cx))
+            .detach();
+        cx.subscribe_in(&files, window, |this, _, event, window, cx| {
+            let FilesEvent::NewServer = event;
+            this.manage(None, window, cx);
         })
         .detach();
         cx.subscribe(&prompt, |this, _, _: &Cancelled, cx| this.leave(cx))
             .detach();
-        Self {
+        cx.subscribe(&keys, |this, _, _: &Cancelled, cx| this.leave(cx))
+            .detach();
+        let mut this = Self {
             catalog,
             session,
             transfers,
-            page: Page::Servers,
+            page: Page::Files,
+            managing: false,
             files,
             servers,
             prompt,
+            keys,
             gallery: cx.new(|_| Gallery),
             menu: None,
             pressed_menu: None,
+        };
+        if this.catalog.read(cx).servers().is_empty() {
+            this.manage(None, window, cx);
         }
+        this
     }
 
     fn show(&mut self, page: Page, cx: &mut Context<Self>) {
-        if page == Page::Servers {
-            self.servers.update(cx, Servers::read_filezilla);
-        }
         self.page = page;
         cx.notify();
     }
 
-    fn connected_to(&self, id: &ServerId, cx: &gpui_kit::App) -> bool {
-        let session = self.session.read(cx);
-        session.server(cx).is_some_and(|server| server.id == *id)
+    /// Opens the server management on `server`, or on an empty form.
+    fn manage(&mut self, server: Option<&ServerId>, window: &mut Window, cx: &mut Context<Self>) {
+        self.managing = true;
+        self.servers
+            .update(cx, |servers, cx| servers.open(server, window, cx));
+        cx.notify();
     }
 
-    /// Opens a server. The one already chosen is only brought to the front.
+    /// Opens the server management on the chosen server, or else on the first.
+    fn manage_chosen(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let first = self.catalog.read(cx).servers().first();
+        let first = first.map(|server| server.id.clone());
+        let chosen = self.session.read(cx).chosen().cloned();
+        self.manage(chosen.or(first).as_ref(), window, cx);
+    }
+
+    fn managed(&mut self, event: &ServersEvent, cx: &mut Context<Self>) {
+        self.managing = false;
+        if let ServersEvent::Connect(id) = event {
+            self.connect(id.clone(), cx);
+        }
+        cx.notify();
+    }
+
+    fn connected_to(&self, id: &ServerId, cx: &gpui_kit::App) -> bool {
+        self.session.read(cx).chosen() == Some(id)
+    }
+
+    /// Whether the connection to the chosen server is open.
+    fn live(&self, cx: &gpui_kit::App) -> bool {
+        matches!(self.session.read(cx).phase(), Phase::Connected(_))
+    }
+
+    /// Opens a server. The one already open is only brought to the front.
     fn connect(&mut self, id: ServerId, cx: &mut Context<Self>) {
         self.page = Page::Files;
-        let live = self.connected_to(&id, cx)
-            && matches!(
-                self.session.read(cx).phase(),
-                crate::model::Phase::Connected(_)
-            );
-        if !live {
-            if !self.connected_to(&id, cx) {
+        let same = self.connected_to(&id, cx);
+        if !(same && self.live(cx)) {
+            if !same {
                 self.files.update(cx, Files::reset);
             }
             self.session
@@ -131,18 +163,16 @@ impl Shell {
         cx.notify();
     }
 
-    /// Gives up on the current server and goes back to the list.
+    /// Gives up on the current server.
     fn leave(&mut self, cx: &mut Context<Self>) {
         self.session.update(cx, Session::disconnect);
-        self.show(Page::Servers, cx);
+        cx.notify();
     }
 
     fn forget_removed(&mut self, cx: &mut Context<Self>) {
         let session = self.session.read(cx);
-        let gone =
-            !matches!(session.phase(), crate::model::Phase::Idle) && session.server(cx).is_none();
-        if gone {
-            self.session.update(cx, Session::disconnect);
+        if session.chosen().is_some() && session.server(cx).is_none() {
+            self.session.update(cx, Session::forget);
         }
         cx.notify();
     }
@@ -161,22 +191,18 @@ impl Render for Shell {
         let theme = theme::current(cx);
         let (bg, text) = (theme.colors.bg, theme.colors.text);
         let family = theme.appearance.typeface.family();
-        let shell = cx.entity();
-        let leave = Rc::new(move |_: &mut Window, cx: &mut gpui_kit::App| {
-            shell.update(cx, Shell::leave);
-        });
+        let on_files = self.page == Page::Files;
         let content = match self.page {
-            Page::Files => trust_page(&self.session, leave, cx)
-                .unwrap_or_else(|| self.files.clone().into_any_element()),
-            Page::Servers => self.servers.clone().into_any_element(),
+            Page::Files => self.files.clone().into_any_element(),
             Page::Gallery => self.gallery.clone().into_any_element(),
         };
-        let prompt = (self.page == Page::Files).then(|| self.prompt.clone());
-        let dialog = match self.page {
-            Page::Servers => self.servers.update(cx, |servers, cx| servers.dialog(cx)),
-            Page::Files => self.files.update(cx, |files, cx| files.dialog(window, cx)),
-            Page::Gallery => None,
-        };
+        // Questions about the connection lie above everything else.
+        let manager = self.managing.then(|| self.servers.clone());
+        let question = on_files
+            .then(|| self.files.update(cx, |files, cx| files.dialog(window, cx)))
+            .flatten();
+        let keys = on_files.then(|| self.keys.clone());
+        let prompt = on_files.then(|| self.prompt.clone());
         let page = div()
             .flex_1()
             .min_w_0()
@@ -209,7 +235,9 @@ impl Render for Shell {
                     .child(page),
             )
             .child(self.status_bar(cx))
+            .children(manager)
+            .children(question)
+            .children(keys)
             .children(prompt)
-            .children(dialog)
     }
 }

@@ -29,10 +29,10 @@ pub(super) struct Form {
     pub(super) local_dir: Option<PathBuf>,
     /// The saved server being changed.
     pub(super) editing: Option<ServerId>,
-    /// Whether a password is saved for it.
-    pub(super) saved_password: bool,
     pub(super) error: Option<&'static str>,
-    _enter: Vec<Subscription>,
+    /// The form as it was filled, to tell whether something would be lost.
+    base: Draft,
+    _typing: Vec<Subscription>,
 }
 
 impl Form {
@@ -48,12 +48,13 @@ impl Form {
         ignore.update(cx, |state, cx| {
             state.set_value(Draft::default().ignore, window, cx);
         });
-        let enter = [&name, &host, &port, &user, &password, &remote_dir, &ignore]
+        let typing = [&name, &host, &port, &user, &password, &remote_dir, &ignore]
             .map(|state| {
-                cx.subscribe_in(state, window, |this, _, event, window, cx| {
-                    if matches!(event, FieldEvent::PressEnter { .. }) {
-                        this.submit(window, cx);
-                    }
+                cx.subscribe_in(state, window, |this, _, event, window, cx| match event {
+                    FieldEvent::PressEnter { .. } => this.connect(window, cx),
+                    // Whether "save" is offered depends on what is typed.
+                    FieldEvent::Change => cx.notify(),
+                    _ => {}
                 })
             })
             .into();
@@ -70,10 +71,15 @@ impl Form {
             key: None,
             local_dir: None,
             editing: None,
-            saved_password: false,
             error: None,
-            _enter: enter,
+            base: Draft::default(),
+            _typing: typing,
         }
+    }
+
+    /// Whether the form holds something that is not saved.
+    pub(super) fn dirty(&self, cx: &gpui_kit::App) -> bool {
+        self.draft(cx) != self.base || !self.password(cx).is_empty()
     }
 
     /// What is typed at the moment.
@@ -98,6 +104,7 @@ impl Form {
     }
 
     fn fill(&mut self, draft: Draft, window: &mut Window, cx: &mut Context<Servers>) {
+        self.base = draft.clone();
         let values = [
             (&self.name, draft.name),
             (&self.host, draft.host),
@@ -126,13 +133,20 @@ impl Form {
     ) {
         self.fill(Draft::of(server), window, cx);
         self.editing = Some(server.id.clone());
-        self.saved_password = saved_password;
+        self.hint_password(saved_password, window, cx);
     }
 
     /// Back to an empty form for a new connection.
     pub(super) fn reset(&mut self, window: &mut Window, cx: &mut Context<Servers>) {
         self.fill(Draft::default(), window, cx);
         self.editing = None;
-        self.saved_password = false;
+        self.hint_password(false, window, cx);
+    }
+
+    /// An empty password field means "leave the saved one alone".
+    fn hint_password(&self, saved: bool, window: &mut Window, cx: &mut Context<Servers>) {
+        let hint = if saved { strings::PASSWORD_KEPT } else { "" };
+        self.password
+            .update(cx, |state, cx| state.set_placeholder(hint, window, cx));
     }
 }

@@ -1,41 +1,35 @@
 //! The two questions about a server's key: a new one, and a changed one.
 
 use gpui_kit::{
-    AnyElement, App, Entity, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
-    SharedString, StatefulInteractiveElement as _, Styled as _, Window, div, px,
+    AnyElement, App, Context, Entity, EventEmitter, FocusHandle, IntoElement, ParentElement as _,
+    Render, Styled as _, Window, div, px,
 };
 use jiff::tz::TimeZone;
 use sluice_core::{HostKey, KnownHost};
 
+use super::prompt::Cancelled;
 use crate::{
-    components::{ActionButton, ButtonKind, CheckRow, fingerprint_box},
+    components::{
+        ActionButton, ButtonKind, CheckRow, Dialog, MessageKind, fingerprint_box, message,
+    },
     format,
     model::{Phase, Session},
     strings, theme,
 };
 
-/// What the user can do on the page; `leave` returns to the server list.
-type Leave = std::rc::Rc<dyn Fn(&mut Window, &mut App)>;
+/// Widths of the two dialogs.
+const UNKNOWN_WIDTH: f32 = 500.;
+const CHANGED_WIDTH: f32 = 520.;
 
-/// The page for the current phase, or `None` if there is no question about a key.
-pub(super) fn trust_page(session: &Entity<Session>, leave: Leave, cx: &App) -> Option<AnyElement> {
-    let name: SharedString = session.read(cx).server(cx)?.name.clone().into();
-    match session.read(cx).phase() {
-        Phase::UnknownKey(key) => Some(unknown(&name, key, session.clone(), leave, cx)),
-        Phase::ChangedKey {
-            known,
-            presented,
-            confirmed,
-        } => Some(changed(
-            &name,
-            (known, presented, *confirmed),
-            session.clone(),
-            leave,
-            cx,
-        )),
-        _ => None,
-    }
+/// Asks about the key of the server a session is connecting to.
+pub(crate) struct KeyQuestion {
+    session: Entity<Session>,
+    focus: FocusHandle,
+    /// The connection whose question already has the keyboard.
+    asked: Option<u64>,
 }
+
+impl EventEmitter<Cancelled> for KeyQuestion {}
 
 /// `ssh-ed25519` as people call it.
 fn algorithm(key: &HostKey) -> String {
@@ -45,40 +39,6 @@ fn algorithm(key: &HostKey) -> String {
         .next()
         .unwrap_or_default()
         .to_uppercase()
-}
-
-fn page(heading: AnyElement, content: Vec<AnyElement>, cx: &App) -> AnyElement {
-    let c = &theme::current(cx).colors;
-    div()
-        .id("trust")
-        .size_full()
-        .overflow_y_scroll()
-        .rounded(px(11.))
-        .bg(c.panel)
-        .p(px(32.))
-        .flex()
-        .justify_center()
-        .items_center()
-        .child(
-            div()
-                .w(px(520.))
-                .flex()
-                .flex_col()
-                .gap(px(16.))
-                .child(heading)
-                .children(content),
-        )
-        .into_any_element()
-}
-
-fn heading(text: String, bad: bool, cx: &App) -> AnyElement {
-    let c = &theme::current(cx).colors;
-    div()
-        .text_size(px(18.))
-        .font_weight(FontWeight::SEMIBOLD)
-        .text_color(if bad { c.bad } else { c.text })
-        .child(text)
-        .into_any_element()
 }
 
 fn fingerprint(label: String, value: &str, cx: &App) -> AnyElement {
@@ -92,70 +52,127 @@ fn fingerprint(label: String, value: &str, cx: &App) -> AnyElement {
         .into_any_element()
 }
 
-fn buttons(children: [ActionButton; 2]) -> AnyElement {
-    div()
-        .flex()
-        .gap(px(8.))
-        .mt(px(6.))
-        .children(children)
-        .into_any_element()
+fn text(text: &'static str) -> AnyElement {
+    div().child(text).into_any_element()
 }
 
-fn unknown(
-    name: &str,
-    key: &HostKey,
-    session: Entity<Session>,
-    leave: Leave,
-    cx: &App,
-) -> AnyElement {
-    let muted = theme::current(cx).colors.muted;
-    let body = div()
-        .text_color(muted)
-        .child(strings::UNKNOWN_BODY)
-        .into_any_element();
-    let shown = fingerprint(
-        strings::fingerprint_label(&algorithm(key)),
-        &key.fingerprint,
-        cx,
-    );
-    let trust = ActionButton::new("trust", strings::TRUST_AND_CONNECT, ButtonKind::Primary)
-        .on_click(move |_, _, cx| session.update(cx, Session::trust));
-    let cancel = ActionButton::new("leave", strings::CANCEL, ButtonKind::Secondary)
-        .on_click(move |_, window, cx| leave(window, cx));
-    page(
-        heading(strings::unknown_title(name), false, cx),
-        vec![body, shown, buttons([trust, cancel])],
-        cx,
-    )
+impl KeyQuestion {
+    pub(crate) fn new(
+        session: Entity<Session>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        cx.observe_in(&session, window, |this, _, window, cx| {
+            this.follow(window, cx);
+        })
+        .detach();
+        Self {
+            session,
+            focus: cx.focus_handle(),
+            asked: None,
+        }
+    }
+
+    /// Takes the keyboard once for every new question.
+    fn follow(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let session = self.session.read(cx);
+        let asking = matches!(
+            session.phase(),
+            Phase::UnknownKey(_) | Phase::ChangedKey { .. }
+        );
+        let request = asking.then(|| session.attempt());
+        if request != self.asked {
+            self.asked = request;
+            if request.is_some() {
+                self.focus.focus(window, cx);
+            }
+        }
+        cx.notify();
+    }
+
+    fn dialog(&self, title: &'static str, cx: &Context<Self>) -> Dialog {
+        let view = cx.entity();
+        Dialog::new(title, &self.focus, move |_, cx| {
+            view.update(cx, |_, cx| cx.emit(Cancelled));
+        })
+    }
+
+    fn leave(label: &'static str, kind: ButtonKind, cx: &Context<Self>) -> ActionButton {
+        ActionButton::new("leave", label, kind)
+            .on_click(cx.listener(|_, _, _, cx| cx.emit(Cancelled)))
+    }
+
+    fn unknown(&self, name: &str, key: &HostKey, cx: &Context<Self>) -> Dialog {
+        let label = strings::fingerprint_label(&algorithm(key));
+        let blocks = vec![
+            text(strings::UNKNOWN_BODY),
+            fingerprint(label, &key.fingerprint, cx),
+        ];
+        let session = self.session.clone();
+        let trust = ActionButton::new("trust", strings::TRUST_AND_CONNECT, ButtonKind::Primary)
+            .on_click(move |_, _, cx| session.update(cx, Session::trust));
+        let heading = strings::unknown_title(name);
+        self.dialog(strings::UNKNOWN_SERVER, cx)
+            .width(UNKNOWN_WIDTH)
+            .child(message(MessageKind::Question, heading, blocks, cx))
+            .buttons([
+                trust,
+                Self::leave(strings::CANCEL, ButtonKind::Secondary, cx),
+            ])
+    }
+
+    fn changed(
+        &self,
+        name: &str,
+        (known, presented, confirmed): (&KnownHost, &HostKey, bool),
+        cx: &Context<Self>,
+    ) -> Dialog {
+        let since = format::day(known.since, crate::model::now(), &TimeZone::system());
+        let ticking = self.session.clone();
+        let check = CheckRow::new(
+            "checked-key",
+            strings::CHECKED_FINGERPRINT,
+            confirmed,
+            move |_, _, cx| ticking.update(cx, Session::toggle_confirmed),
+        );
+        let blocks = vec![
+            text(strings::CHANGED_BODY),
+            fingerprint(strings::known_since(&since), &known.key.fingerprint, cx),
+            fingerprint(strings::REPORTED_NOW.to_owned(), &presented.fingerprint, cx),
+            check.into_any_element(),
+        ];
+        let session = self.session.clone();
+        let accept = ActionButton::new("trust", strings::ACCEPT_NEW_KEY, ButtonKind::Secondary)
+            .enabled(confirmed)
+            .on_click(move |_, _, cx| session.update(cx, Session::trust));
+        let heading = strings::changed_title(name);
+        // Staying away is the main button: accepting a changed key is the exception.
+        self.dialog(strings::CONNECTION_STOPPED, cx)
+            .width(CHANGED_WIDTH)
+            .child(message(MessageKind::Warning, heading, blocks, cx))
+            .buttons([
+                accept,
+                Self::leave(strings::STAY_DISCONNECTED, ButtonKind::Primary, cx),
+            ])
+    }
 }
 
-fn changed(
-    name: &str,
-    (known, presented, confirmed): (&KnownHost, &HostKey, bool),
-    session: Entity<Session>,
-    leave: Leave,
-    cx: &App,
-) -> AnyElement {
-    let body = div().child(strings::CHANGED_BODY).into_any_element();
-    let since = format::day(known.since, crate::model::now(), &TimeZone::system());
-    let old = fingerprint(strings::known_since(&since), &known.key.fingerprint, cx);
-    let new = fingerprint(strings::REPORTED_NOW.to_owned(), &presented.fingerprint, cx);
-    let ticking = session.clone();
-    let check = CheckRow::new(
-        "checked-key",
-        strings::CHECKED_FINGERPRINT,
-        confirmed,
-        move |_, _, cx| ticking.update(cx, Session::toggle_confirmed),
-    )
-    .into_any_element();
-    let stay = ActionButton::new("leave", strings::STAY_DISCONNECTED, ButtonKind::Primary)
-        .on_click(move |_, window, cx| leave(window, cx));
-    let accept = ActionButton::new("trust", strings::ACCEPT_NEW_KEY, ButtonKind::Secondary)
-        .enabled(confirmed)
-        .on_click(move |_, _, cx| session.update(cx, Session::trust));
-    page(
-        heading(strings::changed_title(name), true, cx),
-        vec![body, old, new, check, buttons([stay, accept])],
-        cx,
-    )
+impl Render for KeyQuestion {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let session = self.session.read(cx);
+        let name = session.server(cx).map(|server| server.name.clone());
+        let Some(name) = name else {
+            return div();
+        };
+        let dialog = match session.phase().clone() {
+            Phase::UnknownKey(key) => self.unknown(&name, &key, cx),
+            Phase::ChangedKey {
+                known,
+                presented,
+                confirmed,
+            } => self.changed(&name, (&known, &presented, confirmed), cx),
+            _ => return div(),
+        };
+        div().absolute().inset_0().child(dialog)
+    }
 }

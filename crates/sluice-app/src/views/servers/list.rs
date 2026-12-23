@@ -1,117 +1,83 @@
-//! All saved servers on the left, and the offer to import more.
+//! All saved servers on the left of the dialog, and what adds to them and takes from them.
 
 use gpui_kit::{
-    AnyElement, Context, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
+    AnyElement, Context, InteractiveElement as _, IntoElement as _, ParentElement as _,
     StatefulInteractiveElement as _, Styled as _, div, px,
 };
-use jiff::tz::TimeZone;
-use sluice_core::{Login, Protocol, ServerProfile};
 
-use super::{Servers, ServersEvent};
+use super::{
+    Servers,
+    ask::{Ask, Next},
+};
 use crate::{
-    components::{ActionButton, ButtonKind, ServerRow, ServerSummary, notice, server_icon},
-    format, strings, theme,
+    components::{ActionButton, ButtonKind, NavEntry, server_icon},
+    strings, theme,
 };
 
-fn how(server: &ServerProfile) -> &'static str {
-    match (server.protocol, &server.login) {
-        (Protocol::Ftps, _) => strings::HOW_FTPS,
-        (Protocol::Ftp, _) => strings::HOW_FTP,
-        (Protocol::Sftp, Login::Password) => strings::HOW_PASSWORD,
-        (Protocol::Sftp, Login::KeyFile { .. }) => strings::HOW_KEY,
-        (Protocol::Sftp, Login::Ask) => strings::HOW_ASK,
-    }
-}
+/// Width of the column.
+const WIDTH: f32 = 210.;
 
 impl Servers {
-    fn row(index: usize, server: &ServerProfile, cx: &mut Context<Self>) -> ServerRow {
-        let (now, zone) = (crate::model::now(), TimeZone::system());
-        let summary = ServerSummary {
-            name: server.name.clone().into(),
-            address: server.address().into(),
-            how: how(server).into(),
-            unsafe_protocol: server.protocol == Protocol::Ftp,
-            last: server.last_connected.map_or_else(
-                || strings::NEVER.into(),
-                |time| format::date(time, now, &zone).into(),
-            ),
-        };
-        let mark = server_icon(server.color, cx);
-        let (connect, edit) = (server.id.clone(), server.id.clone());
-        ServerRow::new(
-            index,
-            mark,
-            summary,
-            cx.listener(move |_, _, _, cx| cx.emit(ServersEvent::Connect(connect.clone()))),
-            cx.listener(move |this, _, window, cx| this.edit(&edit, window, cx)),
-        )
+    fn entries(&self, cx: &mut Context<Self>) -> Vec<NavEntry> {
+        let servers = self.catalog.read(cx).servers().to_vec();
+        servers
+            .into_iter()
+            .enumerate()
+            .map(|(index, server)| {
+                let shown = self.form.editing.as_ref() == Some(&server.id);
+                let mark = server_icon(server.color, cx);
+                let pick = cx.listener(move |this, _, window, cx| {
+                    this.go(Next::Show(Some(server.id.clone())), window, cx);
+                });
+                NavEntry::new(("manage-server", index), mark, server.name, pick).current(shown)
+            })
+            .collect()
     }
 
-    fn import_banner(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let c = theme::current(cx).colors.clone();
-        let banner = div()
-            .flex_shrink_0()
-            .mt(px(6.))
-            .pl(px(14.))
-            .pr(px(10.))
-            .py(px(10.))
-            .rounded(px(8.))
-            .bg(c.control)
-            .flex()
-            .items_center()
-            .gap(px(14.));
-        if self.filezilla_failed {
-            let text = div().text_color(c.bad).child(strings::IMPORT_FAILED);
-            return Some(banner.child(text).into_any_element());
-        }
-        let count = self.new_in_filezilla(cx).len();
-        if count == 0 {
-            return None;
-        }
-        let text = div()
-            .flex_1()
-            .child(
-                div()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child(strings::found_in_filezilla(count)),
-            )
-            .child(div().text_color(c.muted).child(strings::YOU_DECIDE));
-        let pick = ActionButton::new("pick-import", strings::PICK, ButtonKind::Primary)
+    fn list_buttons(&self, cx: &mut Context<Self>) -> [AnyElement; 2] {
+        let add = ActionButton::new("new-in-list", strings::NEW, ButtonKind::Secondary)
+            .on_click(cx.listener(|this, _, window, cx| this.go(Next::Show(None), window, cx)));
+        let remove = ActionButton::new("remove", strings::REMOVE, ButtonKind::Secondary)
+            .enabled(self.form.editing.is_some())
+            .on_click(cx.listener(|this, _, window, cx| {
+                this.put_question(Ask::Remove, window, cx);
+            }));
+        let import = ActionButton::new("pick-import", strings::IMPORT, ButtonKind::Secondary)
             .on_click(cx.listener(|this, _, window, cx| this.open_import(window, cx)));
-        Some(banner.child(text).child(pick).into_any_element())
+        // In a column the button takes the whole width it is given.
+        let half = |button| div().flex_1().flex().flex_col().child(button);
+        let pair = div()
+            .flex()
+            .gap(px(6.))
+            .child(half(add))
+            .child(half(remove));
+        let whole = div().flex().flex_col().child(import);
+        [pair.into_any_element(), whole.into_any_element()]
     }
 
     pub(super) fn list(&self, cx: &mut Context<Self>) -> AnyElement {
-        let c = theme::current(cx).colors.clone();
-        let servers = self.catalog.read(cx).servers().to_vec();
-        let rows: Vec<_> = servers
-            .iter()
-            .enumerate()
-            .map(|(index, server)| Self::row(index, server, cx))
-            .collect();
-        let empty = rows.is_empty().then(|| {
-            div()
-                .h(px(120.))
-                .child(notice(strings::NO_SERVERS, false, None, cx))
-        });
-        div()
-            .size_full()
+        let background = theme::current(cx).colors.bg;
+        let entries = div()
+            .id("manage-list")
+            .flex_1()
+            .min_h_0()
+            .overflow_y_scroll()
+            .p(px(5.))
+            .rounded(px(10.))
+            .bg(background)
             .flex()
             .flex_col()
-            .overflow_hidden()
-            .rounded(px(11.))
-            .bg(c.panel)
-            .p(px(8.))
-            .child(
-                div()
-                    .id("servers")
-                    .flex_1()
-                    .min_h_0()
-                    .overflow_y_scroll()
-                    .children(empty)
-                    .children(rows),
-            )
-            .children(self.import_banner(cx))
+            .gap(px(1.))
+            .children(self.entries(cx));
+        div()
+            .w(px(WIDTH))
+            .flex_shrink_0()
+            .min_h_0()
+            .flex()
+            .flex_col()
+            .gap(px(8.))
+            .child(entries)
+            .children(self.list_buttons(cx))
             .into_any_element()
     }
 }

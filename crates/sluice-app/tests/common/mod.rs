@@ -3,33 +3,20 @@
 #![allow(dead_code, reason = "each test file uses a part of the helpers")]
 #![allow(clippy::unwrap_used, reason = "a failing helper fails the test")]
 
+pub mod fakes;
 pub mod server;
 
-use std::{
-    collections::HashMap,
-    fs,
-    path::PathBuf,
-    sync::{Arc, Mutex},
-    time::Duration,
-};
+use std::{fs, path::PathBuf, sync::Arc, time::Duration};
 
+pub use fakes::{FakeConnector, MemorySecrets};
 use gpui_kit::{
-    Entity, ExternalPaths, FileDropEvent, Modifiers, TestAppContext, VisualTestContext,
+    AppContext as _, ExternalPaths, FileDropEvent, Modifiers, TestAppContext, VisualTestContext,
+    base::Root,
     test::{ClickOptions, TestWindowExt},
 };
-use secrecy::{ExposeSecret as _, SecretString};
-use server::{FakeBin, FakeFiles, FakeServer};
-use sluice_app::{
-    app,
-    secrets::{SecretError, SecretStore},
-    services::Services,
-    views::Shell,
-};
-use sluice_core::{HostKey, ServerId, Store};
-use sluice_remote::{
-    Connector, Pending, RemoteError, RemoteFs,
-    ssh::{Credential, Target},
-};
+use server::{FakeBin, FakeServer};
+use sluice_app::{app, services::Services, views::Shell};
+use sluice_core::{ServerId, Store};
 
 pub const PASSWORD: &str = "made-up-password";
 pub const FINGERPRINT: &str = "SHA256:fake-server-key";
@@ -48,67 +35,6 @@ impl TempFolder {
 impl Drop for TempFolder {
     fn drop(&mut self) {
         let _ = fs::remove_dir_all(&self.0);
-    }
-}
-
-#[derive(Default)]
-pub struct MemorySecrets(pub Mutex<HashMap<String, String>>);
-
-impl MemorySecrets {
-    pub fn values(&self) -> Vec<String> {
-        self.0.lock().unwrap().values().cloned().collect()
-    }
-}
-
-impl SecretStore for MemorySecrets {
-    fn get(&self, id: &ServerId) -> Result<Option<SecretString>, SecretError> {
-        let saved = self.0.lock().unwrap().get(&id.0).cloned();
-        Ok(saved.map(SecretString::from))
-    }
-
-    fn set(&self, id: &ServerId, secret: &SecretString) -> Result<(), SecretError> {
-        let value = secret.expose_secret().to_owned();
-        self.0.lock().unwrap().insert(id.0.clone(), value);
-        Ok(())
-    }
-
-    fn delete(&self, id: &ServerId) -> Result<(), SecretError> {
-        self.0.lock().unwrap().remove(&id.0);
-        Ok(())
-    }
-}
-
-/// Accepts [`PASSWORD`] and presents [`FINGERPRINT`].
-#[derive(Default)]
-pub struct FakeConnector {
-    pub logins: Mutex<usize>,
-    pub server: Arc<FakeServer>,
-}
-
-impl Connector for FakeConnector {
-    fn host_key(&self, _: String, _: u16) -> Pending<HostKey> {
-        Box::pin(async {
-            Ok(HostKey {
-                algorithm: "ssh-ed25519".into(),
-                fingerprint: FINGERPRINT.into(),
-            })
-        })
-    }
-
-    fn connect(&self, _: Target, _: HostKey, credential: Credential) -> Pending<Arc<dyn RemoteFs>> {
-        *self.logins.lock().unwrap() += 1;
-        let accepted = matches!(
-            credential,
-            Credential::Password(password) if password.expose_secret() == PASSWORD
-        );
-        let files = FakeFiles(self.server.clone());
-        Box::pin(async move {
-            if accepted {
-                Ok(Arc::new(files) as Arc<dyn RemoteFs>)
-            } else {
-                Err(RemoteError::AuthRejected)
-            }
-        })
     }
 }
 
@@ -167,6 +93,16 @@ impl World {
         fs::read_to_string(self.folder.0.join(file)).unwrap_or_default()
     }
 
+    /// Two saved servers, `web` and `db`, the first with a stored password.
+    pub fn seed_two_servers(&self) {
+        self.seed_server();
+        self.seed(
+            "servers.json",
+            r#"[{"id":"one","name":"web","host":"web.test","port":22,"user":"deploy"},
+            {"id":"two","name":"db","host":"db.test","port":22,"user":"admin"}]"#,
+        );
+    }
+
     /// One saved server with a stored password.
     pub fn seed_server(&self) {
         self.seed(
@@ -198,8 +134,12 @@ impl World {
             home: self.folder.0.join("home"),
         };
         cx.update(app::init);
-        let (view, cx) = cx.add_window_view(|window, cx| Shell::new(services, window, cx));
-        let mut app = App { view, cx };
+        // Inside the same root as the real window, which is what keeps Tab in a dialog.
+        let (_, cx) = cx.add_window_view(|window, cx| {
+            let shell = cx.new(|cx| Shell::new(services, window, cx));
+            Root::new(shell, window, cx)
+        });
+        let mut app = App { cx };
         app.settle();
         app
     }
@@ -207,7 +147,6 @@ impl World {
 
 /// The running app of a test.
 pub struct App<'a> {
-    pub view: Entity<Shell>,
     pub cx: &'a mut VisualTestContext,
 }
 
@@ -319,6 +258,14 @@ impl App<'_> {
     /// Whether the dialog that asks for a secret is open.
     pub fn asks_for_secret(&mut self) -> bool {
         self.has("dialog-confirm")
+    }
+
+    /// Whether the keyboard is on the element.
+    pub fn has_keyboard(&mut self, id: impl Into<gpui_kit::ElementId>) -> bool {
+        self.cx.update(|window, _| {
+            let found = window.try_find(id);
+            found.is_some_and(|element| element.try_focused() == Ok(Some(true)))
+        })
     }
 
     pub fn has(&mut self, id: impl Into<gpui_kit::ElementId>) -> bool {

@@ -35,7 +35,7 @@ impl Shell {
             self.session.read(cx).phase(),
             Phase::UnknownKey(_) | Phase::ChangedKey { .. } | Phase::NeedsSecret(_)
         );
-        self.page == Page::Files && !asking
+        self.page == Page::Files && !asking && !self.managing
     }
 
     pub(super) fn can(&self, command: Command, cx: &App) -> bool {
@@ -52,14 +52,13 @@ impl Shell {
 
     pub(super) fn toolbar(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let narrow = window.viewport_size().width < px(LABELS_FROM);
-        let on_servers = self.page == Page::Servers;
         let servers = ToolButton::new(
             "nav-servers",
             "server",
             strings::SERVER,
-            cx.listener(|this, _, _, cx| this.toggle_servers(cx)),
+            cx.listener(|this, _, window, cx| this.manage_chosen(window, cx)),
         )
-        .switched_on(on_servers);
+        .switched_on(self.managing);
         let pending = self.files.read(cx).pending_count(cx);
         let upload_all = self.tool(Command::UploadAll, cx).main(pending);
         let send = [Command::Upload, Command::Download].map(|command| self.tool(command, cx));
@@ -95,11 +94,5 @@ impl Shell {
             .child(div().flex_1())
             .child(queue)
             .into_any_element()
-    }
-
-    /// Opens the server page, or leads back from it to the files.
-    fn toggle_servers(&mut self, cx: &mut Context<Self>) {
-        let back = self.page == Page::Servers && self.session.read(cx).server(cx).is_some();
-        self.show(if back { Page::Files } else { Page::Servers }, cx);
     }
 }

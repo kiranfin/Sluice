@@ -24,16 +24,21 @@ pub fn unsaved(file: &str) -> String {
 pub const SECRET_UNSAVED: &str =
     "Das Passwort konnte nicht in der Windows-Anmeldeinformationsverwaltung gespeichert werden.";
 
-/// Trust page heading.
+/// Heading of the dialog about a key never seen before.
+pub const UNKNOWN_SERVER: &str = "Unbekannter Server";
+/// Heading of the dialog about a changed key.
+pub const CONNECTION_STOPPED: &str = "Verbindung gestoppt";
+
+/// Question about a key never seen before.
 #[must_use]
 pub fn unknown_title(name: &str) -> String {
     format!("Ist das wirklich {name}?")
 }
-/// Trust page explanation.
+/// Explanation of that question.
 pub const UNKNOWN_BODY: &str = "Du verbindest dich zum ersten Mal. Vergleiche den Fingerabdruck \
      mit dem, den dein Anbieter angibt. Stimmt er überein, merkt Sluice ihn sich und fragt nicht \
      wieder.";
-/// Trust page button.
+/// Accepts a key never seen before.
 pub const TRUST_AND_CONNECT: &str = "Stimmt, verbinden";
 /// Heading of a fingerprint.
 #[must_use]
@@ -41,7 +46,7 @@ pub fn fingerprint_label(algorithm: &str) -> String {
     format!("Fingerabdruck ({algorithm})")
 }
 
-/// Changed key heading.
+/// What happened when a key changed.
 #[must_use]
 pub fn changed_title(name: &str) -> String {
     format!("{name} meldet sich mit einem anderen Schlüssel")

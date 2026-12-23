@@ -121,16 +121,25 @@ impl Shell {
     }
 
     fn view_lines(&self, cx: &mut Context<Self>) -> Vec<MenuLine> {
-        let hidden = Self::item(strings::SHOW_HIDDEN, Self::toggle_hidden, cx)
+        let toggle_hidden = |this: &mut Self, _: &mut Window, cx: &mut Context<Self>| {
+            this.toggle_hidden(cx);
+        };
+        let hidden = Self::item(strings::SHOW_HIDDEN, toggle_hidden, cx)
             .checked(self.catalog.read(cx).settings().show_hidden);
-        let queue = Self::item(strings::TRANSFERS, Self::toggle_queue, cx)
+        let toggle_queue = |this: &mut Self, _: &mut Window, cx: &mut Context<Self>| {
+            this.toggle_queue(cx);
+        };
+        let queue = Self::item(strings::TRANSFERS, toggle_queue, cx)
             .checked(self.transfers.read(cx).is_open())
             .enabled(self.page == Page::Files);
+        let showing = self.page == Page::Gallery;
+        let back = if showing { Page::Files } else { Page::Gallery };
         let gallery = Self::item(
             strings::PAGE_GALLERY,
-            |this, cx| this.show(Page::Gallery, cx),
+            move |this, _, cx| this.show(back, cx),
             cx,
-        );
+        )
+        .checked(showing);
         vec![
             MenuLine::Item(hidden),
             MenuLine::Item(queue),
@@ -146,23 +155,20 @@ impl Shell {
         let mut lines: Vec<_> = servers
             .into_iter()
             .map(|server| {
-                let chosen = self.connected_to(&server.id, cx);
-                let connect = move |this: &mut Self, cx: &mut Context<Self>| {
+                let open = self.connected_to(&server.id, cx) && self.live(cx);
+                let connect = move |this: &mut Self, _: &mut Window, cx: &mut Context<Self>| {
                     this.connect(server.id.clone(), cx);
                 };
-                MenuLine::Item(Self::item(server.name, connect, cx).checked(chosen))
+                MenuLine::Item(Self::item(server.name, connect, cx).checked(open))
             })
             .collect();
         if !lines.is_empty() {
             lines.push(MenuLine::Separator);
         }
         let idle = matches!(self.session.read(cx).phase(), Phase::Idle);
-        let disconnect = Self::item(strings::DISCONNECT, Self::leave, cx).enabled(!idle);
-        let manage = Self::item(
-            strings::MANAGE_SERVERS,
-            |this, cx| this.show(Page::Servers, cx),
-            cx,
-        );
+        let leave = |this: &mut Self, _: &mut Window, cx: &mut Context<Self>| this.leave(cx);
+        let disconnect = Self::item(strings::DISCONNECT, leave, cx).enabled(!idle);
+        let manage = Self::item(strings::MANAGE_SERVERS, Self::manage_chosen, cx);
         lines.extend([MenuLine::Item(disconnect), MenuLine::Item(manage)]);
         lines
     }
@@ -179,10 +185,10 @@ impl Shell {
         ];
         let transfers = self.transfers.read(cx);
         let (active, all) = (transfers.active(), transfers.items().len());
-        let clear = |this: &mut Self, cx: &mut Context<Self>| {
+        let clear = |this: &mut Self, _: &mut Window, cx: &mut Context<Self>| {
             this.transfers.update(cx, Transfers::clear_finished);
         };
-        let cancel = |this: &mut Self, cx: &mut Context<Self>| {
+        let cancel = |this: &mut Self, _: &mut Window, cx: &mut Context<Self>| {
             this.transfers.update(cx, Transfers::cancel_all);
         };
         let clear = Self::item(strings::CLEAR_FINISHED, clear, cx).enabled(all > active);
@@ -193,12 +199,12 @@ impl Shell {
 
     fn item(
         label: impl Into<SharedString>,
-        run: impl Fn(&mut Self, &mut Context<Self>) + 'static,
+        run: impl Fn(&mut Self, &mut Window, &mut Context<Self>) + 'static,
         cx: &Context<Self>,
     ) -> MenuItem {
         let view = cx.entity();
-        MenuItem::new(label, move |_: &mut Window, cx: &mut App| {
-            view.update(cx, |this, cx| run(this, cx));
+        MenuItem::new(label, move |window: &mut Window, cx: &mut App| {
+            view.update(cx, |this, cx| run(this, window, cx));
         })
     }
 

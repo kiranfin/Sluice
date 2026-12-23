@@ -8,13 +8,12 @@ use gpui_kit::{
 use super::{Page, Shell};
 use crate::{
     components::{IconButton, NavEntry, server_icon},
-    model::Phase,
     strings, theme,
 };
 
 impl Shell {
     fn server_entries(&self, cx: &mut Context<Self>) -> Vec<NavEntry> {
-        let live = matches!(self.session.read(cx).phase(), Phase::Connected(_));
+        let live = self.live(cx);
         let servers = self.catalog.read(cx).servers().to_vec();
         servers
             .into_iter()
@@ -35,8 +34,8 @@ impl Shell {
         let add = IconButton::new(
             "new-server",
             "plus",
-            strings::NEW_CONNECTION,
-            cx.listener(|this, _, _, cx| this.show(Page::Servers, cx)),
+            strings::NEW_SERVER,
+            cx.listener(|this, _, window, cx| this.manage(None, window, cx)),
         );
         let caption = div()
             .h(px(32.))

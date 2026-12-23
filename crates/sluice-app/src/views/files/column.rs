@@ -11,7 +11,7 @@ use super::side::{Dragged, Request, Side};
 use crate::{
     components::{ColumnHeader, DropTarget, IconButton, PanelHeading, drop_zone, panel, path_bar},
     format,
-    model::{Column, Listing, Pick, Place, Session},
+    model::{Catalog, Column, Listing, Pick, Place, Session},
     strings,
 };
 
@@ -19,6 +19,7 @@ pub(super) struct ColumnView {
     pub(super) side: Side,
     pub(super) model: Entity<Column>,
     pub(super) session: Entity<Session>,
+    pub(super) catalog: Entity<Catalog>,
     focus: FocusHandle,
     active: bool,
 }
@@ -30,6 +31,7 @@ impl ColumnView {
         side: Side,
         model: Entity<Column>,
         session: Entity<Session>,
+        catalog: Entity<Catalog>,
         cx: &mut Context<Self>,
     ) -> Self {
         cx.observe(&model, |_, _, cx| cx.notify()).detach();
@@ -37,6 +39,7 @@ impl ColumnView {
             side,
             model,
             session,
+            catalog,
             focus: cx.focus_handle(),
             active: side == Side::Local,
         }
@@ -246,11 +249,13 @@ impl Render for ColumnView {
             let id = self.side.id("local-drop", "remote-drop");
             content = drop_zone(id, content, target, cx);
         }
+        // Without a connection the server side has nothing to sort.
+        let header = (!self.offers_connections(cx)).then(|| self.header(cx));
         let body = div()
             .size_full()
             .flex()
             .flex_col()
-            .child(self.header(cx))
+            .children(header)
             .child(div().flex_1().min_h_0().child(content));
         let heading = self.heading(cx);
         div()

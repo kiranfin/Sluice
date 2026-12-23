@@ -9,7 +9,7 @@ use sluice_remote::Plan;
 
 use super::{Files, side::Side};
 use crate::{
-    components::{ActionButton, ButtonKind, TextField, dialog},
+    components::{ActionButton, ButtonKind, Dialog, TextField},
     model::Place,
     strings, theme,
 };
@@ -175,14 +175,13 @@ impl Files {
         let confirm = ActionButton::new("dialog-confirm", label, kind)
             .on_click(cx.listener(|this, _, _, cx| this.confirm(cx)));
         let view = cx.entity();
-        dialog(
-            wording.title,
-            body,
-            vec![cancel.into_any_element(), confirm.into_any_element()],
-            &self.dialog_focus,
-            move |_, cx| view.update(cx, Files::cancel),
-            cx,
-        )
+        let mut dialog = Dialog::new(wording.title, &self.dialog_focus, move |_, cx| {
+            view.update(cx, Files::cancel);
+        });
+        for block in body {
+            dialog = dialog.child(block);
+        }
+        dialog.buttons([confirm, cancel]).into_any_element()
     }
 
     pub(super) fn confirm(&mut self, cx: &mut Context<Self>) {
