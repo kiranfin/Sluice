@@ -1,8 +1,8 @@
 //! The top line of the window, which replaces the Windows title bar.
 
 use gpui_kit::{
-    AnyElement, App, InteractiveElement as _, IntoElement, ParentElement as _, Rgba, SharedString,
-    StatefulInteractiveElement as _, Styled as _, WindowControlArea, div, px, relative,
+    AnyElement, App, InteractiveElement as _, IntoElement, ParentElement as _, Rgba,
+    StatefulInteractiveElement as _, Styled as _, WindowControlArea, div, px,
 };
 
 use super::icon::icon;
@@ -10,10 +10,17 @@ use crate::{strings, theme};
 
 /// Height of the line.
 const HEIGHT: f32 = 40.;
+/// So much room to move the window stays, however many tabs there are.
+const DRAG_WIDTH: f32 = 36.;
 
-/// The logo, `menus`, free space that moves the window with `title` in the middle, and the
-/// window buttons.
-pub fn title_bar(menus: Vec<AnyElement>, title: impl Into<SharedString>, cx: &App) -> AnyElement {
+/// The logo, `menus`, the `tabs` with the button that adds one, free space that moves the
+/// window, and the window buttons.
+pub fn title_bar(
+    menus: Vec<AnyElement>,
+    tabs: AnyElement,
+    add: AnyElement,
+    cx: &App,
+) -> AnyElement {
     let c = &theme::current(cx).colors;
     let plain = (c.control, c.text);
     let controls = [
@@ -39,33 +46,33 @@ pub fn title_bar(menus: Vec<AnyElement>, title: impl Into<SharedString>, cx: &Ap
             c.muted,
         ),
     ];
-    // Centered in the window and not in the free space, so that it stands still.
-    let title = div()
-        .absolute()
-        .inset_0()
-        .flex()
-        .items_center()
-        .justify_center()
-        .text_color(c.muted)
-        .child(div().max_w(relative(0.3)).truncate().child(title.into()));
+    let divider = div()
+        .w(px(1.))
+        .h(px(18.))
+        .mx(px(6.))
+        .flex_shrink_0()
+        .bg(c.line);
     div()
-        .relative()
         .h(px(HEIGHT))
         .flex_shrink_0()
         .flex()
         .items_center()
-        .child(title)
         .child(
             div()
+                .flex_shrink_0()
                 .pl(px(14.))
                 .pr(px(8.))
                 .child(logo(c.primary, c.primary_ink)),
         )
         .children(menus)
+        .child(divider)
+        .child(tabs)
+        .child(div().flex_shrink_0().pl(px(2.)).child(add))
         .child(
             div()
                 .h_full()
                 .flex_1()
+                .min_w(px(DRAG_WIDTH))
                 .window_control_area(WindowControlArea::Drag),
         )
         .children(controls)
@@ -97,6 +104,7 @@ fn control(
         .aria_label(label)
         .w(px(46.))
         .h_full()
+        .flex_shrink_0()
         .flex()
         .items_center()
         .justify_center()

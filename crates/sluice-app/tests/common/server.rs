@@ -63,6 +63,8 @@ pub struct FakeServer {
     pub direct_only: AtomicBool,
     /// Transfers do not end before [`FakeServer::release`].
     pub held: AtomicBool,
+    /// Logins do not end before [`FakeServer::release`].
+    pub slow_login: AtomicBool,
     gate: Mutex<Gate>,
 }
 
@@ -74,6 +76,7 @@ impl Default for FakeServer {
             forgets_times: AtomicBool::new(false),
             direct_only: AtomicBool::new(false),
             held: AtomicBool::new(false),
+            slow_login: AtomicBool::new(false),
             gate: Mutex::default(),
         };
         server.put("/srv", Node::folder());
@@ -98,6 +101,11 @@ impl FakeServer {
         self.node(path).map(|node| node.size)
     }
 
+    /// A file that only this server has.
+    pub fn add_file(&self, path: &str) {
+        self.put(path, Node::file(100, SEEDED));
+    }
+
     /// Pretends someone else changed a file long after everything on this PC.
     pub fn touch_later(&self, path: &str) {
         self.put(path, Node::file(100, 4_000_000_000));
@@ -109,8 +117,9 @@ impl FakeServer {
         gate.waiting.drain(..).for_each(Waker::wake);
     }
 
-    async fn wait(&self) {
-        if !self.held.load(Ordering::Relaxed) {
+    /// Stops here while `held` is set, until [`FakeServer::release`].
+    pub async fn wait_if(&self, held: &AtomicBool) {
+        if !held.load(Ordering::Relaxed) {
             return;
         }
         poll_fn(|context| {
@@ -251,7 +260,7 @@ impl RemoteFs for FakeFiles {
     fn transfer(&self, job: Job, control: Arc<Control>) -> Pending<Receipt> {
         let server = self.0.clone();
         Box::pin(async move {
-            server.wait().await;
+            server.wait_if(&server.held).await;
             server.copy(&job, &control)
         })
     }

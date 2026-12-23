@@ -1,5 +1,7 @@
 //! The look settings and every building block on one page.
 
+mod samples;
+
 use gpui_kit::{
     AnyElement, App, Context, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
     Render, StatefulInteractiveElement as _, Styled as _, Window, div, px,
@@ -8,9 +10,8 @@ use sluice_core::{Accent, Appearance, ColorScheme, Density, FileKind, Typeface};
 
 use crate::{
     components::{
-        ActionButton, ButtonKind, FileEntry, FileRow, MessageKind, Segmented, Status, ToolButton,
-        Transfer, TransferState, file_icon, fingerprint_box, form_row, message, path_box,
-        server_icon, status_text, transfer_panel,
+        ActionButton, ButtonKind, FileEntry, FileRow, Segmented, Status, ToolButton, Transfer,
+        TransferState, file_icon, fingerprint_box, server_icon, status_text, transfer_panel,
     },
     strings, theme,
 };
@@ -62,6 +63,7 @@ fn transfers(range: std::ops::Range<usize>) -> Vec<Transfer> {
         .iter()
         .map(|&(name, status, percent, state)| Transfer {
             name: name.into(),
+            server: "web-01".into(),
             kind: FileKind::of(name, false),
             target: "/var/www/portfolio".into(),
             size: "1,8 MB".into(),
@@ -198,36 +200,6 @@ fn parts(cx: &App) -> AnyElement {
         .into_any_element()
 }
 
-/// The parts of forms and of questions that need a closer look.
-fn dialog_parts(cx: &App) -> AnyElement {
-    let folder = form_row(
-        strings::FIELD_LOCAL_DIR,
-        div().flex().child(path_box(None, strings::HOME_FOLDER, cx)),
-    );
-    let explained = vec![div().child(strings::UNKNOWN_BODY).into_any_element()];
-    let question = message(
-        MessageKind::Question,
-        strings::unknown_title("web-01"),
-        explained,
-        cx,
-    );
-    let warning = message(
-        MessageKind::Warning,
-        strings::changed_title("web-01"),
-        Vec::new(),
-        cx,
-    );
-    div()
-        .mt(px(16.))
-        .flex()
-        .flex_col()
-        .gap(px(12.))
-        .child(folder)
-        .child(question)
-        .child(warning)
-        .into_any_element()
-}
-
 impl Render for Gallery {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let c = theme::current(cx).colors.clone();
@@ -238,8 +210,9 @@ impl Render for Gallery {
             .flex()
             .flex_col()
             .children(settings(cx))
+            .child(samples::tabs(cx))
             .child(parts(cx))
-            .child(dialog_parts(cx))
+            .child(samples::dialog_parts(cx))
             .child(
                 div()
                     .mt(px(16.))

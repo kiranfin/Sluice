@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use gpui_kit::{Pixels, Point};
-use sluice_core::{Entry, RemotePath};
+use sluice_core::{Entry, RemotePath, ServerId};
 
 use crate::model::Place;
 
@@ -71,4 +71,6 @@ pub(super) enum Request {
     Menu(Point<Pixels>),
     /// There is no server yet: create the first one.
     NewServer,
+    /// Open this server.
+    Connect(ServerId),
 }

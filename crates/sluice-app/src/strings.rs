@@ -3,11 +3,13 @@
 mod connect;
 mod files;
 mod servers;
+mod tabs;
 mod transfer;
 
 pub use connect::*;
 pub use files::*;
 pub use servers::*;
+pub use tabs::*;
 pub use transfer::*;
 
 /// Name of the app.
@@ -36,12 +38,6 @@ pub const QUIT: &str = "Beenden";
 pub const DISCONNECT: &str = "Verbindung trennen";
 /// Menu entry.
 pub const MANAGE_SERVERS: &str = "Server verwalten …";
-
-/// Middle of the title line.
-#[must_use]
-pub fn window_title(server: &str) -> String {
-    format!("{server} - {APP_NAME}")
-}
 
 /// Status bar, with the address of the server.
 #[must_use]

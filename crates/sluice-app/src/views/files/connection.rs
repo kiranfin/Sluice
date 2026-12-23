@@ -33,21 +33,24 @@ impl Files {
     }
 
     fn open_folders(
-        &self,
+        &mut self,
         server: &ServerProfile,
         files: Arc<dyn RemoteFs>,
         cx: &mut Context<Self>,
     ) {
-        let folder = server
-            .local_dir
-            .clone()
-            .unwrap_or_else(|| self.services.home.clone());
+        let (local, remote_dir) = if let Some((local, remote)) = self.resume.take() {
+            (local, Some(remote))
+        } else {
+            let local = server.local_dir.clone();
+            let remote = server.remote_dir.as_deref().map(RemotePath::parse);
+            (local.unwrap_or_else(|| self.services.home.clone()), remote)
+        };
         self.column(Side::Local, cx).update(cx, |column, cx| {
-            column.show(Source::Local, Place::Local(folder), cx);
+            column.show(Source::Local, Place::Local(local), cx);
         });
         let remote = self.column(Side::Remote, cx);
-        if let Some(folder) = &server.remote_dir {
-            let place = Place::Remote(RemotePath::parse(folder));
+        if let Some(folder) = remote_dir {
+            let place = Place::Remote(folder);
             remote.update(cx, |column, cx| {
                 column.show(Source::Remote(files), place, cx);
             });
@@ -102,6 +105,7 @@ impl Files {
 
     /// Forgets the folders, so that the next server starts with its own.
     pub(crate) fn reset(&mut self, cx: &mut Context<Self>) {
+        self.resume = None;
         for side in [Side::Local, Side::Remote] {
             self.column(side, cx)
                 .update(cx, |column, cx| column.clear(Listing::Idle, cx));

@@ -67,6 +67,7 @@ impl Files {
         }
         self.busy = Some(strings::PREPARING);
         self.note = None;
+        self.changing += usize::from(upload);
         let attempt = self.session.read(cx).attempt();
         let plan = cx.background_executor().spawn(plan);
         cx.spawn(async move |this, cx| {
@@ -86,6 +87,7 @@ impl Files {
         plan: Result<Plan, RemoteError>,
         cx: &mut Context<Self>,
     ) {
+        self.changing -= usize::from(upload);
         // The answer of a server the user has left.
         if attempt != self.session.read(cx).attempt() {
             return;
@@ -130,6 +132,8 @@ impl Files {
             Some(Folder::Local(_)) => Some(Side::Local),
             None => None,
         };
+        let on_server = side == Some(Side::Remote);
+        self.changing += usize::from(on_server);
         let remote = files.clone();
         let made = cx.background_executor().spawn(async move {
             for folder in folders {
@@ -144,6 +148,7 @@ impl Files {
         cx.spawn(async move |this, cx| {
             let made = made.await;
             this.update(cx, |this, cx| {
+                this.changing -= usize::from(on_server);
                 if let Err(error) = made {
                     tracing::warn!(%error, "creating a folder failed");
                     if attempt == this.session.read(cx).attempt() {

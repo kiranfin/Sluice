@@ -5,6 +5,7 @@ mod column;
 mod place;
 mod selection;
 mod session;
+mod tabs;
 mod transfers;
 
 pub use catalog::Catalog;
@@ -12,6 +13,7 @@ pub use column::{Column, ColumnEvent};
 pub use place::{Listing, Place, Source};
 pub use selection::Pick;
 pub use session::{Phase, SecretKind, SecretRequest, Session};
+pub use tabs::{Destination, Occupant, SavedTabs, destination, front_after_close};
 pub use transfers::{Arrived, Outcome, TransferItem, Transfers};
 
 /// The current time in seconds since 1970.

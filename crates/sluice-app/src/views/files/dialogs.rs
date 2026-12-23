@@ -38,6 +38,8 @@ pub(super) enum Question {
 
 /// The words of one dialog.
 struct Wording {
+    /// The uploads it is about, if it asks about writing into the files directly.
+    direct: Vec<u64>,
     title: SharedString,
     body: Option<&'static str>,
     field: bool,
@@ -48,6 +50,7 @@ struct Wording {
 impl Wording {
     fn danger(title: String, body: &'static str, confirm: &'static str) -> Self {
         Self {
+            direct: Vec::new(),
             title: title.into(),
             body: Some(body),
             field: false,
@@ -58,6 +61,7 @@ impl Wording {
 
     fn name(title: &'static str, confirm: &'static str, error: Option<&'static str>) -> Self {
         Self {
+            direct: Vec::new(),
             title: title.into(),
             body: None,
             field: true,
@@ -68,15 +72,19 @@ impl Wording {
 }
 
 impl Question {
-    fn wording(&self) -> Wording {
+    fn wording(&self, server: &str) -> Wording {
         match self {
             Self::Delete { side, entries, .. } => {
                 let names: Vec<String> = entries.iter().map(|entry| entry.name.clone()).collect();
-                let (body, confirm) = match side {
-                    Side::Local => (strings::DELETE_ON_PC, strings::TO_BIN),
-                    Side::Remote => (strings::DELETE_ON_SERVER, strings::DELETE_FOR_GOOD),
+                let (body, confirm, from) = match side {
+                    Side::Local => (strings::DELETE_ON_PC, strings::TO_BIN, None),
+                    Side::Remote => (
+                        strings::DELETE_ON_SERVER,
+                        strings::DELETE_FOR_GOOD,
+                        Some(server),
+                    ),
                 };
-                Wording::danger(strings::delete_title(&names), body, confirm)
+                Wording::danger(strings::delete_title(&names, from), body, confirm)
             }
             Self::Rename { error, .. } => Wording::name(strings::RENAME, strings::RENAME, *error),
             Self::NewFolder { folder, error } => {
@@ -125,19 +133,38 @@ impl Files {
             }
             _ => {}
         }
-        wording.map(|wording| self.draw(wording, cx))
+        wording.map(|wording| {
+            self.asked_direct.clone_from(&wording.direct);
+            self.draw(wording, cx)
+        })
     }
 
     fn wording(&self, cx: &Context<Self>) -> Option<Wording> {
         if let Some(question) = &self.question {
-            return Some(question.wording());
+            let server = self.session.read(cx).server(cx);
+            let name = server.map_or("", |server| server.name.as_str());
+            return Some(question.wording(name));
         }
-        let waiting = self.transfers.read(cx).awaiting_direct();
-        let names: Vec<String> = waiting.into_iter().map(|(_, name)| name).collect();
-        (!names.is_empty()).then(|| {
-            let title = strings::direct_title(&names);
-            Wording::danger(title, strings::DIRECT_BODY, strings::WRITE_DIRECTLY)
-        })
+        self.direct_wording(cx)
+    }
+
+    /// The question for writing directly, for one server at a time. It stays with the server
+    /// on screen, so that the buttons never change their meaning under the pointer.
+    fn direct_wording(&self, cx: &Context<Self>) -> Option<Wording> {
+        let transfers = self.transfers.read(cx);
+        let shown = transfers
+            .awaiting_direct()
+            .find(|item| self.asked_direct.contains(&item.id));
+        let first = shown.or_else(|| transfers.awaiting_direct().next())?;
+        let (ids, names): (Vec<u64>, Vec<String>) = transfers
+            .awaiting_direct()
+            .filter(|item| item.server == first.server)
+            .map(|item| (item.id, item.name.clone()))
+            .unzip();
+        let title = strings::direct_title(&names, &first.server_name);
+        let mut wording = Wording::danger(title, strings::DIRECT_BODY, strings::WRITE_DIRECTLY);
+        wording.direct = ids;
+        Some(wording)
     }
 
     fn enter_dialog(&mut self, field: bool, window: &mut Window, cx: &mut Context<Self>) {
@@ -204,13 +231,10 @@ impl Files {
         cx.notify();
     }
 
+    /// Answers for exactly the uploads the dialog named.
     fn answer_direct(&mut self, allow: bool, cx: &mut Context<Self>) {
+        let ids = std::mem::take(&mut self.asked_direct);
         self.transfers.update(cx, |transfers, cx| {
-            let ids: Vec<u64> = transfers
-                .awaiting_direct()
-                .into_iter()
-                .map(|(id, _)| id)
-                .collect();
             transfers.answer_direct(&ids, allow, cx);
         });
     }

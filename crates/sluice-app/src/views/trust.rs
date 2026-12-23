@@ -25,8 +25,11 @@ const CHANGED_WIDTH: f32 = 520.;
 pub(crate) struct KeyQuestion {
     session: Entity<Session>,
     focus: FocusHandle,
-    /// The connection whose question already has the keyboard.
+    /// The connection that is asked about.
     asked: Option<u64>,
+    /// The dialog takes the keyboard when it is drawn next, which only happens in the tab on
+    /// screen.
+    wants_keyboard: bool,
 }
 
 impl EventEmitter<Cancelled> for KeyQuestion {}
@@ -57,24 +60,18 @@ fn text(text: &'static str) -> AnyElement {
 }
 
 impl KeyQuestion {
-    pub(crate) fn new(
-        session: Entity<Session>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Self {
-        cx.observe_in(&session, window, |this, _, window, cx| {
-            this.follow(window, cx);
-        })
-        .detach();
+    pub(crate) fn new(session: Entity<Session>, cx: &mut Context<Self>) -> Self {
+        cx.observe(&session, |this, _, cx| this.follow(cx)).detach();
         Self {
             session,
             focus: cx.focus_handle(),
             asked: None,
+            wants_keyboard: false,
         }
     }
 
     /// Takes the keyboard once for every new question.
-    fn follow(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    fn follow(&mut self, cx: &mut Context<Self>) {
         let session = self.session.read(cx);
         let asking = matches!(
             session.phase(),
@@ -83,10 +80,14 @@ impl KeyQuestion {
         let request = asking.then(|| session.attempt());
         if request != self.asked {
             self.asked = request;
-            if request.is_some() {
-                self.focus.focus(window, cx);
-            }
+            self.wants_keyboard = request.is_some();
         }
+        cx.notify();
+    }
+
+    /// The tab has come to the front.
+    pub(crate) fn bring_forward(&mut self, cx: &mut Context<Self>) {
+        self.wants_keyboard = self.asked.is_some();
         cx.notify();
     }
 
@@ -158,7 +159,12 @@ impl KeyQuestion {
 }
 
 impl Render for KeyQuestion {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if std::mem::take(&mut self.wants_keyboard) {
+            let focus = self.focus.clone();
+            // After this frame, so that the dialog is there to take the keyboard.
+            window.defer(cx, move |window, cx| focus.focus(window, cx));
+        }
         let session = self.session.read(cx);
         let name = session.server(cx).map(|server| server.name.clone());
         let Some(name) = name else {

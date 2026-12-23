@@ -1,32 +1,36 @@
-//! The window: title line and toolbar above, servers on the left, the current page beside
-//! them and the status bar below.
+//! The window: title line with menus and tabs and the toolbar above, servers on the left,
+//! the page of the front tab beside them and the status bar below.
 
+mod closing;
+mod connect;
 mod menus;
 mod queue;
+mod shortcuts;
 mod sidebar;
 mod status_bar;
+mod tab_bar;
+mod tabs;
 mod toolbar;
 
 use gpui_kit::{
-    AnyElement, AppContext as _, Context, Entity, FontFeatures, IntoElement, ParentElement as _,
-    Render, Styled as _, Window, div, px, relative,
+    AnyElement, AppContext as _, Context, Entity, FocusHandle, FontFeatures, IntoElement,
+    ParentElement as _, Render, Styled as _, Subscription, Window, div, px, relative,
 };
 use sluice_core::ServerId;
 
 use super::{
-    files::{Files, FilesEvent},
     gallery::Gallery,
-    prompt::{Cancelled, Prompt},
     servers::{Servers, ServersEvent},
-    trust::KeyQuestion,
 };
 use crate::{
     components::{OpenMenu, strip},
-    model::{Catalog, Phase, Session, Transfers},
+    model::{Catalog, Phase, Transfers},
     services::Services,
     theme,
 };
+use closing::Closing;
 use menus::Menu;
+use tabs::Tabs;
 
 /// Which page is on screen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -37,74 +41,67 @@ enum Page {
 
 /// Root view of the app.
 pub struct Shell {
+    services: Services,
     catalog: Entity<Catalog>,
-    session: Entity<Session>,
     transfers: Entity<Transfers>,
+    tabs: Tabs,
     page: Page,
     /// Whether the server management lies over the page.
     managing: bool,
-    files: Entity<Files>,
     servers: Entity<Servers>,
-    prompt: Entity<Prompt>,
-    keys: Entity<KeyQuestion>,
     gallery: Entity<Gallery>,
     /// The open menu of the title line.
     menu: Option<(Menu, OpenMenu)>,
     /// The menu that was open when the button went down on a menu title.
     pressed_menu: Option<Menu>,
+    /// The open menu of the right mouse button on a tab or a server.
+    context: Option<OpenMenu>,
+    /// The tab that is only closed after a question.
+    closing: Option<Closing>,
+    closing_focus: FocusHandle,
+    _keys: Subscription,
 }
 
 impl Shell {
-    /// The app as it starts: on the files, and without a server with the form for one.
+    /// The app as it starts: with the tabs of last time, and without a server with the form
+    /// for one.
     #[must_use]
     pub fn new(services: Services, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let catalog = cx.new(|_| Catalog::load(services.store.clone()));
-        let session = cx.new(|_| Session::new(services.clone(), catalog.clone()));
         let transfers = cx.new(|_| Transfers::new(catalog.clone()));
-        let files = cx.new(|cx| {
-            Files::new(
-                services.clone(),
-                catalog.clone(),
-                session.clone(),
-                transfers.clone(),
-                window,
-                cx,
-            )
-        });
-        let servers = cx.new(|cx| Servers::new(services, catalog.clone(), window, cx));
-        let prompt = cx.new(|cx| Prompt::new(session.clone(), window, cx));
-        let keys = cx.new(|cx| KeyQuestion::new(session.clone(), window, cx));
-        cx.observe(&session, |_, _, cx| cx.notify()).detach();
+        let servers = cx.new(|cx| Servers::new(services.clone(), catalog.clone(), window, cx));
         cx.observe(&transfers, |_, _, cx| cx.notify()).detach();
-        // The dialogs of the file view are drawn here, above everything.
-        cx.observe(&files, |_, _, cx| cx.notify()).detach();
-        cx.observe(&catalog, |this, _, cx| this.forget_removed(cx))
-            .detach();
-        cx.subscribe(&servers, |this, _, event, cx| this.managed(event, cx))
-            .detach();
-        cx.subscribe_in(&files, window, |this, _, event, window, cx| {
-            let FilesEvent::NewServer = event;
-            this.manage(None, window, cx);
+        cx.observe_in(&catalog, window, |this, _, window, cx| {
+            this.forget_removed(window, cx);
         })
         .detach();
-        cx.subscribe(&prompt, |this, _, _: &Cancelled, cx| this.leave(cx))
-            .detach();
-        cx.subscribe(&keys, |this, _, _: &Cancelled, cx| this.leave(cx))
-            .detach();
+        cx.subscribe_in(&servers, window, |this, _, event, window, cx| {
+            this.managed(event, window, cx);
+        })
+        .detach();
+        let view = cx.entity().downgrade();
+        let keys = cx.intercept_keystrokes(move |event, window, cx| {
+            // The shell is gone when the window closes; then there is nothing to switch.
+            view.update(cx, |this, cx| this.shortcut(&event.keystroke, window, cx))
+                .ok();
+        });
         let mut this = Self {
+            services,
             catalog,
-            session,
             transfers,
+            tabs: Tabs::default(),
             page: Page::Files,
             managing: false,
-            files,
             servers,
-            prompt,
-            keys,
             gallery: cx.new(|_| Gallery),
             menu: None,
             pressed_menu: None,
+            context: None,
+            closing: None,
+            closing_focus: cx.focus_handle(),
+            _keys: keys,
         };
+        this.restore_tabs(window, cx);
         if this.catalog.read(cx).servers().is_empty() {
             this.manage(None, window, cx);
         }
@@ -124,57 +121,31 @@ impl Shell {
         cx.notify();
     }
 
-    /// Opens the server management on the chosen server, or else on the first.
+    /// Opens the server management on the server of the front tab, or else on the first.
     fn manage_chosen(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let first = self.catalog.read(cx).servers().first();
         let first = first.map(|server| server.id.clone());
-        let chosen = self.session.read(cx).chosen().cloned();
+        let chosen = self.tabs.front().session.read(cx).chosen().cloned();
         self.manage(chosen.or(first).as_ref(), window, cx);
     }
 
-    fn managed(&mut self, event: &ServersEvent, cx: &mut Context<Self>) {
+    fn managed(&mut self, event: &ServersEvent, window: &mut Window, cx: &mut Context<Self>) {
         self.managing = false;
         if let ServersEvent::Connect(id) = event {
-            self.connect(id.clone(), cx);
+            self.connect(id.clone(), false, window, cx);
         }
         cx.notify();
     }
 
-    fn connected_to(&self, id: &ServerId, cx: &gpui_kit::App) -> bool {
-        self.session.read(cx).chosen() == Some(id)
+    /// Whether the front tab is for this server.
+    fn chosen_in_front(&self, id: &ServerId, cx: &gpui_kit::App) -> bool {
+        self.tabs.front().session.read(cx).chosen() == Some(id)
     }
 
-    /// Whether the connection to the chosen server is open.
+    /// Whether the connection of the front tab is open.
     fn live(&self, cx: &gpui_kit::App) -> bool {
-        matches!(self.session.read(cx).phase(), Phase::Connected(_))
-    }
-
-    /// Opens a server. The one already open is only brought to the front.
-    fn connect(&mut self, id: ServerId, cx: &mut Context<Self>) {
-        self.page = Page::Files;
-        let same = self.connected_to(&id, cx);
-        if !(same && self.live(cx)) {
-            if !same {
-                self.files.update(cx, Files::reset);
-            }
-            self.session
-                .update(cx, |session, cx| session.connect(id, cx));
-        }
-        cx.notify();
-    }
-
-    /// Gives up on the current server.
-    fn leave(&mut self, cx: &mut Context<Self>) {
-        self.session.update(cx, Session::disconnect);
-        cx.notify();
-    }
-
-    fn forget_removed(&mut self, cx: &mut Context<Self>) {
-        let session = self.session.read(cx);
-        if session.chosen().is_some() && session.server(cx).is_none() {
-            self.session.update(cx, Session::forget);
-        }
-        cx.notify();
+        let session = self.tabs.front().session.read(cx);
+        matches!(session.phase(), Phase::Connected(_))
     }
 }
 
@@ -193,16 +164,17 @@ impl Render for Shell {
         let family = theme.appearance.typeface.family();
         let on_files = self.page == Page::Files;
         let content = match self.page {
-            Page::Files => self.files.clone().into_any_element(),
+            Page::Files => self.tabs.front().files.clone().into_any_element(),
             Page::Gallery => self.gallery.clone().into_any_element(),
         };
         // Questions about the connection lie above everything else.
         let manager = self.managing.then(|| self.servers.clone());
+        let tab = self.tabs.front();
         let question = on_files
-            .then(|| self.files.update(cx, |files, cx| files.dialog(window, cx)))
+            .then(|| tab.files.update(cx, |files, cx| files.dialog(window, cx)))
             .flatten();
-        let keys = on_files.then(|| self.keys.clone());
-        let prompt = on_files.then(|| self.prompt.clone());
+        let keys = on_files.then(|| tab.keys.clone());
+        let prompt = on_files.then(|| tab.prompt.clone());
         let page = div()
             .flex_1()
             .min_w_0()
@@ -239,5 +211,7 @@ impl Render for Shell {
             .children(question)
             .children(keys)
             .children(prompt)
+            .children(self.closing_dialog(cx))
+            .children(self.context.as_ref().map(OpenMenu::element))
     }
 }

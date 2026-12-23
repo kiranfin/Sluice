@@ -34,6 +34,8 @@ pub struct TransferItem {
     pub id: u64,
     /// Server it belongs to.
     pub server: ServerId,
+    /// Its name at the time, which stays readable after the server is removed.
+    pub server_name: String,
     /// File name.
     pub name: String,
     /// Size of the source when it was planned.
@@ -50,13 +52,14 @@ pub struct TransferItem {
 impl TransferItem {
     pub(super) fn new(
         id: u64,
-        server: ServerId,
+        (server, server_name): (ServerId, String),
         files: Arc<dyn RemoteFs>,
         planned: PlannedFile,
     ) -> Self {
         Self {
             id,
             server,
+            server_name,
             name: planned.name,
             size: planned.size,
             job: planned.job,
@@ -89,12 +92,10 @@ impl TransferItem {
         u8::try_from(percent.min(100)).unwrap_or(100)
     }
 
-    pub(super) fn same_target(&self, job: &Job) -> bool {
-        match (&self.job, job) {
-            (Job::Upload { to, .. }, Job::Upload { to: other, .. }) => to == other,
-            (Job::Download { to, .. }, Job::Download { to: other, .. }) => to == other,
-            _ => false,
-        }
+    /// Whether `job` of `server` would write into the same file. Downloads from different
+    /// servers can, uploads cannot.
+    pub(super) fn same_target(&self, server: &ServerId, job: &Job) -> bool {
+        same_target((&self.server, &self.job), (server, job))
     }
 
     pub(super) fn restart(&mut self) {
@@ -109,9 +110,37 @@ impl TransferItem {
     }
 }
 
+fn same_target((server, job): (&ServerId, &Job), (other, next): (&ServerId, &Job)) -> bool {
+    match (job, next) {
+        (Job::Upload { to, .. }, Job::Upload { to: place, .. }) => server == other && to == place,
+        (Job::Download { to, .. }, Job::Download { to: place, .. }) => to == place,
+        _ => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    use sluice_core::RemotePath;
+
     use super::*;
+
+    #[test]
+    fn the_same_path_on_two_servers_is_not_the_same_file() {
+        let (web, db) = (ServerId("web".into()), ServerId("db".into()));
+        let upload = Job::Upload {
+            from: "site/index.html".into(),
+            to: RemotePath::parse("/srv/index.html"),
+            direct: false,
+        };
+        assert!(same_target((&web, &upload), (&web, &upload)));
+        assert!(!same_target((&web, &upload), (&db, &upload)));
+
+        let download = Job::Download {
+            from: RemotePath::parse("/srv/index.html"),
+            to: "site/index.html".into(),
+        };
+        assert!(same_target((&web, &download), (&db, &download)));
+    }
 
     #[test]
     fn open_questions_and_failures_survive_the_next_batch() {

@@ -45,12 +45,8 @@ impl Shell {
         let menus = Menu::ALL
             .map(|menu| self.menu_title(menu, cx).into_any_element())
             .into();
-        let server = self.session.read(cx).server(cx);
-        let title: SharedString = match (self.page, server) {
-            (Page::Files, Some(server)) => strings::window_title(&server.name).into(),
-            _ => strings::APP_NAME.into(),
-        };
-        title_bar(menus, title, cx)
+        let (tabs, add) = self.tab_bar(cx);
+        title_bar(menus, tabs, add, cx)
     }
 
     fn menu_title(&self, menu: Menu, cx: &mut Context<Self>) -> MenuTitle {
@@ -97,27 +93,58 @@ impl Shell {
     }
 
     fn menu_lines(&self, menu: Menu, cx: &mut Context<Self>) -> Vec<MenuLine> {
-        let line = |command: Command| command.line(&self.files, self.can(command, cx));
         match menu {
-            Menu::File => vec![
-                line(Command::NewFolder),
-                line(Command::ChooseFolder),
-                MenuLine::Separator,
-                MenuLine::Item(
-                    MenuItem::new(strings::QUIT, |_, cx| cx.quit()).shortcut(Some("Alt+F4")),
-                ),
-            ],
-            Menu::Edit => vec![
-                line(Command::Rename),
-                line(Command::Delete),
-                MenuLine::Separator,
-                line(Command::SelectAll),
-                line(Command::Deselect),
-            ],
+            Menu::File => self.file_lines(cx),
+            Menu::Edit => self.edit_lines(cx),
             Menu::View => self.view_lines(cx),
             Menu::Server => self.server_lines(cx),
             Menu::Transfer => self.transfer_lines(cx),
         }
+    }
+
+    /// The menu line of something done with the files of the front tab.
+    fn command_line(&self, command: Command, cx: &Context<Self>) -> MenuLine {
+        command.line(&self.tabs.front().files, self.can(command, cx))
+    }
+
+    fn file_lines(&self, cx: &mut Context<Self>) -> Vec<MenuLine> {
+        let mut lines = Self::tab_lines(cx);
+        let quit = MenuItem::new(strings::QUIT, |_, cx| cx.quit()).shortcut(Some("Alt+F4"));
+        lines.extend([
+            self.command_line(Command::NewFolder, cx),
+            self.command_line(Command::ChooseFolder, cx),
+            MenuLine::Separator,
+            MenuLine::Item(quit),
+        ]);
+        lines
+    }
+
+    fn edit_lines(&self, cx: &Context<Self>) -> Vec<MenuLine> {
+        let line = |command| self.command_line(command, cx);
+        vec![
+            line(Command::Rename),
+            line(Command::Delete),
+            MenuLine::Separator,
+            line(Command::SelectAll),
+            line(Command::Deselect),
+        ]
+    }
+
+    fn tab_lines(cx: &mut Context<Self>) -> Vec<MenuLine> {
+        let open = |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
+            this.add_tab(None, window, cx);
+        };
+        let close = |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
+            this.close_tab(this.tabs.front, window, cx);
+        };
+        let open = Self::item(strings::NEW_TAB, open, cx).shortcut(Some(strings::KEY_NEW_TAB));
+        let close = Self::item(strings::CLOSE_TAB, close, cx);
+        let close = close.shortcut(Some(strings::KEY_CLOSE_TAB));
+        vec![
+            MenuLine::Item(open),
+            MenuLine::Item(close),
+            MenuLine::Separator,
+        ]
     }
 
     fn view_lines(&self, cx: &mut Context<Self>) -> Vec<MenuLine> {
@@ -140,11 +167,20 @@ impl Shell {
             cx,
         )
         .checked(showing);
+        let next = |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
+            let next = (this.tabs.front + 1) % this.tabs.list.len();
+            this.show_tab(next, window, cx);
+        };
+        let next = Self::item(strings::NEXT_TAB, next, cx)
+            .shortcut(Some(strings::KEY_NEXT_TAB))
+            .enabled(self.tabs.list.len() > 1);
         vec![
             MenuLine::Item(hidden),
             MenuLine::Item(queue),
             MenuLine::Separator,
-            Command::Refresh.line(&self.files, self.can(Command::Refresh, cx)),
+            MenuLine::Item(next),
+            MenuLine::Separator,
+            self.command_line(Command::Refresh, cx),
             MenuLine::Separator,
             MenuLine::Item(gallery),
         ]
@@ -155,18 +191,21 @@ impl Shell {
         let mut lines: Vec<_> = servers
             .into_iter()
             .map(|server| {
-                let open = self.connected_to(&server.id, cx) && self.live(cx);
-                let connect = move |this: &mut Self, _: &mut Window, cx: &mut Context<Self>| {
-                    this.connect(server.id.clone(), cx);
-                };
+                let open = self.chosen_in_front(&server.id, cx) && self.live(cx);
+                let connect =
+                    move |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
+                        this.connect(server.id.clone(), false, window, cx);
+                    };
                 MenuLine::Item(Self::item(server.name, connect, cx).checked(open))
             })
             .collect();
         if !lines.is_empty() {
             lines.push(MenuLine::Separator);
         }
-        let idle = matches!(self.session.read(cx).phase(), Phase::Idle);
-        let leave = |this: &mut Self, _: &mut Window, cx: &mut Context<Self>| this.leave(cx);
+        let idle = matches!(self.tabs.front().session.read(cx).phase(), Phase::Idle);
+        let leave = |this: &mut Self, _: &mut Window, cx: &mut Context<Self>| {
+            this.disconnect_tab(this.tabs.front().id, cx);
+        };
         let disconnect = Self::item(strings::DISCONNECT, leave, cx).enabled(!idle);
         let manage = Self::item(strings::MANAGE_SERVERS, Self::manage_chosen, cx);
         lines.extend([MenuLine::Item(disconnect), MenuLine::Item(manage)]);
@@ -174,7 +213,7 @@ impl Shell {
     }
 
     fn transfer_lines(&self, cx: &mut Context<Self>) -> Vec<MenuLine> {
-        let line = |command: Command| command.line(&self.files, self.can(command, cx));
+        let line = |command| self.command_line(command, cx);
         let mut lines = vec![
             line(Command::UploadAll),
             line(Command::Upload),
@@ -197,7 +236,7 @@ impl Shell {
         lines
     }
 
-    fn item(
+    pub(super) fn item(
         label: impl Into<SharedString>,
         run: impl Fn(&mut Self, &mut Window, &mut Context<Self>) + 'static,
         cx: &Context<Self>,

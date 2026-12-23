@@ -25,6 +25,9 @@ pub(crate) struct Prompt {
     focus: FocusHandle,
     /// The question the field was prepared for.
     asked: Option<(u64, SecretRequest)>,
+    /// The field takes the keyboard when the dialog is drawn next, which only happens in
+    /// the tab on screen. A question in another tab must not catch what is typed here.
+    wants_keyboard: bool,
     _enter: Subscription,
 }
 
@@ -52,6 +55,7 @@ impl Prompt {
             remember: true,
             focus: cx.focus_handle(),
             asked: None,
+            wants_keyboard: false,
             _enter: enter,
         }
     }
@@ -71,10 +75,14 @@ impl Prompt {
             self.asked = request;
             self.field
                 .update(cx, |field, cx| field.set_value("", window, cx));
-            if request.is_some() {
-                self.field.focus_handle(cx).focus(window, cx);
-            }
+            self.wants_keyboard = request.is_some();
         }
+        cx.notify();
+    }
+
+    /// The tab has come to the front.
+    pub(crate) fn bring_forward(&mut self, cx: &mut Context<Self>) {
+        self.wants_keyboard = self.asked.is_some();
         cx.notify();
     }
 
@@ -121,10 +129,15 @@ impl Prompt {
 }
 
 impl Render for Prompt {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let Some((_, request)) = self.request(cx) else {
             return div();
         };
+        if std::mem::take(&mut self.wants_keyboard) {
+            let field = self.field.focus_handle(cx);
+            // After this frame, so that the field is there to take the keyboard.
+            window.defer(cx, move |window, cx| field.focus(window, cx));
+        }
         let name = self
             .session
             .read(cx)

@@ -87,7 +87,7 @@ editor, jump hosts, port forwarding, SSH agent.
 ## Data
 
 Everything lives in `%APPDATA%\Sluice`: `settings.json`, `servers.json`, `known_hosts.json`,
-`synced.json` (past transfers, for servers that do not keep file times), `themes/`, `logs/`.
+`tabs.json` (which servers are in the tabs, nothing secret), `synced.json` (past transfers, for servers that do not keep file times), `themes/`, `logs/`.
 `SLUICE_DATA_DIR` overrides the folder for tests.
 
 ## Milestones

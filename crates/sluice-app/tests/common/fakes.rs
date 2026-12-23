@@ -51,6 +51,8 @@ impl SecretStore for MemorySecrets {
 pub struct FakeConnector {
     pub logins: Mutex<usize>,
     pub server: Arc<FakeServer>,
+    /// The files behind the host `db.test`.
+    pub db: Arc<FakeServer>,
 }
 
 impl Connector for FakeConnector {
@@ -63,14 +65,25 @@ impl Connector for FakeConnector {
         })
     }
 
-    fn connect(&self, _: Target, _: HostKey, credential: Credential) -> Pending<Arc<dyn RemoteFs>> {
+    fn connect(
+        &self,
+        to: Target,
+        _: HostKey,
+        credential: Credential,
+    ) -> Pending<Arc<dyn RemoteFs>> {
         *self.logins.lock().unwrap() += 1;
         let accepted = matches!(
             credential,
             Credential::Password(password) if password.expose_secret() == PASSWORD
         );
-        let files = FakeFiles(self.server.clone());
+        let server = if to.host == "db.test" {
+            self.db.clone()
+        } else {
+            self.server.clone()
+        };
         Box::pin(async move {
+            server.wait_if(&server.slow_login).await;
+            let files = FakeFiles(server);
             if accepted {
                 Ok(Arc::new(files) as Arc<dyn RemoteFs>)
             } else {

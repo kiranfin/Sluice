@@ -1,14 +1,15 @@
 //! One server in the list on the left.
 
 use gpui_kit::{
-    App, ClickEvent, ElementId, FontWeight, InteractiveElement as _, IntoElement,
-    ParentElement as _, RenderOnce, SharedString, Styled as _, Svg, Window, base::Button, div,
-    prelude::FluentBuilder as _, px,
+    App, ClickEvent, ElementId, FontWeight, InteractiveElement as _, IntoElement, MouseButton,
+    MouseDownEvent, ParentElement as _, Pixels, Point, RenderOnce, SharedString, Styled as _, Svg,
+    Window, base::Button, div, prelude::FluentBuilder as _, px,
 };
 
 use crate::theme;
 
 type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
+type MenuHandler = Box<dyn Fn(Point<Pixels>, &mut Window, &mut App)>;
 
 /// An icon and a name, with a dot for a live connection.
 #[derive(IntoElement)]
@@ -19,6 +20,7 @@ pub struct NavEntry {
     current: bool,
     connected: bool,
     on_click: ClickHandler,
+    on_menu: Option<MenuHandler>,
 }
 
 impl NavEntry {
@@ -36,6 +38,7 @@ impl NavEntry {
             current: false,
             connected: false,
             on_click: Box::new(on_click),
+            on_menu: None,
         }
     }
 
@@ -43,6 +46,16 @@ impl NavEntry {
     #[must_use]
     pub fn current(mut self, current: bool) -> Self {
         self.current = current;
+        self
+    }
+
+    /// Called when the right button goes down, with the place for the menu.
+    #[must_use]
+    pub fn on_menu(
+        mut self,
+        on_menu: impl Fn(Point<Pixels>, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_menu = Some(Box::new(on_menu));
         self
     }
 
@@ -86,6 +99,16 @@ impl RenderOnce for NavEntry {
                 this.bg(c.control).font_weight(FontWeight::MEDIUM)
             })
             .on_click(self.on_click)
+            .when_some(self.on_menu, |this, on_menu| {
+                this.on_mouse_down(
+                    MouseButton::Right,
+                    move |event: &MouseDownEvent, window, cx| {
+                        // The entry must not take the keyboard from the menu it opens.
+                        window.prevent_default();
+                        on_menu(event.position, window, cx);
+                    },
+                )
+            })
             .child(self.icon)
             .child(div().flex_1().min_w_0().truncate().child(self.label))
             .children(dot)

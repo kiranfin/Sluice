@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.3.1 (in development)
+
+Tabs.
+
+- Several connections side by side, one per tab in the title line. Each tab keeps its own
+  folders and selection; the transfers of all tabs run in one queue, which names the server.
+- A click on a server goes to its tab, uses an empty one or opens a new one. The right mouse
+  button offers "In neuem Tab verbinden" on a server and "Tab duplizieren", "Verbindung
+  trennen" and "Tab schließen" on a tab.
+- Strg+T, Strg+W and Strg+Tab open, close and switch tabs. The middle mouse button closes too.
+- Closing asks first if something on the server is being changed, or if it is the last tab of a
+  server with running transfers.
+- The tabs of the last time open again at start, without connecting.
+- A question for a password in a tab in the back waits there and does not take the keyboard.
+- Fixed: uploading a file to the same path on a second server counted as already under way.
+
 ## 0.3.0 (in development)
 
 Transfer (milestone 2). SFTP only.

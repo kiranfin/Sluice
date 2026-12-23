@@ -1,4 +1,4 @@
-//! The queue of all transfers. It outlives the pages and even the choice of server.
+//! The queue of all transfers, of every tab together.
 
 mod item;
 
@@ -67,6 +67,13 @@ impl Transfers {
         self.items.iter().filter(|item| item.is_active()).count()
     }
 
+    /// How many of `server` are still waiting or running.
+    #[must_use]
+    pub fn active_for(&self, server: &ServerId) -> usize {
+        let of_server = |item: &&TransferItem| item.is_active() && item.server == *server;
+        self.items.iter().filter(of_server).count()
+    }
+
     /// Whether the list of transfers is on screen.
     #[must_use]
     pub fn is_open(&self) -> bool {
@@ -101,20 +108,23 @@ impl Transfers {
         if self.active() == 0 {
             self.items.retain(needs_attention);
         }
+        let name = self.catalog.read(cx).server(server);
+        let name = name.map_or_else(String::new, |server| server.name.clone());
         for file in planned {
             // Two copies into one target at the same time would only get in each other's way.
             if self
                 .items
                 .iter()
-                .any(|item| item.is_active() && item.same_target(&file.job))
+                .any(|item| item.is_active() && item.same_target(server, &file.job))
             {
                 continue;
             }
             // A new attempt replaces the finished entry for the same target.
             self.items
-                .retain(|item| item.is_active() || !item.same_target(&file.job));
+                .retain(|item| item.is_active() || !item.same_target(server, &file.job));
             self.next_id += 1;
-            let item = TransferItem::new(self.next_id, server.clone(), files.clone(), file);
+            let owner = (server.clone(), name.clone());
+            let item = TransferItem::new(self.next_id, owner, files.clone(), file);
             self.items.push(item);
             self.start(self.next_id, cx);
         }
@@ -135,12 +145,19 @@ impl Transfers {
 
     /// Stops everything that is not done.
     pub fn cancel_all(&mut self, cx: &mut Context<Self>) {
-        let ids: Vec<u64> = self
-            .items
-            .iter()
-            .filter(|item| item.is_active())
-            .map(|item| item.id)
-            .collect();
+        self.cancel_where(TransferItem::is_active, cx);
+    }
+
+    /// Stops what `server` still has under way or is asking about.
+    pub fn cancel_for(&mut self, server: &ServerId, cx: &mut Context<Self>) {
+        let pending =
+            |item: &TransferItem| item.is_active() || item.outcome == Some(Outcome::AwaitsDirect);
+        self.cancel_where(|item| item.server == *server && pending(item), cx);
+    }
+
+    fn cancel_where(&mut self, stop: impl Fn(&TransferItem) -> bool, cx: &mut Context<Self>) {
+        let chosen = self.items.iter().filter(|item| stop(item));
+        let ids: Vec<u64> = chosen.map(|item| item.id).collect();
         for id in ids {
             self.cancel(id, cx);
         }
@@ -155,14 +172,10 @@ impl Transfers {
         cx.notify();
     }
 
-    /// Uploads that may only happen by writing into the file itself, with their names.
-    #[must_use]
-    pub fn awaiting_direct(&self) -> Vec<(u64, String)> {
-        self.items
-            .iter()
-            .filter(|item| matches!(item.outcome, Some(Outcome::AwaitsDirect)))
-            .map(|item| (item.id, item.name.clone()))
-            .collect()
+    /// Uploads that may only happen by writing into the file itself.
+    pub fn awaiting_direct(&self) -> impl Iterator<Item = &TransferItem> {
+        let asking = |item: &&TransferItem| item.outcome == Some(Outcome::AwaitsDirect);
+        self.items.iter().filter(asking)
     }
 
     /// The user's answer for those uploads.

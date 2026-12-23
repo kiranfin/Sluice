@@ -85,6 +85,7 @@ fn lines(transfers: &Entity<Transfers>, range: Range<usize>, cx: &App) -> Vec<Tr
             let (status, state) = state(item);
             Transfer {
                 name: item.name.clone().into(),
+                server: item.server_name.clone().into(),
                 kind: FileKind::of(&item.name, false),
                 target: target(&item.job).into(),
                 size: format::size(item.size).into(),

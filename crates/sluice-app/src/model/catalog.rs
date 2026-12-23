@@ -8,12 +8,14 @@ use sluice_core::{
     HostKey, KnownHosts, RemotePath, ServerId, ServerProfile, Settings, Stamp, Store, Synced, Trust,
 };
 
+use super::SavedTabs;
 use crate::strings;
 
 const SERVERS: &str = "servers.json";
 const KNOWN_HOSTS: &str = "known_hosts.json";
 const SETTINGS: &str = "settings.json";
 const SYNCED: &str = "synced.json";
+const TABS: &str = "tabs.json";
 /// Records of transfers are collected this long, so that many small files do not rewrite
 /// the whole file one by one.
 const SYNCED_DELAY: Duration = Duration::from_millis(500);
@@ -25,6 +27,7 @@ pub struct Catalog {
     known_hosts: KnownHosts,
     settings: Settings,
     synced: Synced,
+    tabs: SavedTabs,
     /// Whether a write of `synced` is already on its way.
     saving_synced: bool,
     damaged: Vec<&'static str>,
@@ -40,6 +43,7 @@ impl Catalog {
         let known_hosts = read(&store, KNOWN_HOSTS, &mut damaged);
         let settings = read(&store, SETTINGS, &mut damaged);
         let synced = read(&store, SYNCED, &mut damaged);
+        let tabs = read(&store, TABS, &mut damaged);
         let problem = damaged.first().map(|file| strings::unreadable(file).into());
         Self {
             store,
@@ -47,6 +51,7 @@ impl Catalog {
             known_hosts,
             settings,
             synced,
+            tabs,
             saving_synced: false,
             damaged,
             problem,
@@ -153,6 +158,25 @@ impl Catalog {
             .ok();
         })
         .detach();
+    }
+
+    /// The tabs that were open last.
+    #[must_use]
+    pub fn tabs(&self) -> &SavedTabs {
+        &self.tabs
+    }
+
+    /// Remembers the open tabs. Views are only told when that fails, so that they can call
+    /// this whenever something may have changed.
+    pub fn save_tabs(&mut self, tabs: SavedTabs, cx: &mut Context<Self>) {
+        // Without the server list every tab would look like one of a removed server.
+        if tabs == self.tabs || self.damaged.contains(&SERVERS) {
+            return;
+        }
+        self.tabs = tabs;
+        if let Err(problem) = self.write(TABS, &self.tabs) {
+            self.warn(problem, cx);
+        }
     }
 
     /// Changes and saves the settings.

@@ -49,6 +49,10 @@ impl ColumnView {
         self.side
     }
 
+    pub(super) fn focus_handle(&self) -> &FocusHandle {
+        &self.focus
+    }
+
     pub(super) fn model(&self) -> Entity<Column> {
         self.model.clone()
     }

@@ -155,10 +155,11 @@ pub fn selected(count: usize) -> String {
 
 /// Heading of the delete question.
 #[must_use]
-pub fn delete_title(names: &[String]) -> String {
+pub fn delete_title(names: &[String], server: Option<&str>) -> String {
+    let from = server.map_or_else(String::new, |server| format!(" von {server}"));
     match names {
-        [name] => format!("{name} löschen?"),
-        _ => format!("{} Einträge löschen?", names.len()),
+        [name] => format!("{name}{from} löschen?"),
+        _ => format!("{} Einträge{from} löschen?", names.len()),
     }
 }
 
@@ -173,10 +174,10 @@ pub fn overwrite_title(names: &[String]) -> String {
 
 /// Heading of the question for writing directly.
 #[must_use]
-pub fn direct_title(names: &[String]) -> String {
+pub fn direct_title(names: &[String], server: &str) -> String {
     match names {
-        [name] => format!("{name} direkt schreiben?"),
-        _ => format!("{} Dateien direkt schreiben?", names.len()),
+        [name] => format!("{name} auf {server} direkt schreiben?"),
+        _ => format!("{} Dateien auf {server} direkt schreiben?", names.len()),
     }
 }
 

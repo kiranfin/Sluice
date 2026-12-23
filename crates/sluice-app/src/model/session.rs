@@ -57,7 +57,7 @@ pub enum Phase {
     Failed(SharedString),
 }
 
-/// The one connection of the app.
+/// The connection of one tab.
 pub struct Session {
     services: Services,
     catalog: Entity<Catalog>,
@@ -97,6 +97,27 @@ impl Session {
     #[must_use]
     pub fn chosen(&self) -> Option<&ServerId> {
         self.server.as_ref()
+    }
+
+    /// Whether it is connected or on the way there.
+    #[must_use]
+    pub fn is_busy(&self) -> bool {
+        !matches!(self.phase, Phase::Idle | Phase::Failed(_))
+    }
+
+    /// Whether the connection waits for an answer of the user.
+    #[must_use]
+    pub fn awaits_user(&self) -> bool {
+        matches!(
+            self.phase,
+            Phase::UnknownKey(_) | Phase::ChangedKey { .. } | Phase::NeedsSecret(_)
+        )
+    }
+
+    /// Chooses a server without connecting to it.
+    pub fn choose(&mut self, id: ServerId, cx: &mut Context<Self>) {
+        self.server = Some(id);
+        cx.notify();
     }
 
     /// The chosen server.
@@ -207,12 +228,6 @@ impl Session {
         self.attempt += 1;
         self.trusted = None;
         self.enter(Phase::Idle, cx);
-    }
-
-    /// Disconnects from a server that has been removed.
-    pub fn forget(&mut self, cx: &mut Context<Self>) {
-        self.server = None;
-        self.disconnect(cx);
     }
 
     fn fail(&mut self, error: &RemoteError, cx: &mut Context<Self>) {

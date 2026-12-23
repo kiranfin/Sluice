@@ -4,6 +4,7 @@
 #![allow(clippy::unwrap_used, reason = "a failing helper fails the test")]
 
 pub mod fakes;
+mod queries;
 pub mod server;
 
 use std::{fs, path::PathBuf, sync::Arc, time::Duration};
@@ -62,6 +63,11 @@ impl World {
         &self.connector.server
     }
 
+    /// The files of the server `db`.
+    pub fn db(&self) -> &FakeServer {
+        &self.connector.db
+    }
+
     /// The local folder of the linked pair.
     pub fn site(&self) -> PathBuf {
         self.folder.0.join("home").join("site")
@@ -101,6 +107,24 @@ impl World {
             r#"[{"id":"one","name":"web","host":"web.test","port":22,"user":"deploy"},
             {"id":"two","name":"db","host":"db.test","port":22,"user":"admin"}]"#,
         );
+    }
+
+    /// Both servers of [`Self::seed_two_servers`] ready to connect: stored passwords and
+    /// trusted keys, and a file that only `db` has.
+    pub fn seed_two_accounts(&self) {
+        self.seed_two_servers();
+        let secrets = &self.secrets.0;
+        secrets
+            .lock()
+            .unwrap()
+            .insert("two".into(), PASSWORD.into());
+        let key = format!(
+            r#"{{"key":{{"algorithm":"ssh-ed25519","fingerprint":"{FINGERPRINT}"}},
+            "since":1763100000}}"#
+        );
+        let hosts = format!(r#"{{"hosts":{{"[web.test]:22":{key},"[db.test]:22":{key}}}}}"#);
+        self.seed("known_hosts.json", &hosts);
+        self.db().add_file("/srv/db.sql");
     }
 
     /// One saved server with a stored password.
@@ -244,31 +268,5 @@ impl App<'_> {
         });
         self.cx.simulate_click(position, Modifiers::default());
         self.settle();
-    }
-
-    /// Whether a tool is there and can be clicked.
-    pub fn offers(&mut self, id: impl Into<gpui_kit::ElementId>) -> bool {
-        self.cx.update(|window, _| {
-            window
-                .try_find(id)
-                .is_some_and(|tool| tool.disabled() != Some(true))
-        })
-    }
-
-    /// Whether the dialog that asks for a secret is open.
-    pub fn asks_for_secret(&mut self) -> bool {
-        self.has("dialog-confirm")
-    }
-
-    /// Whether the keyboard is on the element.
-    pub fn has_keyboard(&mut self, id: impl Into<gpui_kit::ElementId>) -> bool {
-        self.cx.update(|window, _| {
-            let found = window.try_find(id);
-            found.is_some_and(|element| element.try_focused() == Ok(Some(true)))
-        })
-    }
-
-    pub fn has(&mut self, id: impl Into<gpui_kit::ElementId>) -> bool {
-        self.cx.update(|window, _| window.try_find(id).is_some())
     }
 }

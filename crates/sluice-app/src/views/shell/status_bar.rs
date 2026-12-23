@@ -20,7 +20,7 @@ fn part() -> Div {
 impl Shell {
     pub(super) fn status_bar(&self, cx: &mut Context<Self>) -> AnyElement {
         let muted = theme::current(cx).colors.muted;
-        let session = self.session.read(cx);
+        let session = self.tabs.front().session.read(cx);
         let live = matches!(session.phase(), Phase::Connected(_));
         let server = session.server(cx).filter(|_| live);
         let text = match (session.phase(), server) {
@@ -37,7 +37,8 @@ impl Shell {
         });
         let connection = part().child(connection_dot(live, cx)).child(text);
         let folders = if self.shows_files(cx) {
-            self.files.update(cx, |files, cx| files.status(cx))
+            let files = &self.tabs.front().files;
+            files.update(cx, |files, cx| files.status(cx))
         } else {
             Vec::new()
         };

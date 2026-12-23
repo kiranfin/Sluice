@@ -8,23 +8,37 @@ use gpui_kit::{
 use super::{Page, Shell};
 use crate::{
     components::{IconButton, NavEntry, server_icon},
+    model::Phase,
     strings, theme,
 };
 
 impl Shell {
     fn server_entries(&self, cx: &mut Context<Self>) -> Vec<NavEntry> {
-        let live = self.live(cx);
         let servers = self.catalog.read(cx).servers().to_vec();
         servers
             .into_iter()
             .enumerate()
             .map(|(index, server)| {
-                let chosen = self.connected_to(&server.id, cx);
+                let chosen = self.chosen_in_front(&server.id, cx);
+                let live = self.tabs.list.iter().any(|tab| {
+                    let session = tab.session.read(cx);
+                    session.chosen() == Some(&server.id)
+                        && matches!(session.phase(), Phase::Connected(_))
+                });
                 let mark = server_icon(server.color, cx);
-                let open = cx.listener(move |this, _, _, cx| this.connect(server.id.clone(), cx));
+                let (id, menu_id) = (server.id.clone(), server.id);
+                let open = cx.listener(move |this, _, window, cx| {
+                    this.connect(id.clone(), false, window, cx);
+                });
+                let view = cx.entity();
                 NavEntry::new(("nav-server", index), mark, server.name, open)
                     .current(chosen && self.page == Page::Files)
-                    .connected(chosen && live)
+                    .connected(live)
+                    .on_menu(move |position, window, cx| {
+                        view.update(cx, |this, cx| {
+                            this.open_server_menu(&menu_id, position, window, cx);
+                        });
+                    })
             })
             .collect()
     }

@@ -6,6 +6,7 @@ mod command;
 mod connection;
 mod copy;
 mod dialogs;
+mod front;
 mod pair;
 mod path;
 mod rows;
@@ -14,19 +15,19 @@ mod states;
 mod status;
 mod welcome;
 
-use std::{sync::Arc, time::Duration};
+use std::{path::PathBuf, sync::Arc};
 
 use gpui_kit::{
     AppContext as _, Context, Entity, EventEmitter, FocusHandle, InteractiveElement as _,
     IntoElement, KeyDownEvent, ParentElement as _, Render, SharedString, Styled as _, Window, div,
     px,
 };
-use sluice_core::ServerProfile;
-use sluice_remote::{Job, RemoteFs};
+use sluice_core::{RemotePath, ServerId, ServerProfile};
+use sluice_remote::RemoteFs;
 
 use crate::{
     components::{FieldEvent, FieldState, OpenMenu, field_state},
-    model::{Arrived, Catalog, Column, ColumnEvent, Phase, Place, Session, Transfers},
+    model::{Catalog, Column, ColumnEvent, Phase, Place, Session, Transfers},
     services::Services,
 };
 use column::ColumnView;
@@ -34,16 +35,15 @@ pub(crate) use command::Command;
 use dialogs::Question;
 use side::{Request, Side};
 
-/// Arrivals are collected this long before the folders are read again.
-const REFRESH_DELAY: Duration = Duration::from_millis(300);
-
 /// What the file view asks of its owner.
 pub(crate) enum FilesEvent {
     /// Open the form for a new server.
     NewServer,
+    /// Open this server, here or in the tab that has it.
+    Connect(ServerId),
 }
 
-/// The file view. It points both columns at the folders of the connected server.
+/// The file view of one tab. It points both columns at the folders of its server.
 pub(crate) struct Files {
     services: Services,
     catalog: Entity<Catalog>,
@@ -69,6 +69,14 @@ pub(crate) struct Files {
     dialog_return: Option<FocusHandle>,
     /// Columns that are read again soon: this PC and the server.
     stale: [bool; 2],
+    /// Whether the tab is the one on screen.
+    front: bool,
+    /// Changes on the server that have not ended yet.
+    changing: usize,
+    /// Folders to open instead of the saved ones, once.
+    resume: Option<(PathBuf, RemotePath)>,
+    /// The uploads the question for writing directly names.
+    asked_direct: Vec<u64>,
 }
 
 impl EventEmitter<FilesEvent> for Files {}
@@ -88,26 +96,10 @@ impl Files {
         };
         let (local, remote) = (column(Side::Local), column(Side::Remote));
         let name = field_state("", false, window, cx);
-        cx.observe(&session, |this, _, cx| this.follow(cx)).detach();
-        cx.observe(&catalog, |this, _, cx| this.compare(cx))
-            .detach();
-        cx.observe(&transfers, |this, _, cx| {
-            this.compare(cx);
-            cx.notify();
-        })
-        .detach();
-        cx.subscribe(&transfers, |this, _, arrived, cx| this.arrived(arrived, cx))
-            .detach();
+        Self::watch(&session, &catalog, &transfers, window, cx);
         cx.subscribe(&name, |this, _, event, cx| {
             if matches!(event, FieldEvent::PressEnter { .. }) {
                 this.confirm(cx);
-            }
-        })
-        .detach();
-        cx.observe_window_activation(window, |this, window, cx| {
-            // Files may have changed while the user was elsewhere.
-            if window.is_window_active() {
-                this.refresh(cx);
             }
         })
         .detach();
@@ -131,10 +123,48 @@ impl Files {
             dialog_focus: cx.focus_handle(),
             dialog_return: None,
             stale: [false; 2],
+            front: true,
+            changing: 0,
+            resume: None,
+            asked_direct: Vec::new(),
         };
         // This PC is on screen before any server is.
         this.follow(cx);
         this
+    }
+
+    /// Keeps the view up to date with what happens outside it. A tab in the back only follows
+    /// its connection; the rest it catches up with when it comes forward.
+    fn watch(
+        session: &Entity<Session>,
+        catalog: &Entity<Catalog>,
+        transfers: &Entity<Transfers>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        cx.observe(session, |this, _, cx| this.follow(cx)).detach();
+        cx.observe(catalog, |this, _, cx| {
+            if this.front {
+                this.compare(cx);
+            }
+        })
+        .detach();
+        cx.observe(transfers, |this, _, cx| {
+            if this.front {
+                this.compare(cx);
+                cx.notify();
+            }
+        })
+        .detach();
+        cx.subscribe(transfers, |this, _, arrived, cx| this.arrived(arrived, cx))
+            .detach();
+        cx.observe_window_activation(window, |this, window, cx| {
+            // Files may have changed while the user was elsewhere.
+            if window.is_window_active() && this.front {
+                this.refresh(cx);
+            }
+        })
+        .detach();
     }
 
     fn listen(view: &Entity<ColumnView>, window: &mut Window, cx: &mut Context<Self>) {
@@ -162,6 +192,7 @@ impl Files {
             Request::Upload { paths, into } => this.upload(paths.clone(), into.clone(), cx),
             Request::Activate(side) => this.activate(*side, cx),
             Request::NewServer => cx.emit(FilesEvent::NewServer),
+            Request::Connect(id) => cx.emit(FilesEvent::Connect(id.clone())),
             Request::Menu(position) => {
                 let lines = this.context_menu(cx);
                 let close = |this: &mut Self, cx: &mut Context<Self>| {
@@ -207,49 +238,6 @@ impl Files {
             return None;
         };
         Some((session.server(cx)?.clone(), files.clone()))
-    }
-
-    /// Reads both folders again.
-    fn refresh(&mut self, cx: &mut Context<Self>) {
-        for side in [Side::Local, Side::Remote] {
-            self.column(side, cx).update(cx, Column::refresh);
-        }
-    }
-
-    fn arrived(&mut self, arrived: &Arrived, cx: &mut Context<Self>) {
-        let ours = self
-            .connection(cx)
-            .is_some_and(|(server, _)| server.id == arrived.server);
-        if ours {
-            let side = match arrived.job {
-                Job::Upload { .. } => Side::Remote,
-                Job::Download { .. } => Side::Local,
-            };
-            self.refresh_soon(side, cx);
-        }
-    }
-
-    /// Reads a folder again shortly, once for many arrivals.
-    fn refresh_soon(&mut self, side: Side, cx: &mut Context<Self>) {
-        let waiting = self.stale.contains(&true);
-        self.stale[usize::from(side == Side::Remote)] = true;
-        if waiting {
-            return;
-        }
-        cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(REFRESH_DELAY).await;
-            // The view is gone when the window closes; then nobody waits for this.
-            this.update(cx, |this, cx| {
-                let stale = std::mem::take(&mut this.stale);
-                for (side, stale) in [Side::Local, Side::Remote].into_iter().zip(stale) {
-                    if stale {
-                        this.column(side, cx).update(cx, Column::refresh);
-                    }
-                }
-            })
-            .ok();
-        })
-        .detach();
     }
 
     fn key(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) {

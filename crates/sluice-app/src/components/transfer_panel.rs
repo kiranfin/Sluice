@@ -28,6 +28,8 @@ pub enum TransferState {
 pub struct Transfer {
     /// File name.
     pub name: SharedString,
+    /// Server it is transferred with.
+    pub server: SharedString,
     /// Decides the icon.
     pub kind: FileKind,
     /// Folder it goes to.
@@ -101,8 +103,8 @@ pub fn transfer_panel(
 }
 
 /// The columns, so that headings and lines agree.
-fn line(cells: [AnyElement; 6]) -> Div {
-    let [name, target, size, progress, status, action] = cells;
+fn line(cells: [AnyElement; 7]) -> Div {
+    let [name, server, target, size, progress, status, action] = cells;
     let wide = || div().flex_1().min_w_0().px(px(8.));
     let fixed = |width: f32| div().w(px(width)).flex_shrink_0().px(px(8.));
     div()
@@ -110,6 +112,7 @@ fn line(cells: [AnyElement; 6]) -> Div {
         .flex()
         .items_center()
         .child(wide().child(name))
+        .child(fixed(120.).child(server))
         .child(wide().child(target))
         .child(fixed(80.).flex().justify_end().child(size))
         .child(fixed(170.).child(progress))
@@ -120,6 +123,7 @@ fn line(cells: [AnyElement; 6]) -> Div {
 fn headings(cx: &App) -> Div {
     let cells = [
         strings::COLUMN_FILE,
+        strings::SERVER,
         strings::COLUMN_TARGET,
         strings::COLUMN_SIZE,
         strings::COLUMN_PROGRESS,
@@ -172,6 +176,7 @@ fn row(transfer: Transfer, cx: &App) -> AnyElement {
     let status = div().truncate().text_color(ink).child(transfer.status);
     line([
         name.into_any_element(),
+        div().truncate().child(transfer.server).into_any_element(),
         div().truncate().child(transfer.target).into_any_element(),
         div().child(transfer.size).into_any_element(),
         progress.into_any_element(),

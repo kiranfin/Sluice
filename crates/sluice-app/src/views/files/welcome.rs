@@ -12,7 +12,7 @@ use super::{
 };
 use crate::{
     components::{ActionButton, ButtonKind, notice},
-    model::{Phase, Session},
+    model::Phase,
     strings, theme,
 };
 
@@ -31,13 +31,8 @@ impl ColumnView {
         server: ServerId,
         cx: &mut Context<Self>,
     ) -> ActionButton {
-        ActionButton::new(id, label, ButtonKind::Secondary).on_click(cx.listener(
-            move |this, _, _, cx| {
-                this.session.update(cx, |session: &mut Session, cx| {
-                    session.connect(server.clone(), cx);
-                });
-            },
-        ))
+        ActionButton::new(id, label, ButtonKind::Secondary)
+            .on_click(cx.listener(move |_, _, _, cx| cx.emit(Request::Connect(server.clone()))))
     }
 
     /// The server that was left, or else all of them.

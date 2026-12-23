@@ -208,12 +208,15 @@ impl Files {
     ) {
         self.busy = busy;
         self.note = None;
+        let on_server = side == Side::Remote;
+        self.changing += usize::from(on_server);
         let attempt = self.session.read(cx).attempt();
         let work = cx.background_executor().spawn(work);
         cx.spawn(async move |this, cx| {
             let result = work.await;
             // The view is gone when the window closes; then nobody waits for this.
             this.update(cx, |this, cx| {
+                this.changing -= usize::from(on_server);
                 if attempt != this.session.read(cx).attempt() {
                     return;
                 }

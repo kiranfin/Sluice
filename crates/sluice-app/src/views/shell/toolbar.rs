@@ -7,7 +7,6 @@ use gpui_kit::{
 use super::{Page, Shell};
 use crate::{
     components::{ToolButton, tool_separator},
-    model::Phase,
     strings,
     views::files::Command,
 };
@@ -31,20 +30,18 @@ fn icon(command: Command) -> &'static str {
 impl Shell {
     /// Whether the file lists are on screen, and not a question about the server.
     pub(super) fn shows_files(&self, cx: &App) -> bool {
-        let asking = matches!(
-            self.session.read(cx).phase(),
-            Phase::UnknownKey(_) | Phase::ChangedKey { .. } | Phase::NeedsSecret(_)
-        );
+        let asking = self.tabs.front().session.read(cx).awaits_user();
         self.page == Page::Files && !asking && !self.managing
     }
 
     pub(super) fn can(&self, command: Command, cx: &App) -> bool {
-        self.shows_files(cx) && self.files.read(cx).can(command, cx)
+        self.shows_files(cx) && self.tabs.front().files.read(cx).can(command, cx)
     }
 
     fn tool(&self, command: Command, cx: &mut Context<Self>) -> ToolButton {
         let run = cx.listener(move |this, _, _, cx| {
-            this.files.update(cx, |files, cx| files.run(command, cx));
+            let files = &this.tabs.front().files;
+            files.update(cx, |files, cx| files.run(command, cx));
         });
         ToolButton::new(command.id(), icon(command), command.label(), run)
             .enabled(self.can(command, cx))
@@ -59,7 +56,7 @@ impl Shell {
             cx.listener(|this, _, window, cx| this.manage_chosen(window, cx)),
         )
         .switched_on(self.managing);
-        let pending = self.files.read(cx).pending_count(cx);
+        let pending = self.tabs.front().files.read(cx).pending_count(cx);
         let upload_all = self.tool(Command::UploadAll, cx).main(pending);
         let send = [Command::Upload, Command::Download].map(|command| self.tool(command, cx));
         let change = [
