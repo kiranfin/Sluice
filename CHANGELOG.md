@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.0 (in development)
+
+A built-in editor for server files, made in phases. It cannot be opened in the app yet.
+
+- The base of it: syntax colors for about two hundred file types, taken from the colors of the
+  chosen scheme. Typing stays smooth with colors at 1 MB and without them at 10 MB.
+
 ## 0.7.2 (in development)
 
 Fixes from the security and bug review.

@@ -25,6 +25,7 @@ Approved mockup: `docs/mockup-desktop/` (behaviour, look and German texts come f
   and `USERPROFILE` at a scratch folder, so that no real data appears or changes. `cargo test`
   rebuilds the program without the driver, so build it again afterwards.
 - Scroll benchmark: `cargo run --release -p sluice-app --example scroll_bench`
+- Typing benchmark of the editor: `cargo run --release -p sluice-app --example editor_bench`
 
 ## Layout
 

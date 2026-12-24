@@ -14,6 +14,9 @@ sluice-remote = { path = "crates/sluice-remote" }
 
 # UI. Pinned exactly: GPUI and GPUI Kit are young and change between releases.
 gpui-kit = "=1.1.0"
+# Syntax colors of the editor, both with the regex engine written in Rust.
+syntect = { version = "5.3", default-features = false, features = ["parsing", "default-syntaxes", "regex-fancy"] }
+two-face = { version = "0.4", default-features = false, features = ["syntect-fancy"] }
 alacritty_terminal = { version = "0.26", default-features = false }
 
 # Local data, credentials and import

@@ -3,6 +3,7 @@
 mod action_button;
 mod check_row;
 mod choice;
+mod code_editor;
 mod color_wheel;
 mod column_header;
 mod dialog;
@@ -37,6 +38,7 @@ mod transfer_panel;
 pub use action_button::{ActionButton, ButtonKind};
 pub use check_row::CheckRow;
 pub use choice::Choice;
+pub use code_editor::{CodeEditor, CodeState, code_state};
 pub use color_wheel::{ColorPicked, ColorWheel, accent_on_screen};
 pub use column_header::ColumnHeader;
 pub use dialog::Dialog;
