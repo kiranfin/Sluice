@@ -34,6 +34,7 @@ impl Shell {
         let tab = self.tabs.front();
         let about_tab = tab.session.read(cx).awaits_user()
             || tab.files.read(cx).has_question()
+            || tab.files.read(cx).is_comparing()
             || self.transfers.read(cx).awaiting_direct().next().is_some();
         self.managing
             || self.closing.is_some()

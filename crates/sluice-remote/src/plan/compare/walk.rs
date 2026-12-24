@@ -31,7 +31,10 @@ impl Visit {
 pub(super) enum Sides {
     Both(PathBuf, RemotePath),
     Local(PathBuf),
+    /// Only the server has it, so it is one line.
     Server(RemotePath, Stamp),
+    /// Inside such a folder; its files are counted into the line of that number.
+    Inside(RemotePath, usize),
 }
 
 /// What has been found so far, and what is left to do.
@@ -87,29 +90,67 @@ impl<'a> Walk<'a> {
 
     pub(super) fn visit(&mut self, visit: Visit, answer: Answer) -> Result<(), RemoteError> {
         let server = match answer {
-            Answer::Linked => {
-                self.skip(visit.path, Skip::LinkedFolder);
-                return Ok(());
-            }
-            Answer::Unreadable => {
-                self.skip(visit.path, Skip::Unreadable);
-                return Ok(());
-            }
             Answer::Entries(entries) => entries,
+            refused => {
+                self.refused(visit, &refused);
+                return Ok(());
+            }
         };
         match visit.on {
-            Sides::Both(local, remote) => self.merge(&visit.path, &local, Some(&remote), server),
-            Sides::Local(local) => self.merge(&visit.path, &local, None, server),
-            Sides::Server(_, stamp) => {
-                self.differs(
-                    visit.path,
-                    EntryKind::Folder,
-                    State::ServerOnly,
-                    None,
-                    Some(stamp),
-                );
-                Ok(())
+            Sides::Both(local, remote) => {
+                return self.merge(&visit.path, &local, Some(&remote), server);
             }
+            Sides::Local(local) => return self.merge(&visit.path, &local, None, server),
+            Sides::Server(folder, stamp) => {
+                let row = self.found.differences.len();
+                self.differs(Difference {
+                    path: visit.path.clone(),
+                    kind: EntryKind::Folder,
+                    state: State::ServerOnly,
+                    local: None,
+                    server: Some(stamp),
+                    contains: Some(0),
+                });
+                self.count(row, &visit.path, &folder, &server);
+            }
+            Sides::Inside(folder, row) => self.count(row, &visit.path, &folder, &server),
+        }
+        Ok(())
+    }
+
+    /// A server folder whose content stays unknown.
+    fn refused(&mut self, visit: Visit, answer: &Answer) {
+        let linked = matches!(answer, Answer::Linked);
+        match visit.on {
+            // A link inside a folder that is one line goes with it, as one file does.
+            Sides::Inside(_, row) if linked => self.add_to(row),
+            Sides::Inside(_, row) => self.found.differences[row].contains = None,
+            _ if linked => self.skip(visit.path, Skip::LinkedFolder),
+            _ => self.skip(visit.path, Skip::Unreadable),
+        }
+    }
+
+    /// Counts what deleting a folder that only the server has would take with it, ignored
+    /// names included.
+    fn count(&mut self, row: usize, path: &str, folder: &RemotePath, entries: &[Entry]) {
+        self.scan.folders.fetch_add(1, Ordering::Relaxed);
+        for entry in entries {
+            if entry.kind == EntryKind::File || entry.link {
+                self.scan.files.fetch_add(1, Ordering::Relaxed);
+                self.add_to(row);
+            } else if let Some(child) = folder.join(&entry.name) {
+                let path = below(path, &entry.name);
+                let on = Sides::Inside(child, row);
+                self.waiting.push_back(Visit { path, on });
+            } else {
+                self.found.differences[row].contains = None;
+            }
+        }
+    }
+
+    fn add_to(&mut self, row: usize) {
+        if let Some(count) = &mut self.found.differences[row].contains {
+            *count += 1;
         }
     }
 
@@ -133,6 +174,17 @@ impl<'a> Walk<'a> {
         self.scan.folders.fetch_add(1, Ordering::Relaxed);
         let ignore = &self.rules.ignore;
         here.retain(|entry| !ignore.matches(&entry.name));
+        // A new folder with nothing to send still has to be created.
+        if remote.is_none() && here.is_empty() {
+            self.differs(Difference {
+                path: path.to_owned(),
+                kind: EntryKind::Folder,
+                state: State::New,
+                local: Some(Stamp::default()),
+                server: None,
+                contains: None,
+            });
+        }
         here.sort_by(|a, b| a.name.cmp(&b.name));
         let mut there: BTreeMap<String, Entry> = server
             .into_iter()
@@ -192,8 +244,14 @@ impl<'a> Walk<'a> {
             None => Some(Mark::New),
         };
         if let Some(mark) = mark {
-            let (local, server) = (Some(Stamp::of(local)), server.map(Stamp::of));
-            self.differs(path, EntryKind::File, mark.into(), local, server);
+            self.differs(Difference {
+                path,
+                kind: EntryKind::File,
+                state: mark.into(),
+                local: Some(Stamp::of(local)),
+                server: server.map(Stamp::of),
+                contains: None,
+            });
         }
     }
 
@@ -207,7 +265,14 @@ impl<'a> Walk<'a> {
             None => self.skip(path, Skip::UnsafeName),
             Some(_) if entry.kind == EntryKind::File => {
                 self.scan.files.fetch_add(1, Ordering::Relaxed);
-                self.differs(path, entry.kind, State::ServerOnly, None, Some(stamp));
+                self.differs(Difference {
+                    path,
+                    kind: entry.kind,
+                    state: State::ServerOnly,
+                    local: None,
+                    server: Some(stamp),
+                    contains: None,
+                });
             }
             Some(_) if entry.link => self.skip(path, Skip::LinkedFolder),
             Some(target) => {
@@ -217,21 +282,8 @@ impl<'a> Walk<'a> {
         }
     }
 
-    fn differs(
-        &mut self,
-        path: String,
-        kind: EntryKind,
-        state: State,
-        local: Option<Stamp>,
-        server: Option<Stamp>,
-    ) {
-        self.found.differences.push(Difference {
-            path,
-            kind,
-            state,
-            local,
-            server,
-        });
+    fn differs(&mut self, difference: Difference) {
+        self.found.differences.push(difference);
     }
 
     fn skip(&mut self, path: String, why: Skip) {

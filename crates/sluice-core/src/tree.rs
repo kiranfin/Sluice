@@ -47,6 +47,9 @@ pub struct Difference {
     pub local: Option<Stamp>,
     /// Size and time on the server, if it is there.
     pub server: Option<Stamp>,
+    /// How many files a folder holds that only the server has; `None` for everything else
+    /// and where not all of it could be read.
+    pub contains: Option<usize>,
 }
 
 /// What a comparison takes into account besides the two folders.

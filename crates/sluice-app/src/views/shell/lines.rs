@@ -186,6 +186,7 @@ impl Shell {
         let line = |command| self.command_line(command, cx);
         let mut lines = vec![
             line(Command::UploadAll),
+            line(Command::Compare),
             MenuLine::Separator,
             line(Command::Upload),
             line(Command::Download),

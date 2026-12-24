@@ -101,6 +101,7 @@ impl Files {
         self.busy = None;
         self.note = None;
         self.question = None;
+        self.comparing = None;
     }
 
     /// Forgets the folders, so that the next server starts with its own.

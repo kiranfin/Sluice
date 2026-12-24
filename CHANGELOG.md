@@ -4,7 +4,17 @@
 
 - Uploading a folder leaves out the files the server already has and says how many. A file picked
   directly is always sent.
-- The rules and the tree walk for comparing whole folders, not yet shown in the app.
+- "Abgleichen" (F6) compares the whole linked folders, subfolders included. It stands in the
+  toolbar, in the menu "Übertragung" and in Strg+K, and the status bar offers it where only the
+  files on screen were checked.
+- The result is one list with a filter by state. New and changed files are ticked, newer and
+  server only files are not. A new folder without files is listed, too.
+- "Hochladen" sends the ticked files and never replaces a file that has changed on the server
+  since the comparison. A newer server file is only overwritten after a question.
+- "Vom Server löschen" removes ticked files and folders that only the server has, after a
+  question that names them and says how many files a folder holds.
+- To make room in the toolbar, "Neuer Ordner" and "Aktualisieren" show their names from 1600
+  pixels of width and "Übertragungen" from 1720.
 
 ## 0.8.0
 

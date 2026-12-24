@@ -4,7 +4,7 @@ use gpui_kit::{
     AnyElement, Context, IntoElement as _, ParentElement as _, SharedString, Styled as _, Window,
     div,
 };
-use sluice_core::Entry;
+use sluice_core::{Entry, EntryKind};
 use sluice_remote::Plan;
 
 use super::{Files, side::Side};
@@ -12,7 +12,11 @@ use crate::{
     components::{ActionButton, ButtonKind, Dialog},
     model::Place,
     strings, theme,
+    views::compare::Deletion,
 };
+
+/// A question names this many entries and counts the others.
+const NAMED: usize = 5;
 
 /// What the file view waits for the user to decide.
 pub(super) enum Question {
@@ -25,6 +29,8 @@ pub(super) enum Question {
         plan: Plan,
         upload: bool,
     },
+    /// Delete what a comparison found on the server only.
+    DeleteCompared(Vec<Deletion>),
     /// Something the user only has to know.
     Notice {
         title: SharedString,
@@ -38,6 +44,8 @@ struct Wording {
     direct: Vec<u64>,
     title: SharedString,
     body: SharedString,
+    /// What it is about, one line each, if the title cannot say it.
+    names: Vec<SharedString>,
     confirm: (&'static str, ButtonKind),
     /// Whether there is something to decline.
     cancel: bool,
@@ -49,6 +57,7 @@ impl Wording {
             direct: Vec::new(),
             title: title.into(),
             body: body.into(),
+            names: Vec::new(),
             confirm: (confirm, ButtonKind::Danger),
             cancel: true,
         }
@@ -79,15 +88,36 @@ impl Question {
                 };
                 Wording::danger(strings::overwrite_title(&names), body, strings::OVERWRITE)
             }
+            Self::DeleteCompared(deletions) => compared_wording(deletions, server),
             Self::Notice { title, body } => Wording {
                 direct: Vec::new(),
                 title: title.clone(),
                 body: body.clone(),
+                names: Vec::new(),
                 confirm: (strings::OK, ButtonKind::Primary),
                 cancel: false,
             },
         }
     }
+}
+
+/// The question before something that only the server has is deleted.
+fn compared_wording(deletions: &[Deletion], server: &str) -> Wording {
+    let lines: Vec<String> = deletions.iter().map(|one| one.line.clone()).collect();
+    let title = strings::delete_title(&lines, Some(server));
+    let mut wording = Wording::danger(title, strings::DELETE_ON_SERVER, strings::DELETE_FOR_GOOD);
+    if deletions.iter().any(|one| one.kind == EntryKind::Folder) {
+        let body = format!("{} {}", wording.body, strings::DELETE_FOLDERS_TOO);
+        wording.body = body.into();
+    }
+    let named = deletions.iter().take(NAMED).map(|one| match one.kind {
+        EntryKind::Folder => format!("{}{}", one.line, strings::folder_holds(one.contains)),
+        EntryKind::File => one.line.clone(),
+    });
+    let more = deletions.len().saturating_sub(NAMED);
+    let rest = (more > 0).then(|| strings::and_more(more));
+    wording.names = named.chain(rest).map(SharedString::from).collect();
+    wording
 }
 
 impl Files {
@@ -164,11 +194,18 @@ impl Files {
         let confirm = ActionButton::new("dialog-confirm", label, kind)
             .on_click(cx.listener(|this, _, _, cx| this.confirm(cx)));
         let view = cx.entity();
-        let dialog = Dialog::new(wording.title, &self.dialog_focus, move |_, cx| {
+        let mut dialog = Dialog::new(wording.title, &self.dialog_focus, move |_, cx| {
             view.update(cx, Files::cancel);
-        });
+        })
+        .child(body);
+        if !wording.names.is_empty() {
+            let lines = wording
+                .names
+                .into_iter()
+                .map(|name| div().truncate().child(name));
+            dialog = dialog.child(div().flex().flex_col().children(lines));
+        }
         dialog
-            .child(body)
             .buttons(std::iter::once(confirm).chain(cancel))
             .into_any_element()
     }
@@ -178,7 +215,8 @@ impl Files {
             Some(Question::Delete {
                 folder, entries, ..
             }) => self.delete(folder, entries, cx),
-            Some(Question::Overwrite { plan, .. }) => self.start(plan, cx),
+            Some(Question::Overwrite { plan, .. }) => self.send(plan, cx),
+            Some(Question::DeleteCompared(deletions)) => self.delete_compared(deletions, cx),
             Some(Question::Notice { .. }) => {}
             None => self.answer_direct(true, cx),
         }

@@ -2,6 +2,7 @@
 
 mod catalog;
 mod column;
+mod comparison;
 mod edits;
 mod highlight;
 mod place;
@@ -13,6 +14,7 @@ mod transfers;
 
 pub use catalog::Catalog;
 pub use column::{Column, ColumnEvent};
+pub use comparison::Review;
 pub use edits::{Edit, EditQuestion, EditState, Edits, NotSaved, Page, Uploaded};
 #[cfg(test)]
 pub(crate) use highlight::COLOR_NAMES;

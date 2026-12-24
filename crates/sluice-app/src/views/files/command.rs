@@ -16,6 +16,7 @@ use crate::{
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Command {
     UploadAll,
+    Compare,
     Upload,
     Download,
     Edit,
@@ -32,8 +33,9 @@ pub(crate) enum Command {
 
 impl Command {
     /// Every command, in the order of the overview of keys.
-    pub(crate) const ALL: [Self; 13] = [
+    pub(crate) const ALL: [Self; 14] = [
         Self::UploadAll,
+        Self::Compare,
         Self::Upload,
         Self::Download,
         Self::Edit,
@@ -52,6 +54,7 @@ impl Command {
     pub(crate) fn id(self) -> &'static str {
         match self {
             Self::UploadAll => "upload-all",
+            Self::Compare => "compare",
             Self::Upload => "upload",
             Self::Download => "download",
             Self::Edit => "edit",
@@ -70,6 +73,7 @@ impl Command {
     pub(crate) fn label(self) -> &'static str {
         match self {
             Self::UploadAll => strings::UPLOAD_ALL,
+            Self::Compare => strings::COMPARE,
             Self::Upload => strings::UPLOAD,
             Self::Download => strings::DOWNLOAD,
             Self::Edit => strings::EDIT,
@@ -88,6 +92,7 @@ impl Command {
     const fn default_keys(self) -> Option<Chord> {
         match self {
             Self::UploadAll => Some(Chord::ctrl_shift("u")),
+            Self::Compare => Some(Chord::plain("f6")),
             Self::Upload => Some(Chord::ctrl("u")),
             Self::Download => Some(Chord::ctrl("d")),
             Self::Edit => Some(Chord::plain("f4")),
@@ -140,6 +145,7 @@ impl Command {
     pub(crate) fn icon(self) -> &'static str {
         match self {
             Self::UploadAll => "upload-all",
+            Self::Compare => "compare",
             Self::Upload => "upload",
             Self::Download => "download",
             Self::Edit | Self::TypePath => "edit",
@@ -185,6 +191,7 @@ impl Files {
             // One change after the other.
             _ if self.busy.is_some() => false,
             Command::UploadAll => self.pending_count(cx) > 0,
+            Command::Compare => self.joined(cx).is_some(),
             Command::Upload => from == Some(Side::Local) && self.can_send(Side::Remote, cx),
             Command::Download => from == Some(Side::Remote) && self.can_send(Side::Local, cx),
             Command::Rename => selected == 1,
@@ -212,6 +219,7 @@ impl Files {
         }
         match command {
             Command::UploadAll => self.upload_all(cx),
+            Command::Compare => self.start_comparison(window, cx),
             Command::Upload | Command::Download => self.send_selection(cx),
             Command::Rename => {
                 if let Some((side, ..)) = self.selection(cx) {

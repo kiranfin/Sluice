@@ -101,15 +101,7 @@ impl RenderOnce for EditorFrame {
             .flex()
             .flex_col()
             .child(self.body);
-        let footer = div()
-            .min_h(px(54.))
-            .flex_shrink_0()
-            .flex()
-            .items_center()
-            .gap(px(4.))
-            .px(px(10.))
-            .py(px(8.))
-            .children(self.footer);
+        let footer = footer(self.footer);
         let card = floating(cx)
             .w(px(WIDTH))
             .max_w_full()
@@ -139,6 +131,22 @@ impl RenderOnce for EditorFrame {
             .child(card)
             .focus_trap(ElementId::from(&self.focus), &self.focus)
     }
+}
+
+/// The line below the content. Without anything in it, only the margin of the card is left.
+fn footer(parts: Vec<AnyElement>) -> Div {
+    if parts.is_empty() {
+        return div().h(px(10.)).flex_shrink_0();
+    }
+    div()
+        .min_h(px(54.))
+        .flex_shrink_0()
+        .flex()
+        .items_center()
+        .gap(px(4.))
+        .px(px(10.))
+        .py(px(8.))
+        .children(parts)
 }
 
 /// The title line, without the buttons at its end.

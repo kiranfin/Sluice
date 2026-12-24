@@ -71,6 +71,10 @@ pub struct FakeServer {
     pub held: AtomicBool,
     /// Keeps transfers waiting for their turn, before they read anything.
     pub queued: AtomicBool,
+    /// Listings do not end before [`FakeServer::release`].
+    pub slow_lists: AtomicBool,
+    /// Listings fail as if the connection were gone.
+    pub lists_fail: AtomicBool,
     /// How many transfers have copied a file.
     pub copies: AtomicUsize,
     /// Logins do not end before [`FakeServer::release`].
@@ -90,6 +94,8 @@ impl Default for FakeServer {
             direct_only: AtomicBool::new(false),
             held: AtomicBool::new(false),
             queued: AtomicBool::new(false),
+            slow_lists: AtomicBool::new(false),
+            lists_fail: AtomicBool::new(false),
             copies: AtomicUsize::new(0),
             slow_login: AtomicBool::new(false),
             shells: Shells::default(),
@@ -293,14 +299,25 @@ impl RemoteFs for FakeFiles {
 
     fn list(&self, folder: RemotePath) -> Pending<Vec<Entry>> {
         let server = self.0.clone();
-        Box::pin(async move { server.list(folder.as_str()) })
+        Box::pin(async move {
+            server.wait_if(&server.slow_lists).await;
+            if server.lists_fail.load(Ordering::Relaxed) {
+                return Err(RemoteError::Disconnected);
+            }
+            server.list(folder.as_str())
+        })
     }
 
     fn make_folder(&self, folder: RemotePath) -> Pending<()> {
         let server = self.0.clone();
+        // Like the real connections, this creates the folders above it, too.
         Box::pin(async move {
-            if server.node(folder.as_str()).is_none() {
-                server.put(folder.as_str(), Node::folder());
+            let mut current = Some(folder);
+            while let Some(folder) = current {
+                if server.node(folder.as_str()).is_none() {
+                    server.put(folder.as_str(), Node::folder());
+                }
+                current = folder.parent().filter(|parent| parent.parent().is_some());
             }
             Ok(())
         })

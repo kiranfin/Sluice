@@ -3,6 +3,7 @@
 mod change;
 mod column;
 mod command;
+mod comparison;
 mod connection;
 mod copy;
 mod dialogs;
@@ -37,6 +38,7 @@ use crate::{
 };
 use column::ColumnView;
 pub(crate) use command::Command;
+use comparison::Comparing;
 use dialogs::Question;
 pub(crate) use side::Side;
 
@@ -71,6 +73,9 @@ pub(crate) struct Files {
     /// Something to tell the user, until they close it.
     note: Option<SharedString>,
     question: Option<Question>,
+    comparing: Option<Comparing>,
+    /// Whether the keyboard still has to come back from a comparison.
+    compared_last: bool,
     dialog_focus: FocusHandle,
     /// Where the keyboard goes back to once the dialog on screen closes.
     dialog_return: Option<FocusHandle>,
@@ -121,6 +126,8 @@ impl Files {
             busy: None,
             note: None,
             question: None,
+            comparing: None,
+            compared_last: false,
             dialog_focus: cx.focus_handle(),
             dialog_return: None,
             stale: [false; 2],

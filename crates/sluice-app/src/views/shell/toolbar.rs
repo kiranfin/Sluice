@@ -14,8 +14,10 @@ use crate::{
 
 /// Below this window width the less used tools lose their labels, so that the search fits.
 const LABELS_FROM: f32 = 1440.;
+/// New folder and refresh, which their icons say well enough, are named only from here.
+const ALL_LABELS_FROM: f32 = 1600.;
 /// The transfers are named only from here: the mockup has no such button to make room for.
-const TRANSFERS_LABEL_FROM: f32 = 1600.;
+const TRANSFERS_LABEL_FROM: f32 = 1720.;
 
 impl Shell {
     /// Whether the file lists are on screen, and not a question about the server.
@@ -70,15 +72,13 @@ impl Shell {
         .switched_on(self.managing);
         let pending = self.tabs.front().files.read(cx).pending_count(cx);
         let upload_all = self.tool(Command::UploadAll, cx).main(pending);
+        let compare = self.tool(Command::Compare, cx).icon_only(narrow);
         let send = [Command::Upload, Command::Download].map(|command| self.tool(command, cx));
-        let change = [
-            Command::Edit,
-            Command::Rename,
-            Command::Delete,
-            Command::NewFolder,
-            Command::Refresh,
-        ]
-        .map(|command| self.tool(command, cx).icon_only(narrow));
+        let change = [Command::Edit, Command::Rename, Command::Delete]
+            .map(|command| self.tool(command, cx).icon_only(narrow));
+        let crowded = width < px(ALL_LABELS_FROM);
+        let folder = [Command::NewFolder, Command::Refresh]
+            .map(|command| self.tool(command, cx).icon_only(crowded));
         let terminal = ToolButton::new(
             "nav-terminal",
             "term",
@@ -100,9 +100,11 @@ impl Shell {
             .child(servers)
             .child(tool_separator(cx))
             .child(upload_all)
+            .child(compare)
             .children(send)
             .child(tool_separator(cx))
             .children(change)
+            .children(folder)
             .children(self.offers_terminal(cx).then_some(terminal))
             .child(div().flex_1())
             .child(queue)

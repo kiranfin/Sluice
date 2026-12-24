@@ -2,8 +2,9 @@
 
 use sluice_remote::{Plan, Skip};
 
-/// The entries a plan leaves out, with the reason.
-fn left_out(entries: &[(String, Skip)]) -> String {
+/// The entries a plan or a comparison leaves out, with the reason.
+#[must_use]
+pub fn left_out(entries: &[(String, Skip)]) -> String {
     let listed: Vec<String> = entries
         .iter()
         .take(3)

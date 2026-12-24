@@ -1,5 +1,6 @@
 //! Every text the user can read, in one place.
 
+mod compare;
 mod connect;
 mod edit;
 mod editor;
@@ -12,6 +13,7 @@ mod tabs;
 mod terminal;
 mod transfer;
 
+pub use compare::*;
 pub use connect::*;
 pub use edit::*;
 pub use editor::*;
@@ -73,3 +75,5 @@ pub const STATUS_NEW: &str = "Neu";
 pub const STATUS_CHANGED: &str = "Geändert";
 /// File status.
 pub const STATUS_SERVER_NEWER: &str = "Server neuer";
+/// File status.
+pub const STATUS_SERVER_ONLY: &str = "Nur auf dem Server";

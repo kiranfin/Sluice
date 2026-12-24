@@ -2,9 +2,10 @@
 
 use gpui_kit::{
     App, ClickEvent, ElementId, InteractiveElement as _, IntoElement, ParentElement as _,
-    RenderOnce, SharedString, Styled as _, Window, base::Button, div, px, svg,
+    RenderOnce, SharedString, Styled as _, Window, base::Button, div, px,
 };
 
+use super::tick_box::{Tick, tick_box};
 use crate::theme;
 
 type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
@@ -56,29 +57,7 @@ impl CheckRow {
 impl RenderOnce for CheckRow {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let c = theme::current(cx).colors.clone();
-        let mark = div()
-            .size(px(17.))
-            .flex_shrink_0()
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded(px(5.))
-            .border_1()
-            .border_color(if self.checked {
-                c.primary
-            } else {
-                c.line_strong
-            });
-        let mark = if self.checked {
-            mark.bg(c.primary).child(
-                svg()
-                    .path("icons/check.svg")
-                    .size(px(13.))
-                    .text_color(c.primary_ink),
-            )
-        } else {
-            mark
-        };
+        let mark = tick_box(Tick::of(self.checked), cx);
         let text = div()
             .flex_1()
             .min_w_0()

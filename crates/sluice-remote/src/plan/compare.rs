@@ -99,19 +99,17 @@ enum Answer {
 
 impl Asked {
     fn new(files: &dyn RemoteFs, visit: Visit) -> Self {
-        let (folder, list) = match &visit.on {
-            Sides::Both(_, folder) => (Some(folder), true),
-            // Its content is not needed: it is one line, or nothing if it is a link.
-            Sides::Server(folder, _) => (Some(folder), false),
-            Sides::Local(_) => (None, false),
+        let folder = match &visit.on {
+            Sides::Both(_, folder) | Sides::Server(folder, _) | Sides::Inside(folder, _) => {
+                Some(folder)
+            }
+            Sides::Local(_) => None,
         };
         // The compared folder itself is the user's choice, wherever it leads.
         let linked = folder
             .filter(|_| !visit.is_top())
             .map(|folder| files.is_linked_folder(folder.clone()));
-        let entries = folder
-            .filter(|_| list)
-            .map(|folder| files.list(folder.clone()));
+        let entries = folder.map(|folder| files.list(folder.clone()));
         Self {
             visit,
             linked,

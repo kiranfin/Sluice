@@ -86,6 +86,7 @@ async fn differences_are_found_all_the_way_down() {
     );
     let uploads = &found.differences[5];
     assert_eq!((uploads.kind, uploads.local), (EntryKind::Folder, None));
+    assert_eq!(uploads.contains, Some(1));
     let changed = &found.differences[2];
     let sizes = |stamp: Option<Stamp>| stamp.map(|stamp| stamp.size);
     assert_eq!(
@@ -93,6 +94,45 @@ async fn differences_are_found_all_the_way_down() {
         (Some(6), Some(3))
     );
     assert_eq!(left_out(&found), []);
+}
+
+#[tokio::test]
+async fn a_folder_only_the_server_has_says_how_much_is_in_it() {
+    let (server, folder) = website();
+    server.folder("/www/old");
+    server.folder("/www/old/deeper");
+    server.file("/www/old/a", b"a");
+    server.file("/www/old/.env", b"ignored, but it would be deleted too");
+    server.file("/www/old/deeper/b", b"b");
+    server.link("/www/old/deeper/way", "/www");
+    server.folder("/www/shut");
+    server.folder("/www/shut/closed");
+    server.state().locked.insert("/www/shut/closed".into());
+
+    let found = compare(&server, &folder).await;
+
+    let contains: Vec<_> = found
+        .differences
+        .iter()
+        .map(|difference| (difference.path.as_str(), difference.contains))
+        .collect();
+    assert_eq!(contains, [("old", Some(4)), ("shut", None)]);
+    assert_eq!(left_out(&found), []);
+}
+
+#[tokio::test]
+async fn a_new_folder_with_nothing_in_it_is_a_line_of_its_own() {
+    let (server, folder) = website();
+    std::fs::create_dir_all(folder.0.join("cache/deeper")).unwrap();
+    here(&folder, "logs/.env", b"ignored");
+
+    let found = compare(&server, &folder).await;
+
+    assert_eq!(
+        states(&found),
+        [("cache/deeper", State::New), ("logs", State::New)]
+    );
+    assert_eq!(found.differences[1].kind, EntryKind::Folder);
 }
 
 #[tokio::test]

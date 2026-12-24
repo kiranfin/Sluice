@@ -1,5 +1,6 @@
 //! Screens of the app. They lay out components and forward what the user does.
 
+mod compare;
 mod editor;
 mod files;
 mod keys;

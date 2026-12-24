@@ -26,9 +26,19 @@ impl Files {
             return vec![offer.into_any_element(), link.into_any_element()];
         }
         let text = self.busy.map(str::to_owned).or_else(|| self.difference(cx));
-        text.map(|text| div().child(text).into_any_element())
-            .into_iter()
-            .collect()
+        // Only the files on screen were looked at, so the folders can be checked, too.
+        let unchecked = text.as_deref() == Some(strings::FILES_UP_TO_DATE);
+        let look = (unchecked && self.can(Command::Compare, cx)).then(|| {
+            let id = "check-subfolders";
+            ActionButton::new(id, strings::CHECK_SUBFOLDERS, ButtonKind::Secondary)
+                .small()
+                .on_click(cx.listener(|this, _, window, cx| {
+                    this.run(Command::Compare, window, cx);
+                }))
+                .into_any_element()
+        });
+        let text = text.map(|text| div().child(text).into_any_element());
+        text.into_iter().chain(look).collect()
     }
 
     fn difference(&self, cx: &App) -> Option<String> {

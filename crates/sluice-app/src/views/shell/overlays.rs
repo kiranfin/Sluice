@@ -71,6 +71,9 @@ impl Shell {
         let settings = settings.then(|| self.settings.clone().into_any_element());
         let search = self.search.read(cx).is_open();
         let search = search.then(|| self.search.clone().into_any_element());
+        let comparison = tab
+            .files
+            .update(cx, |files, cx| files.comparison(window, cx));
         // Questions about the connection lie above everything else.
         let question = tab.files.update(cx, |files, cx| files.dialog(window, cx));
         let keys = Some(tab.keys.clone().into_any_element());
@@ -83,6 +86,7 @@ impl Shell {
             settings,
             search,
             editor,
+            comparison,
             question,
             keys,
             prompt,

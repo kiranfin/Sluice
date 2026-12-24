@@ -5,6 +5,7 @@
 mod common;
 
 mod browse;
+mod compare;
 mod connect;
 mod customise;
 mod edit;
