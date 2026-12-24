@@ -3,6 +3,7 @@
 mod accent;
 mod appearance;
 mod compare;
+mod contrast;
 mod edit;
 mod entry;
 mod file_kind;
@@ -30,6 +31,7 @@ mod tree;
 pub use accent::{AccentColor, Hsv, READABLE};
 pub use appearance::{Accent, Appearance, ColorScheme, Density, Typeface};
 pub use compare::{Mark, Stamp, compare};
+pub use contrast::{CONTRAST_LIMIT, Contrast, Note};
 pub use edit::{FileState, Launch, SaveWatch, name_beside};
 pub use entry::{Entry, EntryKind, SortKey, SortOrder, visible};
 pub use file_kind::FileKind;

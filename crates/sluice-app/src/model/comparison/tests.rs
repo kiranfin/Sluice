@@ -183,3 +183,15 @@ fn what_has_arrived_is_no_difference_any_more() {
 
     assert_eq!(paths(review.shown()), ["b.txt"]);
 }
+
+#[test]
+fn only_files_with_two_versions_can_be_compared() {
+    let mut review = review();
+    let comparable = review.shown().filter(|line| review.can_differ(line));
+    assert_eq!(paths(comparable), ["changed.txt", "newer.txt"]);
+
+    review.mark_under_way(&[server("/www/changed.txt")]);
+
+    let comparable = review.shown().filter(|line| review.can_differ(line));
+    assert_eq!(paths(comparable), ["newer.txt"]);
+}

@@ -4,9 +4,10 @@ use gpui_kit::{AnyElement, AppContext as _, Context, Entity, IntoElement as _, W
 
 use super::Shell;
 use crate::{
-    model::{Catalog, Edits, Transfers},
+    model::{Catalog, Edits, Transfers, Versions},
     services::Services,
     views::{
+        diff::DiffView,
         editor::{EditorEvent, EditorView},
         files::Command,
         search::{Picked, SearchDialog},
@@ -57,6 +58,26 @@ impl Shell {
         editor
     }
 
+    /// The view of the differences.
+    pub(super) fn diff_dialog(services: &Services, cx: &mut Context<Self>) -> Entity<DiffView> {
+        let data = services.store.folder().to_path_buf();
+        let diff = cx.new(|cx| DiffView::new(data, cx));
+        cx.observe(&diff, |_, _, cx| cx.notify()).detach();
+        diff
+    }
+
+    pub(super) fn show_differences(
+        &mut self,
+        versions: &Versions,
+        from_comparison: bool,
+        cx: &mut Context<Self>,
+    ) {
+        let versions = versions.clone();
+        self.diff
+            .update(cx, |diff, cx| diff.show(versions, from_comparison, cx));
+        cx.notify();
+    }
+
     /// The dialogs that lie over the page, the lowest first.
     pub(super) fn over_the_page(
         &mut self,
@@ -74,6 +95,8 @@ impl Shell {
         let comparison = tab
             .files
             .update(cx, |files, cx| files.comparison(window, cx));
+        // Also once it is closed, so that it is drawn away.
+        let diff = Some(self.diff.clone().into_any_element());
         // Questions about the connection lie above everything else.
         let question = tab.files.update(cx, |files, cx| files.dialog(window, cx));
         let keys = Some(tab.keys.clone().into_any_element());
@@ -87,6 +110,7 @@ impl Shell {
             search,
             editor,
             comparison,
+            diff,
             question,
             keys,
             prompt,

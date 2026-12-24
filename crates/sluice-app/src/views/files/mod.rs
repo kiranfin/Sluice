@@ -7,6 +7,7 @@ mod comparison;
 mod connection;
 mod copy;
 mod dialogs;
+mod differences;
 mod editing;
 mod editor;
 mod front;
@@ -33,7 +34,7 @@ use sluice_remote::RemoteFs;
 
 use crate::{
     components::{Limits, OpenMenu, Split},
-    model::{Catalog, Column, Edits, Phase, Place, Session, Transfers},
+    model::{Catalog, Column, Edits, Phase, Place, Session, Transfers, Versions},
     services::Services,
 };
 use column::ColumnView;
@@ -51,6 +52,12 @@ pub(crate) enum FilesEvent {
     NewServer,
     /// Open this server, here or in the tab that has it.
     Connect(ServerId),
+    /// Show what differs between two versions of a file.
+    Differences {
+        versions: Box<Versions>,
+        /// Whether closing leads back to the comparison of the folders.
+        from_comparison: bool,
+    },
 }
 
 /// The file view of one tab. It points both columns at the folders of its server.

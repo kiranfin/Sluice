@@ -8,6 +8,7 @@ mod color_wheel;
 mod column_header;
 mod compare_list;
 mod dialog;
+mod diff_view;
 mod dock;
 mod drag;
 mod editor_frame;
@@ -27,6 +28,7 @@ mod path_bar;
 mod search_button;
 mod segmented;
 mod split;
+mod state_screen;
 mod status_text;
 mod strip;
 mod surfaces;
@@ -48,6 +50,9 @@ pub use color_wheel::{ColorPicked, ColorWheel, accent_on_screen};
 pub use column_header::ColumnHeader;
 pub use compare_list::{CompareRow, CompareSide, compare_header, compare_list};
 pub use dialog::Dialog;
+pub use diff_view::{
+    DiffLines, DiffText, diff_focus, diff_lines, set_patch, set_split, step_change,
+};
 pub use dock::{DockTab, dock};
 pub use drag::{DragChip, DropTarget, drop_zone};
 pub use editor_frame::{EditorFrame, progress_bar};
@@ -69,13 +74,14 @@ pub use path_bar::{path_bar, path_field};
 pub use search_button::search_button;
 pub use segmented::Segmented;
 pub use split::{Limits, Split};
+pub use state_screen::state_screen;
 pub use status_text::Status;
 pub(crate) use status_text::status_text;
 pub use strip::{strip, warning_strip};
 pub use surfaces::{floating, mono_box};
 pub use tab_strip::{TabActions, TabItem, TabSign, tab_strip};
 pub use terminal_grid::{GridContent, GridGeometry, terminal_grid};
-pub use text_button::TextButton;
+pub use text_button::{Link, TextButton};
 pub use text_field::{
     FieldEvent, FieldState, TextField, field_state, form_block, form_row, path_box,
 };

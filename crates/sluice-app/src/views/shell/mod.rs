@@ -29,6 +29,7 @@ use gpui_kit::{
 use sluice_core::ServerId;
 
 use super::{
+    diff::DiffView,
     editor::EditorView,
     keys,
     search::SearchDialog,
@@ -67,6 +68,8 @@ pub struct Shell {
     search: Entity<SearchDialog>,
     /// The editor inside Sluice, which lies over the page while a file is open in it.
     editor: Entity<EditorView>,
+    /// The differences of two versions, over whatever asked for them.
+    diff: Entity<DiffView>,
     /// The open menu of the title line.
     menu: Option<(Menu, OpenMenu)>,
     /// The menu that was open when the button went down on a menu title.
@@ -105,17 +108,8 @@ impl Shell {
         cx.observe(&transfers, |_, _, cx| cx.notify()).detach();
         let edits = cx.new(|_| Edits::new(services.clone(), catalog.clone()));
         let editor = Self::editor_dialog(&edits, &catalog, window, cx);
-        cx.observe_in(&catalog, window, |this, _, window, cx| {
-            this.follow_settings(cx);
-            this.follow_place(window, cx);
-            this.forget_removed(window, cx);
-            cx.notify();
-        })
-        .detach();
-        cx.subscribe_in(&servers, window, |this, _, event, window, cx| {
-            this.managed(event, window, cx);
-        })
-        .detach();
+        let diff = Self::diff_dialog(&services, cx);
+        Self::follow_servers(&catalog, &servers, window, cx);
         let view = cx.entity().downgrade();
         let keys = cx.intercept_keystrokes(move |event, window, cx| {
             // The shell is gone when the window closes; then there is nothing to switch.
@@ -136,6 +130,7 @@ impl Shell {
             settings,
             search,
             editor,
+            diff,
             menu: None,
             pressed_menu: None,
             context: None,
@@ -153,6 +148,26 @@ impl Shell {
             this.manage(None, window, cx);
         }
         this
+    }
+
+    /// Follows what is saved about servers and settings, and the form that changes it.
+    fn follow_servers(
+        catalog: &Entity<Catalog>,
+        servers: &Entity<Servers>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        cx.observe_in(catalog, window, |this, _, window, cx| {
+            this.follow_settings(cx);
+            this.follow_place(window, cx);
+            this.forget_removed(window, cx);
+            cx.notify();
+        })
+        .detach();
+        cx.subscribe_in(servers, window, |this, _, event, window, cx| {
+            this.managed(event, window, cx);
+        })
+        .detach();
     }
 
     /// Another instance may have saved something while this one was in the background.

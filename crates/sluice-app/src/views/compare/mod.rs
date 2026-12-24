@@ -20,7 +20,7 @@ use sluice_remote::{Comparison, Plan, RemoteError, RemoteFs, Scan, Skip, compare
 
 use crate::{
     components::{EditorFrame, IconButton, icon},
-    model::{Review, Transfers},
+    model::{Review, Transfers, Versions},
     strings, theme,
 };
 use queue::Uploads;
@@ -53,6 +53,7 @@ pub(crate) enum CompareEvent {
     Close,
     Upload(Box<Plan>),
     Delete(Vec<Deletion>),
+    Differences(Box<Versions>),
 }
 
 enum Stage {

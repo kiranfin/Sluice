@@ -2,6 +2,7 @@
 
 mod compare;
 mod connect;
+mod diff;
 mod edit;
 mod editor;
 mod files;
@@ -15,6 +16,7 @@ mod transfer;
 
 pub use compare::*;
 pub use connect::*;
+pub use diff::*;
 pub use edit::*;
 pub use editor::*;
 pub use files::*;

@@ -6,7 +6,6 @@ use gpui_kit::{
     SharedString, Styled as _, base::TestSupportExt as _, div, px,
 };
 use jiff::tz::TimeZone;
-use sluice_core::{Encoding, LineEnding};
 
 use super::{EditorView, Open};
 use crate::{
@@ -61,8 +60,14 @@ impl EditorView {
                 .children(self.jump_field(cx))
                 .into_any_element(),
             kind,
-            part("editor-encoding", encoding(file.format.encoding).into()),
-            part("editor-line-end", line_end(file.format.line_ending).into()),
+            part(
+                "editor-encoding",
+                strings::encoding_name(file.format.encoding).into(),
+            ),
+            part(
+                "editor-line-end",
+                strings::line_end_name(file.format.line_ending).into(),
+            ),
             part("editor-size", format::size(bytes).into()),
         ];
         parts.push(Self::save_state(open, edit, cx));
@@ -128,23 +133,5 @@ impl EditorView {
             .flex_shrink_0()
             .child(end);
         [save.into_any_element(), end.into_any_element()]
-    }
-}
-
-fn encoding(encoding: Encoding) -> &'static str {
-    match encoding {
-        Encoding::Utf8 => "UTF-8",
-        Encoding::Utf8Bom => "UTF-8 mit BOM",
-        Encoding::Utf16Le => "UTF-16 LE",
-        Encoding::Utf16Be => "UTF-16 BE",
-        Encoding::Windows1252 => "Windows-1252",
-    }
-}
-
-fn line_end(ending: LineEnding) -> &'static str {
-    match ending {
-        LineEnding::Lf => "LF",
-        LineEnding::Crlf => "CRLF",
-        LineEnding::Mixed => "LF und CRLF",
     }
 }

@@ -1,6 +1,7 @@
 //! The server files that are open in an editor, of every tab together.
 
 mod built_in;
+mod compare;
 mod download;
 mod end;
 mod item;
@@ -18,6 +19,7 @@ use built_in::TooLarge;
 pub use built_in::{NotSaved, Page};
 pub use item::{Edit, EditState};
 
+pub(super) use self::workspace::Workspace;
 use self::workspace::leftovers;
 use super::Catalog;
 use crate::{services::Services, strings};

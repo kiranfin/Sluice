@@ -278,6 +278,9 @@ impl Files {
             lines.extend(self.outside_line(cx));
             lines.extend(self.finish_line(cx));
         }
+        if let Some(differences) = self.differences_line(cx) {
+            lines.extend([MenuLine::Separator, differences]);
+        }
         lines.extend([
             MenuLine::Separator,
             line(Command::Rename),

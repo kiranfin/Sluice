@@ -8,6 +8,7 @@ mod browse;
 mod compare;
 mod connect;
 mod customise;
+mod diff;
 mod edit;
 mod editor;
 mod editor_comfort;

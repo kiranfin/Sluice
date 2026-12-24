@@ -10,7 +10,7 @@ use sluice_remote::DirectWrite;
 
 use super::Shell;
 use crate::{
-    components::{ActionButton, ButtonKind, Dialog},
+    components::{ActionButton, ButtonKind, Dialog, Link},
     format,
     model::{Edit, EditQuestion, EditState, now},
     strings, theme,
@@ -27,6 +27,7 @@ enum Answer {
     Resume(u64),
     Discard(u64),
     Later(u64),
+    Differences(u64),
 }
 
 type Button = (&'static str, &'static str, ButtonKind, Answer);
@@ -39,6 +40,8 @@ struct Wording {
     buttons: Vec<Button>,
     /// What Escape, the cross and the last button do.
     dismiss: (&'static str, Answer),
+    /// The edit whose differences can be looked at before answering.
+    differences: Option<u64>,
 }
 
 fn main(label: &'static str, kind: ButtonKind, answer: Answer) -> Button {
@@ -59,6 +62,7 @@ fn conflict(edit: &Edit) -> Wording {
             body: vec![strings::GONE_BODY.into()],
             buttons: vec![again],
             dismiss,
+            differences: None,
         };
     };
     let when = found.modified.map_or_else(String::new, |modified| {
@@ -81,6 +85,7 @@ fn conflict(edit: &Edit) -> Wording {
         body: vec![strings::CONFLICT_BODY.into(), now_there.into()],
         buttons: vec![keep, overwrite],
         dismiss,
+        differences: Some(id),
     }
 }
 
@@ -99,6 +104,7 @@ fn direct(edit: &Edit) -> Wording {
         ],
         buttons: vec![main(strings::WRITE_DIRECTLY, ButtonKind::Danger, answer)],
         dismiss: (strings::CANCEL, Answer::Hold(edit.id)),
+        differences: None,
     }
 }
 
@@ -113,6 +119,7 @@ fn finish(edit: &Edit) -> Wording {
         body: vec![strings::FINISH_BODY.into()],
         buttons: vec![end],
         dismiss: (strings::CANCEL, Answer::Finish(false)),
+        differences: None,
     }
 }
 
@@ -137,6 +144,7 @@ fn leftover(edit: &Edit, server_known: bool) -> Wording {
         body: vec![body.into()],
         buttons,
         dismiss: (strings::LATER, Answer::Later(id)),
+        differences: None,
     }
 }
 
@@ -205,12 +213,22 @@ impl Shell {
         let dialog = Dialog::new(wording.title, &self.edit_focus, move |window, cx| {
             view.update(cx, |this, cx| this.answer_edit(dismiss, window, cx));
         });
-        wording
-            .body
-            .into_iter()
-            .fold(dialog, |dialog, text| {
-                dialog.child(div().text_color(muted).child(text))
-            })
+        let link = wording.differences.map(|id| {
+            let show = cx.listener(move |this, _, window, cx| {
+                this.answer_edit(Answer::Differences(id), window, cx);
+            });
+            // Left, where the text begins, not across the whole card.
+            div().flex().child(Link::new(
+                "dialog-differences",
+                strings::SHOW_DIFFERENCES,
+                show,
+            ))
+        });
+        let dialog = wording.body.into_iter().fold(dialog, |dialog, text| {
+            dialog.child(div().text_color(muted).child(text))
+        });
+        link.into_iter()
+            .fold(dialog, Dialog::child)
             .buttons(buttons)
             .into_any_element()
     }
@@ -242,6 +260,11 @@ impl Shell {
             }
             Answer::Discard(id) => edits.update(cx, |edits, cx| edits.discard(id, cx)),
             Answer::Later(id) => edits.update(cx, |edits, cx| edits.later(id, cx)),
+            Answer::Differences(id) => {
+                if let Some(versions) = edits.read(cx).conflict_versions(id) {
+                    self.show_differences(&versions, false, cx);
+                }
+            }
         }
         cx.notify();
     }

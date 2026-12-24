@@ -63,7 +63,7 @@ impl CodeEditor {
 }
 
 /// Every character as it is in the file, not `<!--` or `=>` drawn as one sign.
-fn without_ligatures() -> FontFeatures {
+pub(super) fn without_ligatures() -> FontFeatures {
     let off = ["calt", "liga", "clig"].map(|feature| (feature.to_owned(), 0));
     FontFeatures(Arc::new(off.into()))
 }

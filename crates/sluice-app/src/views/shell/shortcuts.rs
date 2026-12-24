@@ -40,6 +40,7 @@ impl Shell {
             || self.closing.is_some()
             || self.settings.read(cx).is_open()
             || self.search.read(cx).is_open()
+            || self.diff.read(cx).is_open()
             || (!tab.detached.is_detached() && tab.terminal.read(cx).asks())
             || about_tab
     }

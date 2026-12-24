@@ -3,6 +3,7 @@
 mod catalog;
 mod column;
 mod comparison;
+mod difference;
 mod edits;
 mod highlight;
 mod place;
@@ -15,10 +16,11 @@ mod transfers;
 pub use catalog::Catalog;
 pub use column::{Column, ColumnEvent};
 pub use comparison::Review;
+pub use difference::{Difference, Origin, Patches, Unread, Version, Versions};
 pub use edits::{Edit, EditQuestion, EditState, Edits, NotSaved, Page, Uploaded};
 #[cfg(test)]
 pub(crate) use highlight::COLOR_NAMES;
-pub(crate) use highlight::highlighter_factory;
+pub(crate) use highlight::{highlighter_factory, spans_of};
 pub use place::{Listing, Place, Source};
 pub use selection::Pick;
 pub use session::{Phase, SecretKind, SecretRequest, Session};

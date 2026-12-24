@@ -119,6 +119,10 @@ impl Shell {
                 |this, _, event, window, cx| match event {
                     FilesEvent::NewServer => this.manage(None, window, cx),
                     FilesEvent::Connect(server) => this.connect(server.clone(), false, window, cx),
+                    FilesEvent::Differences {
+                        versions,
+                        from_comparison,
+                    } => this.show_differences(versions, *from_comparison, cx),
                 },
             ),
             cx.subscribe(&tab.prompt, move |this, _, _: &Cancelled, cx| {

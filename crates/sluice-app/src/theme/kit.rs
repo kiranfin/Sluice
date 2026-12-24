@@ -44,6 +44,7 @@ fn config(theme: &Theme) -> serde_json::Result<ThemeConfig> {
             "accent.foreground": c.text,
             "danger.background": c.danger,
             "danger.foreground": c.danger_ink,
+            "success.background": c.ok,
             "selection.background": c.marked_text(),
             "title_bar.background": c.bg,
             "title_bar.border": c.bg,

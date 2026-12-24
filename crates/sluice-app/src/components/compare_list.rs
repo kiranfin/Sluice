@@ -12,7 +12,7 @@ use gpui_kit::{
 use sluice_core::FileKind;
 
 use super::{
-    Status, file_icon, status_text,
+    IconButton, Status, file_icon, status_text,
     tick_box::{Tick, tick_box},
 };
 use crate::{strings, theme};
@@ -22,6 +22,8 @@ const PATH_MIN: f32 = 140.;
 const SIZE: f32 = 78.;
 const DATE: f32 = 118.;
 const STATUS: f32 = 150.;
+/// Room for the button of the differences.
+const DIFF: f32 = 34.;
 const PADDING: f32 = 8.;
 /// Room beside the rows, the same for the head above them.
 const INSET: f32 = 6.;
@@ -60,6 +62,7 @@ pub struct CompareRow {
     /// Whether the keys apply to it.
     pub current: bool,
     on_click: ClickHandler,
+    on_differences: Option<ClickHandler>,
 }
 
 impl CompareRow {
@@ -82,8 +85,37 @@ impl CompareRow {
             ticked: false,
             current: false,
             on_click: Box::new(on_click),
+            on_differences: None,
         }
     }
+
+    /// Adds a button at the end that shows what differs.
+    pub fn differences(&mut self, on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) {
+        self.on_differences = Some(Box::new(on_click));
+    }
+}
+
+/// The button at the end of a row, or the room it would take.
+fn differences_cell(row: ElementId, on_click: Option<ClickHandler>) -> Div {
+    let button = on_click.map(|on_click| {
+        let id = ElementId::from((row, "differences"));
+        IconButton::new(
+            id,
+            "diff",
+            strings::SHOW_DIFFERENCES,
+            move |event, window, cx| {
+                // Not a click on the row, which would flip its tick.
+                cx.stop_propagation();
+                on_click(event, window, cx);
+            },
+        )
+    });
+    div()
+        .w(px(DIFF))
+        .flex_shrink_0()
+        .flex()
+        .justify_center()
+        .children(button)
 }
 
 fn cell(width: f32) -> Div {
@@ -141,6 +173,7 @@ impl RenderOnce for CompareRow {
             // Under way, there is nothing to pick.
             .when(self.status == Status::UnderWay, |this| this.opacity(0.4))
             .child(tick_box(Tick::of(self.ticked), cx));
+        let differences = differences_cell(self.id.clone(), self.on_differences);
         Button::new(self.id)
             .accessibility_label(label)
             .role(Role::CheckBox)
@@ -167,6 +200,7 @@ impl RenderOnce for CompareRow {
             .children(side(self.here))
             .children(side(self.there))
             .child(cell(STATUS).child(status_text(self.status, cx)))
+            .child(differences)
     }
 }
 
@@ -202,7 +236,8 @@ pub fn compare_header(
         .child(path_cell())
         .child(pair(strings::THIS_PC.into()))
         .child(pair(server))
-        .child(cell(STATUS));
+        .child(cell(STATUS))
+        .child(div().w(px(DIFF)).flex_shrink_0());
     let every = Button::new("compare-all")
         .accessibility_label(strings::COMPARE_TICK_ALL)
         .role(Role::CheckBox)
@@ -230,7 +265,8 @@ pub fn compare_header(
         .child(cell(DATE).child(strings::COLUMN_MODIFIED))
         .child(number(SIZE).child(strings::COLUMN_SIZE))
         .child(cell(DATE).child(strings::COLUMN_MODIFIED))
-        .child(cell(STATUS).child(strings::COLUMN_STATUS));
+        .child(cell(STATUS).child(strings::COLUMN_STATUS))
+        .child(div().w(px(DIFF)).flex_shrink_0());
     div()
         .flex_shrink_0()
         .child(sides)

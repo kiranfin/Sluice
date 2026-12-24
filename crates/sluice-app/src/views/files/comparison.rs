@@ -71,6 +71,10 @@ impl Files {
     fn asked(&mut self, event: &CompareEvent, cx: &mut Context<Self>) {
         match event {
             CompareEvent::Close => self.comparing = None,
+            CompareEvent::Differences(versions) => cx.emit(super::FilesEvent::Differences {
+                versions: versions.clone(),
+                from_comparison: true,
+            }),
             CompareEvent::Upload(plan) => {
                 let plan = Plan::clone(plan);
                 if plan.newer_targets().next().is_some() {

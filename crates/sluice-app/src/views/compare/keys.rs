@@ -44,6 +44,7 @@ impl CompareView {
             "up" => self.move_to(self.current.saturating_sub(1), cx),
             "down" => self.move_to(self.current + 1, cx),
             "space" => self.toggle(self.current, cx),
+            "enter" => self.show_differences(self.current, cx),
             _ => return,
         }
         cx.stop_propagation();

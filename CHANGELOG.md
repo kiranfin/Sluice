@@ -17,6 +17,13 @@
   question that names them and says how many files a folder holds.
 - To make room in the toolbar, "Neuer Ordner" and "Aktualisieren" show their names from 1600
   pixels of width and "Übertragungen" from 1720.
+- "Unterschiede zeigen" shows both versions of a text file, side by side or below each other,
+  with the server on the left and this PC on the right. It stands in the menu of a file marked
+  as differing, at the end of a row of the comparison (also Enter or a double click) and in the
+  question about a server file that changed while it was edited.
+- F3 and Shift+F3 jump between the changes, "Ganze Datei" shows the unchanged lines too. Files
+  over 1 MB, files that are no text and files that only differ in encoding or line ends get a
+  note instead.
 
 ## 0.8.0
 

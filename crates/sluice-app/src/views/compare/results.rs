@@ -1,7 +1,7 @@
 //! The result: the filter, what was left out and the table of differences.
 
 use gpui_kit::{
-    AnyElement, Context, InteractiveElement as _, IntoElement as _, ParentElement as _,
+    AnyElement, ClickEvent, Context, InteractiveElement as _, IntoElement as _, ParentElement as _,
     SharedString, Styled as _, base::TestSupportExt as _, div,
 };
 use jiff::tz::TimeZone;
@@ -154,9 +154,13 @@ impl CompareView {
     fn row(&self, index: usize, line: &Difference, cx: &mut Context<Self>) -> CompareRow {
         let start = line.path.rfind('/').map_or(0, |slash| slash + 1);
         let (folders, name) = line.path.split_at(start);
-        let toggle = cx.listener(move |this, _, window, cx| {
+        let toggle = cx.listener(move |this, event: &ClickEvent, window, cx| {
             this.list_focus.focus(window, cx);
             this.toggle(index, cx);
+            // The first click of the two has flipped the tick, this one flips it back.
+            if event.click_count() == 2 {
+                this.show_differences(index, cx);
+            }
         });
         let id = ("compare-row", index);
         let mut row = CompareRow::new(id, name.to_owned(), status(line.state), toggle);
@@ -164,6 +168,12 @@ impl CompareView {
         row.kind = FileKind::of(name, line.kind == EntryKind::Folder);
         row.note = note(line);
         row.current = index == self.current;
+        if self.review().is_some_and(|review| review.can_differ(line)) {
+            row.differences(cx.listener(move |this, _, window, cx| {
+                this.list_focus.focus(window, cx);
+                this.show_differences(index, cx);
+            }));
+        }
         row
     }
 }

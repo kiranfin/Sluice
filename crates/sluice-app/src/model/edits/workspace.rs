@@ -46,14 +46,14 @@ pub(super) struct Record {
 }
 
 /// The folder of one edit, held as long as this value lives.
-pub(super) struct Workspace {
+pub(crate) struct Workspace {
     folder: PathBuf,
     lock: File,
 }
 
 impl Workspace {
     /// A new folder below `data`.
-    pub(super) fn create(data: &Path) -> io::Result<Self> {
+    pub(crate) fn create(data: &Path) -> io::Result<Self> {
         let folder = data.join(EDITS).join(unique_id());
         fs::create_dir_all(folder.join(COPY))?;
         Self::claim(folder)?.ok_or_else(|| io::Error::from(io::ErrorKind::AlreadyExists))
@@ -72,7 +72,7 @@ impl Workspace {
     }
 
     /// Where the copy named `name` lies.
-    pub(super) fn path(&self, name: &str) -> PathBuf {
+    pub(crate) fn path(&self, name: &str) -> PathBuf {
         self.folder.join(COPY).join(name)
     }
 
@@ -134,7 +134,7 @@ impl Workspace {
     }
 
     /// Deletes the folder with the copy.
-    pub(super) fn remove(self) {
+    pub(crate) fn remove(self) {
         // Windows does not delete a file that is still open.
         drop(self.lock);
         if let Err(error) = fs::remove_dir_all(&self.folder) {

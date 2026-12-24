@@ -162,7 +162,17 @@ impl Review {
             .try_fold(self.remote.clone(), |folder, name| folder.join(name))
     }
 
-    fn local_path(&self, path: &str) -> PathBuf {
+    /// Whether there are two files whose lines can be compared. Not while an upload is
+    /// working on one of them.
+    #[must_use]
+    pub fn can_differ(&self, line: &Difference) -> bool {
+        let both = line.local.is_some() && line.server.is_some();
+        both && line.kind == EntryKind::File && !self.is_under_way(&line.path)
+    }
+
+    /// Where a line is on this PC.
+    #[must_use]
+    pub fn local_path(&self, path: &str) -> PathBuf {
         path.split('/')
             .fold(Path::to_path_buf(&self.local), |folder, name| {
                 folder.join(name)

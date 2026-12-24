@@ -1,50 +1,14 @@
 //! What the view shows instead of a list: under way, nothing to do and failed.
 
 use gpui_kit::{
-    AnyElement, Context, FontWeight, InteractiveElement as _, IntoElement as _, ParentElement as _,
-    SharedString, Styled as _, base::TestSupportExt as _, div, px,
+    AnyElement, Context, IntoElement as _, ParentElement as _, SharedString, Styled as _, div, px,
 };
 
 use super::{CompareView, Stage};
 use crate::{
-    components::{ActionButton, ButtonKind, icon},
+    components::{ActionButton, ButtonKind, icon, state_screen},
     strings, theme,
 };
-
-/// A centered heading with an explanation and the ways out.
-fn state(
-    id: &'static str,
-    picture: Option<AnyElement>,
-    heading: &'static str,
-    detail: impl Into<SharedString>,
-    buttons: Vec<ActionButton>,
-    cx: &Context<CompareView>,
-) -> AnyElement {
-    let muted = theme::current(cx).colors.muted;
-    div()
-        .id(id)
-        .test_support()
-        .flex_1()
-        .flex()
-        .flex_col()
-        .items_center()
-        .justify_center()
-        .gap(px(12.))
-        .p(px(20.))
-        .text_center()
-        .text_color(muted)
-        .children(picture)
-        .child(
-            div()
-                .text_size(px(15.))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(theme::current(cx).colors.text)
-                .child(heading),
-        )
-        .child(div().max_w(px(440.)).child(detail.into()))
-        .child(div().flex().gap(px(8.)).mt(px(4.)).children(buttons))
-        .into_any_element()
-}
 
 impl CompareView {
     pub(super) fn body(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -73,11 +37,11 @@ impl CompareView {
         };
         let cancel = ActionButton::new("compare-cancel", strings::CANCEL, ButtonKind::Secondary)
             .on_click(cx.listener(|this, _, _, cx| this.close(cx)));
-        state(
+        state_screen(
             "compare-running",
             None,
             strings::COMPARE_RUNNING,
-            seen,
+            [seen.into()],
             vec![cancel],
             cx,
         )
@@ -88,11 +52,11 @@ impl CompareView {
         let retry = ActionButton::new("compare-retry", strings::RETRY, ButtonKind::Primary)
             .on_click(cx.listener(|this, _, window, cx| this.start(window, cx)));
         let close = Self::close_button("compare-close", ButtonKind::Secondary, cx);
-        state(
+        state_screen(
             "compare-failed",
             Some(icon("warn", bad).size(px(28.)).into_any_element()),
             strings::COMPARE_FAILED,
-            reason,
+            [reason],
             vec![retry, close],
             cx,
         )
@@ -102,11 +66,11 @@ impl CompareView {
         let good = theme::current(cx).colors.ok;
         let (folders, files) = done.seen;
         let close = Self::close_button("compare-close", ButtonKind::Primary, cx);
-        let calm = state(
+        let calm = state_screen(
             "compare-equal",
             Some(icon("check", good).size(px(28.)).into_any_element()),
             strings::COMPARE_EQUAL,
-            strings::compare_equal(files, folders),
+            [strings::compare_equal(files, folders).into()],
             vec![close],
             cx,
         );

@@ -2,8 +2,8 @@
 
 use gpui_kit::{
     App, ClickEvent, ElementId, InteractiveElement as _, IntoElement, ParentElement as _,
-    RenderOnce, SharedString, StatefulInteractiveElement as _, Styled as _, Window, base::Button,
-    px,
+    RenderOnce, SharedString, StatefulInteractiveElement as _, Styled, Window, accesskit::Toggled,
+    base::Button, prelude::FluentBuilder as _, px,
 };
 
 use super::icon::hint;
@@ -18,6 +18,8 @@ pub struct TextButton {
     id: ElementId,
     text: SharedString,
     label: SharedString,
+    /// `None` for a word that switches nothing.
+    pressed: Option<bool>,
     on_click: ClickHandler,
 }
 
@@ -33,8 +35,16 @@ impl TextButton {
             id: id.into(),
             text: text.into(),
             label: label.into(),
+            pressed: None,
             on_click: Box::new(on_click),
         }
+    }
+
+    /// For a word that switches something: shows that it is on.
+    #[must_use]
+    pub fn pressed(mut self, pressed: bool) -> Self {
+        self.pressed = Some(pressed);
+        self
     }
 }
 
@@ -42,6 +52,9 @@ impl RenderOnce for TextButton {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let c = &theme::current(cx).colors;
         let (hover, text, accent) = (c.control, c.text, c.accent);
+        let on = self.pressed == Some(true);
+        let lit = on.then_some(c.control_hover);
+        let color = if on { text } else { c.muted };
         // What it shows and what a click does, so that neither is lost on a screen reader.
         let name = format!("{}, {}", self.text, self.label);
         Button::new(self.id)
@@ -54,9 +67,55 @@ impl RenderOnce for TextButton {
             .border_color(gpui_kit::transparent_black())
             .focus_visible(move |style| style.border_color(accent))
             .text_size(px(12.))
-            .text_color(c.muted)
-            .hover(move |style| style.bg(hover).text_color(text))
+            .selected(on)
+            .when_some(self.pressed, |this, pressed| {
+                this.aria_toggled(Toggled::from(pressed))
+            })
+            .text_color(color)
+            .when_some(lit, Styled::bg)
+            .hover(move |style| style.bg(lit.unwrap_or(hover)).text_color(text))
             .tooltip(hint(self.label))
+            .on_click(self.on_click)
+            .child(self.text)
+    }
+}
+
+/// A link inside running text, such as in a question: in the accent color and in line with
+/// the text around it.
+#[derive(IntoElement)]
+pub struct Link {
+    id: ElementId,
+    text: SharedString,
+    on_click: ClickHandler,
+}
+
+impl Link {
+    /// A link that reads `text`.
+    pub fn new(
+        id: impl Into<ElementId>,
+        text: impl Into<SharedString>,
+        on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        Self {
+            id: id.into(),
+            text: text.into(),
+            on_click: Box::new(on_click),
+        }
+    }
+}
+
+impl RenderOnce for Link {
+    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        let accent = theme::current(cx).colors.accent;
+        Button::new(self.id)
+            .accessibility_label(self.text.clone())
+            .h(px(24.))
+            .flex_shrink_0()
+            .border_1()
+            .border_color(gpui_kit::transparent_black())
+            .focus_visible(move |style| style.border_color(accent))
+            .text_color(accent)
+            .hover(Styled::underline)
             .on_click(self.on_click)
             .child(self.text)
     }
