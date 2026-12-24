@@ -1,8 +1,8 @@
 # Changelog
 
-## 0.8.0 (in development)
+## 0.8.0
 
-A built-in editor for server files, made in phases.
+A built-in editor for server files.
 
 - The base of it: syntax colors for about two hundred file types, taken from the colors of the
   chosen scheme. Typing stays smooth with colors at 1 MB and without them at 10 MB.
@@ -20,6 +20,8 @@ A built-in editor for server files, made in phases.
   can be changed below it.
 - The settings page "Editor" has the font size and the line breaks, and the menu of a server
   file has "Mit externem Programm bearbeiten".
+- In the light schemes, marked text and search hits could hardly be seen, in every field.
+  They now take the accent color, and code lies on a lighter surface there.
 
 ## 0.7.2 (in development)
 

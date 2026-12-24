@@ -125,9 +125,35 @@ impl OpenMenu {
         window: &mut Window,
         cx: &mut Context<T>,
     ) -> Self {
-        let back = window.focused(cx);
         // Left to itself the toolkit caps a long menu at half the window.
         let height = window.viewport_size().height - px(MARGIN);
+        Self::capped(height, lines, position, on_close, window, cx)
+    }
+
+    /// Like [`Self::new`], but ending at `position` and scrolling above `height`: for a
+    /// long list opened from the bottom of the window.
+    pub fn above<T: 'static>(
+        height: Pixels,
+        lines: Vec<MenuLine>,
+        position: Point<Pixels>,
+        on_close: impl Fn(&mut T, &mut Context<T>) + 'static,
+        window: &mut Window,
+        cx: &mut Context<T>,
+    ) -> Self {
+        let mut menu = Self::capped(height, lines, Some(position), on_close, window, cx);
+        menu.upward = true;
+        menu
+    }
+
+    fn capped<T: 'static>(
+        height: Pixels,
+        lines: Vec<MenuLine>,
+        position: Option<Point<Pixels>>,
+        on_close: impl Fn(&mut T, &mut Context<T>) + 'static,
+        window: &mut Window,
+        cx: &mut Context<T>,
+    ) -> Self {
+        let back = window.focused(cx);
         let menu = PopupMenu::build(window, cx, move |menu, _, _| {
             let menu = menu
                 .min_w(px(220.))
@@ -150,14 +176,6 @@ impl OpenMenu {
             upward: false,
             _closed: closed,
         }
-    }
-
-    /// The menu ends at its position instead of starting there, for what is at the bottom
-    /// of the window.
-    #[must_use]
-    pub fn upward(mut self) -> Self {
-        self.upward = true;
-        self
     }
 
     /// The menu above everything else, kept inside the window.

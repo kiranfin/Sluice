@@ -3,7 +3,7 @@
 
 use std::sync::atomic::Ordering;
 
-use gpui_kit::{TestAppContext, test::TestWindowExt as _};
+use gpui_kit::{TestAppContext, px, test::TestWindowExt as _};
 
 use crate::common::{App, World};
 use crate::editor::{CONF, REMOTE, connected, edit, input, launches, retype_all, world};
@@ -148,9 +148,13 @@ fn another_file_type_is_picked_below_the_text(cx: &mut TestAppContext) {
     assert_eq!(name(&mut app, "editor-type"), "nginx, Dateityp ändern");
 
     app.click("editor-type");
-    app.choose("YAML");
+    assert!(
+        app.height("popup-menu") <= px(360.),
+        "the long list does not cover the window"
+    );
+    app.choose("Apache");
 
-    assert_eq!(name(&mut app, "editor-type"), "YAML, Dateityp ändern");
+    assert_eq!(name(&mut app, "editor-type"), "Apache, Dateityp ändern");
     input(&mut app, "#");
     assert!(app.has("editor-unsaved"), "the text has the keyboard again");
 

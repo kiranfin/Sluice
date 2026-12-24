@@ -20,6 +20,8 @@ use crate::{
 const JUMP_WIDTH: f32 = 240.;
 /// How far above the bottom of its button the field for the line ends.
 const JUMP_RISE: f32 = 34.;
+/// The list of file types is long; more of it would cover the text.
+const TYPES_HEIGHT: f32 = 340.;
 
 /// At most one of them is open.
 pub(super) enum Popup {
@@ -106,7 +108,8 @@ impl EditorView {
             })
             .collect();
         let close = |this: &mut Self, cx: &mut Context<Self>| this.close_popup(cx);
-        let menu = OpenMenu::new(lines, Some(position), close, window, cx).upward();
+        let height = px(TYPES_HEIGHT);
+        let menu = OpenMenu::above(height, lines, position, close, window, cx);
         if let Some(open) = &mut self.open {
             open.popup = Some(Popup::Types(menu));
         }

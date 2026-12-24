@@ -4,9 +4,8 @@ A fast, calm SFTP, FTPS and FTP client for Windows 11, built for a single user. 
 local and the remote folder side by side, uploads what changed, edits server files and has an
 SSH terminal.
 
-Product brief: `docs/product-brief.md`. Risk test results: `docs/milestone-0-results.md`.
-Approved mockup: `docs/mockup-desktop/` (behaviour, look and German texts come from there).
-`docs/mockup/` is the earlier design.
+Plans and mockups agreed with the user live in `docs/`, which is not checked in. For what is
+already built, the code and the design system (see below) are the reference.
 
 ## Stack and commands
 
@@ -99,7 +98,7 @@ asking.
   do not come from the theme.
 - When tokens or components change, update the design system artifact too.
 - UI checks replace the web-only design tools: driver screenshots of every view in all built-in
-  themes at 1440x900 and 1100x760, compared with the mockup.
+  themes at 1440x900 and 1100x760, compared with the mockup of the feature if there is one.
 - Every data driven screen has loading, empty, error and success states.
 - Look and feel: calm, precise, safe by default.
 

@@ -44,12 +44,15 @@ fn config(theme: &Theme) -> serde_json::Result<ThemeConfig> {
             "accent.foreground": c.text,
             "danger.background": c.danger,
             "danger.foreground": c.danger_ink,
-            "selection.background": c.selection,
+            "selection.background": c.marked_text(),
             "title_bar.background": c.bg,
             "title_bar.border": c.bg,
             "scrollbar.thumb.background": c.line_strong,
         },
-        "highlight": { "syntax": syntax_colors(c) }
+        "highlight": {
+            "editor.gutter.background": c.code_surface(),
+            "syntax": syntax_colors(c),
+        }
     });
     serde_json::from_value(config)
 }
@@ -73,10 +76,57 @@ fn syntax_colors(c: &Palette) -> Value {
 
 #[cfg(test)]
 mod tests {
-    use sluice_core::{Accent, Appearance};
+    use gpui_kit::Rgba;
+    use sluice_core::{Accent, AccentColor, Appearance, READABLE};
 
     use super::*;
     use crate::{model::COLOR_NAMES, theme::palette::BUILT_IN};
+
+    /// Below this a mark is lost on its surface.
+    const SEEN: f32 = 1.2;
+
+    fn contrast(a: Rgba, b: Rgba) -> f32 {
+        let opaque = |color: Rgba| {
+            let [_, red, green, blue] = u32::from(color).rotate_right(8).to_be_bytes();
+            AccentColor::new(red, green, blue)
+        };
+        opaque(a).contrast(opaque(b))
+    }
+
+    #[test]
+    fn code_and_marks_can_be_seen_in_every_scheme() {
+        let accents = [Accent::Neutral, Accent::Blue, Accent::Peach];
+        for ((name, scheme, _), accent) in BUILT_IN
+            .iter()
+            .flat_map(|scheme| accents.map(|accent| (scheme, accent)))
+        {
+            let c = Palette::load(scheme, accent);
+            let surface = c.code_surface();
+            let syntax = syntax_colors(&c);
+            for part in COLOR_NAMES {
+                let color: Rgba = serde_json::from_value(syntax[part]["color"].clone()).unwrap();
+                let ratio = contrast(color, surface);
+                assert!(ratio >= READABLE, "{name} {accent:?} {part}: {ratio}");
+            }
+            let marked = surface.blend(c.marked_text());
+            let ratio = contrast(marked, surface);
+            assert!(ratio >= SEEN, "{name} {accent:?} marked: {ratio}");
+        }
+    }
+
+    #[test]
+    fn line_numbers_lie_on_the_same_surface_as_the_code() {
+        for (name, scheme, _) in BUILT_IN {
+            let theme = Theme {
+                appearance: Appearance::default(),
+                colors: Palette::load(&scheme, Accent::Neutral),
+            };
+            let config = config(&theme).unwrap();
+            let gutter = config.highlight.unwrap().editor_gutter_background;
+            let ratio = contrast(gutter.unwrap().into(), theme.colors.code_surface());
+            assert!(ratio < 1.01, "{name}: {ratio}");
+        }
+    }
 
     #[test]
     fn every_scheme_has_a_color_for_every_part_of_code() {

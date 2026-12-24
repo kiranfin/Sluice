@@ -96,7 +96,7 @@ impl RenderOnce for EditorFrame {
             .min_h_0()
             .mx(px(10.))
             .rounded(px(10.))
-            .bg(c.bg)
+            .bg(c.code_surface())
             .overflow_hidden()
             .flex()
             .flex_col()

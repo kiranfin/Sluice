@@ -123,6 +123,30 @@ impl Palette {
         }
     }
 
+    /// What code lies on. In light schemes it is nearly the panel, so that syntax colors
+    /// and marked text stand out; the window background is too dark for them there.
+    #[must_use]
+    pub fn code_surface(&self) -> Rgba {
+        if !self.is_light() {
+            return self.bg;
+        }
+        self.bg.blend(Rgba {
+            a: 0.6,
+            ..self.panel
+        })
+    }
+
+    /// Behind marked text and search hits in a field: the accent, thin enough to read
+    /// through. The selection of the lists cannot be seen there in light schemes. The
+    /// toolkit greys this color for every hit and lays it on top of the current one.
+    #[must_use]
+    pub fn marked_text(&self) -> Rgba {
+        Rgba {
+            a: 0.22,
+            ..self.accent
+        }
+    }
+
     /// Reads the colors of a built-in scheme and lays the accent over them. The user's own
     /// schemes come from [`super::OwnSchemes`]; here they look like Graphit.
     ///
