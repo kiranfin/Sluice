@@ -1,7 +1,7 @@
 //! Editing the selected server file, and marking the rows of files that are open.
 
 use gpui_kit::{App, Context};
-use sluice_core::{EntryKind, FileKind, Language, RemotePath};
+use sluice_core::{EditWith, EntryKind, FileKind, Language, RemotePath};
 
 use super::{Files, column::ColumnView, side::Side};
 use crate::{
@@ -33,6 +33,29 @@ impl Files {
             let owner = (server.id, server.name);
             self.edits
                 .update(cx, |edits, cx| edits.open(owner, files, path, size, cx));
+        }
+    }
+
+    /// The menu entry that leaves the editor in Sluice out. Where "Bearbeiten" already
+    /// opens another program, it would say the same twice.
+    pub(super) fn outside_line(&self, cx: &Context<Self>) -> Option<MenuLine> {
+        let built_in = self.catalog.read(cx).settings().edit_with == EditWith::BuiltIn;
+        self.editable(cx).filter(|_| built_in)?;
+        let view = cx.entity();
+        let item = MenuItem::new(strings::EDIT_OUTSIDE_ENTRY, move |_, cx| {
+            view.update(cx, Self::edit_outside);
+        });
+        Some(MenuLine::Item(item))
+    }
+
+    fn edit_outside(&mut self, cx: &mut Context<Self>) {
+        if let (Some((path, size)), Some((server, files))) =
+            (self.editable(cx), self.connection(cx))
+        {
+            let owner = (server.id, server.name);
+            self.edits.update(cx, |edits, cx| {
+                edits.open_outside(owner, files, path, size, cx);
+            });
         }
     }
 

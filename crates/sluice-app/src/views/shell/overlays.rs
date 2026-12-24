@@ -41,11 +41,12 @@ impl Shell {
     /// is also drawn again whenever an edit changes.
     pub(super) fn editor_dialog(
         edits: &Entity<Edits>,
+        catalog: &Entity<Catalog>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Entity<EditorView> {
         cx.observe(edits, |_, _, cx| cx.notify()).detach();
-        let editor = cx.new(|cx| EditorView::new(edits.clone(), cx));
+        let editor = cx.new(|cx| EditorView::new(edits.clone(), catalog.clone(), cx));
         cx.subscribe_in(&editor, window, |this, _, event, window, cx| match event {
             EditorEvent::Download => {
                 let files = this.tabs.front().files.clone();

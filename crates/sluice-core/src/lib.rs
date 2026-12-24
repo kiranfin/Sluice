@@ -45,7 +45,7 @@ pub use remote_path::RemotePath;
 pub use retry::{PARALLEL_TRANSFERS, retry_delay};
 pub use search::search;
 pub use server_icon::ServerIcon;
-pub use settings::{EditWith, Settings};
+pub use settings::{EditWith, EditorFontSize, Settings};
 pub use shortcut::{Binding, Chord, Reach, Shortcuts, Unusable};
 pub use store::{Store, StoreError};
 pub use synced::Synced;

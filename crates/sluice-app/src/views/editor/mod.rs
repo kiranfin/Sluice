@@ -5,19 +5,23 @@ mod ask;
 mod code;
 mod draft;
 mod footer;
+mod keys;
 mod pages;
+mod popup;
+mod search;
+mod tools;
 
 use std::time::Duration;
 
+use crate::model::{Catalog, Edit, Edits, Page};
+use ask::Ask;
+use code::Code;
 use gpui_kit::{
     AnyElement, Context, Entity, EventEmitter, FocusHandle, InteractiveElement, IntoElement,
     ParentElement as _, Render, Styled as _, Task, Window, div,
 };
-use sluice_core::{Language, Opening};
-
-use crate::model::{Edit, Edits, Page};
-use ask::Ask;
-use code::Code;
+use popup::Popup;
+use search::Search;
 
 /// How often the progress of a download is drawn.
 const TICK: Duration = Duration::from_millis(200);
@@ -39,6 +43,8 @@ struct Open {
     /// Runs while a change still has to be kept on this PC.
     drafting: Option<Task<()>>,
     ask: Option<Ask>,
+    search: Option<Search>,
+    popup: Option<Popup>,
 }
 
 impl Open {
@@ -50,6 +56,8 @@ impl Open {
             closing: false,
             drafting: None,
             ask: None,
+            search: None,
+            popup: None,
         }
     }
 }
@@ -57,6 +65,7 @@ impl Open {
 /// The editor dialog of the window.
 pub(crate) struct EditorView {
     edits: Entity<Edits>,
+    catalog: Entity<Catalog>,
     open: Option<Open>,
     focus: FocusHandle,
     ask_focus: FocusHandle,
@@ -68,7 +77,13 @@ pub(crate) struct EditorView {
 impl EventEmitter<EditorEvent> for EditorView {}
 
 impl EditorView {
-    pub(crate) fn new(edits: Entity<Edits>, cx: &mut Context<Self>) -> Self {
+    pub(crate) fn new(
+        edits: Entity<Edits>,
+        catalog: Entity<Catalog>,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        // The settings say how the text looks.
+        cx.observe(&catalog, |_, _, cx| cx.notify()).detach();
         cx.observe(&edits, |this, _, cx| {
             this.close_when_sent(cx);
             cx.notify();
@@ -76,6 +91,7 @@ impl EditorView {
         .detach();
         Self {
             edits,
+            catalog,
             open: None,
             focus: cx.focus_handle(),
             ask_focus: cx.focus_handle(),
@@ -100,6 +116,7 @@ impl EditorView {
             self.open = shown.map(Open::new);
         }
         let loaded = self.load(window, cx);
+        self.follow_wrap(window, cx);
         if !wanted {
             if let Some(back) = self.back.take() {
                 back.focus(window, cx);
@@ -123,9 +140,6 @@ impl EditorView {
         let id = edit.id;
         match page {
             Some(Page::Text(file)) if !has_code => {
-                let first = file.text.lines().next().unwrap_or_default();
-                let colored = Opening::of(file.text.len() as u64) == Opening::Colored;
-                let syntax = Language::of(&name, first).syntax.filter(|_| colored);
                 // Read once, when the text area is made. A draft that says what the file
                 // says is none.
                 let draft = self.edits.read(cx).item(id).and_then(Edit::draft);
@@ -134,7 +148,8 @@ impl EditorView {
                     self.edits.read(cx).drop_draft(id);
                 }
                 let draft = draft.filter(|_| !same);
-                let code = Code::new(&file, draft, syntax, window, cx);
+                let wrap = self.catalog.read(cx).settings().editor_wrap;
+                let code = Code::new(&file, &name, draft, wrap, window, cx);
                 if let Some(open) = &mut self.open {
                     open.code = Some(code);
                 }
@@ -150,6 +165,19 @@ impl EditorView {
                 }
                 false
             }
+        }
+    }
+
+    /// Breaks long lines, or stops to, when the setting changed.
+    fn follow_wrap(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let wrap = self.catalog.read(cx).settings().editor_wrap;
+        let Some(code) = self.open.as_mut().and_then(|open| open.code.as_mut()) else {
+            return;
+        };
+        if code.wrap != wrap {
+            code.wrap = wrap;
+            code.state
+                .update(cx, |state, cx| state.set_soft_wrap(wrap, window, cx));
         }
     }
 
@@ -210,7 +238,9 @@ impl Render for EditorView {
                 .id("editor")
                 .absolute()
                 .inset_0()
+                .capture_key_down(cx.listener(Self::key))
                 .child(content)
+                .children(self.type_menu())
                 .children(self.question(cx)),
             None => div().id("editor"),
         }

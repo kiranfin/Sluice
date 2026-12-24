@@ -95,7 +95,7 @@ async fn measure(
 ) {
     let text = BLOCK.repeat(bytes.div_ceil(BLOCK.len()));
     let opening = timed(view, cx, |bench, window, cx| {
-        bench.editor = Some(code_state(text, language, window, cx));
+        bench.editor = Some(code_state(text, language, false, window, cx));
         cx.notify();
     });
     let mut keys = Vec::with_capacity(2 * KEYS);

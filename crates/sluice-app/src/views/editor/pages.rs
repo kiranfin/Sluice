@@ -33,13 +33,15 @@ impl EditorView {
         };
         let marked = open.code.as_ref().is_some_and(|code| code.dirty);
         let body = self.body(edit, cx);
-        let footer = Self::footer(open, edit, cx);
+        let footer = self.footer(open, edit, cx);
         let view = cx.entity();
         let kind = file_icon(FileKind::of(&name, false), cx);
         let frame = EditorFrame::new(&self.focus, kind, name, place, body, move |window, cx| {
             view.update(cx, |this, cx| this.close(window, cx));
         });
-        Some(frame.marked(marked).footer(footer).into_any_element())
+        let tools = self.tools(cx);
+        let frame = frame.marked(marked).tools(tools).footer(footer);
+        Some(frame.into_any_element())
     }
 
     fn body(&self, edit: &Edit, cx: &Context<Self>) -> AnyElement {
@@ -92,13 +94,16 @@ impl EditorView {
                 .child(icon("warn", c.status_changed))
                 .child(strings::NO_COLORS_NOTE)
         });
-        let editor = code.map(|code| CodeEditor::new(&code.state));
+        let size = self.catalog.read(cx).settings().editor_font_size;
+        let size = px(f32::from(size.pixels()));
+        let editor = code.map(|code| CodeEditor::new(&code.state).text_size(size));
         div()
             .size_full()
             .flex()
             .flex_col()
             .children(Self::not_sent(edit, cx))
             .children(note)
+            .children(self.search_bar(cx))
             .child(div().flex_1().min_h_0().py(px(6.)).children(editor))
             .into_any_element()
     }

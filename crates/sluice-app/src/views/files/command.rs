@@ -267,6 +267,7 @@ impl Files {
         let mut lines = vec![line(send)];
         if self.active == Side::Remote {
             lines.push(line(Command::Edit));
+            lines.extend(self.outside_line(cx));
             lines.extend(self.finish_line(cx));
         }
         lines.extend([

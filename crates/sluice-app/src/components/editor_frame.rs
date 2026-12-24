@@ -25,6 +25,7 @@ pub struct EditorFrame {
     title: SharedString,
     place: SharedString,
     marked: bool,
+    tools: Vec<AnyElement>,
     body: AnyElement,
     footer: Vec<AnyElement>,
     on_close: CloseHandler,
@@ -46,6 +47,7 @@ impl EditorFrame {
             title: title.into(),
             place: place.into(),
             marked: false,
+            tools: Vec::new(),
             body: body.into_any_element(),
             footer: Vec::new(),
             on_close: std::rc::Rc::new(on_close),
@@ -56,6 +58,13 @@ impl EditorFrame {
     #[must_use]
     pub fn marked(mut self, marked: bool) -> Self {
         self.marked = marked;
+        self
+    }
+
+    /// Adds to the title line, in front of the cross.
+    #[must_use]
+    pub fn tools(mut self, tools: impl IntoIterator<Item = AnyElement>) -> Self {
+        self.tools.extend(tools);
         self
     }
 
@@ -74,7 +83,14 @@ impl RenderOnce for EditorFrame {
         let cross = IconButton::new("editor-close", "close", strings::CLOSE, move |_, w, cx| {
             close(w, cx);
         });
-        let header = header(self.icon, self.title, self.marked, self.place, cx).child(cross);
+        let tools = div()
+            .flex()
+            .flex_shrink_0()
+            .items_center()
+            .gap(px(2.))
+            .children(self.tools)
+            .child(cross);
+        let header = header(self.icon, self.title, self.marked, self.place, cx).child(tools);
         let surface = div()
             .flex_1()
             .min_h_0()
@@ -125,7 +141,7 @@ impl RenderOnce for EditorFrame {
     }
 }
 
-/// The title line, without the cross at its end.
+/// The title line, without the buttons at its end.
 fn header(
     icon: AnyElement,
     title: SharedString,

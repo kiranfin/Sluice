@@ -20,8 +20,7 @@ impl Edits {
         size: u64,
         cx: &mut Context<Self>,
     ) {
-        let same = |edit: &&mut Edit| edit.server == owner.0 && edit.remote == remote;
-        if let Some(edit) = self.list.iter_mut().find(same) {
+        if let Some(edit) = self.edit_of(&owner.0, &remote) {
             let id = edit.id;
             edit.ending = false;
             edit.files = Some(files);
@@ -33,6 +32,34 @@ impl Edits {
             return cx.notify();
         }
         self.start(owner, files, remote, built_in, cx);
+    }
+
+    /// Like [`Self::open`], but with the other program, whatever the settings say.
+    pub fn open_outside(
+        &mut self,
+        owner: (ServerId, String),
+        files: Arc<dyn RemoteFs>,
+        remote: RemotePath,
+        size: u64,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(edit) = self.edit_of(&owner.0, &remote) else {
+            return self.start(owner, files, remote, false, cx);
+        };
+        // The editor closes while a last save still travels; such an edit changes over.
+        let (id, built_in) = (edit.id, edit.built_in);
+        edit.ending = false;
+        edit.files = Some(Arc::clone(&files));
+        if built_in {
+            return self.hand_over(id, cx);
+        }
+        self.open(owner, files, remote, size, cx);
+    }
+
+    /// The edit the file `remote` of `server` already has.
+    fn edit_of(&mut self, server: &ServerId, remote: &RemotePath) -> Option<&mut Edit> {
+        let same = |edit: &&mut Edit| edit.server == *server && edit.remote == *remote;
+        self.list.iter_mut().find(same)
     }
 
     /// A new edit of a file that has none.

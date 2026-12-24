@@ -3,12 +3,14 @@
 use gpui_kit::{
     AnyElement, Context, Entity, IntoElement as _, ParentElement as _, Styled as _, Window, div, px,
 };
-use sluice_core::{Accent, ColorScheme, Density, EditWith, Panes, TerminalPlace, Typeface};
+use sluice_core::{
+    Accent, ColorScheme, Density, EditWith, EditorFontSize, Panes, TerminalPlace, Typeface,
+};
 
 use super::{
     Listening, Open, SettingsDialog, SettingsPage,
     accent::OwnAccent,
-    options::{ACCENTS, AccentPick, DENSITIES, EDIT_WITH, PANES, PLACES, schemes},
+    options::{ACCENTS, AccentPick, DENSITIES, EDIT_WITH, EDITOR_SIZES, PANES, PLACES, schemes},
 };
 use crate::{
     components::{CheckRow, Choice, Segmented, form_row},
@@ -31,6 +33,7 @@ pub(super) struct Choices {
     panes: Choice<Panes>,
     place: Choice<TerminalPlace>,
     pub(super) edit_with: Choice<EditWith>,
+    pub(super) editor_size: Choice<EditorFontSize>,
 }
 
 impl Choices {
@@ -43,7 +46,7 @@ impl Choices {
         let settings = catalog.settings();
         let (look, panes) = (settings.appearance.clone(), settings.layout.panes);
         let place = settings.layout.terminal_place;
-        let edit_with = settings.edit_with;
+        let (edit_with, size) = (settings.edit_with, settings.editor_font_size);
         let schemes = schemes(catalog.schemes());
         let (accent, wheel) = accent_choices(look.accent, window, cx);
         macro_rules! choice {
@@ -70,6 +73,7 @@ impl Choices {
             panes: choice!(PANES, panes, layout.panes),
             place: choice!(PLACES, place, layout.terminal_place),
             edit_with: choice!(EDIT_WITH, edit_with, edit_with),
+            editor_size: choice!(EDITOR_SIZES, size, editor_font_size),
         }
     }
 }

@@ -24,6 +24,49 @@ pub const NOT_SENT: &str = "Noch nicht hochgeladen";
 /// Why a save did not reach the copy.
 pub const COPY_NOT_WRITTEN: &str = "Die Datei auf diesem PC ließ sich nicht schreiben.";
 
+/// Buttons above the text, each with its keys.
+pub const UNDO_TIP: &str = "Rückgängig (Strg+Z)";
+/// See [`UNDO_TIP`].
+pub const REDO_TIP: &str = "Wiederholen (Strg+Y)";
+/// See [`UNDO_TIP`].
+pub const FIND_TIP: &str = "Suchen und ersetzen (Strg+F)";
+/// See [`UNDO_TIP`].
+pub const WRAP_TIP: &str = "Zeilen umbrechen";
+/// What the field of the search is for.
+pub const FIND_HINT: &str = "Suchen";
+/// What the second field of the search is for.
+pub const REPLACE_HINT: &str = "Ersetzen durch";
+/// Button of the search.
+pub const PREVIOUS_HIT_TIP: &str = "Vorheriger Treffer (Umschalt+Enter)";
+/// Button of the search.
+pub const NEXT_HIT_TIP: &str = "Nächster Treffer (Enter)";
+/// Button of the search.
+pub const END_SEARCH_TIP: &str = "Suche schließen (Esc)";
+/// Button that replaces the marked hit.
+pub const REPLACE_HIT: &str = "Ersetzen";
+/// Button that replaces every hit.
+pub const REPLACE_EVERY_HIT: &str = "Alle ersetzen";
+/// Instead of the number of hits.
+pub const NO_HITS: &str = "Nichts gefunden";
+/// Tooltip of the line and column below the text.
+pub const GO_TO_TIP: &str = "Zu Zeile springen (Strg+G)";
+/// Button that jumps to the typed line.
+pub const GO_TO: &str = "Gehe zu";
+/// Tooltip of the file type below the text.
+pub const FILE_TYPE_TIP: &str = "Dateityp ändern";
+
+/// Which hit is marked, counted from 1.
+#[must_use]
+pub fn hit_of(at: usize, hits: usize) -> String {
+    format!("{at} von {hits}")
+}
+
+/// What can be typed to go to a line.
+#[must_use]
+pub fn line_range(last: usize) -> String {
+    format!("Zeile 1 bis {last}")
+}
+
 /// While the file is fetched.
 #[must_use]
 pub fn loading(name: &str) -> String {

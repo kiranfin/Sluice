@@ -30,6 +30,7 @@ mod strip;
 mod surfaces;
 mod tab_strip;
 mod terminal_grid;
+mod text_button;
 mod text_field;
 mod tiles;
 mod title_bar;
@@ -69,6 +70,7 @@ pub use strip::strip;
 pub use surfaces::{floating, mono_box};
 pub use tab_strip::{TabActions, TabItem, TabSign, tab_strip};
 pub use terminal_grid::{GridContent, GridGeometry, terminal_grid};
+pub use text_button::TextButton;
 pub use text_field::{
     FieldEvent, FieldState, TextField, field_state, form_block, form_row, path_box,
 };

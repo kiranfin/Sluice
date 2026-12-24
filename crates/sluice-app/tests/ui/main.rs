@@ -9,6 +9,7 @@ mod connect;
 mod customise;
 mod edit;
 mod editor;
+mod editor_comfort;
 mod editor_safety;
 mod layout;
 mod manage;

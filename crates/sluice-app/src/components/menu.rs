@@ -3,9 +3,9 @@
 use std::rc::Rc;
 
 use gpui_kit::{
-    AnyElement, App, Context, DismissEvent, Edges, Entity, Focusable as _, InteractiveElement as _,
-    IntoElement, ParentElement as _, Pixels, Point, RenderOnce, SharedString, Styled as _,
-    Subscription, Window, anchored,
+    Anchor, AnyElement, App, Context, DismissEvent, Edges, Entity, Focusable as _,
+    InteractiveElement as _, IntoElement, ParentElement as _, Pixels, Point, RenderOnce,
+    SharedString, Styled as _, Subscription, Window, anchored,
     base::Button,
     component::menu::{PopupMenu, PopupMenuItem},
     deferred, div,
@@ -111,6 +111,7 @@ fn content(
 pub struct OpenMenu {
     menu: Entity<PopupMenu>,
     position: Option<Point<Pixels>>,
+    upward: bool,
     _closed: Subscription,
 }
 
@@ -146,14 +147,28 @@ impl OpenMenu {
         Self {
             menu,
             position,
+            upward: false,
             _closed: closed,
         }
+    }
+
+    /// The menu ends at its position instead of starting there, for what is at the bottom
+    /// of the window.
+    #[must_use]
+    pub fn upward(mut self) -> Self {
+        self.upward = true;
+        self
     }
 
     /// The menu above everything else, kept inside the window.
     #[must_use]
     pub fn element(&self) -> AnyElement {
         let place = anchored().snap_to_window_with_margin(Edges::all(px(6.)));
+        let place = if self.upward {
+            place.anchor(Anchor::BottomLeft)
+        } else {
+            place
+        };
         let place = match self.position {
             Some(position) => place.position(position),
             None => place,

@@ -15,6 +15,11 @@ A built-in editor for server files, made in phases.
   without Strg+S.
 - A failed upload stays in the editor with "Erneut versuchen", and a save during an upload is
   sent after it. Characters that Windows-1252 lacks can be saved as UTF-8.
+- Search and replace (Strg+F and Strg+H), where "Alle ersetzen" is one step to undo, and going
+  to a line (Strg+G). Undo, redo and line breaks have buttons above the text, and the file type
+  can be changed below it.
+- The settings page "Editor" has the font size and the line breaks, and the menu of a server
+  file has "Mit externem Programm bearbeiten".
 
 ## 0.7.2 (in development)
 

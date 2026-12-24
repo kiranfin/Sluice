@@ -216,7 +216,14 @@ pub const EDIT_WITH_SLUICE: &str = "Editor in Sluice";
 pub const EDIT_WITH_PROGRAM: &str = "Externes Programm";
 /// What the editor in Sluice does.
 pub const EDIT_WITH_SLUICE_NOTE: &str = "Sluice öffnet die Datei selbst und lädt sie beim \
-    Speichern hoch. Ein anderes Programm ist dafür nicht nötig.";
+    Speichern hoch. Mit der rechten Maustaste öffnest du sie weiterhin auch in einem anderen \
+    Programm.";
+/// Setting name.
+pub const EDITOR_SIZE: &str = "Schriftgröße";
+/// Setting name.
+pub const EDITOR_WRAP: &str = "Lange Zeilen umbrechen";
+/// Entry of the menu of a server file, beside "Bearbeiten".
+pub const EDIT_OUTSIDE_ENTRY: &str = "Mit externem Programm bearbeiten";
 /// Setting name.
 pub const EDITOR_PROGRAM: &str = "Programm";
 /// Shown while no program is chosen.

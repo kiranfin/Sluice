@@ -2,15 +2,15 @@
 //! last save.
 
 use gpui_kit::{
-    AnyElement, Context, InteractiveElement as _, IntoElement as _, ParentElement as _,
+    AnyElement, ClickEvent, Context, InteractiveElement as _, IntoElement as _, ParentElement as _,
     SharedString, Styled as _, base::TestSupportExt as _, div, px,
 };
 use jiff::tz::TimeZone;
-use sluice_core::{Encoding, Language, LineEnding, Opening, TextFile};
+use sluice_core::{Encoding, LineEnding};
 
 use super::{EditorView, Open};
 use crate::{
-    components::{ActionButton, ButtonKind},
+    components::{ActionButton, ButtonKind, TextButton},
     format,
     model::{Edit, EditState, Page},
     strings, theme,
@@ -21,7 +21,7 @@ const CLOSE_WIDTH: f32 = 190.;
 
 impl EditorView {
     /// The parts of the footer; a page without text has none.
-    pub(super) fn footer(open: &Open, edit: &Edit, cx: &Context<Self>) -> Vec<AnyElement> {
+    pub(super) fn footer(&self, open: &Open, edit: &Edit, cx: &Context<Self>) -> Vec<AnyElement> {
         let (Some(code), Some(Page::Text(file))) = (&open.code, edit.page()) else {
             return Vec::new();
         };
@@ -41,9 +41,26 @@ impl EditorView {
                 .into_any_element()
         };
         let position = strings::cursor_at(cursor.line + 1, cursor.character + 1);
+        let jump = cx.listener(|this, _, window, cx| this.open_jump(window, cx));
+        let position = TextButton::new("editor-position", position, strings::GO_TO_TIP, jump);
+        let kind = match code.language {
+            Some(language) => {
+                let types = cx.listener(|this, event: &ClickEvent, window, cx| {
+                    this.open_types(event.position(), window, cx);
+                });
+                TextButton::new("editor-type", language.name, strings::FILE_TYPE_TIP, types)
+                    .into_any_element()
+            }
+            None => part("editor-type", strings::NO_COLORS.into()),
+        };
         let mut parts = vec![
-            part("editor-position", position.into()),
-            part("editor-type", type_of(edit.name(), file).into()),
+            div()
+                .relative()
+                .flex_shrink_0()
+                .child(position)
+                .children(self.jump_field(cx))
+                .into_any_element(),
+            kind,
             part("editor-encoding", encoding(file.format.encoding).into()),
             part("editor-line-end", line_end(file.format.line_ending).into()),
             part("editor-size", format::size(bytes).into()),
@@ -112,15 +129,6 @@ impl EditorView {
             .child(end);
         [save.into_any_element(), end.into_any_element()]
     }
-}
-
-/// The name of the file type, or that a long text has no colors.
-fn type_of(name: &str, file: &TextFile) -> &'static str {
-    if Opening::of(file.text.len() as u64) != Opening::Colored {
-        return strings::NO_COLORS;
-    }
-    let first = file.text.lines().next().unwrap_or_default();
-    Language::of(name, first).name
 }
 
 fn encoding(encoding: Encoding) -> &'static str {

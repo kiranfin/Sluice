@@ -104,7 +104,7 @@ impl Shell {
         Self::guard_closing(window, cx);
         cx.observe(&transfers, |_, _, cx| cx.notify()).detach();
         let edits = cx.new(|_| Edits::new(services.clone(), catalog.clone()));
-        let editor = Self::editor_dialog(&edits, window, cx);
+        let editor = Self::editor_dialog(&edits, &catalog, window, cx);
         cx.observe_in(&catalog, window, |this, _, window, cx| {
             this.follow_settings(cx);
             this.follow_place(window, cx);

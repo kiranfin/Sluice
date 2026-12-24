@@ -4,8 +4,8 @@ use std::sync::Arc;
 
 use gpui_kit::{
     App, AppContext as _, Context, Entity, FontFeatures, InteractiveElement as _, IntoElement,
-    ParentElement as _, RenderOnce, SharedString, Styled as _, Window, base::input::EditorState,
-    component::input::Editor, div, relative,
+    ParentElement as _, Pixels, RenderOnce, SharedString, Styled, Window, base::input::EditorState,
+    component::input::Editor, div, prelude::FluentBuilder as _, relative,
 };
 
 use crate::model::highlighter_factory;
@@ -14,25 +14,25 @@ use crate::model::highlighter_factory;
 pub type CodeState = EditorState;
 
 /// The content of a new editor. `language` is the name of a syntax or a file ending; without
-/// one, or with one that is not known, the text has no colors.
+/// one, or with one that is not known, the text has no colors. `wrap` breaks long lines.
 pub fn code_state<T: 'static>(
     text: impl Into<SharedString>,
     language: Option<&str>,
+    wrap: bool,
     window: &mut Window,
     cx: &mut Context<T>,
 ) -> Entity<CodeState> {
     let text = text.into();
     cx.new(|cx| {
-        // The kit's search bar has no German texts. Lines of code are not broken up unasked.
+        // The kit's search bar has no German texts.
         let mut state = EditorState::new(window, cx)
             .searchable(false)
             .folding(false)
-            .soft_wrap(false)
+            .soft_wrap(wrap)
             .default_value(text);
-        if let Some(language) = language {
-            state.set_highlighter_factory(highlighter_factory(), cx);
-            state.set_highlighter(language.to_owned(), cx);
-        }
+        // Also without a language, so that one can still be picked.
+        state.set_highlighter_factory(highlighter_factory(), cx);
+        state.set_highlighter(language.unwrap_or("txt").to_owned(), cx);
         state
     })
 }
@@ -41,6 +41,7 @@ pub fn code_state<T: 'static>(
 #[derive(IntoElement)]
 pub struct CodeEditor {
     state: Entity<CodeState>,
+    size: Option<Pixels>,
 }
 
 impl CodeEditor {
@@ -49,7 +50,15 @@ impl CodeEditor {
     pub fn new(state: &Entity<CodeState>) -> Self {
         Self {
             state: state.clone(),
+            size: None,
         }
+    }
+
+    /// The size of the letters; without one it is the theme's.
+    #[must_use]
+    pub fn text_size(mut self, size: Pixels) -> Self {
+        self.size = Some(size);
+        self
     }
 }
 
@@ -64,7 +73,8 @@ impl RenderOnce for CodeEditor {
         let editor = Editor::new(&self.state)
             .appearance(false)
             .bordered(false)
-            .h(relative(1.));
+            .h(relative(1.))
+            .when_some(self.size, Styled::text_size);
         div()
             .id("code-editor")
             .size_full()
