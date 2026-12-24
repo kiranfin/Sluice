@@ -1,6 +1,8 @@
 # Changelog
 
-## 0.9.0 (in development)
+## 0.9.0
+
+Comparing whole folders, seeing what differs and keeping what an upload replaces.
 
 - Uploading a folder leaves out the files the server already has and says how many. A file picked
   directly is always sent.

@@ -15,6 +15,13 @@ A fast, calm SFTP, FTPS and FTP client for Windows 11, written in Rust with
   changed or newer on the server.
 - **Upload what changed.** One button sends everything that is new or changed and never replaces a
   newer file on the server.
+- **Compare whole folders.** "Abgleichen" (F6) looks through both folders with everything inside
+  them and lists what is new, changed, newer on the server or only there. You tick what to upload,
+  and what only the server has is deleted only after a question.
+- **See what differs** between your version of a text file and the one on the server, side by side
+  or below each other.
+- **Earlier versions.** Before an upload replaces a server file, its old content is kept on this PC
+  and can be compared and restored.
 - **SFTP, FTPS and FTP,** several connections at once in tabs.
 - **Reliable transfers.** Files and folders in both directions, by button or drag and drop, with a
   queue, retry and resume. An upload replaces its target only once it is complete.
@@ -27,6 +34,14 @@ A fast, calm SFTP, FTPS and FTP client for Windows 11, written in Rust with
 - **Made to fit.** Nine color schemes plus your own, any accent color, changeable shortcuts and a
   search for files, servers and commands (Strg+K).
 - **Import from FileZilla.** Your saved servers come with you.
+
+### Comparing whole folders
+
+![The comparison of two folders with a tick on every new and changed file](.github/screenshots/compare.png)
+
+### What differs
+
+![A style sheet with the server version on the left and the version of this PC on the right](.github/screenshots/diff.png)
 
 ### Built-in editor
 

@@ -7,7 +7,8 @@ use std::{fs, path::Path, sync::Arc};
 
 use sluice_core::{CompareRules, IgnoreRules, RemotePath, ServerId, State, Synced};
 use sluice_remote::{
-    Comparison, Control, Folder, Job, RemoteFs, Replace, Scan, Skip, compare_tree, plan_upload,
+    Comparison, Control, Folder, Job, RemoteError, RemoteFs, Replace, Scan, Skip, compare_tree,
+    plan_upload,
 };
 
 use crate::account::{ALL, Account, PUREFTPD};
@@ -80,10 +81,13 @@ impl Site {
             .expect("comparison")
     }
 
-    fn upload_to(&self, from: &Path, name: &str, replace: Replace) -> Job {
+    fn upload_to(&self, from: &Path, path: &str, replace: Replace) -> Job {
+        let to = path
+            .split('/')
+            .try_fold(self.server.clone(), |folder, name| folder.join(name));
         Job::Upload {
             from: from.to_owned(),
-            to: self.server.join(name).expect("name"),
+            to: to.expect("name"),
             direct: false,
             replace,
             keep: None,
@@ -111,18 +115,37 @@ impl Site {
 
         // The time in the listing has to be the one the upload asks about.
         let seen = Replace::Only(changed.server.expect("on the server"));
-        let folder = self.server.join("css").and_then(|css| css.join("parts"));
-        let job = Job::Upload {
-            from: styles,
-            to: folder
-                .and_then(|parts| parts.join("site.css"))
-                .expect("name"),
-            direct: false,
-            replace: seen,
-            keep: None,
-        };
+        let job = self.upload_to(&styles, "css/parts/site.css", seen);
         self.send(job).await;
         assert_eq!(self.compare().await, Comparison::default(), "{name}");
+    }
+
+    /// Someone else writes the server file between the comparison and the upload.
+    async fn keep_a_server_file_changed_meanwhile(&mut self) {
+        let name = self.name.clone();
+        let styles = self.local.join("css/parts/site.css");
+        fs::write(&styles, "body { margin: 1px }").expect("file");
+        let found = self.compare().await;
+        let [changed] = found.differences.as_slice() else {
+            panic!("{name}: {found:?}");
+        };
+        let seen = Replace::Only(changed.server.expect("on the server"));
+        let theirs = self.local.join("index.html");
+        let other = self.upload_to(&theirs, "css/parts/site.css", Replace::Any);
+        self.send(other).await;
+
+        let mine = self.upload_to(&styles, "css/parts/site.css", seen);
+        let refused = self
+            .files
+            .transfer(mine, Arc::new(Control::default()))
+            .await;
+
+        assert!(
+            matches!(refused, Err(RemoteError::Changed(Some(found))) if found.size == 4),
+            "{name}: {refused:?}"
+        );
+        let again = self.upload_to(&styles, "css/parts/site.css", Replace::Any);
+        self.send(again).await;
     }
 
     /// What must not be entered or written on this PC is only listed.
@@ -148,6 +171,7 @@ async fn sftp_finds_a_change_deep_down_and_sends_only_that() {
     let mut site = Site::new(&server.files, &server.folder, &server.local, "openssh");
 
     site.publish_and_change().await;
+    site.keep_a_server_file_changed_meanwhile().await;
 
     let link = site.server.join("loop").expect("name");
     server.link(&link, &site.server).await;
@@ -163,6 +187,7 @@ async fn ftp_finds_a_change_deep_down_and_sends_only_that() {
         let mut site = Site::new(&account.files, &account.folder, &account.local, &name);
 
         site.publish_and_change().await;
+        site.keep_a_server_file_changed_meanwhile().await;
 
         account.shell("ln -s . site/loop");
         site.check_left_out().await;
