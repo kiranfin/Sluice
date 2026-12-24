@@ -1,7 +1,7 @@
 //! The values each setting offers, for the dialog and for the view menu.
 
 use gpui_kit::SharedString;
-use sluice_core::{Accent, ColorScheme, Density, Panes, TerminalPlace};
+use sluice_core::{Accent, ColorScheme, Density, EditWith, Panes, TerminalPlace};
 
 use crate::{strings, theme::OwnSchemes};
 
@@ -59,6 +59,11 @@ pub(super) const ACCENTS: [(AccentPick, &str); 4] = [
     (AccentPick::Blue, strings::ACCENT_BLUE),
     (AccentPick::Peach, strings::ACCENT_PEACH),
     (AccentPick::Own, strings::ACCENT_OWN),
+];
+
+pub(super) const EDIT_WITH: [(EditWith, &str); 2] = [
+    (EditWith::BuiltIn, strings::EDIT_WITH_SLUICE),
+    (EditWith::External, strings::EDIT_WITH_PROGRAM),
 ];
 
 pub(super) const PANES: [(Panes, &str); 2] = [

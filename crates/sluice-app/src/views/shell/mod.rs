@@ -29,6 +29,7 @@ use gpui_kit::{
 use sluice_core::ServerId;
 
 use super::{
+    editor::EditorView,
     keys,
     search::SearchDialog,
     servers::{Servers, ServersEvent},
@@ -64,6 +65,8 @@ pub struct Shell {
     /// The settings and about dialogs.
     settings: Entity<SettingsDialog>,
     search: Entity<SearchDialog>,
+    /// The editor inside Sluice, which lies over the page while a file is open in it.
+    editor: Entity<EditorView>,
     /// The open menu of the title line.
     menu: Option<(Menu, OpenMenu)>,
     /// The menu that was open when the button went down on a menu title.
@@ -101,7 +104,7 @@ impl Shell {
         Self::guard_closing(window, cx);
         cx.observe(&transfers, |_, _, cx| cx.notify()).detach();
         let edits = cx.new(|_| Edits::new(services.clone(), catalog.clone()));
-        cx.observe(&edits, |_, _, cx| cx.notify()).detach();
+        let editor = Self::editor_dialog(&edits, window, cx);
         cx.observe_in(&catalog, window, |this, _, window, cx| {
             this.follow_settings(cx);
             this.follow_place(window, cx);
@@ -132,6 +135,7 @@ impl Shell {
             servers,
             settings,
             search,
+            editor,
             menu: None,
             pressed_menu: None,
             context: None,

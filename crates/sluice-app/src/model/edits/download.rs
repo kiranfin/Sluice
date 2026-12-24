@@ -1,0 +1,157 @@
+//! Fetching a server file, which is how every edit starts.
+
+use std::sync::Arc;
+
+use gpui_kit::Context;
+use sluice_core::{EditWith, FileState, Opening, RemotePath, SaveWatch, ServerId, check_name};
+use sluice_remote::{Job, Receipt, RemoteError, RemoteFs};
+
+use super::{Edit, EditState, Edits, Page, TooLarge, workspace::Workspace};
+use crate::strings;
+
+impl Edits {
+    /// Fetches the file `remote` of `size` bytes and opens it where the settings say. A file
+    /// that is already there is only opened again.
+    pub fn open(
+        &mut self,
+        owner: (ServerId, String),
+        files: Arc<dyn RemoteFs>,
+        remote: RemotePath,
+        size: u64,
+        cx: &mut Context<Self>,
+    ) {
+        let same = |edit: &&mut Edit| edit.server == owner.0 && edit.remote == remote;
+        if let Some(edit) = self.list.iter_mut().find(same) {
+            let id = edit.id;
+            edit.ending = false;
+            edit.files = Some(files);
+            return self.reopen(id, cx);
+        }
+        let built_in = self.catalog.read(cx).settings().edit_with == EditWith::BuiltIn;
+        if built_in && Opening::of(size) == Opening::Refused {
+            self.too_large = Some(TooLarge::new(owner, files, remote, size));
+            return cx.notify();
+        }
+        self.start(owner, files, remote, built_in, cx);
+    }
+
+    /// A new edit of a file that has none.
+    pub(super) fn start(
+        &mut self,
+        owner: (ServerId, String),
+        files: Arc<dyn RemoteFs>,
+        remote: RemotePath,
+        built_in: bool,
+        cx: &mut Context<Self>,
+    ) {
+        if let Err(problem) = check_name(remote.name()) {
+            let problem = strings::name_error(problem);
+            return self.tell(strings::not_opened(remote.name(), problem), cx);
+        }
+        let workspace = match Workspace::create(self.services.store.folder()) {
+            Ok(workspace) => workspace,
+            Err(error) => {
+                tracing::error!(%error, "no folder for the copy");
+                return self.tell(strings::not_opened(remote.name(), strings::NO_COPY), cx);
+            }
+        };
+        self.next_id += 1;
+        let mut edit = Edit::new(self.next_id, workspace, owner, remote);
+        edit.files = Some(files);
+        edit.built_in = built_in;
+        self.list.push(edit);
+        self.fetch(self.next_id, cx);
+    }
+
+    fn reopen(&mut self, id: u64, cx: &mut Context<Self>) {
+        let Some(edit) = self.item(id) else {
+            return;
+        };
+        match edit.state {
+            EditState::Downloading => {}
+            EditState::Left | EditState::Parked => self.take_up(id, cx),
+            _ if edit.built_in => self.show_copy(id, cx),
+            _ => self.launch(id, cx),
+        }
+    }
+
+    /// Fetches the copy of an edit, the first time or once more.
+    pub(super) fn fetch(&mut self, id: u64, cx: &mut Context<Self>) {
+        let Some(edit) = self.item_mut(id) else {
+            return;
+        };
+        let Some(files) = edit.files.clone() else {
+            return;
+        };
+        edit.state = EditState::Downloading;
+        edit.page = edit.built_in.then_some(Page::Loading);
+        edit.control = Arc::default();
+        edit.save();
+        let job = Job::Download {
+            from: edit.remote.clone(),
+            to: edit.file(),
+        };
+        let work = files.transfer(job, Arc::clone(&edit.control));
+        cx.spawn(async move |this, cx| {
+            let result = work.await;
+            // The edits are gone when the window closes; then nobody waits for this.
+            this.update(cx, |this, cx| this.downloaded(id, &result, cx))
+                .ok();
+        })
+        .detach();
+        cx.notify();
+    }
+
+    fn downloaded(
+        &mut self,
+        id: u64,
+        result: &Result<Receipt, RemoteError>,
+        cx: &mut Context<Self>,
+    ) {
+        // Cancelled edits are already gone.
+        let Some(edit) = self.item_mut(id) else {
+            return;
+        };
+        let problem = match (result, FileState::read(&edit.file())) {
+            (Ok(receipt), Some(copy)) => return self.arrived_here(id, receipt, copy, cx),
+            (Err(error), _) => {
+                tracing::warn!(%error, name = edit.name(), "download for editing failed");
+                strings::transfer_error(error)
+            }
+            (Ok(_), None) => strings::NO_COPY.into(),
+        };
+        if edit.built_in {
+            // The editor says why and offers another try.
+            edit.state = EditState::Open;
+            edit.page = Some(Page::Unloaded(problem));
+            return cx.notify();
+        }
+        let notice = strings::not_opened(edit.name(), &problem);
+        self.forget(id);
+        self.tell(notice, cx);
+    }
+
+    /// The copy is on this PC: into the editor with it.
+    fn arrived_here(
+        &mut self,
+        id: u64,
+        receipt: &Receipt,
+        copy: FileState,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(edit) = self.item_mut(id) else {
+            return;
+        };
+        edit.state = EditState::Open;
+        edit.expected = Some(receipt.server);
+        edit.uploaded = Some(copy);
+        edit.save();
+        if edit.built_in {
+            return self.show_copy(id, cx);
+        }
+        edit.watch = Some(SaveWatch::new(copy));
+        self.launch(id, cx);
+        self.watch(cx);
+        cx.notify();
+    }
+}

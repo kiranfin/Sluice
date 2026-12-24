@@ -6,6 +6,16 @@ use serde::{Deserialize, Serialize};
 
 use crate::{Appearance, Layout, Shortcuts, SortOrder};
 
+/// Where server files are edited.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum EditWith {
+    /// In the editor inside Sluice.
+    BuiltIn,
+    /// In another program; saving there uploads the file.
+    #[default]
+    External,
+}
+
 /// Everything in `settings.json`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -20,6 +30,8 @@ pub struct Settings {
     pub appearance: Appearance,
     /// Sizes of the window's areas and which of them are shown.
     pub layout: Layout,
+    /// Where "edit" opens a server file.
+    pub edit_with: EditWith,
     /// The program server files are edited with; without one Sluice decides by the file.
     pub editor: Option<PathBuf>,
     /// The keys the user changed.

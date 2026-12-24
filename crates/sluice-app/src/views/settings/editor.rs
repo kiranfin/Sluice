@@ -1,4 +1,4 @@
-//! The page that says which program files are edited with.
+//! The page that says where and with which program server files are edited.
 
 use std::path::PathBuf;
 
@@ -6,15 +6,30 @@ use gpui_kit::{
     AnyElement, Context, IntoElement as _, ParentElement as _, PathPromptOptions, Styled as _, div,
     px,
 };
+use sluice_core::EditWith;
 
-use super::SettingsDialog;
+use super::{SettingsDialog, pages::Choices};
 use crate::{
     components::{ActionButton, ButtonKind, form_row, path_box},
     strings, theme,
 };
 
 impl SettingsDialog {
-    pub(super) fn editor(&self, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn editor(&self, choices: &Choices, cx: &mut Context<Self>) -> AnyElement {
+        let with = self.catalog.read(cx).settings().edit_with;
+        let page = div().flex().flex_col().gap(px(10.)).child(form_row(
+            strings::EDIT_WITH,
+            choices.edit_with.element("choice-edit-with"),
+        ));
+        match with {
+            EditWith::BuiltIn => page.child(note(strings::EDIT_WITH_SLUICE_NOTE, cx)),
+            EditWith::External => page.children(self.program(cx)),
+        }
+        .into_any_element()
+    }
+
+    /// The rows about the other program.
+    fn program(&self, cx: &mut Context<Self>) -> [AnyElement; 3] {
         let chosen = self.catalog.read(cx).settings().editor.clone();
         let shown = chosen.as_ref().map(|path| path.display().to_string());
         let browse = ActionButton::new("editor-browse", strings::BROWSE, ButtonKind::Secondary)
@@ -35,17 +50,11 @@ impl SettingsDialog {
         let path = div()
             .flex()
             .child(path_box(shown, strings::EDITOR_DEFAULT, cx));
-        let note = div()
-            .text_color(theme::current(cx).colors.muted)
-            .child(strings::EDITOR_NOTE);
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(10.))
-            .child(form_row(strings::EDITOR_PROGRAM, path))
-            .child(buttons)
-            .child(note)
-            .into_any_element()
+        [
+            form_row(strings::EDITOR_PROGRAM, path),
+            buttons.into_any_element(),
+            note(strings::EDITOR_NOTE, cx),
+        ]
     }
 
     fn pick_editor(cx: &mut Context<Self>) {
@@ -70,4 +79,11 @@ impl SettingsDialog {
         })
         .detach();
     }
+}
+
+fn note(text: &'static str, cx: &Context<SettingsDialog>) -> AnyElement {
+    div()
+        .text_color(theme::current(cx).colors.muted)
+        .child(text)
+        .into_any_element()
 }

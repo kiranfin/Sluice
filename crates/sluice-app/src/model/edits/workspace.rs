@@ -16,6 +16,8 @@ const RECORD: &str = "edit.json";
 const LOCK: &str = "lock";
 /// The copy has a folder of its own, so that no server file can collide with the two above.
 const COPY: &str = "file";
+/// A save on its way into the copy.
+const NEW: &str = "new";
 
 /// What is written down about one edit, so that it survives a crash.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -33,6 +35,8 @@ pub(super) struct Record {
     pub(super) expected: Option<Stamp>,
     /// The copy as it last was on the server; `None` until it was downloaded.
     pub(super) uploaded: Option<FileState>,
+    /// Whether the editor inside Sluice has it.
+    pub(super) built_in: bool,
 }
 
 /// The folder of one edit, held as long as this value lives.
@@ -64,6 +68,13 @@ impl Workspace {
     /// Where the copy named `name` lies.
     pub(super) fn path(&self, name: &str) -> PathBuf {
         self.folder.join(COPY).join(name)
+    }
+
+    /// Replaces the copy `name` in one step, so that a crash never leaves half of it.
+    pub(super) fn write(&self, name: &str, content: &[u8]) -> io::Result<()> {
+        let new = self.folder.join(NEW);
+        fs::write(&new, content)?;
+        fs::rename(new, self.path(name))
     }
 
     pub(super) fn save(&self, record: &Record) -> Result<(), StoreError> {

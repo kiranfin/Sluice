@@ -3,12 +3,12 @@
 use gpui_kit::{
     AnyElement, Context, Entity, IntoElement as _, ParentElement as _, Styled as _, Window, div, px,
 };
-use sluice_core::{Accent, ColorScheme, Density, Panes, TerminalPlace, Typeface};
+use sluice_core::{Accent, ColorScheme, Density, EditWith, Panes, TerminalPlace, Typeface};
 
 use super::{
     Listening, Open, SettingsDialog, SettingsPage,
     accent::OwnAccent,
-    options::{ACCENTS, AccentPick, DENSITIES, PANES, PLACES, schemes},
+    options::{ACCENTS, AccentPick, DENSITIES, EDIT_WITH, PANES, PLACES, schemes},
 };
 use crate::{
     components::{CheckRow, Choice, Segmented, form_row},
@@ -30,6 +30,7 @@ pub(super) struct Choices {
     density: Choice<Density>,
     panes: Choice<Panes>,
     place: Choice<TerminalPlace>,
+    pub(super) edit_with: Choice<EditWith>,
 }
 
 impl Choices {
@@ -42,6 +43,7 @@ impl Choices {
         let settings = catalog.settings();
         let (look, panes) = (settings.appearance.clone(), settings.layout.panes);
         let place = settings.layout.terminal_place;
+        let edit_with = settings.edit_with;
         let schemes = schemes(catalog.schemes());
         let (accent, wheel) = accent_choices(look.accent, window, cx);
         macro_rules! choice {
@@ -67,6 +69,7 @@ impl Choices {
             density: choice!(DENSITIES, look.density, appearance.density),
             panes: choice!(PANES, panes, layout.panes),
             place: choice!(PLACES, place, layout.terminal_place),
+            edit_with: choice!(EDIT_WITH, edit_with, edit_with),
         }
     }
 }
@@ -115,7 +118,7 @@ impl SettingsDialog {
         let content = match page {
             SettingsPage::Look => Self::look(choices, cx),
             SettingsPage::Layout => self.layout(choices, cx),
-            SettingsPage::Editor => self.editor(cx),
+            SettingsPage::Editor => self.editor(choices, cx),
             SettingsPage::Keys => self.keys(cx),
         };
         div()

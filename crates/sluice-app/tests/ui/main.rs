@@ -8,6 +8,7 @@ mod browse;
 mod connect;
 mod customise;
 mod edit;
+mod editor;
 mod layout;
 mod manage;
 mod naming;

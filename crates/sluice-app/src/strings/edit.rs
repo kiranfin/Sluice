@@ -209,6 +209,15 @@ pub fn disconnect_title(tab: &str) -> String {
 /// Page of the settings.
 pub const PAGE_EDITOR: &str = "Editor";
 /// Setting name.
+pub const EDIT_WITH: &str = "Bearbeiten öffnet";
+/// Value of that setting.
+pub const EDIT_WITH_SLUICE: &str = "Editor in Sluice";
+/// Value of that setting.
+pub const EDIT_WITH_PROGRAM: &str = "Externes Programm";
+/// What the editor in Sluice does.
+pub const EDIT_WITH_SLUICE_NOTE: &str = "Sluice öffnet die Datei selbst und lädt sie beim \
+    Speichern hoch. Ein anderes Programm ist dafür nicht nötig.";
+/// Setting name.
 pub const EDITOR_PROGRAM: &str = "Programm";
 /// Shown while no program is chosen.
 pub const EDITOR_DEFAULT: &str = "Windows-Zuordnung";

@@ -9,6 +9,7 @@ mod column_header;
 mod dialog;
 mod dock;
 mod drag;
+mod editor_frame;
 mod file_list;
 mod hit_list;
 mod icon;
@@ -44,6 +45,7 @@ pub use column_header::ColumnHeader;
 pub use dialog::Dialog;
 pub use dock::{DockTab, dock};
 pub use drag::{DragChip, DropTarget, drop_zone};
+pub use editor_frame::{EditorFrame, progress_bar};
 pub use file_list::{FileEntry, FileRow, file_list};
 pub use hit_list::{Hit, hit_list};
 #[cfg(test)]

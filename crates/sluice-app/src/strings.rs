@@ -2,6 +2,7 @@
 
 mod connect;
 mod edit;
+mod editor;
 mod files;
 mod search;
 mod servers;
@@ -12,6 +13,7 @@ mod transfer;
 
 pub use connect::*;
 pub use edit::*;
+pub use editor::*;
 pub use files::*;
 pub use search::*;
 pub use servers::*;

@@ -4,9 +4,11 @@ use gpui_kit::{AnyElement, AppContext as _, Context, Entity, IntoElement as _, W
 
 use super::Shell;
 use crate::{
-    model::{Catalog, Transfers},
+    model::{Catalog, Edits, Transfers},
     services::Services,
     views::{
+        editor::{EditorEvent, EditorView},
+        files::Command,
         search::{Picked, SearchDialog},
         settings::SettingsDialog,
     },
@@ -35,6 +37,25 @@ impl Shell {
         (settings, search)
     }
 
+    /// The editor, which takes what it cannot do to the files of the front tab. The window
+    /// is also drawn again whenever an edit changes.
+    pub(super) fn editor_dialog(
+        edits: &Entity<Edits>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Entity<EditorView> {
+        cx.observe(edits, |_, _, cx| cx.notify()).detach();
+        let editor = cx.new(|cx| EditorView::new(edits.clone(), cx));
+        cx.subscribe_in(&editor, window, |this, _, event, window, cx| match event {
+            EditorEvent::Download => {
+                let files = this.tabs.front().files.clone();
+                files.update(cx, |files, cx| files.run(Command::Download, window, cx));
+            }
+        })
+        .detach();
+        editor
+    }
+
     /// The dialogs that lie over the page, the lowest first.
     pub(super) fn over_the_page(
         &mut self,
@@ -54,10 +75,13 @@ impl Shell {
         let keys = Some(tab.keys.clone().into_any_element());
         let prompt = Some(tab.prompt.clone().into_any_element());
         let edit = self.edit_dialog(window, cx);
+        // Below every question. Always there, so that it can give the keyboard back.
+        let editor = Some(self.editor.clone().into_any_element());
         [
             manager,
             settings,
             search,
+            editor,
             question,
             keys,
             prompt,

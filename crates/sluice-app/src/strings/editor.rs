@@ -1,0 +1,83 @@
+//! Texts of the editor inside Sluice.
+
+/// The button that closes the editor once the server has the text.
+pub const SAVE_AND_CLOSE: &str = "Speichern und schließen";
+/// Button that tries a download once more.
+pub const EDITOR_RETRY: &str = "Erneut versuchen";
+/// Button for a file the editor does not take.
+pub const EDITOR_DOWNLOAD: &str = "Herunterladen";
+/// Button for a file the editor does not take.
+pub const EDITOR_OUTSIDE: &str = "Mit externem Programm öffnen";
+/// What a file that is not text means for the editor.
+pub const NOT_TEXT_BODY: &str = "Im Editor würde die Datei beschädigt. Du kannst sie \
+    herunterladen oder mit einem anderen Programm öffnen.";
+/// Note above a text that is too long to be colored.
+pub const NO_COLORS_NOTE: &str = "Große Datei, darum ohne Farben.";
+/// Instead of the file type of a text that is too long to be colored.
+pub const NO_COLORS: &str = "Text ohne Farben";
+/// Status of a text that was changed.
+pub const UNSAVED: &str = "Nicht gespeichert";
+/// Status while a save is on its way.
+pub const SENDING: &str = "Wird hochgeladen …";
+/// Status of a save that was held back.
+pub const NOT_SENT: &str = "Noch nicht hochgeladen";
+/// Why a save did not reach the copy.
+pub const COPY_NOT_WRITTEN: &str = "Die Datei auf diesem PC ließ sich nicht schreiben.";
+
+/// While the file is fetched.
+#[must_use]
+pub fn loading(name: &str) -> String {
+    format!("{name} wird geladen …")
+}
+
+/// Heading when the file did not arrive.
+#[must_use]
+pub fn not_loaded_title(name: &str) -> String {
+    format!("{name} konnte nicht geladen werden")
+}
+
+/// Heading for a file that a text editor would damage.
+#[must_use]
+pub fn not_text_title(name: &str) -> String {
+    format!("{name} ist keine Textdatei")
+}
+
+/// Heading for a file above the size limit.
+#[must_use]
+pub fn too_large_title(name: &str) -> String {
+    format!("{name} ist zu groß für den Editor")
+}
+
+/// The size of that file and the limit.
+#[must_use]
+pub fn too_large_body(size: &str) -> String {
+    format!("Die Datei hat {size}. Sluice bearbeitet Dateien bis 10 MB.")
+}
+
+/// Where the cursor is, counted from one.
+#[must_use]
+pub fn cursor_at(line: u32, column: u32) -> String {
+    format!("Zeile {line}, Spalte {column}")
+}
+
+/// Status after a save that arrived.
+#[must_use]
+pub fn sent_at(when: &str) -> String {
+    format!("Hochgeladen, {when}")
+}
+
+/// Status after a save that did not arrive.
+#[must_use]
+pub fn not_sent(reason: &str) -> String {
+    format!("Nicht hochgeladen: {reason}")
+}
+
+/// Characters the encoding of the file cannot hold.
+#[must_use]
+pub fn unmappable(characters: &[char]) -> String {
+    let list: Vec<String> = characters.iter().take(5).map(char::to_string).collect();
+    format!(
+        "Diese Zeichen gibt es in Windows-1252 nicht: {}",
+        list.join(" ")
+    )
+}
