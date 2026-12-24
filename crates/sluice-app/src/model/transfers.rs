@@ -1,5 +1,6 @@
 //! The queue of all transfers, of every tab together.
 
+mod batch;
 mod item;
 mod run;
 
@@ -9,6 +10,8 @@ use gpui_kit::{Context, Entity, EventEmitter};
 use sluice_core::ServerId;
 use sluice_remote::{Job, PlannedFile, RemoteFs};
 
+use batch::Batch;
+pub use batch::{Ended, Pace};
 use item::Request;
 pub use item::{Outcome, TransferItem};
 
@@ -31,9 +34,13 @@ pub struct Transfers {
     /// The user closed the list. New transfers respect that, problems do not.
     dismissed: bool,
     ticking: bool,
+    /// What runs now, `None` while nothing does.
+    batch: Option<Batch>,
+    pace: Pace,
 }
 
 impl EventEmitter<Arrived> for Transfers {}
+impl EventEmitter<Ended> for Transfers {}
 
 fn needs_attention(item: &TransferItem) -> bool {
     item.outcome.as_ref().is_some_and(Outcome::needs_attention)
@@ -51,6 +58,8 @@ impl Transfers {
             open,
             dismissed: false,
             ticking: false,
+            batch: None,
+            pace: Pace::default(),
         }
     }
 
@@ -58,6 +67,12 @@ impl Transfers {
     #[must_use]
     pub fn items(&self) -> &[TransferItem] {
         &self.items
+    }
+
+    /// How fast everything goes and how long it still takes.
+    #[must_use]
+    pub fn pace(&self) -> Pace {
+        self.pace
     }
 
     /// How many are still waiting or running.
@@ -138,8 +153,14 @@ impl Transfers {
             return item.ask_again(request);
         }
         // A new attempt replaces the finished entry for the same target.
-        self.items
-            .retain(|item| item.is_active() || !item.same_target(server, job));
+        let batch = &mut self.batch;
+        self.items.retain(|item| {
+            let stays = item.is_active() || !item.same_target(server, job);
+            if !stays && let Some(batch) = batch {
+                batch.forget(item.id);
+            }
+            stays
+        });
         self.next_id += 1;
         self.items.push(TransferItem::new(self.next_id, request));
         self.start(self.next_id, cx);
@@ -147,11 +168,15 @@ impl Transfers {
 
     /// Stops one transfer.
     pub fn cancel(&mut self, id: u64, cx: &mut Context<Self>) {
-        if let Some(item) = self.item(id) {
+        if let Some(item) = self.items.iter_mut().find(|item| item.id == id) {
             item.control.cancel();
             item.forget_again();
             if item.direct_reason().is_some() {
                 item.outcome = Some(Outcome::Cancelled);
+                // The question is answered, so the run must not report it as open.
+                if let Some(batch) = &mut self.batch {
+                    batch.forget(id);
+                }
             }
         }
         cx.notify();

@@ -1,12 +1,14 @@
 //! One entry of the queue.
 
-use std::sync::Arc;
+use std::{sync::Arc, time::Instant};
 
 use gpui_kit::SharedString;
-use sluice_core::ServerId;
+use sluice_core::{Rate, ServerId};
 use sluice_remote::{
-    Control, DirectWrite, Job, Phase, PlannedFile, Receipt, RemoteFs, Replace, Unkept,
+    Control, DirectWrite, Job, Phase, PlannedFile, Receipt, RemoteError, RemoteFs, Replace, Unkept,
 };
+
+use crate::strings;
 
 /// How a transfer ended, or why it waits for the user.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -51,6 +53,8 @@ pub struct TransferItem {
     /// Progress and cancel switch of the current attempt.
     pub control: Arc<Control>,
     pub(super) files: Arc<dyn RemoteFs>,
+    /// What the current attempt has copied, lately.
+    rate: Rate,
     /// Asked for again while it was being copied.
     again: Option<Box<Request>>,
 }
@@ -76,6 +80,7 @@ impl TransferItem {
             unkept: None,
             control: Arc::default(),
             files: request.files,
+            rate: Rate::default(),
             again: None,
         }
     }
@@ -136,6 +141,40 @@ impl TransferItem {
         matches!(self.job, Job::Upload { .. })
     }
 
+    /// Looks at what was copied since the last time and returns how much that is.
+    pub(super) fn measure(&mut self, now: Instant) -> u64 {
+        let moved = self.control.moved();
+        let more = moved.saturating_sub(self.rate.latest());
+        self.rate.add(now, moved);
+        more
+    }
+
+    /// Bytes per second, while it runs and there is something to say.
+    #[must_use]
+    pub fn speed(&self) -> Option<u64> {
+        let running = self.is_active() && self.control.phase() == Phase::Running;
+        self.rate.per_second().filter(|&speed| running && speed > 0)
+    }
+
+    /// Bytes that still have to be copied.
+    pub(super) fn left(&self) -> u64 {
+        self.size.saturating_sub(self.control.progress().0)
+    }
+
+    /// Takes in how the current attempt ended.
+    pub(super) fn settle(&mut self, result: &Result<Receipt, RemoteError>) {
+        self.outcome = Some(match result {
+            Ok(_) => Outcome::Done,
+            Err(RemoteError::Cancelled) => Outcome::Cancelled,
+            Err(RemoteError::NeedsDirectWrite(reason)) => Outcome::AwaitsDirect(*reason),
+            Err(error) => {
+                tracing::warn!(%error, name = self.name, "transfer failed");
+                Outcome::Failed(strings::transfer_error(error))
+            }
+        });
+        self.unkept = result.as_ref().ok().and_then(|receipt| receipt.unkept);
+    }
+
     /// Share of the file that has been copied, from 0 to 100.
     #[must_use]
     pub fn percent(&self) -> u8 {
@@ -157,6 +196,7 @@ impl TransferItem {
         self.outcome = None;
         self.unkept = None;
         self.control = Arc::default();
+        self.rate = Rate::default();
         // It reads the source anew.
         self.again = None;
     }

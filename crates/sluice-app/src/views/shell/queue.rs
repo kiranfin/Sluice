@@ -21,8 +21,7 @@ fn state(item: &TransferItem) -> (SharedString, TransferState) {
             let text = match item.control.phase() {
                 Phase::Waiting => strings::WAITING.into(),
                 Phase::Retrying => strings::RETRYING.into(),
-                Phase::Running if item.is_upload() => strings::UPLOADING.into(),
-                Phase::Running => strings::DOWNLOADING.into(),
+                Phase::Running => running(item),
             };
             (text, busy)
         }
@@ -31,6 +30,19 @@ fn state(item: &TransferItem) -> (SharedString, TransferState) {
         Some(Outcome::Failed(reason)) => (reason.clone(), TransferState::Failed),
         Some(Outcome::Cancelled) => (strings::CANCELLED.into(), TransferState::Stopped),
         Some(Outcome::AwaitsDirect(_)) => (strings::NEEDS_ANSWER.into(), busy),
+    }
+}
+
+/// Which way the bytes go, and how fast.
+fn running(item: &TransferItem) -> SharedString {
+    let way = if item.is_upload() {
+        strings::UPLOADING
+    } else {
+        strings::DOWNLOADING
+    };
+    match item.speed() {
+        Some(speed) => strings::at_speed(way, &format::speed(speed)).into(),
+        None => way.into(),
     }
 }
 

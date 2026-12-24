@@ -22,6 +22,12 @@ pub fn size(bytes: u64) -> String {
     format!("{value:.1} {}", UNITS[unit]).replace('.', ",")
 }
 
+/// Bytes per second, such as `4,2 MB/s`.
+#[must_use]
+pub fn speed(bytes: u64) -> String {
+    format!("{}/s", size(bytes))
+}
+
 fn local(seconds: i64, zone: &TimeZone) -> Option<ZonedDateTime> {
     let instant = Timestamp::from_second(seconds).ok()?;
     Some(instant.to_zoned_datetime(zone.clone()))

@@ -22,6 +22,7 @@ pub enum Phase {
 pub struct Control {
     done: AtomicU64,
     total: AtomicU64,
+    moved: AtomicU64,
     phase: AtomicU8,
     cancelled: watch::Sender<bool>,
 }
@@ -31,6 +32,7 @@ impl Default for Control {
         Self {
             done: AtomicU64::new(0),
             total: AtomicU64::new(0),
+            moved: AtomicU64::new(0),
             phase: AtomicU8::new(Phase::Waiting as u8),
             cancelled: watch::Sender::new(false),
         }
@@ -58,6 +60,13 @@ impl Control {
         )
     }
 
+    /// Bytes really copied, over all attempts. [`Self::progress`] jumps when a transfer
+    /// resumes, so it says nothing about the speed.
+    #[must_use]
+    pub fn moved(&self) -> u64 {
+        self.moved.load(Ordering::Relaxed)
+    }
+
     /// Where the transfer stands.
     #[must_use]
     pub fn phase(&self) -> Phase {
@@ -74,14 +83,18 @@ impl Control {
         self.phase.store(phase as u8, Ordering::Relaxed);
     }
 
-    /// A new attempt that continues at `done`.
-    pub(crate) fn start(&self, done: u64, total: u64) {
+    /// A new attempt that continues at `done`. For whoever implements a transfer, like
+    /// [`Self::enter`].
+    pub fn start(&self, done: u64, total: u64) {
         self.total.store(total, Ordering::Relaxed);
         self.done.store(done, Ordering::Relaxed);
     }
 
-    pub(crate) fn advance(&self, bytes: usize) {
+    /// Counts bytes that were copied. For whoever implements a transfer, like
+    /// [`Self::enter`].
+    pub fn advance(&self, bytes: usize) {
         self.done.fetch_add(bytes as u64, Ordering::Relaxed);
+        self.moved.fetch_add(bytes as u64, Ordering::Relaxed);
     }
 
     /// Runs `work` unless the user cancels first.

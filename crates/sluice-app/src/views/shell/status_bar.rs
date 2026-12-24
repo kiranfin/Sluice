@@ -1,12 +1,13 @@
 //! The last line of the window: the connection, the folders and what is under way.
 
 use gpui_kit::{
-    AnyElement, Context, Div, IntoElement as _, ParentElement as _, Styled as _, div, px,
+    AnyElement, App, Context, Div, InteractiveElement as _, IntoElement as _, ParentElement as _,
+    Role, StatefulInteractiveElement as _, Styled as _, base::TestSupportExt as _, div, px,
 };
-use sluice_core::Protocol;
+use sluice_core::{Protocol, TimeLeft};
 
 use super::Shell;
-use crate::{components::connection_dot, model::Phase, strings, theme};
+use crate::{components::connection_dot, format, model::Phase, strings, theme};
 
 fn part() -> Div {
     div()
@@ -43,8 +44,7 @@ impl Shell {
         } else {
             Vec::new()
         };
-        let active = self.transfers.read(cx).active();
-        let running = (active > 0).then(|| part().child(strings::transferring(active)));
+        let running = self.transfer_status(cx);
         div()
             .h(px(30.))
             .flex_shrink_0()
@@ -60,5 +60,23 @@ impl Shell {
             .child(div().flex_1())
             .children(running)
             .into_any_element()
+    }
+
+    /// What is under way, how fast and for how long.
+    fn transfer_status(&self, cx: &App) -> Option<AnyElement> {
+        let transfers = self.transfers.read(cx);
+        let (active, pace) = (transfers.active(), transfers.pace());
+        let speed = pace.speed.map(format::speed);
+        let left = pace.left.map(TimeLeft::of);
+        let text = strings::under_way(active, speed.as_deref(), left);
+        (active > 0).then(|| {
+            part()
+                .id("transfer-status")
+                .test_support()
+                .role(Role::Status)
+                .aria_label(text.clone())
+                .child(text)
+                .into_any_element()
+        })
     }
 }

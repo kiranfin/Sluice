@@ -89,6 +89,10 @@ folder and lists it in `versions.json`. These are plain, unencrypted copies. Swi
 server whose files hold passwords or keys, or altogether in the settings, where "Alle löschen" also
 removes what has been kept.
 
+For its Windows messages Sluice writes one registry key,
+`HKCU\Software\Classes\AppUserModelId\kiranfin.Sluice`. Uninstalling removes it; the portable
+program leaves it.
+
 ## Color schemes of your own
 
 A file `themes/<name>.json` in the data folder is a scheme called `<name>`. It names the built-in

@@ -15,6 +15,13 @@ Daily helpers.
 - "scp-Befehl kopieren" writes the command for PowerShell that fetches a file or folder from an
   SFTP server, with port and key file. Names that cannot be written safely get no command.
 - A renamed file or folder stays selected.
+- Every running transfer shows its speed. The status bar shows the speed of all of them and,
+  after a few seconds, roughly how long the rest takes. It counts "Übertragungen" instead of
+  files.
+- When a queue that ran 10 seconds or more ends, or only waits for an answer, while Sluice is
+  not in front, Windows shows a message. It counts the files and names the server, and a click
+  brings Sluice back. Settings, Layout switches it off.
+- Downloads over slow connections move their progress twice a second.
 
 ## 0.9.0
 

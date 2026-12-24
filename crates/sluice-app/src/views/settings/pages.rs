@@ -204,12 +204,21 @@ impl SettingsDialog {
                 });
             }),
         );
+        let message = CheckRow::new(
+            "queue-message",
+            strings::QUEUE_MESSAGE,
+            !settings.no_queue_message,
+            cx.listener(|this, _, _, cx| {
+                this.change(|s| s.no_queue_message = !s.no_queue_message, cx);
+            }),
+        );
         column([
             form_row(strings::PANES, choices.panes.element("choice-panes")),
             form_row(strings::TERMINAL, choices.place.element("choice-terminal")),
             sidebar.into_any_element(),
             bottom.into_any_element(),
             hidden.into_any_element(),
+            message.into_any_element(),
         ])
     }
 }

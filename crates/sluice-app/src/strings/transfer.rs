@@ -111,16 +111,6 @@ pub fn percent(percent: u8) -> String {
     format!("{percent} %")
 }
 
-/// How many transfers are under way.
-#[must_use]
-pub fn transferring(count: usize) -> String {
-    if count == 1 {
-        "1 Datei wird übertragen".into()
-    } else {
-        format!("{count} Dateien werden übertragen")
-    }
-}
-
 /// How many entries differ; `files_only` if none of them is a folder.
 #[must_use]
 pub fn changes(count: usize, files_only: bool) -> String {
@@ -253,7 +243,6 @@ mod tests {
     fn counts_read_like_german() {
         assert_eq!(changes(1, true), "1 Datei ist neu oder geändert");
         assert_eq!(changes(3, false), "3 Einträge sind neu oder geändert");
-        assert_eq!(transferring(2), "2 Dateien werden übertragen");
         assert_eq!(folder_summary(1, None, 0, None), "1 Eintrag");
         assert_eq!(
             folder_summary(12, Some(340), 0, None),

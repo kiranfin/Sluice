@@ -82,6 +82,8 @@ pub struct FakeServer {
     /// Logins do not end before [`FakeServer::release`].
     pub slow_login: AtomicBool,
     pub shells: Shells,
+    /// Of every transfer that started, so that a test can let bytes move.
+    controls: Mutex<Vec<Arc<Control>>>,
     gate: Mutex<Gate>,
 }
 
@@ -101,6 +103,7 @@ impl Default for FakeServer {
             copies: AtomicUsize::new(0),
             slow_login: AtomicBool::new(false),
             shells: Shells::default(),
+            controls: Mutex::default(),
             gate: Mutex::default(),
         };
         server.put("/srv", Node::folder());
@@ -113,6 +116,13 @@ impl Default for FakeServer {
 }
 
 impl FakeServer {
+    /// Counts bytes as copied by every transfer that started.
+    pub fn advance(&self, bytes: usize) {
+        for control in self.controls.lock().unwrap().iter() {
+            control.advance(bytes);
+        }
+    }
+
     pub fn put(&self, path: &str, node: Node) {
         self.nodes.lock().unwrap().insert(path.to_owned(), node);
     }
@@ -377,6 +387,7 @@ impl RemoteFs for FakeFiles {
         Box::pin(async move {
             server.wait_if(&server.queued).await;
             control.enter(Phase::Running);
+            server.controls.lock().unwrap().push(Arc::clone(&control));
             let read = match &job {
                 Job::Upload { from, .. } => fs::metadata(from).map_or(0, |file| file.len()),
                 Job::Download { .. } => 0,

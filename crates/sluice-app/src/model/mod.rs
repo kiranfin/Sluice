@@ -28,7 +28,7 @@ pub use selection::Pick;
 pub use session::{Phase, SecretKind, SecretRequest, Session};
 pub use tabs::{Destination, Occupant, SavedTabs, destination, front_after_close};
 pub(crate) use terminal::{Grain, Screen, ScreenLink, ShellStatus, Spot, Terminal};
-pub use transfers::{Arrived, Outcome, TransferItem, Transfers};
+pub use transfers::{Arrived, Ended, Outcome, TransferItem, Transfers};
 
 /// The current time in seconds since 1970.
 pub(crate) fn now() -> i64 {

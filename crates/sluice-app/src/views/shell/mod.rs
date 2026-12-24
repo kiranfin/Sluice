@@ -8,6 +8,7 @@ mod edit_dialog;
 mod editing;
 mod lines;
 mod menus;
+mod notify;
 mod overlays;
 mod queue;
 mod quitting;
@@ -109,6 +110,7 @@ impl Shell {
         Self::follow_other_instances(window, cx);
         Self::guard_closing(window, cx);
         cx.observe(&transfers, |_, _, cx| cx.notify()).detach();
+        Self::follow_queue_end(&transfers, window, cx);
         let edits = cx.new(|_| Edits::new(services.clone(), catalog.clone()));
         let editor = Self::editor_dialog(&edits, &catalog, window, cx);
         let (diff, versions) = Self::version_dialogs(&services, &catalog, &transfers, cx);

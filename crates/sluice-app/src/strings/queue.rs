@@ -1,0 +1,145 @@
+//! Texts about the queue as a whole: how fast it goes and the message once it has ended.
+
+use sluice_core::TimeLeft;
+
+/// Name of the box in the settings.
+pub const QUEUE_MESSAGE: &str = "Windows-Meldung nach langen Übertragungen";
+
+/// Status bar: how many transfers are under way, how fast and for how long.
+#[must_use]
+pub fn under_way(count: usize, speed: Option<&str>, left: Option<TimeLeft>) -> String {
+    let mut parts = vec![match count {
+        1 => "1 Übertragung".to_owned(),
+        _ => format!("{count} Übertragungen"),
+    }];
+    parts.extend(speed.map(str::to_owned));
+    parts.extend(left.map(time_left));
+    parts.join(", ")
+}
+
+/// State of a running transfer with its speed.
+#[must_use]
+pub fn at_speed(state: &str, speed: &str) -> String {
+    format!("{state}, {speed}")
+}
+
+fn time_left(left: TimeLeft) -> String {
+    match left {
+        TimeLeft::Soon => "gleich fertig".into(),
+        TimeLeft::HalfMinute => "noch etwa 30 Sek.".into(),
+        TimeLeft::Minutes(minutes) => format!("noch etwa {minutes} Min."),
+        TimeLeft::Hours(hours) => format!("noch etwa {hours} Std."),
+    }
+}
+
+/// Heading of the message.
+#[must_use]
+pub fn queue_ended_title(failed: usize, waiting: usize) -> &'static str {
+    match (failed, waiting) {
+        (_, 1..) => "Sluice wartet auf dich",
+        (1.., 0) => "Übertragung mit Fehlern",
+        (0, 0) => "Übertragung fertig",
+    }
+}
+
+/// The message itself. It counts files and names the servers, never a file.
+#[must_use]
+pub fn queue_ended_body(
+    (arrived, failed, waiting): (usize, usize, usize),
+    (uploads, downloads): (bool, bool),
+    servers: &[String],
+) -> String {
+    let names = listed(servers);
+    let place = match (uploads, downloads) {
+        (true, false) => format!("auf {names}"),
+        (false, true) => format!("von {names}"),
+        _ => format!("({names})"),
+    };
+    let mut parts = Vec::new();
+    if arrived > 0 {
+        parts.push(format!("{} {place} angekommen", files_are(arrived)));
+    }
+    if failed > 0 {
+        parts.push(match (arrived, failed) {
+            (0, _) => format!("{} nicht {place} angekommen", files_are(failed)),
+            (_, 1) => "1 ist fehlgeschlagen".to_owned(),
+            _ => format!("{failed} sind fehlgeschlagen"),
+        });
+    }
+    if waiting > 0 {
+        let what = match (parts.is_empty(), waiting) {
+            (true, 1) => format!("1 Datei für {names} wartet"),
+            (true, _) => format!("{waiting} Dateien für {names} warten"),
+            (false, 1) => "1 wartet".to_owned(),
+            (false, _) => format!("{waiting} warten"),
+        };
+        parts.push(format!("{what} auf deine Antwort"));
+    }
+    format!("{}.", parts.join(", "))
+}
+
+fn files_are(count: usize) -> String {
+    match count {
+        1 => "1 Datei ist".into(),
+        _ => format!("{count} Dateien sind"),
+    }
+}
+
+/// Names as one reads them out: `A, B und C`.
+fn listed(names: &[String]) -> String {
+    match names {
+        [] => String::new(),
+        [name] => name.clone(),
+        [first @ .., last] => format!("{} und {last}", first.join(", ")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn body(counts: (usize, usize, usize), ways: (bool, bool), servers: &[&str]) -> String {
+        let servers: Vec<String> = servers.iter().map(|&name| name.to_owned()).collect();
+        queue_ended_body(counts, ways, &servers)
+    }
+
+    #[test]
+    fn the_status_bar_says_only_what_is_known() {
+        assert_eq!(under_way(1, None, None), "1 Übertragung");
+        assert_eq!(
+            under_way(3, Some("4,2 MB/s"), Some(TimeLeft::Minutes(2))),
+            "3 Übertragungen, 4,2 MB/s, noch etwa 2 Min."
+        );
+    }
+
+    #[test]
+    fn the_message_counts_files_and_names_servers() {
+        assert_eq!(
+            body((12, 0, 0), (true, false), &["Webseite"]),
+            "12 Dateien sind auf Webseite angekommen."
+        );
+        assert_eq!(
+            body((1, 2, 0), (false, true), &["web", "db"]),
+            "1 Datei ist von web und db angekommen, 2 sind fehlgeschlagen."
+        );
+        assert_eq!(
+            body((0, 1, 0), (true, false), &["web"]),
+            "1 Datei ist nicht auf web angekommen."
+        );
+        assert_eq!(
+            body((0, 0, 2), (true, false), &["web"]),
+            "2 Dateien für web warten auf deine Antwort."
+        );
+        assert_eq!(
+            body((3, 0, 1), (true, true), &["a", "b", "c"]),
+            "3 Dateien sind (a, b und c) angekommen, 1 wartet auf deine Antwort."
+        );
+    }
+
+    #[test]
+    fn the_heading_says_what_matters_most() {
+        assert_eq!(queue_ended_title(0, 0), "Übertragung fertig");
+        assert_eq!(queue_ended_title(2, 0), "Übertragung mit Fehlern");
+        assert_eq!(queue_ended_title(2, 1), "Sluice wartet auf dich");
+    }
+}

@@ -18,6 +18,7 @@ mod layout;
 mod manage;
 mod naming;
 mod operation;
+mod pace;
 mod protocols;
 mod queue;
 mod quit;

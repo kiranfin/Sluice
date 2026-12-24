@@ -9,6 +9,9 @@ use sluice_core::Appearance;
 
 use crate::{assets, services, strings, theme, views::Shell};
 
+/// What Windows knows Sluice by, for its messages and the taskbar. The installer gives its
+/// shortcuts the same one.
+const APP_ID: &str = "kiranfin.Sluice";
 /// Window size on first start.
 const DEFAULT_SIZE: (f32, f32) = (1440., 900.);
 /// Smallest size the layout is designed for.
@@ -79,6 +82,8 @@ pub fn run() {
 
 /// Prepares the UI toolkit, the bundled fonts and the default theme.
 pub fn init(cx: &mut App) {
+    // Before any window, and without it Windows shows no message.
+    cx.set_app_identity(APP_ID, strings::APP_NAME);
     gpui_kit::init(cx);
     assets::load_fonts(cx);
     let look = Appearance::default();

@@ -48,6 +48,8 @@ pub struct Transfer {
 
 /// Height of one line; more lines than fit scroll.
 const ROW_HEIGHT: f32 = 28.;
+/// The status keeps room for a running transfer with its speed in the smallest window.
+const STATUS_WIDTH: f32 = 240.;
 
 /// The body of the lower area. `rows` is asked for the visible ones of `count` lines only.
 pub fn transfer_table(
@@ -86,11 +88,11 @@ fn line(cells: [AnyElement; 7]) -> Div {
         .flex()
         .items_center()
         .child(wide().child(name))
-        .child(fixed(120.).child(server))
+        .child(fixed(100.).child(server))
         .child(wide().child(target))
         .child(fixed(80.).flex().justify_end().child(size))
-        .child(fixed(170.).child(progress))
-        .child(wide().child(status))
+        .child(fixed(150.).child(progress))
+        .child(wide().min_w(px(STATUS_WIDTH)).child(status))
         .child(fixed(42.).child(action))
 }
 

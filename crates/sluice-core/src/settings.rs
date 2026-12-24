@@ -72,6 +72,9 @@ pub struct Settings {
     pub shortcuts: Shortcuts,
     /// What of replaced server files is kept on this PC.
     pub versions: VersionRules,
+    /// Whether Windows is not told when a long queue has ended. On by default, so the
+    /// field says the opposite.
+    pub no_queue_message: bool,
 }
 
 #[cfg(test)]
