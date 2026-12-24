@@ -63,6 +63,8 @@ pub struct FakeServer {
     pub refused: Mutex<HashSet<String>>,
     /// Uploaded files get the server's time instead of the source's.
     pub forgets_times: AtomicBool,
+    /// Transfers fail as if the connection were gone.
+    pub lost: AtomicBool,
     /// Uploads only work when they write into the file itself.
     pub direct_only: AtomicBool,
     /// Transfers do not end before [`FakeServer::release`].
@@ -84,6 +86,7 @@ impl Default for FakeServer {
             contents: Mutex::default(),
             refused: Mutex::default(),
             forgets_times: AtomicBool::new(false),
+            lost: AtomicBool::new(false),
             direct_only: AtomicBool::new(false),
             held: AtomicBool::new(false),
             queued: AtomicBool::new(false),
@@ -214,6 +217,9 @@ impl FakeServer {
         };
         if control.is_cancelled() {
             return Err(RemoteError::Cancelled);
+        }
+        if self.lost.load(Ordering::Relaxed) {
+            return Err(RemoteError::Disconnected);
         }
         let name = path.name();
         if self.refused.lock().unwrap().contains(name) {

@@ -20,27 +20,32 @@ pub(super) struct Code {
 }
 
 impl Code {
+    /// The text of `file`, or `draft` if something typed earlier was never saved.
     pub(super) fn new(
         file: &TextFile,
+        draft: Option<String>,
         syntax: Option<&str>,
         window: &mut Window,
         cx: &mut Context<EditorView>,
     ) -> Self {
-        let state = code_state(file.text.clone(), syntax, window, cx);
+        let dirty = draft.is_some();
+        let text = draft.unwrap_or_else(|| file.text.clone());
+        let state = code_state(text, syntax, window, cx);
         let changes = cx.subscribe(&state, |this, state, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Change)
                 && let Some(code) = this.open.as_mut().and_then(|open| open.code.as_mut())
             {
                 code.dirty = *state.read(cx).text() != code.saved;
+                this.draft_soon(cx);
                 cx.notify();
             }
         });
         // The line and column below the text follow the cursor.
         let moves = cx.observe(&state, |_, _, cx| cx.notify());
         Self {
-            saved: state.read(cx).text().clone(),
+            saved: Rope::from(file.text.as_str()),
             state,
-            dirty: false,
+            dirty,
             _changes: changes,
             _moves: moves,
         }

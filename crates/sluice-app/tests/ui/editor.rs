@@ -1,53 +1,52 @@
 //! Editing server files in the editor inside Sluice.
 
-use std::{fs, path::PathBuf, sync::atomic::Ordering};
+use std::{fs, sync::atomic::Ordering};
 
 use crate::common::{self, App, World, server::Node};
 use gpui_kit::{TestAppContext, test::TestWindowExt as _};
 
 /// Rows of the server column: the folder first, then the files by name.
 const INDEX: usize = 1;
-const CONF: usize = 2;
+pub const CONF: usize = 2;
 
-const REMOTE: &str = "/srv/nginx.conf";
+pub const REMOTE: &str = "/srv/nginx.conf";
 
-fn world(content: &[u8]) -> World {
+pub fn world(content: &[u8]) -> World {
     let world = World::new();
     world.seed_linked_server();
     world.seed_known_key(common::FINGERPRINT);
-    world.seed("settings.json", r#"{"edit_with":"BuiltIn"}"#);
     world.server().write(REMOTE, content);
     world
 }
 
-fn connected<'a>(world: &World, cx: &'a mut TestAppContext) -> App<'a> {
+pub fn connected<'a>(world: &World, cx: &'a mut TestAppContext) -> App<'a> {
     let mut app = world.start(cx);
     app.click(("server", 0_usize));
     app
 }
 
-fn edit(app: &mut App, row: usize) {
+pub fn edit(app: &mut App, row: usize) {
     app.click(("remote-files", row));
     app.press("f4");
 }
 
 /// Types into the text, which has the keyboard.
-fn input(app: &mut App, text: &str) {
+pub fn input(app: &mut App, text: &str) {
     app.cx.update(|window, cx| window.input(text, cx));
     app.settle();
 }
 
-fn retype_all(app: &mut App, text: &str) {
+pub fn retype_all(app: &mut App, text: &str) {
     app.press("ctrl-a");
     input(app, text);
 }
 
 /// The folders Sluice keeps copies in.
-fn copies(world: &World) -> usize {
+pub fn copies(world: &World) -> usize {
     fs::read_dir(world.folder.0.join("edits")).map_or(0, Iterator::count)
 }
 
-fn launches(world: &World) -> usize {
+pub fn launches(world: &World) -> usize {
     world.editor.0.lock().unwrap().len()
 }
 
@@ -124,7 +123,7 @@ fn typing_at_a_line_end_of_a_mixed_file_keeps_it(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn a_character_the_encoding_cannot_hold_is_not_sent(cx: &mut TestAppContext) {
+fn characters_the_encoding_lacks_ask_for_utf_8(cx: &mut TestAppContext) {
     let world = world(b"gr\xfc\xdf");
     let mut app = connected(&world, cx);
     edit(&mut app, CONF);
@@ -133,7 +132,13 @@ fn a_character_the_encoding_cannot_hold_is_not_sent(cx: &mut TestAppContext) {
     app.press("ctrl-s");
 
     assert_eq!(world.server().content(REMOTE), b"gr\xfc\xdf");
+    app.click("dialog-cancel");
     assert!(app.has("editor-unsaved"));
+    app.press("ctrl-s");
+    app.click("dialog-confirm");
+
+    assert_eq!(world.server().content(REMOTE), "→".as_bytes());
+    assert!(!app.has("editor-unsaved"));
 }
 
 #[gpui_kit::test]
@@ -271,49 +276,21 @@ fn a_file_above_the_limit_can_be_downloaded(cx: &mut TestAppContext) {
     assert!(world.site().join("index.html").exists());
 }
 
-/// A saved but not uploaded copy of the built-in editor.
-fn seed_leftover(world: &World) -> PathBuf {
-    let folder = world.folder.0.join("edits").join("left");
-    let copy = folder.join("file").join("nginx.conf");
-    fs::create_dir_all(folder.join("file")).unwrap();
-    fs::write(&copy, "from before").unwrap();
-    let record = r#"{"server":"one","server_name":"web","remote":"/srv/nginx.conf",
-        "copy":"nginx.conf","expected":{"size":3,"modified":1790000000},
-        "uploaded":{"size":1,"modified":{"secs_since_epoch":1,"nanos_since_epoch":0}},
-        "built_in":true}"#;
-    fs::write(folder.join("edit.json"), record).unwrap();
-    copy
-}
-
 #[gpui_kit::test]
-fn a_save_left_from_an_earlier_run_comes_back_into_the_editor(cx: &mut TestAppContext) {
-    let world = world(b"old");
-    seed_leftover(&world);
-    let mut app = world.start(cx);
-
-    app.click("dialog-confirm");
-
-    assert!(app.has("editor-save"));
-    assert_eq!(world.server().content(REMOTE), b"from before");
-    assert_eq!(launches(&world), 0);
-}
-
-#[gpui_kit::test]
-fn the_editor_is_chosen_in_the_settings(cx: &mut TestAppContext) {
+fn another_program_can_be_chosen_in_the_settings(cx: &mut TestAppContext) {
     let world = world(b"text");
-    world.seed("settings.json", "{}");
     let mut app = connected(&world, cx);
 
     app.press("ctrl-,");
     app.click(("settings-page", 2_usize));
-    assert!(app.has("editor-browse"));
+    assert!(!app.has("editor-browse"), "Sluice's own editor at first");
     app.click("choice-edit-with");
-    app.press("up");
+    app.press("down");
     app.press("enter");
 
-    assert_eq!(App::saved_setting(&world, "/edit_with"), "BuiltIn");
-    assert!(!app.has("editor-browse"));
+    assert_eq!(App::saved_setting(&world, "/edit_with"), "External");
+    assert!(app.has("editor-browse"));
     app.click("settings-close");
     edit(&mut app, CONF);
-    assert!(app.has("editor-save"));
+    assert_eq!(launches(&world), 1);
 }

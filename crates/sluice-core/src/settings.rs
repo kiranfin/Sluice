@@ -10,9 +10,9 @@ use crate::{Appearance, Layout, Shortcuts, SortOrder};
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum EditWith {
     /// In the editor inside Sluice.
+    #[default]
     BuiltIn,
     /// In another program; saving there uploads the file.
-    #[default]
     External,
 }
 

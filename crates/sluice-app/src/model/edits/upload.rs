@@ -29,13 +29,22 @@ impl Edits {
             cx.notify();
             return;
         };
+        let from = match edit.to_send() {
+            Ok(from) => from,
+            Err(error) => {
+                tracing::error!(%error, "a copy cannot be read for sending");
+                edit.state = EditState::Failed(strings::COPY_NOT_WRITTEN.into());
+                cx.notify();
+                return;
+            }
+        };
         if let Some(watch) = &mut edit.watch {
             watch.handle(sent);
         }
         edit.state = EditState::Uploading;
         edit.control = Arc::default();
         let job = Job::Upload {
-            from: edit.file(),
+            from,
             to: edit.target(),
             direct: edit.direct,
             replace: edit.replace(),
@@ -67,8 +76,13 @@ impl Edits {
             }
         }
         match self.item(id) {
-            // Saved again while the last one was on its way.
-            Some(edit) if edit.ending && edit.state == EditState::Open && edit.has_unsent() => {
+            // Saved again while the last one was on its way. Other editors are watched for
+            // that; the built-in one is not, and an ending edit is no longer watched.
+            Some(edit)
+                if (edit.ending || edit.built_in)
+                    && edit.state == EditState::Open
+                    && edit.has_unsent() =>
+            {
                 return self.upload(id, cx);
             }
             Some(edit) if edit.ending => self.ended(id, cx),

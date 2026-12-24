@@ -58,13 +58,10 @@ impl EditorView {
         let c = &theme::current(cx).colors;
         let (text, color): (String, _) = match &edit.state {
             EditState::Uploading => (strings::SENDING.into(), c.muted),
-            _ if open.trouble.is_some() => {
-                let trouble = open.trouble.clone().unwrap_or_default();
-                (trouble.to_string(), c.bad)
-            }
-            EditState::Failed(reason) => (strings::not_sent(reason), c.bad),
-            EditState::Held => (strings::NOT_SENT.into(), c.bad),
+            _ if open.trouble.is_some() => (open.trouble.unwrap_or_default().into(), c.bad),
             _ if dirty => (strings::UNSAVED.into(), c.muted),
+            // Why is said above the text.
+            EditState::Failed(_) | EditState::Held => (strings::NOT_SENT.into(), c.bad),
             _ => match edit.uploaded_at {
                 Some(at) => {
                     let when = format::clock(at, &TimeZone::system());
@@ -89,7 +86,7 @@ impl EditorView {
     fn buttons(open: &Open, edit: &Edit, cx: &Context<Self>) -> [AnyElement; 2] {
         let dirty = open.code.as_ref().is_some_and(|code| code.dirty);
         let stuck = matches!(edit.state, EditState::Failed(_) | EditState::Held);
-        let can_save = (dirty || stuck) && edit.state != EditState::Uploading;
+        let can_save = dirty || stuck;
         let save = ActionButton::new("editor-save", strings::SAVE, ButtonKind::Primary)
             .enabled(can_save)
             .on_click(cx.listener(|this, _, window, cx| this.save(window, cx)));
@@ -103,7 +100,7 @@ impl EditorView {
                 if dirty {
                     this.save_and_close(window, cx);
                 } else {
-                    this.close(cx);
+                    this.close(window, cx);
                 }
             }),
         );

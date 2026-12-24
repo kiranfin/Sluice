@@ -23,6 +23,7 @@ fn world() -> World {
     let world = World::new();
     world.seed_linked_server();
     world.seed_known_key(common::FINGERPRINT);
+    world.seed("settings.json", r#"{"edit_with":"External"}"#);
     for name in ["notes.txt", "run.bat", "run.js"] {
         world.server().add_file(&format!("/srv/{name}"));
     }
@@ -101,7 +102,10 @@ fn nothing_from_a_server_is_ever_run(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn a_chosen_editor_gets_every_file_until_it_is_reset(cx: &mut TestAppContext) {
     let world = world();
-    world.seed("settings.json", r#"{"editor":"C:\\Tools\\editor.exe"}"#);
+    world.seed(
+        "settings.json",
+        r#"{"edit_with":"External","editor":"C:\\Tools\\editor.exe"}"#,
+    );
     let mut app = connected(&world, cx);
     let chosen = Launch::Program(PathBuf::from(r"C:\Tools\editor.exe"));
 

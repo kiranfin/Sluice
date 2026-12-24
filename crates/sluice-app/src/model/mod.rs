@@ -13,7 +13,7 @@ mod transfers;
 
 pub use catalog::Catalog;
 pub use column::{Column, ColumnEvent};
-pub use edits::{Edit, EditQuestion, EditState, Edits, Page, Uploaded};
+pub use edits::{Edit, EditQuestion, EditState, Edits, NotSaved, Page, Uploaded};
 #[cfg(test)]
 pub(crate) use highlight::COLOR_NAMES;
 pub(crate) use highlight::highlighter_factory;

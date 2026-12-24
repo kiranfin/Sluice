@@ -2,15 +2,19 @@
 
 ## 0.8.0 (in development)
 
-A built-in editor for server files, made in phases. Another program is still the default.
+A built-in editor for server files, made in phases.
 
 - The base of it: syntax colors for about two hundred file types, taken from the colors of the
   chosen scheme. Typing stays smooth with colors at 1 MB and without them at 10 MB.
 - The rules for reading a file: its type, its character set (UTF-8, UTF-16 and Windows-1252)
   and its line ends. What is not changed is written back byte for byte.
-- A first version of the editor. Choose "Editor in Sluice" on the settings page "Editor", then
-  "Bearbeiten" opens a server file inside Sluice and Strg+S uploads it. It does not yet ask
-  before closing with unsaved changes. `.svg` files can be edited now.
+- "Bearbeiten" now opens a server file inside Sluice, and Strg+S uploads it. Another program
+  can still be chosen on the settings page "Editor". `.svg` files can be edited now.
+- Nothing typed gets lost: closing asks about unsaved changes, and two seconds after the last
+  key the text is kept on this PC. After a crash it is offered again and is never uploaded
+  without Strg+S.
+- A failed upload stays in the editor with "Erneut versuchen", and a save during an upload is
+  sent after it. Characters that Windows-1252 lacks can be saved as UTF-8.
 
 ## 0.7.2 (in development)
 

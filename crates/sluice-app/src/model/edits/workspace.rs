@@ -16,8 +16,14 @@ const RECORD: &str = "edit.json";
 const LOCK: &str = "lock";
 /// The copy has a folder of its own, so that no server file can collide with the two above.
 const COPY: &str = "file";
-/// A save on its way into the copy.
+/// A save or a draft on its way to its place.
 const NEW: &str = "new";
+/// Text typed into the built-in editor but not saved. It is UTF-8 whatever the copy is, so
+/// that it can hold every character, and it is never sent.
+const DRAFT: &str = "draft";
+/// The copy as an upload of the built-in editor reads it, so that the next save can be
+/// written meanwhile.
+const SENDING: &str = "sending";
 
 /// What is written down about one edit, so that it survives a crash.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -72,9 +78,51 @@ impl Workspace {
 
     /// Replaces the copy `name` in one step, so that a crash never leaves half of it.
     pub(super) fn write(&self, name: &str, content: &[u8]) -> io::Result<()> {
+        self.put(&self.path(name), content)
+    }
+
+    fn put(&self, target: &Path, content: &[u8]) -> io::Result<()> {
         let new = self.folder.join(NEW);
         fs::write(&new, content)?;
-        fs::rename(new, self.path(name))
+        fs::rename(new, target)
+    }
+
+    /// Takes the copy `name` as it is now aside, for an upload to read.
+    pub(super) fn snapshot(&self, name: &str) -> io::Result<PathBuf> {
+        let sending = self.folder.join(SENDING);
+        fs::copy(self.path(name), &sending)?;
+        Ok(sending)
+    }
+
+    /// Where the draft lies, if there is one.
+    pub(super) fn draft_path(&self) -> PathBuf {
+        self.folder.join(DRAFT)
+    }
+
+    pub(super) fn has_draft(&self) -> bool {
+        self.draft_path().is_file()
+    }
+
+    pub(super) fn draft(&self) -> io::Result<Option<String>> {
+        match fs::read_to_string(self.draft_path()) {
+            Ok(text) => Ok(Some(text)),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(error),
+        }
+    }
+
+    pub(super) fn keep_draft(&self, text: &str) -> io::Result<()> {
+        self.put(&self.draft_path(), text.as_bytes())
+    }
+
+    pub(super) fn drop_draft(&self) {
+        match fs::remove_file(self.draft_path()) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => {
+                // It is only offered once more at the next start.
+                tracing::warn!(%error, "a draft was not removed");
+            }
+            _ => {}
+        }
     }
 
     pub(super) fn save(&self, record: &Record) -> Result<(), StoreError> {
@@ -127,7 +175,7 @@ fn holds_changes(workspace: &Workspace, record: &Record) -> bool {
         return false;
     }
     let now = FileState::read(&workspace.path(&record.copy));
-    now.is_some() && now != record.uploaded
+    now.is_some() && (now != record.uploaded || workspace.has_draft())
 }
 
 #[cfg(test)]
@@ -163,6 +211,26 @@ mod tests {
 
         assert_eq!(left.len(), 1);
         assert!(!same.exists(), "nothing to lose, so it is removed");
+        drop(left);
+        fs::remove_dir_all(data).unwrap();
+    }
+
+    #[test]
+    fn a_draft_alone_is_left_over() {
+        let data = data();
+        let drafted = edit(&data, "as downloaded");
+        drafted.keep_draft("typed, not saved").unwrap();
+        drop(drafted);
+
+        let left = leftovers(&data);
+
+        assert_eq!(left.len(), 1);
+        assert_eq!(
+            left[0].0.draft().unwrap().as_deref(),
+            Some("typed, not saved")
+        );
+        left[0].0.drop_draft();
+        assert!(!left[0].0.has_draft());
         drop(left);
         fs::remove_dir_all(data).unwrap();
     }

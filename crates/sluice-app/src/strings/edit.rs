@@ -163,7 +163,7 @@ pub fn leftover_orphan(server: &str, file: &str) -> String {
          Die Datei liegt unter {file}"
     )
 }
-/// Button that takes a leftover up again.
+/// Button that goes on editing, also a leftover.
 pub const RESUME: &str = "Weiter bearbeiten";
 /// Button that asks again at the next start.
 pub const LATER: &str = "Später";

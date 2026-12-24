@@ -51,14 +51,14 @@ impl Edits {
         cx.notify();
     }
 
-    /// The edits with changes that are not on the server. What an earlier run left and
+    /// The edits with changes, saved or not, that are not on the server. What an earlier run left and
     /// nobody has taken up does not count; it is offered again anyway.
     pub fn unsent(&self) -> impl Iterator<Item = &Edit> {
         let taken_up = self
             .list
             .iter()
             .filter(|edit| edit.state != EditState::Left);
-        taken_up.filter(|edit| edit.has_unsent())
+        taken_up.filter(|edit| edit.has_unsent() || edit.has_draft())
     }
 
     /// Whether a copy is on its way to or from a server.
@@ -117,7 +117,11 @@ impl Edits {
         };
         let edit = self.list.remove(index);
         if !edit.has_unsent() {
-            return edit.workspace.remove();
+            // A draft is not for the server; it stays and is offered at the next start.
+            if !edit.has_draft() {
+                edit.workspace.remove();
+            }
+            return;
         }
         if edit.ending {
             let reason = match &edit.state {

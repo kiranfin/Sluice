@@ -14,8 +14,8 @@ use gpui_kit::{Context, Entity, EventEmitter, SharedString};
 use sluice_core::{Launch, RemotePath, SaveWatch, ServerId};
 use sluice_remote::RemoteFs;
 
-pub use built_in::Page;
 use built_in::TooLarge;
+pub use built_in::{NotSaved, Page};
 pub use item::{Edit, EditState};
 
 use self::workspace::leftovers;
@@ -167,15 +167,15 @@ impl Edits {
         let Some(edit) = self.item_mut(id) else {
             return;
         };
-        edit.state = EditState::Open;
         if edit.built_in {
-            self.show_copy(id, cx);
+            self.take_up_in_editor(id, cx);
         } else {
+            edit.state = EditState::Open;
             edit.watch = edit.uploaded.map(SaveWatch::new);
             self.launch(id, cx);
+            self.upload(id, cx);
+            self.watch(cx);
         }
-        self.upload(id, cx);
-        self.watch(cx);
         cx.notify();
     }
 

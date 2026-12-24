@@ -9,6 +9,7 @@ use super::{Shell, closing::About};
 use crate::{
     model::{Edit, Edits, Transfers},
     strings,
+    views::editor::EditorView,
 };
 
 /// The longest a cancelled transfer may take before Sluice quits anyway, so that a server
@@ -51,6 +52,8 @@ impl Shell {
             Quitting::ClearingUp => return false,
             Quitting::No => {}
         }
+        // What was just typed is kept before anything is asked.
+        self.editor.update(cx, EditorView::keep_draft);
         let reasons = self.quit_reasons(cx);
         if reasons.is_empty() {
             return true;

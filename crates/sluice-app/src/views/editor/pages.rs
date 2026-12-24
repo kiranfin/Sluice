@@ -10,9 +10,10 @@ use super::EditorView;
 use crate::{
     components::{
         ActionButton, ButtonKind, CodeEditor, Dialog, EditorFrame, file_icon, icon, progress_bar,
+        strip,
     },
     format,
-    model::{Edit, Edits, Page},
+    model::{Edit, EditState, Edits, Page},
     strings, theme,
 };
 
@@ -35,8 +36,8 @@ impl EditorView {
         let footer = Self::footer(open, edit, cx);
         let view = cx.entity();
         let kind = file_icon(FileKind::of(&name, false), cx);
-        let frame = EditorFrame::new(&self.focus, kind, name, place, body, move |_, cx| {
-            view.update(cx, Self::close);
+        let frame = EditorFrame::new(&self.focus, kind, name, place, body, move |window, cx| {
+            view.update(cx, |this, cx| this.close(window, cx));
         });
         Some(frame.marked(marked).footer(footer).into_any_element())
     }
@@ -48,12 +49,35 @@ impl EditorView {
             Some(Page::NotText) => Self::not_text(edit, cx),
             Some(Page::Text(file)) => {
                 let large = Opening::of(file.text.len() as u64) != Opening::Colored;
-                self.text(large, cx)
+                self.text(edit, large, cx)
             }
         }
     }
 
-    fn text(&self, large: bool, cx: &Context<Self>) -> AnyElement {
+    /// The bar above the text after an upload that did not arrive.
+    fn not_sent(edit: &Edit, cx: &Context<Self>) -> Option<AnyElement> {
+        let EditState::Failed(reason) = &edit.state else {
+            return None;
+        };
+        let id = edit.id;
+        let again = ActionButton::new(
+            "editor-resend",
+            strings::EDITOR_RETRY,
+            ButtonKind::Secondary,
+        )
+        .on_click(cx.listener(move |this, _, window, cx| {
+            this.edits.update(cx, |edits, cx| edits.upload(id, cx));
+            this.take_keyboard(window, cx);
+        }));
+        let bar = strip(
+            strings::not_sent(reason),
+            Some(again.into_any_element()),
+            cx,
+        );
+        Some(div().p(px(6.)).child(bar).into_any_element())
+    }
+
+    fn text(&self, edit: &Edit, large: bool, cx: &Context<Self>) -> AnyElement {
         let code = self.open.as_ref().and_then(|open| open.code.as_ref());
         let c = &theme::current(cx).colors;
         let note = large.then(|| {
@@ -73,6 +97,7 @@ impl EditorView {
             .size_full()
             .flex()
             .flex_col()
+            .children(Self::not_sent(edit, cx))
             .children(note)
             .child(div().flex_1().min_h_0().py(px(6.)).children(editor))
             .into_any_element()
@@ -102,7 +127,7 @@ impl EditorView {
                 this.edits.update(cx, |edits, cx| edits.reload(id, cx));
             }));
         let close = ActionButton::new("editor-cancel", strings::CLOSE, ButtonKind::Secondary)
-            .on_click(cx.listener(|this, _, _, cx| this.close(cx)));
+            .on_click(cx.listener(|this, _, window, cx| this.close(window, cx)));
         let color = theme::current(cx).colors.bad;
         middle("editor-unloaded", cx)
             .child(icon("warn", color).size(px(28.)))
@@ -157,11 +182,11 @@ impl EditorView {
             this.edits.update(cx, Edits::open_too_large_outside);
         }));
         let cancel = ActionButton::new("dialog-cancel", strings::CANCEL, ButtonKind::Secondary)
-            .on_click(cx.listener(|this, _, _, cx| this.close(cx)));
+            .on_click(cx.listener(|this, _, window, cx| this.close(window, cx)));
         let muted = theme::current(cx).colors.muted;
         let view = cx.entity();
-        let dialog = Dialog::new(title, &self.focus, move |_, cx| {
-            view.update(cx, Self::close);
+        let dialog = Dialog::new(title, &self.focus, move |window, cx| {
+            view.update(cx, |this, cx| this.close(window, cx));
         });
         let dialog = dialog
             .width(REFUSAL_WIDTH)

@@ -72,6 +72,24 @@ pub fn not_sent(reason: &str) -> String {
     format!("Nicht hochgeladen: {reason}")
 }
 
+/// Heading of the question before unsaved text is closed.
+#[must_use]
+pub fn unsaved_text_title(name: &str) -> String {
+    format!("Änderungen an {name} speichern?")
+}
+/// What that question is about.
+pub const UNSAVED_TEXT_BODY: &str = "Die Änderungen sind noch nicht gespeichert.";
+
+/// Heading of the question about characters the file cannot hold.
+pub const UNMAPPABLE_TITLE: &str = "Zeichen fehlen in Windows-1252";
+/// What switching the encoding means.
+pub const UTF8_MEANS: &str = "Als UTF-8 bleiben alle Zeichen erhalten. Programme, die \
+    Windows-1252 erwarten, zeigen Umlaute dann falsch an.";
+/// Button that switches the encoding and saves.
+pub const USE_UTF8: &str = "Als UTF-8 speichern";
+/// Button that leads back to the text.
+pub const BACK: &str = "Zurück";
+
 /// Characters the encoding of the file cannot hold.
 #[must_use]
 pub fn unmappable(characters: &[char]) -> String {
