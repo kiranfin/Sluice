@@ -1,25 +1,29 @@
 //! The comparison of two folders: reading them, showing what differs and saying what the
 //! user wants done about it. The file view does the transfers and the deleting.
 
+mod actions;
 mod footer;
 mod keys;
+mod queue;
 mod results;
 mod states;
 
-use std::{collections::HashSet, path::PathBuf, sync::Arc, time::Duration};
+use std::{path::PathBuf, sync::Arc, time::Duration};
 
 use gpui_kit::{
-    Context, EventEmitter, FocusHandle, InteractiveElement as _, IntoElement, ParentElement as _,
-    Render, SharedString, Styled as _, Task, UniformListScrollHandle, Window, div,
+    Context, Entity, EventEmitter, FocusHandle, InteractiveElement as _, IntoElement,
+    ParentElement as _, Render, SharedString, Styled as _, Task, UniformListScrollHandle, Window,
+    div,
 };
-use sluice_core::{CompareRules, EntryKind, RemotePath};
+use sluice_core::{CompareRules, EntryKind, RemotePath, ServerId};
 use sluice_remote::{Comparison, Plan, RemoteError, RemoteFs, Scan, Skip, compare_tree};
 
 use crate::{
     components::{EditorFrame, IconButton, icon},
-    model::Review,
+    model::{Review, Transfers},
     strings, theme,
 };
+use queue::Uploads;
 
 /// How often the progress of a comparison is drawn.
 const TICK: Duration = Duration::from_millis(200);
@@ -28,6 +32,7 @@ const TICK: Duration = Duration::from_millis(200);
 pub(crate) struct Compared {
     pub(crate) local: PathBuf,
     pub(crate) remote: RemotePath,
+    pub(crate) id: ServerId,
     /// The name of the server, as the user knows it.
     pub(crate) server: SharedString,
 }
@@ -53,7 +58,8 @@ pub(crate) enum CompareEvent {
 enum Stage {
     Running(Arc<Scan>),
     Failed(SharedString),
-    Done(Done),
+    /// Boxed because a whole result is far bigger than the other stages.
+    Done(Box<Done>),
 }
 
 struct Done {
@@ -78,6 +84,7 @@ pub(crate) struct CompareView {
     deleting: bool,
     /// What went wrong with deleting.
     trouble: Option<SharedString>,
+    uploads: Uploads,
     /// The running comparison and the drawing of its progress; dropping them stops both.
     work: Option<(Task<()>, Task<()>)>,
 }
@@ -90,10 +97,13 @@ impl CompareView {
         compared: Compared,
         files: Arc<dyn RemoteFs>,
         rules: CompareRules,
+        transfers: Entity<Transfers>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
+        let uploads = Uploads::new(transfers, compared.id.clone(), cx);
         let mut this = Self {
+            uploads,
             compared,
             files,
             rules,
@@ -106,6 +116,8 @@ impl CompareView {
             trouble: None,
             work: None,
         };
+        // A line or button that had the keyboard can go away, such as when an upload arrives.
+        cx.on_focus_lost(window, Self::take_keyboard_back).detach();
         this.start(window, cx);
         this
     }
@@ -116,6 +128,7 @@ impl CompareView {
         self.stage = Stage::Running(scan.clone());
         self.current = 0;
         self.trouble = None;
+        self.uploads.start_over();
         let (files, rules) = (self.files.clone(), self.rules.clone());
         let (local, remote) = (self.compared.local.clone(), self.compared.remote.clone());
         let found = cx
@@ -163,11 +176,11 @@ impl CompareView {
                     self.list_focus.focus(window, cx);
                 }
                 let Compared { local, remote, .. } = &self.compared;
-                Stage::Done(Done {
+                Stage::Done(Box::new(Done {
                     review: Review::new(local.clone(), remote.clone(), found.differences),
                     left_out: found.left_out,
                     seen,
-                })
+                }))
             }
             Err(error) => {
                 tracing::warn!(%error, "comparing the folders failed");
@@ -175,6 +188,7 @@ impl CompareView {
                 Stage::Failed(strings::compare_failed(&reason).into())
             }
         };
+        self.follow_uploads(cx);
         cx.notify();
     }
 
@@ -211,49 +225,6 @@ impl CompareView {
             },
             cx,
         );
-    }
-
-    fn upload(&mut self, cx: &mut Context<Self>) {
-        if let Some(plan) = self.review().map(Review::plan) {
-            cx.emit(CompareEvent::Upload(Box::new(plan)));
-        }
-    }
-
-    fn delete(&mut self, cx: &mut Context<Self>) {
-        let Some(review) = self.review() else {
-            return;
-        };
-        let deletions = review
-            .deletions()
-            .filter_map(|line| {
-                Some(Deletion {
-                    line: line.path.clone(),
-                    target: review.server_path(&line.path)?,
-                    kind: line.kind,
-                    contains: line.contains,
-                })
-            })
-            .collect();
-        cx.emit(CompareEvent::Delete(deletions));
-    }
-
-    /// Deleting has begun; the buttons wait until [`Self::deleted`].
-    pub(crate) fn deleting(&mut self, cx: &mut Context<Self>) {
-        self.deleting = true;
-        self.trouble = None;
-        cx.notify();
-    }
-
-    /// Takes out the lines that are gone now and says why others are not.
-    pub(crate) fn deleted(
-        &mut self,
-        lines: &HashSet<String>,
-        trouble: Option<SharedString>,
-        cx: &mut Context<Self>,
-    ) {
-        self.deleting = false;
-        self.trouble = trouble;
-        self.change_review(|review| review.remove(lines), cx);
     }
 
     fn place(&self) -> String {

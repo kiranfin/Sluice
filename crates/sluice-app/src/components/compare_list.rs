@@ -138,6 +138,8 @@ impl RenderOnce for CompareRow {
             .flex_shrink_0()
             .flex()
             .justify_center()
+            // Under way, there is nothing to pick.
+            .when(self.status == Status::UnderWay, |this| this.opacity(0.4))
             .child(tick_box(Tick::of(self.ticked), cx));
         Button::new(self.id)
             .accessibility_label(label)

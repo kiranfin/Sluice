@@ -144,3 +144,12 @@ pub(crate) fn part_name() -> String {
 fn aside_name() -> String {
     format!(".sluice-{}.old", sluice_core::unique_id())
 }
+
+/// Whether a name is one of Sluice's own temporary files, which an upload puts beside its
+/// target for a while.
+#[must_use]
+pub fn is_temporary(name: &str) -> bool {
+    let own = name.strip_prefix(".sluice-");
+    let ending = own.and_then(|rest| rest.rsplit_once('.'));
+    matches!(ending, Some((_, "part" | "old")))
+}

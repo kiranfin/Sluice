@@ -140,6 +140,9 @@ impl CompareView {
                 let line = review.line(index)?;
                 let mut row = self.row(index, line, cx);
                 row.ticked = review.is_ticked(&line.path);
+                if review.is_under_way(&line.path) {
+                    row.status = Status::UnderWay;
+                }
                 row.here = side(line.local, line.kind, now, &zone);
                 row.there = side(line.server, line.kind, now, &zone);
                 Some(row)

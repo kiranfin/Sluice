@@ -277,3 +277,79 @@ fn f6_opens_and_escape_gives_the_keys_back_to_the_files(cx: &mut TestAppContext)
     app.wait();
     assert!(app.has("compare-table"), "the list had the keyboard again");
 }
+
+/// Uploads `world` and opens the comparison again while the server still holds the files.
+fn compared_during_the_upload<'a>(world: &World, cx: &'a mut TestAppContext) -> App<'a> {
+    world.server().held.store(true, Ordering::Relaxed);
+    let mut app = compared(world, cx);
+    app.click("compare-upload");
+    app.click("compare");
+    app.wait();
+    app
+}
+
+#[gpui_kit::test]
+fn files_being_uploaded_cannot_be_ticked(cx: &mut TestAppContext) {
+    let world = world();
+    let mut app = compared_during_the_upload(&world, cx);
+
+    app.click(("compare-row", INDEX));
+    app.click("compare-all");
+
+    let ticks = [LOGO, STYLE, INDEX, NEW, OLD].map(|line| ticked(&mut app, line));
+    assert_eq!(ticks, [false; 5]);
+    assert!(!app.offers("compare-upload"), "nothing is left to send");
+    // The upload still reads from the folders, which go with the test.
+    world.server().release();
+    app.wait();
+}
+
+#[gpui_kit::test]
+fn a_file_leaves_the_comparison_when_it_has_arrived(cx: &mut TestAppContext) {
+    let world = world();
+    let mut app = compared_during_the_upload(&world, cx);
+
+    world.server().release();
+    app.wait();
+
+    assert_eq!(
+        app.count("compare-row"),
+        2,
+        "only what the server has alone"
+    );
+}
+
+#[gpui_kit::test]
+fn a_file_that_did_not_arrive_can_be_ticked_again(cx: &mut TestAppContext) {
+    let world = world();
+    let refused = &world.server().refused;
+    refused.lock().unwrap().insert("index.html".to_owned());
+    let mut app = compared_during_the_upload(&world, cx);
+
+    world.server().release();
+    app.wait();
+    // Lines by now: assets/logo.svg, index.html, old.txt.
+    app.click(("compare-row", 1_usize));
+
+    assert_eq!(app.count("compare-row"), 3);
+    assert_eq!(label(&mut app, "compare-upload"), "1 hochladen");
+}
+
+#[gpui_kit::test]
+fn escape_still_closes_once_the_last_line_is_gone(cx: &mut TestAppContext) {
+    let world = world();
+    let mut app = compared_during_the_upload(&world, cx);
+    world.server().release();
+    app.wait();
+    // Lines by now: assets/logo.svg and old.txt, both only on the server.
+    app.click(("compare-row", 0_usize));
+    app.click(("compare-row", 1_usize));
+    app.click("compare-delete");
+    app.click("dialog-confirm");
+    app.wait();
+    assert!(app.has("compare-equal"));
+
+    app.press("escape");
+
+    assert!(!app.has("compare-equal"));
+}

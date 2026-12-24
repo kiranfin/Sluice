@@ -11,6 +11,8 @@
   server only files are not. A new folder without files is listed, too.
 - "Hochladen" sends the ticked files and never replaces a file that has changed on the server
   since the comparison. A newer server file is only overwritten after a question.
+- Files that are being uploaded show "Wird übertragen" and cannot be ticked. They leave the
+  list once they have arrived.
 - "Vom Server löschen" removes ticked files and folders that only the server has, after a
   question that names them and says how many files a folder holds.
 - To make room in the toolbar, "Neuer Ordner" and "Aktualisieren" show their names from 1600

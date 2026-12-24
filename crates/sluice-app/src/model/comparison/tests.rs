@@ -118,3 +118,68 @@ fn an_upload_only_replaces_what_was_compared() {
     );
     assert_eq!(plan.newer_targets().collect::<Vec<_>>(), ["newer.txt"]);
 }
+
+fn server(path: &str) -> RemotePath {
+    RemotePath::parse(path)
+}
+
+#[test]
+fn a_line_under_way_loses_its_tick_and_cannot_get_one() {
+    let mut review = review();
+
+    review.mark_under_way(&[server("/www/changed.txt")]);
+    review.toggle("changed.txt");
+
+    assert!(review.is_under_way("changed.txt"));
+    assert_eq!(paths(review.uploads()), ["css/new.css"]);
+    assert_eq!(review.covered(), (1, 1));
+}
+
+#[test]
+fn a_folder_around_an_upload_is_under_way_and_its_temporary_file_is_no_line() {
+    let folder = Difference {
+        kind: EntryKind::Folder,
+        ..line("old", State::ServerOnly)
+    };
+    let lines = vec![
+        folder,
+        line("css/.sluice-1.part", State::ServerOnly),
+        line("js/.sluice-2.part", State::ServerOnly),
+        line("css/kept.part", State::ServerOnly),
+    ];
+    let mut review = Review::new(PathBuf::from("site"), server("/www"), lines);
+
+    review.mark_under_way(&[server("/www/old/a.txt"), server("/www/css/b.css")]);
+
+    assert_eq!(
+        paths(review.shown()),
+        ["old", "js/.sluice-2.part", "css/kept.part"]
+    );
+    assert!(review.is_under_way("old"));
+    assert!(!review.is_under_way("css/kept.part"));
+}
+
+#[test]
+fn a_line_is_free_again_once_its_upload_is_gone() {
+    let mut review = review();
+    review.mark_under_way(&[server("/www/changed.txt"), server("/elsewhere/newer.txt")]);
+
+    review.mark_under_way(&[]);
+
+    assert!(!review.is_under_way("changed.txt"));
+    assert!(!review.is_ticked("changed.txt"));
+}
+
+#[test]
+fn what_has_arrived_is_no_difference_any_more() {
+    let lines = vec![
+        line("a.txt", State::Changed),
+        line(".sluice-1.part", State::ServerOnly),
+        line("b.txt", State::New),
+    ];
+    let mut review = Review::new(PathBuf::from("site"), server("/www"), lines);
+
+    review.arrived(&[server("/www/a.txt")]);
+
+    assert_eq!(paths(review.shown()), ["b.txt"]);
+}

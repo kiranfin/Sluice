@@ -14,6 +14,17 @@ impl CompareView {
         cx.notify();
     }
 
+    /// Puts the keyboard on the list, or on the view where there is none.
+    pub(super) fn take_keyboard_back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let listed = self.review().is_some_and(|review| !review.is_empty());
+        let focus = if listed {
+            &self.list_focus
+        } else {
+            &self.focus
+        };
+        focus.focus(window, cx);
+    }
+
     pub(super) fn key(
         &mut self,
         event: &KeyDownEvent,

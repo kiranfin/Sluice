@@ -235,3 +235,11 @@ async fn a_name_that_has_to_be_free_is_not_taken_over() {
     assert!(matches!(result, Err(RemoteError::Changed(Some(_)))));
     assert_eq!(server.data("/a").unwrap(), b"theirs");
 }
+
+#[test]
+fn only_the_temporary_names_of_sluice_count_as_temporary() {
+    assert!(crate::is_temporary(&crate::transfer::part_name()));
+    assert!(crate::is_temporary(".sluice-abc.old"));
+    assert!(!crate::is_temporary("video.part"));
+    assert!(!crate::is_temporary(".sluice-notes.txt"));
+}

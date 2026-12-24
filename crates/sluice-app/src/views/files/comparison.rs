@@ -53,9 +53,11 @@ impl Files {
         let compared = Compared {
             local,
             remote,
+            id: server.id,
             server: server.name.into(),
         };
-        let view = cx.new(|cx| CompareView::new(compared, files, rules, window, cx));
+        let transfers = self.transfers.clone();
+        let view = cx.new(|cx| CompareView::new(compared, files, rules, transfers, window, cx));
         let events = cx.subscribe(&view, |this, _, event, cx| this.asked(event, cx));
         self.note = None;
         self.compared_last = true;

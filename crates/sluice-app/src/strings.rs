@@ -77,3 +77,5 @@ pub const STATUS_CHANGED: &str = "Geändert";
 pub const STATUS_SERVER_NEWER: &str = "Server neuer";
 /// File status.
 pub const STATUS_SERVER_ONLY: &str = "Nur auf dem Server";
+/// State of a file an upload is working on.
+pub const STATUS_UNDER_WAY: &str = "Wird übertragen";

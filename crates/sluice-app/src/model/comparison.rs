@@ -1,6 +1,8 @@
 //! What a comparison found and what the user has picked of it. Picking rules what is
 //! uploaded and what is deleted, so the two can never mix.
 
+mod under_way;
+
 use std::{
     collections::HashSet,
     path::{Path, PathBuf},
@@ -18,6 +20,8 @@ pub struct Review {
     shown: Vec<usize>,
     /// Paths of the ticked lines.
     ticked: HashSet<String>,
+    /// Paths of the lines an upload is working on.
+    under_way: HashSet<String>,
     filter: Option<State>,
 }
 
@@ -36,6 +40,7 @@ impl Review {
             differences,
             shown: Vec::new(),
             ticked,
+            under_way: HashSet::new(),
             filter: None,
         };
         review.set_filter(None);
@@ -93,31 +98,31 @@ impl Review {
         self.ticked.contains(path)
     }
 
-    /// Ticks a line or takes its tick away.
+    /// Ticks a line or takes its tick away. A line under way stays as it is.
     pub fn toggle(&mut self, path: &str) {
-        if !self.ticked.remove(path) {
+        if !self.under_way.contains(path) && !self.ticked.remove(path) {
             self.ticked.insert(path.to_owned());
         }
     }
 
-    /// The shown lines the tick for all covers: what is new or changed. Gives how many of
-    /// them are ticked and how many there are.
+    /// The shown lines the tick for all covers: what is new or changed and not under way.
+    /// Gives how many of them are ticked and how many there are.
     #[must_use]
     pub fn covered(&self) -> (usize, usize) {
-        let covered = self.shown().filter(|one| one.state.is_ticked_at_first());
-        covered.fold((0, 0), |(ticked, all), one| {
+        self.coverable().fold((0, 0), |(ticked, all), one| {
             (ticked + usize::from(self.is_ticked(&one.path)), all + 1)
         })
+    }
+
+    fn coverable(&self) -> impl Iterator<Item = &Difference> {
+        self.shown()
+            .filter(|one| one.state.is_ticked_at_first() && !self.is_under_way(&one.path))
     }
 
     /// Ticks every covered line, or clears them if all are ticked.
     pub fn toggle_covered(&mut self) {
         let (ticked, all) = self.covered();
-        let paths: Vec<String> = self
-            .shown()
-            .filter(|one| one.state.is_ticked_at_first())
-            .map(|one| one.path.clone())
-            .collect();
+        let paths: Vec<String> = self.coverable().map(|one| one.path.clone()).collect();
         for path in paths {
             if ticked == all {
                 self.ticked.remove(&path);
