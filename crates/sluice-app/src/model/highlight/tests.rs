@@ -121,3 +121,11 @@ fn languages_are_found_by_ending_and_by_name() {
     assert!(syntax("txt").is_none());
     assert!(syntax("no such language").is_none());
 }
+
+#[test]
+fn every_type_the_core_tells_apart_has_the_syntax_it_names() {
+    for language in sluice_core::Language::colored() {
+        let found = language.syntax.and_then(syntax);
+        assert_eq!(found.map(|found| found.name.as_str()), language.syntax);
+    }
+}

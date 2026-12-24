@@ -6,6 +6,8 @@ A built-in editor for server files, made in phases. It cannot be opened in the a
 
 - The base of it: syntax colors for about two hundred file types, taken from the colors of the
   chosen scheme. Typing stays smooth with colors at 1 MB and without them at 10 MB.
+- The rules for reading a file: its type, its character set (UTF-8, UTF-16 and Windows-1252)
+  and its line ends. What is not changed is written back byte for byte.
 
 ## 0.7.2 (in development)
 

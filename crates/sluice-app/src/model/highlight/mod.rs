@@ -37,8 +37,8 @@ const PIECE: Budget = Budget {
     longest: LONGEST_COLORED,
 };
 
-/// Hands the kit's editor our highlighter. A language is named like a file ending or like
-/// the syntax itself, and one syntect does not know stays plain.
+/// Hands the kit's editor our highlighter. A language is named like the syntax itself or
+/// like a file ending, and one syntect does not know stays plain.
 pub(crate) fn highlighter_factory() -> InputHighlighterFactory {
     Rc::new(|language| {
         let highlighter = Highlighter::new(language, syntax(language)?);
@@ -47,7 +47,10 @@ pub(crate) fn highlighter_factory() -> InputHighlighterFactory {
 }
 
 fn syntax(language: &str) -> Option<&'static SyntaxReference> {
-    let syntax = SYNTAXES.find_syntax_by_token(language)?;
+    // Names first: as an ending, `C` would be C++.
+    let syntax = SYNTAXES
+        .find_syntax_by_name(language)
+        .or_else(|| SYNTAXES.find_syntax_by_token(language))?;
     (syntax.name != SYNTAXES.find_syntax_plain_text().name).then_some(syntax)
 }
 

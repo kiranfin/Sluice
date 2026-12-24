@@ -13,7 +13,7 @@ use crate::model::highlighter_factory;
 /// The content, cursor and history of a code editor. Views own one per open file.
 pub type CodeState = EditorState;
 
-/// The content of a new editor. `language` is a file ending or the name of a syntax; without
+/// The content of a new editor. `language` is the name of a syntax or a file ending; without
 /// one, or with one that is not known, the text has no colors.
 pub fn code_state<T: 'static>(
     text: impl Into<SharedString>,
