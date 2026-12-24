@@ -280,6 +280,7 @@ impl Files {
         }
         if let Some(differences) = self.differences_line(cx) {
             lines.extend([MenuLine::Separator, differences]);
+            lines.extend(self.versions_line(cx));
         }
         lines.extend([
             MenuLine::Separator,

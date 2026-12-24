@@ -4,7 +4,9 @@ use std::sync::Arc;
 
 use gpui_kit::SharedString;
 use sluice_core::ServerId;
-use sluice_remote::{Control, DirectWrite, Job, Phase, PlannedFile, Receipt, RemoteFs, Replace};
+use sluice_remote::{
+    Control, DirectWrite, Job, Phase, PlannedFile, Receipt, RemoteFs, Replace, Unkept,
+};
 
 /// How a transfer ended, or why it waits for the user.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -44,6 +46,8 @@ pub struct TransferItem {
     pub job: Job,
     /// `None` while waiting or running.
     pub outcome: Option<Outcome>,
+    /// Set if an upload replaced a file without keeping a version of it.
+    pub unkept: Option<Unkept>,
     /// Progress and cancel switch of the current attempt.
     pub control: Arc<Control>,
     pub(super) files: Arc<dyn RemoteFs>,
@@ -69,6 +73,7 @@ impl TransferItem {
             size: request.planned.size,
             job: request.planned.job,
             outcome: None,
+            unkept: None,
             control: Arc::default(),
             files: request.files,
             again: None,
@@ -97,6 +102,7 @@ impl TransferItem {
             Job::Upload {
                 direct: now,
                 replace,
+                keep: None,
                 ..
             },
         ) = (&self.job, &mut next.planned.job)
@@ -149,6 +155,7 @@ impl TransferItem {
 
     pub(super) fn restart(&mut self) {
         self.outcome = None;
+        self.unkept = None;
         self.control = Arc::default();
         // It reads the source anew.
         self.again = None;
@@ -184,6 +191,7 @@ mod tests {
             to: RemotePath::parse("/srv/index.html"),
             direct: false,
             replace: Replace::Any,
+            keep: None,
         };
         assert!(same_target((&web, &upload), (&web, &upload)));
         assert!(!same_target((&web, &upload), (&db, &upload)));

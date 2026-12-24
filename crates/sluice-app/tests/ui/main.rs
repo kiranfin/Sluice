@@ -27,3 +27,4 @@ mod tabs;
 mod terminal;
 mod terminal_window;
 mod transfer;
+mod versions;

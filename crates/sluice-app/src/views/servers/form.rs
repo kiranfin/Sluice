@@ -33,6 +33,8 @@ pub(super) struct Form {
     pub(super) ask: bool,
     pub(super) key: Option<PathBuf>,
     pub(super) local_dir: Option<PathBuf>,
+    /// Whether earlier versions of replaced files are kept.
+    pub(super) versions: bool,
     /// The saved server being changed.
     pub(super) editing: Option<ServerId>,
     pub(super) error: Option<&'static str>,
@@ -81,6 +83,7 @@ impl Form {
             ask: false,
             key: None,
             local_dir: None,
+            versions: true,
             editing: None,
             error: None,
             base: Draft::default(),
@@ -110,6 +113,7 @@ impl Form {
             local_dir: self.local_dir.clone(),
             remote_dir: text(&self.remote_dir),
             ignore: text(&self.ignore),
+            versions: self.versions,
         }
     }
 
@@ -138,6 +142,7 @@ impl Form {
         self.ask = draft.ask;
         self.key = draft.key;
         self.local_dir = draft.local_dir;
+        self.versions = draft.versions;
         self.error = None;
         self.protocols = protocol_choice(draft.protocol, window, cx);
         self.hint_port(draft.protocol, window, cx);

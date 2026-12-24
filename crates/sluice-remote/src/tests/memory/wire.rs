@@ -252,6 +252,9 @@ impl Wire for MemoryWire {
     async fn reader(&self, path: &RemotePath, offset: u64) -> Result<Reader, RemoteError> {
         let state = self.state()?;
         let real = Self::real(&state, path.as_str());
+        if state.secret.contains(&real) {
+            return Err(RemoteError::PermissionDenied);
+        }
         let data = &state.items.get(&real).ok_or(RemoteError::NotFound)?.data;
         let from = usize::try_from(offset).unwrap().min(data.len());
         Ok(Box::new(Stream {

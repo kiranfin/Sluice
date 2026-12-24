@@ -51,6 +51,9 @@ pub const OVERWRITE_LOCAL: &str = "Auf diesem PC liegt eine neuere Fassung. Wenn
 /// Overwrite question for an upload.
 pub const OVERWRITE_SERVER: &str = "Auf dem Server liegt eine neuere Fassung. Wenn du \
     hochlädst, gehen die Änderungen dort verloren.";
+/// The same where the replaced file is kept.
+pub const OVERWRITE_SERVER_KEPT: &str = "Auf dem Server liegt eine neuere Fassung. Sluice \
+    hebt die Fassung vom Server als frühere Version auf diesem PC auf.";
 /// Overwrite button.
 pub const OVERWRITE: &str = "Überschreiben";
 /// Question for folders that take no temporary file.

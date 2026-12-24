@@ -12,5 +12,6 @@ mod settings;
 mod shell;
 mod terminal;
 mod trust;
+mod versions;
 
 pub use shell::Shell;

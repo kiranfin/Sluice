@@ -15,6 +15,9 @@ const MOST_BESIDE: u32 = 100;
 impl Edits {
     /// Sends the copy as it is now.
     pub fn upload(&mut self, id: u64, cx: &mut Context<Self>) {
+        let keep = self
+            .item(id)
+            .and_then(|edit| self.catalog.read(cx).keeper(&edit.server));
         let Some(edit) = self.item_mut(id) else {
             return;
         };
@@ -48,6 +51,7 @@ impl Edits {
             to: edit.target(),
             direct: edit.direct,
             replace: edit.replace(),
+            keep,
         };
         let work = files.transfer(job, Arc::clone(&edit.control));
         cx.spawn(async move |this, cx| {
@@ -100,6 +104,7 @@ impl Edits {
         edit.expected = Some(receipt.server);
         edit.uploaded = Some(sent);
         edit.uploaded_at = Some(now());
+        edit.unkept = receipt.unkept;
         edit.state = EditState::Open;
         edit.save();
         cx.emit(Uploaded {

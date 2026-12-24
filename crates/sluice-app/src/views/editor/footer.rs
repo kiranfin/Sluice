@@ -87,7 +87,12 @@ impl EditorView {
             _ => match edit.uploaded_at {
                 Some(at) => {
                     let when = format::clock(at, &TimeZone::system());
-                    (strings::sent_at(&when), c.muted)
+                    let sent = strings::sent_at(&when);
+                    let said = match edit.unkept {
+                        Some(why) => format!("{sent}, {}", strings::without_version(why)),
+                        None => sent,
+                    };
+                    (said, c.muted)
                 }
                 None => (String::new(), c.muted),
             },

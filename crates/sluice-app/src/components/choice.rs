@@ -85,6 +85,11 @@ impl<T: Clone + PartialEq + 'static> Choice<T> {
 
     /// The field, named `id` for tests and scripts.
     pub fn element(&self, id: impl Into<ElementId>) -> AnyElement {
+        self.element_enabled(id, true)
+    }
+
+    /// The same, dimmed and closed unless `enabled`.
+    pub fn element_enabled(&self, id: impl Into<ElementId>, enabled: bool) -> AnyElement {
         div()
             .id(id)
             .test_support()
@@ -93,7 +98,8 @@ impl<T: Clone + PartialEq + 'static> Choice<T> {
                 Select::new(&self.state)
                     .small()
                     .h(px(HEIGHT))
-                    .menu_max_h(px(LIST_HEIGHT)),
+                    .menu_max_h(px(LIST_HEIGHT))
+                    .disabled(!enabled),
             )
             .into_any_element()
     }

@@ -29,7 +29,7 @@ pub use plan::{
 };
 pub use shell::{Shell, ShellInput, ShellOutput, ShellPeer, ShellRequest};
 pub use target::Target;
-pub use transfer::{Control, Job, Phase, Receipt, Replace, is_temporary};
+pub use transfer::{Control, Job, Keep, Phase, Receipt, Replace, Unkept, is_temporary};
 
 pub use russh_sftp;
 

@@ -81,6 +81,9 @@ pub enum RemoteError {
         /// Size of the copy.
         actual: u64,
     },
+    /// This PC could not store the old file, so it was not replaced.
+    #[error("the old version cannot be stored: {0}")]
+    NoVersion(String),
     /// A file of this PC could not be read or written.
     #[error("local file: {0}")]
     Local(String),

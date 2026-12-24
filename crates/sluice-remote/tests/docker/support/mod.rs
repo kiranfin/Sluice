@@ -104,6 +104,7 @@ impl Sandbox {
             to: to.clone(),
             direct: false,
             replace: Replace::Any,
+            keep: None,
         }
     }
 

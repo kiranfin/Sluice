@@ -6,8 +6,9 @@ mod screens;
 use std::{path::PathBuf, sync::Arc};
 
 use gpui_kit::{
-    AnyElement, App, Context, Entity, FocusHandle, InteractiveElement as _, IntoElement,
-    KeyDownEvent, ParentElement as _, Render, SharedString, Styled as _, Task, Window, div,
+    AnyElement, App, Context, Entity, EventEmitter, FocusHandle, InteractiveElement as _,
+    IntoElement, KeyDownEvent, ParentElement as _, Render, SharedString, Styled as _, Task, Window,
+    div,
 };
 use sluice_remote::Control;
 
@@ -38,10 +39,25 @@ enum Stage {
     Lines(Box<Lines>),
 }
 
+/// What the view was opened from, which says where closing leads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Opener {
+    /// A file list or a question.
+    Files,
+    /// The comparison of the folders.
+    Comparison,
+    /// The list of earlier versions, whose version can be restored from here.
+    Versions,
+}
+
+/// The user wants the earlier version on screen back.
+pub(crate) struct RestoreShown;
+
+impl EventEmitter<RestoreShown> for DiffView {}
+
 struct Open {
     versions: Versions,
-    /// Whether closing leads back to the comparison of the folders.
-    from_comparison: bool,
+    opener: Opener,
     stage: Stage,
     /// Stops a download when the view is closed.
     control: Arc<Control>,
@@ -80,17 +96,12 @@ impl DiffView {
     }
 
     /// Reads both versions and shows them.
-    pub(crate) fn show(
-        &mut self,
-        versions: Versions,
-        from_comparison: bool,
-        cx: &mut Context<Self>,
-    ) {
+    pub(crate) fn show(&mut self, versions: Versions, opener: Opener, cx: &mut Context<Self>) {
         let control = Arc::new(Control::default());
         let work = self.read(versions.clone(), Arc::clone(&control), cx);
         self.open = Some(Open {
             versions,
-            from_comparison,
+            opener,
             stage: Stage::Loading,
             control,
             _work: work,
@@ -140,7 +151,7 @@ impl DiffView {
         let Some(open) = self.open.take() else {
             return;
         };
-        self.show(open.versions, open.from_comparison, cx);
+        self.show(open.versions, open.opener, cx);
         // The button that was pressed is gone.
         self.focus.focus(window, cx);
     }
@@ -170,6 +181,12 @@ impl DiffView {
         };
         // After this frame, so that there is something to take it.
         window.defer(cx, move |window, cx| focus.focus(window, cx));
+    }
+
+    /// Closes and asks for the version on screen to be restored.
+    fn restore(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.close(window, cx);
+        cx.emit(RestoreShown);
     }
 
     fn lines(&mut self) -> Option<&mut Lines> {
@@ -215,7 +232,7 @@ impl DiffView {
 
     /// The icon of the title line, or the way back to the comparison.
     fn leading(open: &Open, cx: &mut Context<Self>) -> AnyElement {
-        if !open.from_comparison {
+        if open.opener != Opener::Comparison {
             let muted = theme::current(cx).colors.muted;
             return icon("diff", muted).into_any_element();
         }

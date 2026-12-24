@@ -7,6 +7,7 @@ mod keys;
 mod options;
 mod pages;
 mod schemes;
+mod versions;
 
 use std::sync::Arc;
 
@@ -36,6 +37,7 @@ pub(crate) enum SettingsPage {
     Look,
     Layout,
     Editor,
+    Versions,
     Keys,
 }
 
@@ -60,6 +62,8 @@ pub(crate) struct SettingsDialog {
     back: Option<FocusHandle>,
     /// The page of the shortcuts waiting for keys.
     listening: Listening,
+    /// The page of the earlier versions.
+    kept: versions::Kept,
 }
 
 impl SettingsDialog {
@@ -79,6 +83,7 @@ impl SettingsDialog {
             focus: cx.focus_handle(),
             back: None,
             listening: Listening::default(),
+            kept: versions::Kept::default(),
         }
     }
 
@@ -95,6 +100,8 @@ impl SettingsDialog {
         // A scheme may have been added or changed since the last time.
         self.catalog.update(cx, Catalog::reload_schemes);
         let choices = Box::new(Choices::new(&self.catalog, window, cx));
+        self.kept = versions::Kept::default();
+        self.count_versions(cx);
         self.enter(Open::Settings { page, choices }, window, cx);
     }
 
@@ -108,10 +115,15 @@ impl SettingsDialog {
         }
         self.open = Some(open);
         self.listening = Listening::default();
+        self.take_keyboard(window, cx);
+        cx.notify();
+    }
+
+    /// Puts the keyboard on the dialog, whose last holder may be gone.
+    fn take_keyboard(&self, window: &mut Window, cx: &mut Context<Self>) {
         let focus = self.focus.clone();
         // After this frame, so that a closing menu does not take the keyboard back.
         window.defer(cx, move |window, cx| focus.focus(window, cx));
-        cx.notify();
     }
 
     /// Escape and the cross: first give up waiting for keys, then close.
@@ -173,6 +185,7 @@ impl Render for SettingsDialog {
         let dialog = match &self.open {
             None => None,
             Some(Open::About) => Some(self.about_dialog(cx)),
+            Some(Open::Settings { .. }) if self.kept.asking => Some(self.delete_question(cx)),
             Some(Open::Settings { page, choices }) => {
                 let button = ("settings-close", strings::CLOSE, ButtonKind::Secondary);
                 let body = self.pages(*page, choices, cx);

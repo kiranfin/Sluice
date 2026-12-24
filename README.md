@@ -69,6 +69,11 @@ tabs, a record of past transfers, your color schemes, copies of the files being 
 `%APPDATA%\Sluice`. Passwords are in the Windows Credential Manager under "Sluice". Set
 `SLUICE_DATA_DIR` to use another folder.
 
+Before an upload replaces a file on a server, Sluice copies the old content to `versions` in that
+folder and lists it in `versions.json`. These are plain, unencrypted copies. Switch this off for a
+server whose files hold passwords or keys, or altogether in the settings, where "Alle löschen" also
+removes what has been kept.
+
 ## Color schemes of your own
 
 A file `themes/<name>.json` in the data folder is a scheme called `<name>`. It names the built-in

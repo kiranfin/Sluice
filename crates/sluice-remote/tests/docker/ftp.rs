@@ -123,6 +123,7 @@ async fn a_read_only_folder_asks_for_direct_writing() {
             to: target.clone(),
             direct: true,
             replace: Replace::Any,
+            keep: None,
         };
         let written = account.run(direct).await;
         account.shell("chmod 700 .");

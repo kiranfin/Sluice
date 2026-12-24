@@ -11,7 +11,7 @@ use sluice_core::Protocol;
 
 use super::{Servers, draft::LoginChoice, form::Form};
 use crate::{
-    components::{ActionButton, ButtonKind, Segmented, TextField, form_row, path_box},
+    components::{ActionButton, ButtonKind, CheckRow, Segmented, TextField, form_row, path_box},
     strings, theme,
 };
 
@@ -143,6 +143,23 @@ impl Servers {
         [local, remote.in_row().into_any_element()]
     }
 
+    fn versions_rows(&self, cx: &mut Context<Self>) -> [AnyElement; 2] {
+        let flip = cx.listener(|this, _, _, cx| {
+            this.form.versions = !this.form.versions;
+            cx.notify();
+        });
+        let keep = CheckRow::new(
+            "keep-versions",
+            strings::SERVER_KEEPS_VERSIONS,
+            self.form.versions,
+            flip,
+        );
+        let note = div()
+            .text_color(theme::current(cx).colors.muted)
+            .child(strings::SERVER_VERSIONS_NOTE);
+        [form_row("", keep), form_row("", note)]
+    }
+
     pub(super) fn form_view(&self, cx: &mut Context<Self>) -> AnyElement {
         let bad = theme::current(cx).colors.bad;
         let form = &self.form;
@@ -180,6 +197,7 @@ impl Servers {
             .children(self.secret_row(cx))
             .children(self.folder_rows(cx))
             .child(ignore)
+            .children(self.versions_rows(cx))
             .into_any_element()
     }
 }

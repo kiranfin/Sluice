@@ -118,6 +118,11 @@ pub fn gone_title(name: &str, server: &str) -> String {
 pub const CONFLICT_BODY: &str = "Seit du die Datei geöffnet hast, hat sie sich auf dem Server \
     geändert. Beim Überschreiben gehen diese Änderungen verloren. Behältst du beide, legt Sluice \
     deine Fassung daneben und lädt dorthin hoch.";
+/// The same where the replaced file is kept.
+pub const CONFLICT_BODY_KEPT: &str = "Seit du die Datei geöffnet hast, hat sie sich auf dem \
+    Server geändert. Behältst du beide, legt Sluice deine Fassung daneben und lädt dorthin \
+    hoch. Beim Überschreiben hebt Sluice die Fassung vom Server als frühere Version auf diesem \
+    PC auf.";
 /// What a vanished server file means.
 pub const GONE_BODY: &str = "Seit du die Datei geöffnet hast, wurde sie auf dem Server \
     gelöscht oder umbenannt.";

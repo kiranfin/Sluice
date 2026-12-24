@@ -4,7 +4,7 @@ use std::{io, path::PathBuf, sync::Arc};
 
 use gpui_kit::SharedString;
 use sluice_core::{FileState, RemotePath, SaveWatch, ServerId, Stamp, name_beside};
-use sluice_remote::{Control, DirectWrite, RemoteFs, Replace};
+use sluice_remote::{Control, DirectWrite, RemoteFs, Replace, Unkept};
 
 use super::{
     Page,
@@ -48,6 +48,8 @@ pub struct Edit {
     pub state: EditState,
     /// When a save last arrived on the server.
     pub uploaded_at: Option<i64>,
+    /// Set if that save replaced a file without keeping a version of it.
+    pub unkept: Option<Unkept>,
     pub(super) workspace: Workspace,
     /// Whether it belongs to the editor inside Sluice, which saves by itself.
     pub(super) built_in: bool,
@@ -83,6 +85,7 @@ impl Edit {
             remote,
             state: EditState::Downloading,
             uploaded_at: None,
+            unkept: None,
             workspace,
             built_in: false,
             page: None,

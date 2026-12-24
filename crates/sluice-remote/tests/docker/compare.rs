@@ -86,6 +86,7 @@ impl Site {
             to: self.server.join(name).expect("name"),
             direct: false,
             replace,
+            keep: None,
         }
     }
 
@@ -118,6 +119,7 @@ impl Site {
                 .expect("name"),
             direct: false,
             replace: seen,
+            keep: None,
         };
         self.send(job).await;
         assert_eq!(self.compare().await, Comparison::default(), "{name}");

@@ -131,6 +131,7 @@ async fn a_read_only_folder_asks_for_direct_writing() {
         to: target.clone(),
         direct: true,
         replace: Replace::Any,
+        keep: None,
     };
     let written = run(&server.files, direct).await;
     server.chmod(&server.folder, 0o700).await;
@@ -157,6 +158,7 @@ async fn a_server_file_that_changed_meanwhile_is_not_replaced() {
         to: target.clone(),
         direct: false,
         replace: Replace::Only(seen),
+        keep: None,
     };
     run(&server.files, guarded(b"someone else"))
         .await

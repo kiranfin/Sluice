@@ -7,11 +7,12 @@ use crate::{
     model::{Catalog, Edits, Transfers, Versions},
     services::Services,
     views::{
-        diff::DiffView,
+        diff::{DiffView, Opener, RestoreShown},
         editor::{EditorEvent, EditorView},
         files::Command,
         search::{Picked, SearchDialog},
         settings::SettingsDialog,
+        versions::{Subject, VersionsEvent, VersionsView},
     },
 };
 
@@ -58,23 +59,61 @@ impl Shell {
         editor
     }
 
-    /// The view of the differences.
-    pub(super) fn diff_dialog(services: &Services, cx: &mut Context<Self>) -> Entity<DiffView> {
+    /// The views of the differences and of the earlier versions, which lead to each other.
+    pub(super) fn version_dialogs(
+        services: &Services,
+        catalog: &Entity<Catalog>,
+        transfers: &Entity<Transfers>,
+        cx: &mut Context<Self>,
+    ) -> (Entity<DiffView>, Entity<VersionsView>) {
+        Self::tidy_versions(catalog, cx);
         let data = services.store.folder().to_path_buf();
-        let diff = cx.new(|cx| DiffView::new(data, cx));
+        let diff = cx.new(|cx| DiffView::new(data.clone(), cx));
         cx.observe(&diff, |_, _, cx| cx.notify()).detach();
-        diff
+        let (catalog, transfers) = (catalog.clone(), transfers.clone());
+        let versions = cx.new(|cx| VersionsView::new(catalog, transfers, data, cx));
+        cx.observe(&versions, |_, _, cx| cx.notify()).detach();
+        cx.subscribe(&versions, |this, _, event, cx| match event {
+            VersionsEvent::Differences(found) => {
+                this.show_differences(found, Opener::Versions, cx);
+            }
+        })
+        .detach();
+        cx.subscribe(&diff, |this, _, _: &RestoreShown, cx| {
+            this.versions.update(cx, VersionsView::restore_compared);
+        })
+        .detach();
+        (diff, versions)
+    }
+
+    /// Removes what a crash may have left among the earlier versions.
+    fn tidy_versions(catalog: &Entity<Catalog>, cx: &mut Context<Self>) {
+        let vault = catalog.read(cx).vault();
+        cx.background_executor()
+            .spawn(async move {
+                if let Err(error) = vault.tidy() {
+                    tracing::warn!(%error, "the versions were not tidied");
+                }
+            })
+            .detach();
     }
 
     pub(super) fn show_differences(
         &mut self,
         versions: &Versions,
-        from_comparison: bool,
+        opener: Opener,
         cx: &mut Context<Self>,
     ) {
         let versions = versions.clone();
         self.diff
-            .update(cx, |diff, cx| diff.show(versions, from_comparison, cx));
+            .update(cx, |diff, cx| diff.show(versions, opener, cx));
+        cx.notify();
+    }
+
+    pub(super) fn show_versions(&mut self, subject: &Subject, cx: &mut Context<Self>) {
+        let subject = subject.clone();
+        self.versions
+            .update(cx, |versions, cx| versions.show(subject, cx));
         cx.notify();
     }
 
@@ -95,6 +134,8 @@ impl Shell {
         let comparison = tab
             .files
             .update(cx, |files, cx| files.comparison(window, cx));
+        // Always there, so that it can give the keyboard back.
+        let versions = Some(self.versions.clone().into_any_element());
         // Also once it is closed, so that it is drawn away.
         let diff = Some(self.diff.clone().into_any_element());
         // Questions about the connection lie above everything else.
@@ -110,6 +151,7 @@ impl Shell {
             search,
             editor,
             comparison,
+            versions,
             diff,
             question,
             keys,

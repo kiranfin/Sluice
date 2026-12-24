@@ -65,7 +65,8 @@ impl Wording {
 }
 
 impl Question {
-    fn wording(&self, server: &str) -> Wording {
+    /// `kept` says whether what an overwrite replaces on the server is kept.
+    fn wording(&self, server: &str, kept: bool) -> Wording {
         match self {
             Self::Delete { side, entries, .. } => {
                 let names: Vec<String> = entries.iter().map(|entry| entry.name.clone()).collect();
@@ -81,10 +82,10 @@ impl Question {
             }
             Self::Overwrite { plan, upload } => {
                 let names: Vec<String> = plan.newer_targets().map(str::to_owned).collect();
-                let body = if *upload {
-                    strings::OVERWRITE_SERVER
-                } else {
-                    strings::OVERWRITE_LOCAL
+                let body = match (upload, kept) {
+                    (true, true) => strings::OVERWRITE_SERVER_KEPT,
+                    (true, false) => strings::OVERWRITE_SERVER,
+                    (false, _) => strings::OVERWRITE_LOCAL,
                 };
                 Wording::danger(strings::overwrite_title(&names), body, strings::OVERWRITE)
             }
@@ -148,9 +149,19 @@ impl Files {
         if let Some(question) = &self.question {
             let server = self.session.read(cx).server(cx);
             let name = server.map_or("", |server| server.name.as_str());
-            return Some(question.wording(name));
+            return Some(question.wording(name, self.keeps_replaced(question, cx)));
         }
         self.direct_wording(cx)
+    }
+
+    /// Whether every newer server file an upload would replace is kept.
+    fn keeps_replaced(&self, question: &Question, cx: &Context<Self>) -> bool {
+        let Question::Overwrite { plan, upload: true } = question else {
+            return false;
+        };
+        let catalog = self.catalog.read(cx);
+        let server = self.session.read(cx).chosen();
+        server.is_some_and(|server| plan.newer_sizes().all(|size| catalog.keeps(server, size)))
     }
 
     /// The question for writing directly, for one server and one reason at a time. It stays with the server

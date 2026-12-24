@@ -1,4 +1,5 @@
-//! Showing what differs in a selected file that stands on both sides.
+//! Showing what differs in a selected file that stands on both sides, and what an earlier
+//! upload replaced.
 
 use gpui_kit::{App, Context};
 use sluice_core::{Entry, EntryKind, Mark, Stamp};
@@ -6,8 +7,9 @@ use sluice_core::{Entry, EntryKind, Mark, Stamp};
 use super::{Files, FilesEvent, side::Side};
 use crate::{
     components::{MenuItem, MenuLine},
-    model::{Origin, Version, Versions},
+    model::{Origin, Place, Version, Versions},
     strings,
+    views::versions::Subject,
 };
 
 impl Files {
@@ -18,6 +20,39 @@ impl Files {
             return None;
         };
         (entry.kind == EntryKind::File).then(|| entry.clone())
+    }
+
+    /// The selected server file, to look up its earlier versions.
+    fn versions_subject(&self, cx: &App) -> Option<Subject> {
+        let entry = self.selected_file(cx)?;
+        let (_, Place::Remote(folder), _) = self.selection(cx)? else {
+            return None;
+        };
+        let (server, files) = self.connection(cx)?;
+        Some(Subject {
+            path: folder.join(&entry.name)?,
+            current: Stamp {
+                size: entry.size,
+                modified: entry.modified,
+            },
+            server: server.id,
+            server_name: server.name.into(),
+            files,
+        })
+    }
+
+    /// The menu entry for a selected server file.
+    pub(super) fn versions_line(&self, cx: &Context<Self>) -> Option<MenuLine> {
+        self.versions_subject(cx)?;
+        let view = cx.entity();
+        let item = MenuItem::new(strings::EARLIER_VERSIONS, move |_, cx| {
+            view.update(cx, |this, cx| {
+                if let Some(subject) = this.versions_subject(cx) {
+                    cx.emit(FilesEvent::Versions(Box::new(subject)));
+                }
+            });
+        });
+        Some(MenuLine::Item(item))
     }
 
     /// The two versions of the selected file, if it is marked as differing from the other

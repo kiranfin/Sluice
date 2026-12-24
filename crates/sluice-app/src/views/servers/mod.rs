@@ -26,7 +26,7 @@ use form::Form;
 /// Width of the dialog.
 const WIDTH: f32 = 740.;
 /// Height of the list and the form, so that the dialog does not jump between servers.
-const HEIGHT: f32 = 540.;
+const HEIGHT: f32 = 580.;
 
 /// What the dialog asks of its owner.
 pub(crate) enum ServersEvent {

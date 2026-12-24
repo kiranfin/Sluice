@@ -35,6 +35,7 @@ use super::{
     search::SearchDialog,
     servers::{Servers, ServersEvent},
     settings::SettingsDialog,
+    versions::VersionsView,
 };
 use crate::{
     components::{OpenMenu, strip},
@@ -70,6 +71,8 @@ pub struct Shell {
     editor: Entity<EditorView>,
     /// The differences of two versions, over whatever asked for them.
     diff: Entity<DiffView>,
+    /// The earlier versions of a server file.
+    versions: Entity<VersionsView>,
     /// The open menu of the title line.
     menu: Option<(Menu, OpenMenu)>,
     /// The menu that was open when the button went down on a menu title.
@@ -108,7 +111,7 @@ impl Shell {
         cx.observe(&transfers, |_, _, cx| cx.notify()).detach();
         let edits = cx.new(|_| Edits::new(services.clone(), catalog.clone()));
         let editor = Self::editor_dialog(&edits, &catalog, window, cx);
-        let diff = Self::diff_dialog(&services, cx);
+        let (diff, versions) = Self::version_dialogs(&services, &catalog, &transfers, cx);
         Self::follow_servers(&catalog, &servers, window, cx);
         let view = cx.entity().downgrade();
         let keys = cx.intercept_keystrokes(move |event, window, cx| {
@@ -131,6 +134,7 @@ impl Shell {
             search,
             editor,
             diff,
+            versions,
             menu: None,
             pressed_menu: None,
             context: None,

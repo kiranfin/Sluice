@@ -33,6 +33,13 @@ pub(super) struct Note {
     details: Vec<SharedString>,
 }
 
+impl Note {
+    /// Whether the two hold the same, so that there is nothing to bring back.
+    pub(super) fn is_same(&self) -> bool {
+        self.id == "diff-same"
+    }
+}
+
 /// The stage for two versions that have no lines to show.
 pub(super) fn note(found: &Difference, versions: &Versions) -> Stage {
     let (old, new) = (&versions.old, &versions.new);

@@ -17,8 +17,13 @@ impl Transfers {
         let Some(item) = self.item(id) else {
             return;
         };
-        let control = Arc::clone(&item.control);
-        let work = item.files.transfer(item.job.clone(), Arc::clone(&control));
+        let (control, mut job) = (Arc::clone(&item.control), item.job.clone());
+        let (files, server) = (Arc::clone(&item.files), item.server.clone());
+        // Asked at the start of each attempt, so that the settings of now count.
+        if let Job::Upload { keep, .. } = &mut job {
+            *keep = self.catalog.read(cx).keeper(&server);
+        }
+        let work = files.transfer(job, Arc::clone(&control));
         cx.spawn(async move |this, cx| {
             let result = work.await;
             // The queue is gone when the window closes; then nobody waits for this.
@@ -52,6 +57,7 @@ impl Transfers {
                 Outcome::Failed(strings::transfer_error(error))
             }
         });
+        item.unkept = result.as_ref().ok().and_then(|receipt| receipt.unkept);
         let troubled = needs_attention(item);
         if let Ok(receipt) = result {
             let next = item.follow_up(receipt);

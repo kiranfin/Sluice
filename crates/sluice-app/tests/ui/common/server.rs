@@ -4,6 +4,7 @@ use std::{
     collections::{BTreeMap, HashSet},
     fs,
     future::poll_fn,
+    path::Path,
     sync::{
         Arc, Mutex,
         atomic::{AtomicBool, AtomicUsize, Ordering},
@@ -12,9 +13,10 @@ use std::{
     time::UNIX_EPOCH,
 };
 
-use sluice_core::{Entry, RemotePath, Stamp, TerminalSize};
+use sluice_core::{Entry, RemotePath, Replaced, Stamp, TerminalSize};
 use sluice_remote::{
-    Control, DirectWrite, Job, Pending, Phase, Receipt, RemoteError, RemoteFs, Replace, Shell,
+    Control, DirectWrite, Job, Keep, Pending, Phase, Receipt, RemoteError, RemoteFs, Replace,
+    Shell, Unkept,
 };
 
 use super::shells::Shells;
@@ -215,6 +217,47 @@ impl FakeServer {
         Ok(())
     }
 
+    /// Saves the file that is about to be replaced, as the real transfer does.
+    fn keep(&self, keep: &Keep, to: &RemotePath) -> Result<Option<Unkept>, RemoteError> {
+        let Some(old) = self.node(to.as_str()) else {
+            return Ok(None);
+        };
+        if old.size > keep.rules.largest() {
+            return Ok(Some(Unkept::TooLarge(keep.rules.largest_mb)));
+        }
+        let no_room = |error: std::io::Error| RemoteError::NoVersion(error.to_string());
+        let draft = keep.vault.draft().map_err(no_room)?;
+        fs::write(draft.path(), self.content(to.as_str())).map_err(no_room)?;
+        let replaced = Replaced {
+            server: &keep.server,
+            path: to.as_str(),
+            modified: Some(old.modified),
+        };
+        keep.vault
+            .keep(&draft, replaced, keep.rules)
+            .map_err(no_room)?;
+        Ok(None)
+    }
+
+    /// Takes over the source of an upload that nothing stands against.
+    fn store(&self, from: &Path, to: &str, read: u64) -> Receipt {
+        // Like the real transfer, the server keeps the time of the source.
+        let metadata = fs::metadata(from).unwrap();
+        let since = metadata.modified().unwrap().duration_since(UNIX_EPOCH);
+        let modified = i64::try_from(since.unwrap().as_secs()).unwrap();
+        let kept = if self.forgets_times.load(Ordering::Relaxed) {
+            SEEDED
+        } else {
+            modified
+        };
+        self.put(to, Node::file(read, kept));
+        let content = fs::read(from).unwrap();
+        let mut contents = self.contents.lock().unwrap();
+        contents.insert(to.to_owned(), content);
+        self.copies.fetch_add(1, Ordering::Relaxed);
+        receipt(read, modified, kept)
+    }
+
     /// `read` is the size the source had when the copy began.
     fn copy(&self, job: &Job, read: u64, control: &Control) -> Result<Receipt, RemoteError> {
         let path = match job {
@@ -237,6 +280,7 @@ impl FakeServer {
                 to,
                 direct,
                 replace,
+                keep,
             } => {
                 let found = self.node(to.as_str()).map(|node| Stamp {
                     size: node.size,
@@ -253,21 +297,12 @@ impl FakeServer {
                 if self.direct_only.load(Ordering::Relaxed) && !direct {
                     return Err(RemoteError::NeedsDirectWrite(DirectWrite::ClosedFolder));
                 }
-                // Like the real transfer, the server keeps the time of the source.
-                let metadata = fs::metadata(from).unwrap();
-                let since = metadata.modified().unwrap().duration_since(UNIX_EPOCH);
-                let modified = i64::try_from(since.unwrap().as_secs()).unwrap();
-                let kept = if self.forgets_times.load(Ordering::Relaxed) {
-                    SEEDED
-                } else {
-                    modified
-                };
-                self.put(to.as_str(), Node::file(read, kept));
-                let content = fs::read(from).unwrap();
-                let mut contents = self.contents.lock().unwrap();
-                contents.insert(to.as_str().to_owned(), content);
-                self.copies.fetch_add(1, Ordering::Relaxed);
-                Ok(receipt(read, modified, kept))
+                let unkept = keep.as_ref().map(|keep| self.keep(keep, to));
+                let unkept = unkept.transpose()?.flatten();
+                Ok(Receipt {
+                    unkept,
+                    ..self.store(from, to.as_str(), read)
+                })
             }
             Job::Download { from, to } => {
                 let node = self.node(from.as_str()).ok_or(RemoteError::NotFound)?;
@@ -286,6 +321,7 @@ fn receipt(size: u64, here: i64, there: i64) -> Receipt {
     Receipt {
         local: stamp(here),
         server: stamp(there),
+        unkept: None,
     }
 }
 

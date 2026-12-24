@@ -33,8 +33,9 @@ pub struct PlannedFile {
     pub name: String,
     /// Size of the source in bytes.
     pub size: u64,
-    /// The copy would replace a file that is newer than its source.
-    pub replaces_newer: bool,
+    /// Set if the copy would replace a file that is newer than its source: the size of
+    /// that file.
+    pub replaces_newer: Option<u64>,
 }
 
 /// Why something was not planned.
@@ -69,8 +70,13 @@ impl Plan {
     pub fn newer_targets(&self) -> impl Iterator<Item = &str> {
         self.files
             .iter()
-            .filter(|file| file.replaces_newer)
+            .filter(|file| file.replaces_newer.is_some())
             .map(|file| file.name.as_str())
+    }
+
+    /// Sizes of those files.
+    pub fn newer_sizes(&self) -> impl Iterator<Item = u64> {
+        self.files.iter().filter_map(|file| file.replaces_newer)
     }
 
     fn skip(&mut self, name: &str, why: Skip) {

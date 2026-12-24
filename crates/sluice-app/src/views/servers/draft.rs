@@ -31,6 +31,8 @@ pub(super) struct Draft {
     pub(super) local_dir: Option<PathBuf>,
     pub(super) remote_dir: String,
     pub(super) ignore: String,
+    /// Whether earlier versions of replaced files are kept.
+    pub(super) versions: bool,
 }
 
 /// The empty form for a new server.
@@ -50,6 +52,7 @@ impl Default for Draft {
             local_dir: None,
             remote_dir: String::new(),
             ignore: IgnoreRules::default().to_text(),
+            versions: true,
         }
     }
 }
@@ -78,6 +81,7 @@ impl Draft {
             local_dir: server.local_dir.clone(),
             remote_dir: server.remote_dir.clone().unwrap_or_default(),
             ignore: server.ignore.to_text(),
+            versions: !server.no_versions,
         }
     }
 
@@ -141,6 +145,7 @@ impl Draft {
             local_dir: self.local_dir.clone(),
             remote_dir: (!remote_dir.is_empty()).then(|| remote_dir.to_owned()),
             ignore: IgnoreRules::parse(&self.ignore),
+            no_versions: !self.versions,
             icon: self.icon,
             color: self.color.unwrap_or(next_color),
             last_connected: old.and_then(|server| server.last_connected),

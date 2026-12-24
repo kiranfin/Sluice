@@ -218,10 +218,14 @@ impl Review {
                     to,
                     direct: false,
                     replace: one.server.map_or(Replace::Nothing, Replace::Only),
+                    keep: None,
                 },
                 name,
                 size: local.size,
-                replaces_newer: one.state == State::ServerNewer,
+                replaces_newer: one
+                    .server
+                    .filter(|_| one.state == State::ServerNewer)
+                    .map(|server| server.size),
             });
         }
         plan

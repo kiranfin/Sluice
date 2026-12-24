@@ -29,6 +29,7 @@ fn replacing(server: &Memory, source: &std::path::Path) -> Job {
             size: item.data.len() as u64,
             modified: item.node.modified,
         }),
+        keep: None,
     }
 }
 

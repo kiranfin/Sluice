@@ -1,6 +1,7 @@
 //! Writes next to the target, checks the size, then renames over it.
 
 mod fresh;
+mod keep;
 mod place;
 
 use std::{io::SeekFrom, path::PathBuf, time::UNIX_EPOCH};
@@ -8,7 +9,11 @@ use std::{io::SeekFrom, path::PathBuf, time::UNIX_EPOCH};
 use sluice_core::{RemotePath, Stamp};
 use tokio::{fs::File, io::AsyncSeekExt};
 
-use self::place::{Placing, stamp_of};
+pub use self::keep::{Keep, Unkept};
+use self::{
+    keep::Looked,
+    place::{Placing, stamp_of},
+};
 use super::{
     Control, Receipt, Replace, Task,
     copy::{CopyError, copy},
@@ -24,6 +29,11 @@ pub(super) struct Upload {
     to: RemotePath,
     direct: bool,
     replace: Replace,
+    keep: Option<Keep>,
+    /// The old file that has been looked after, once an attempt got that far.
+    looked: Option<Looked>,
+    /// Why that one was not saved.
+    unkept: Option<Unkept>,
     /// Writing into the file itself has begun, so it no longer is what it was.
     begun: bool,
     /// The temporary file of an earlier attempt and the source it was made from.
@@ -57,12 +67,21 @@ async fn open_source(path: &PathBuf) -> Result<(File, Stamp), RemoteError> {
 }
 
 impl Upload {
-    pub(super) fn new(from: PathBuf, to: RemotePath, direct: bool, replace: Replace) -> Self {
+    pub(super) fn new(
+        from: PathBuf,
+        to: RemotePath,
+        direct: bool,
+        replace: Replace,
+        keep: Option<Keep>,
+    ) -> Self {
         Self {
             from,
             to,
             direct,
             replace,
+            keep,
+            looked: None,
+            unkept: None,
             begun: false,
             part: None,
             placing: None,
@@ -182,11 +201,13 @@ impl<W: Wire> Task<W> for Upload {
         let arrived = placing.settle(wire).await?;
         let source = placing.source;
         self.placing = None;
+        let unkept = self.unkept;
         Ok(arrived.map(|server| {
             self.part = None;
             Receipt {
                 local: source,
                 server,
+                unkept,
             }
         }))
     }
@@ -195,6 +216,8 @@ impl<W: Wire> Task<W> for Upload {
         let (mut file, source) = open_source(&self.from).await?;
         let (target, existing) = self.target(wire).await?;
         self.check(existing)?;
+        // Before anything is written, which also covers writing into the file itself.
+        self.keep_old(wire, &target, existing).await?;
         let opened = self.open(wire, &target, existing, source).await;
         let (written, offset, mut writer) = match opened {
             // Only the folder is closed to us if the file itself exists.
@@ -249,6 +272,7 @@ impl<W: Wire> Task<W> for Upload {
         Ok(Receipt {
             local: sent.source,
             server,
+            unkept: self.unkept,
         })
     }
 

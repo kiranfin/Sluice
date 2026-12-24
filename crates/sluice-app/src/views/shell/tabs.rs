@@ -5,6 +5,7 @@ use gpui_kit::{AppContext as _, Context, Entity, ScrollHandle, Subscription, Win
 use sluice_core::ServerId;
 
 use super::{Shell, terminal_window::Detached};
+use crate::views::diff::Opener;
 use crate::{
     model::{SavedTabs, Session, Terminal, front_after_close},
     views::{
@@ -122,7 +123,15 @@ impl Shell {
                     FilesEvent::Differences {
                         versions,
                         from_comparison,
-                    } => this.show_differences(versions, *from_comparison, cx),
+                    } => {
+                        let opener = if *from_comparison {
+                            Opener::Comparison
+                        } else {
+                            Opener::Files
+                        };
+                        this.show_differences(versions, opener, cx);
+                    }
+                    FilesEvent::Versions(subject) => this.show_versions(subject, cx),
                 },
             ),
             cx.subscribe(&tab.prompt, move |this, _, _: &Cancelled, cx| {

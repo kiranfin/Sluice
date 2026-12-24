@@ -73,6 +73,16 @@ pub(super) const EDITOR_SIZES: [(EditorFontSize, &str); 4] = [
     (EditorFontSize::Larger, "16"),
 ];
 
+pub(super) const VERSIONS_PER_FILE: [(u32, &str); 4] =
+    [(5, "5"), (10, "10"), (25, "25"), (50, "50")];
+
+/// In megabytes.
+pub(super) const LARGEST_VERSION: [(u32, &str); 3] = [(5, "5 MB"), (20, "20 MB"), (100, "100 MB")];
+
+/// In megabytes.
+pub(super) const VERSIONS_TOTAL: [(u32, &str); 3] =
+    [(500, "500 MB"), (1024, "1 GB"), (5120, "5 GB")];
+
 pub(super) const PANES: [(Panes, &str); 2] = [
     (Panes::Both, strings::PANES_BOTH),
     (Panes::ServerOnly, strings::PANES_SERVER),

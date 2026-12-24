@@ -62,7 +62,11 @@ fn line(edit: &Edit) -> (String, Vec<(&'static str, &'static str, Act)>) {
             let text = match edit.uploaded_at {
                 Some(at) => {
                     let when = format::date(at, now(), &TimeZone::system());
-                    strings::edit_uploaded(name, &when)
+                    let said = strings::edit_uploaded(name, &when);
+                    match edit.unkept {
+                        Some(why) => format!("{said}, {}", strings::without_version(why)),
+                        None => said,
+                    }
                 }
                 None => strings::edit_open(name),
             };

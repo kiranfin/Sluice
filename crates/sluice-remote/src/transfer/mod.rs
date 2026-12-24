@@ -13,6 +13,7 @@ use sluice_core::{RemotePath, Stamp};
 
 pub use control::{Control, Phase};
 pub(crate) use pool::Pool;
+pub use upload::{Keep, Unkept};
 
 use crate::{
     RemoteError,
@@ -33,6 +34,8 @@ pub enum Job {
         direct: bool,
         /// What may be replaced.
         replace: Replace,
+        /// Save the old file on this PC first.
+        keep: Option<Keep>,
     },
     /// From the server to this PC.
     Download {
@@ -61,6 +64,8 @@ pub struct Receipt {
     pub local: Stamp,
     /// The file on the server.
     pub server: Stamp,
+    /// Set if an upload replaced a file although versions are kept, without keeping one.
+    pub unkept: Option<Unkept>,
 }
 
 /// Copies the file of `job`, with a connection from `pool`.
@@ -75,8 +80,9 @@ pub(crate) async fn transfer<D: Dialer>(
             to,
             direct,
             replace,
+            keep,
         } => {
-            let task = upload::Upload::new(from, to, direct, replace);
+            let task = upload::Upload::new(from, to, direct, replace, keep);
             run::run(pool, task, control).await
         }
         Job::Download { from, to } => {

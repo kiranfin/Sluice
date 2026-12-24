@@ -5,7 +5,7 @@ use gpui_kit::{
     Styled as _, base::TestSupportExt as _, div, px,
 };
 
-use super::{DiffView, Open, Stage};
+use super::{DiffView, Open, Opener, Stage};
 use crate::{
     components::{ActionButton, ButtonKind, IconButton, Segmented, TextButton, tool_separator},
     strings, theme,
@@ -65,13 +65,30 @@ impl DiffView {
             .px(px(10.))
             .text_color(theme::current(cx).colors.muted)
             .child(summary);
-        let label = if open.from_comparison {
-            strings::BACK
-        } else {
+        let differs = match &open.stage {
+            Stage::Lines(_) => true,
+            Stage::Note(note) => !note.is_same(),
+            Stage::Loading | Stage::Failed(_) => false,
+        };
+        let restore = (open.opener == Opener::Versions && differs).then(|| {
+            ActionButton::new(
+                "diff-restore",
+                strings::VERSION_RESTORE_THIS,
+                ButtonKind::Primary,
+            )
+            .on_click(cx.listener(|this, _, window, cx| this.restore(window, cx)))
+            .into_any_element()
+        });
+        let label = if open.opener == Opener::Files {
             strings::CLOSE
+        } else {
+            strings::BACK
         };
         let close = ActionButton::new("diff-close", label, ButtonKind::Secondary)
             .on_click(cx.listener(|this, _, window, cx| this.close(window, cx)));
-        vec![sum.into_any_element(), close.into_any_element()]
+        std::iter::once(sum.into_any_element())
+            .chain(restore)
+            .chain([close.into_any_element()])
+            .collect()
     }
 }

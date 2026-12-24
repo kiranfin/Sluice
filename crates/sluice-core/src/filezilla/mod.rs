@@ -85,6 +85,7 @@ fn server(fields: &xml::Fields) -> Option<ImportedServer> {
             .map(PathBuf::from),
         remote_dir: remote_dir::decode(fields.get("RemoteDir")),
         ignore: IgnoreRules::default(),
+        no_versions: false,
         icon: ServerIcon::default(),
         color: 0,
         last_connected: None,

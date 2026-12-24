@@ -149,6 +149,7 @@ impl<W: Wire> Task<W> for Download {
         Ok(Receipt {
             local: sent.source,
             server: sent.source,
+            unkept: None,
         })
     }
 

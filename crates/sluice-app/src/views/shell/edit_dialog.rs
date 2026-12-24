@@ -14,6 +14,7 @@ use crate::{
     format,
     model::{Edit, EditQuestion, EditState, now},
     strings, theme,
+    views::diff::Opener,
 };
 
 /// What a button of a question stands for.
@@ -48,7 +49,7 @@ fn main(label: &'static str, kind: ButtonKind, answer: Answer) -> Button {
     ("dialog-confirm", label, kind, answer)
 }
 
-fn conflict(edit: &Edit) -> Wording {
+fn conflict(edit: &Edit, kept: bool) -> Wording {
     let (id, name, server) = (edit.id, edit.name(), edit.server_name.as_str());
     let dismiss = (strings::CANCEL, Answer::Hold(id));
     let EditState::Conflict(Some(found)) = &edit.state else {
@@ -82,7 +83,14 @@ fn conflict(edit: &Edit) -> Wording {
     );
     Wording {
         title: strings::conflict_title(name, server),
-        body: vec![strings::CONFLICT_BODY.into(), now_there.into()],
+        body: vec![
+            if kept {
+                strings::CONFLICT_BODY_KEPT.into()
+            } else {
+                strings::CONFLICT_BODY.into()
+            },
+            now_there.into(),
+        ],
         buttons: vec![keep, overwrite],
         dismiss,
         differences: Some(id),
@@ -152,7 +160,12 @@ impl Shell {
     fn wording(&self, question: EditQuestion, cx: &Context<Self>) -> Option<Wording> {
         let edits = self.edits.read(cx);
         Some(match question {
-            EditQuestion::Conflict(id) => conflict(edits.item(id)?),
+            EditQuestion::Conflict(id) => {
+                let edit = edits.item(id)?;
+                let kept = matches!(edit.state, EditState::Conflict(Some(found))
+                    if self.catalog.read(cx).keeps(&edit.server, found.size));
+                conflict(edit, kept)
+            }
             EditQuestion::Direct(id) => direct(edits.item(id)?),
             EditQuestion::Finish(id) => finish(edits.item(id)?),
             EditQuestion::Leftover(id) => {
@@ -262,7 +275,7 @@ impl Shell {
             Answer::Later(id) => edits.update(cx, |edits, cx| edits.later(id, cx)),
             Answer::Differences(id) => {
                 if let Some(versions) = edits.read(cx).conflict_versions(id) {
-                    self.show_differences(&versions, false, cx);
+                    self.show_differences(&versions, Opener::Files, cx);
                 }
             }
         }

@@ -150,10 +150,13 @@ impl Upload<'_> {
                 to,
                 direct: false,
                 replace: Replace::Any,
+                keep: None,
             },
             name: name.to_owned(),
             size: stamp.size,
-            replaces_newer: existing.is_some_and(|entry| Stamp::of(entry).is_newer_than(stamp)),
+            replaces_newer: existing
+                .filter(|entry| Stamp::of(entry).is_newer_than(stamp))
+                .map(|entry| entry.size),
         });
     }
 

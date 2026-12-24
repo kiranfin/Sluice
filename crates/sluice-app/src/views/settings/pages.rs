@@ -10,7 +10,10 @@ use sluice_core::{
 use super::{
     Listening, Open, SettingsDialog, SettingsPage,
     accent::OwnAccent,
-    options::{ACCENTS, AccentPick, DENSITIES, EDIT_WITH, EDITOR_SIZES, PANES, PLACES, schemes},
+    options::{
+        ACCENTS, AccentPick, DENSITIES, EDIT_WITH, EDITOR_SIZES, LARGEST_VERSION, PANES, PLACES,
+        VERSIONS_PER_FILE, VERSIONS_TOTAL, schemes,
+    },
 };
 use crate::{
     components::{CheckRow, Choice, Segmented, form_row},
@@ -34,6 +37,9 @@ pub(super) struct Choices {
     place: Choice<TerminalPlace>,
     pub(super) edit_with: Choice<EditWith>,
     pub(super) editor_size: Choice<EditorFontSize>,
+    pub(super) per_file: Choice<u32>,
+    pub(super) largest: Choice<u32>,
+    pub(super) total: Choice<u32>,
 }
 
 impl Choices {
@@ -47,6 +53,7 @@ impl Choices {
         let (look, panes) = (settings.appearance.clone(), settings.layout.panes);
         let place = settings.layout.terminal_place;
         let (edit_with, size) = (settings.edit_with, settings.editor_font_size);
+        let limits = settings.versions;
         let schemes = schemes(catalog.schemes());
         let (accent, wheel) = accent_choices(look.accent, window, cx);
         macro_rules! choice {
@@ -74,6 +81,9 @@ impl Choices {
             place: choice!(PLACES, place, layout.terminal_place),
             edit_with: choice!(EDIT_WITH, edit_with, edit_with),
             editor_size: choice!(EDITOR_SIZES, size, editor_font_size),
+            per_file: choice!(VERSIONS_PER_FILE, limits.per_file, versions.per_file),
+            largest: choice!(LARGEST_VERSION, limits.largest_mb, versions.largest_mb),
+            total: choice!(VERSIONS_TOTAL, limits.total_mb, versions.total_mb),
         }
     }
 }
@@ -106,11 +116,15 @@ impl SettingsDialog {
             (SettingsPage::Look, strings::PAGE_LOOK),
             (SettingsPage::Layout, strings::PAGE_LAYOUT),
             (SettingsPage::Editor, strings::PAGE_EDITOR),
+            (SettingsPage::Versions, strings::PAGE_VERSIONS),
             (SettingsPage::Keys, strings::PAGE_KEYS),
         ];
         let view = cx.entity();
         let list = Segmented::new("settings-page", &options, page, move |picked, _, cx| {
             view.update(cx, |this, cx| {
+                if picked == SettingsPage::Versions {
+                    this.count_versions(cx);
+                }
                 if let Some(Open::Settings { page, .. }) = &mut this.open {
                     *page = picked;
                     this.listening = Listening::default();
@@ -123,6 +137,7 @@ impl SettingsDialog {
             SettingsPage::Look => Self::look(choices, cx),
             SettingsPage::Layout => self.layout(choices, cx),
             SettingsPage::Editor => self.editor(choices, cx),
+            SettingsPage::Versions => self.versions(choices, cx),
             SettingsPage::Keys => self.keys(cx),
         };
         div()

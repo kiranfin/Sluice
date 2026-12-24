@@ -13,6 +13,7 @@ mod settings;
 mod tabs;
 mod terminal;
 mod transfer;
+mod versions;
 
 pub use compare::*;
 pub use connect::*;
@@ -27,6 +28,7 @@ pub use settings::*;
 pub use tabs::*;
 pub use terminal::*;
 pub use transfer::*;
+pub use versions::*;
 
 /// Name of the app.
 pub const APP_NAME: &str = "Sluice";

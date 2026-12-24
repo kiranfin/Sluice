@@ -5,6 +5,7 @@ mod hosts;
 mod schemes;
 mod servers;
 mod state;
+mod versions;
 
 #[cfg(test)]
 mod tests;

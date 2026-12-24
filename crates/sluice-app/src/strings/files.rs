@@ -117,6 +117,9 @@ pub fn remote_error(error: &RemoteError) -> gpui_kit::SharedString {
         RemoteError::Changed(_) => "Die Datei auf dem Server hat sich geändert.".into(),
         RemoteError::Cancelled => "Abgebrochen.".into(),
         RemoteError::Incomplete { .. } => "Die Kopie ist unvollständig.".into(),
+        RemoteError::NoVersion(_) => "Nicht hochgeladen: Die frühere Version ließ sich auf \
+             diesem PC nicht speichern."
+            .into(),
         RemoteError::Local(message) => {
             format!("Die Datei auf diesem PC macht Probleme: {message}").into()
         }

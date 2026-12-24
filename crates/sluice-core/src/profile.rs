@@ -109,6 +109,10 @@ pub struct ServerProfile {
     /// Names that are neither compared nor uploaded with a folder.
     #[serde(default)]
     pub ignore: IgnoreRules,
+    /// Whether no earlier versions of its files are kept on this PC, for servers with
+    /// secrets.
+    #[serde(default)]
+    pub no_versions: bool,
     /// The picture in the lists.
     #[serde(default)]
     pub icon: ServerIcon,
@@ -168,6 +172,7 @@ pub(crate) mod tests {
             local_dir: None,
             remote_dir: None,
             ignore: IgnoreRules::default(),
+            no_versions: false,
             icon: ServerIcon::default(),
             color: 0,
             last_connected: None,

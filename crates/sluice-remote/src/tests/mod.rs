@@ -6,6 +6,7 @@ mod ops;
 mod plan;
 mod replace;
 mod transfer;
+mod versions;
 
 use std::{
     fs,
@@ -100,6 +101,7 @@ fn upload(from: &Path, to: &str) -> Job {
         to: path(to),
         direct: false,
         replace: Replace::Any,
+        keep: None,
     }
 }
 

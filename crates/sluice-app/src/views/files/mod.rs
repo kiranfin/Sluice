@@ -32,6 +32,7 @@ use gpui_kit::{
 use sluice_core::{Layout, Panes, RemotePath, ServerId, ServerProfile};
 use sluice_remote::RemoteFs;
 
+use crate::views::versions::Subject;
 use crate::{
     components::{Limits, OpenMenu, Split},
     model::{Catalog, Column, Edits, Phase, Place, Session, Transfers, Versions},
@@ -58,6 +59,8 @@ pub(crate) enum FilesEvent {
         /// Whether closing leads back to the comparison of the folders.
         from_comparison: bool,
     },
+    /// Show the earlier versions of a server file.
+    Versions(Box<Subject>),
 }
 
 /// The file view of one tab. It points both columns at the folders of its server.

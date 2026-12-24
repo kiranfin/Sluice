@@ -24,6 +24,15 @@
 - F3 and Shift+F3 jump between the changes, "Ganze Datei" shows the unchanged lines too. Files
   over 1 MB, files that are no text and files that only differ in encoding or line ends get a
   note instead.
+- Before an upload replaces a file on the server, the old content is kept on this PC. "Frühere
+  Versionen" in the menu of a server file lists these versions, shows what differs and restores
+  one. Restoring is a normal upload, so what it replaces becomes a version too.
+- Kept are 10 versions per file, files up to 20 MB and 1 GB in all, the oldest go first. A larger
+  file, or one the server does not let be read, is uploaded without a version and the queue says
+  so. If this PC cannot store the version, the upload stops.
+- The new settings page "Versionen" switches this off or changes the limits, shows how much is
+  used and deletes everything. A single server can be left out in its settings. Files deleted on
+  the server are not kept.
 
 ## 0.8.0
 

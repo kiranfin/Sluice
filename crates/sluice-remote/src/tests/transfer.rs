@@ -109,6 +109,7 @@ async fn a_folder_without_room_for_a_temporary_file_asks_before_writing_directly
         to: path("/app.conf"),
         direct: true,
         replace: Replace::Any,
+        keep: None,
     };
     run(&server, direct).await.unwrap();
     assert_eq!(server.data("/app.conf").unwrap(), b"new");
@@ -198,6 +199,7 @@ fn guarded(source: &std::path::Path, replace: Replace) -> Job {
         to: path("/a"),
         direct: false,
         replace,
+        keep: None,
     }
 }
 

@@ -26,11 +26,18 @@ fn state(item: &TransferItem) -> (SharedString, TransferState) {
             };
             (text, busy)
         }
-        Some(Outcome::Done) if item.is_upload() => (strings::UPLOADED.into(), TransferState::Done),
+        Some(Outcome::Done) if item.is_upload() => (uploaded(item), TransferState::Done),
         Some(Outcome::Done) => (strings::DOWNLOADED.into(), TransferState::Done),
         Some(Outcome::Failed(reason)) => (reason.clone(), TransferState::Failed),
         Some(Outcome::Cancelled) => (strings::CANCELLED.into(), TransferState::Stopped),
         Some(Outcome::AwaitsDirect(_)) => (strings::NEEDS_ANSWER.into(), busy),
+    }
+}
+
+fn uploaded(item: &TransferItem) -> SharedString {
+    match item.unkept {
+        Some(why) => format!("{}, {}", strings::UPLOADED, strings::without_version(why)).into(),
+        None => strings::UPLOADED.into(),
     }
 }
 
