@@ -1,12 +1,13 @@
 //! One file list: where it looks, what it found and what is selected.
 
+mod filter;
 mod listing;
 mod order;
 
-use std::{collections::HashMap, rc::Rc};
+use std::{collections::HashMap, rc::Rc, time::Instant};
 
 use gpui_kit::{Context, Entity, EventEmitter, SharedString, UniformListScrollHandle};
-use sluice_core::{Entry, Mark, SortOrder};
+use sluice_core::{Entry, Mark, SortOrder, TypeAhead};
 
 use super::{
     Catalog,
@@ -35,7 +36,12 @@ pub struct Column {
     place: Option<Place>,
     listing: Listing,
     entries: Vec<Entry>,
+    /// The entries without the hidden ones, in order.
+    listed: Rc<Vec<Entry>>,
+    /// Of those, what the filter keeps.
     shown: Rc<Vec<Entry>>,
+    /// What is typed into the filter, while its field is open.
+    filter: Option<String>,
     selected: Selection,
     marks: Rc<HashMap<String, Mark>>,
     /// Counts the reads of the folder on screen, so that only the latest answer counts.
@@ -62,7 +68,9 @@ impl Column {
             place: None,
             listing: Listing::Idle,
             entries: Vec::new(),
+            listed: Rc::default(),
             shown: Rc::default(),
+            filter: None,
             selected: Selection::default(),
             marks: Rc::default(),
             request: 0,
@@ -90,7 +98,7 @@ impl Column {
         &self.listing
     }
 
-    /// What the list shows, sorted and filtered.
+    /// What the list shows, sorted and filtered. Only this can be selected.
     #[must_use]
     pub fn shown(&self) -> Rc<Vec<Entry>> {
         Rc::clone(&self.shown)
@@ -131,14 +139,44 @@ impl Column {
         cx.notify();
     }
 
-    /// Selects only `name` and scrolls to it, if the list still shows it.
+    /// Selects only `name` and scrolls to it. A filter that hides it gives way.
     pub fn reveal(&mut self, name: &str, cx: &mut Context<Self>) {
-        let Some(index) = self.shown.iter().position(|entry| entry.name == name) else {
+        self.keep_in_sight(name, cx);
+        if let Some(index) = self.shown.iter().position(|entry| entry.name == name) {
+            self.show_row(index, gpui_kit::ScrollStrategy::Center, cx);
+        }
+    }
+
+    /// Goes to what has been typed into the list; `false` if no name starts so.
+    pub fn jump(
+        &mut self,
+        ahead: &mut TypeAhead,
+        text: &str,
+        now: Instant,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let names = self.shown.iter().map(|entry| entry.name.as_str());
+        let current = self.selected.position(&self.shown);
+        let found = ahead.press(text, now, names, current);
+        if let Some(index) = found {
+            self.show_row(index, gpui_kit::ScrollStrategy::Nearest, cx);
+        }
+        found.is_some()
+    }
+
+    fn show_row(&mut self, index: usize, how: gpui_kit::ScrollStrategy, cx: &mut Context<Self>) {
+        let Some(name) = self.shown.get(index).map(|entry| entry.name.clone()) else {
             return;
         };
-        self.scroll
-            .scroll_to_item(index, gpui_kit::ScrollStrategy::Center);
-        self.pick(name, Pick::Only, cx);
+        self.scroll.scroll_to_item(index, how);
+        self.pick(&name, Pick::Only, cx);
+    }
+
+    /// Keeps an entry selected and in sight under its new name.
+    pub fn renamed(&mut self, from: &str, to: &str, cx: &mut Context<Self>) {
+        self.keep_in_sight(to, cx);
+        self.selected.renamed(from, to);
+        cx.notify();
     }
 
     /// Selects the entry below or above and scrolls to it.

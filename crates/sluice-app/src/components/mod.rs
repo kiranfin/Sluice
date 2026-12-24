@@ -13,6 +13,7 @@ mod dock;
 mod drag;
 mod editor_frame;
 mod file_list;
+mod filter_bar;
 mod filter_chips;
 mod hit_list;
 mod icon;
@@ -39,6 +40,7 @@ mod text_field;
 mod tick_box;
 mod tiles;
 mod title_bar;
+mod toast;
 mod tool_button;
 mod transfer_panel;
 
@@ -57,6 +59,7 @@ pub use dock::{DockTab, dock};
 pub use drag::{DragChip, DropTarget, drop_zone};
 pub use editor_frame::{EditorFrame, progress_bar};
 pub use file_list::{FileEntry, FileRow, file_list};
+pub use filter_bar::filter_bar;
 pub use filter_chips::{FilterChip, filter_chips};
 pub use hit_list::{Hit, hit_list};
 #[cfg(test)]
@@ -88,5 +91,6 @@ pub use text_field::{
 pub use tick_box::Tick;
 pub use tiles::{Tile, Tiles, swatch};
 pub use title_bar::{title_bar, window_bar};
+pub use toast::toast;
 pub use tool_button::{ToolButton, tool_separator};
 pub use transfer_panel::{Transfer, TransferState, transfer_table};

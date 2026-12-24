@@ -1,6 +1,7 @@
 //! This PC on the left, the server on the right, and everything that can be done with them.
 
 mod change;
+mod clipboard;
 mod column;
 mod command;
 mod comparison;
@@ -10,6 +11,7 @@ mod dialogs;
 mod differences;
 mod editing;
 mod editor;
+mod filter;
 mod front;
 mod heading;
 mod pair;
@@ -19,6 +21,7 @@ mod rows;
 mod side;
 mod states;
 mod status;
+mod toast;
 mod watch;
 mod welcome;
 
@@ -82,6 +85,8 @@ pub(crate) struct Files {
     busy: Option<&'static str>,
     /// Something to tell the user, until they close it.
     note: Option<SharedString>,
+    /// A short word about what just happened.
+    said: Option<toast::Said>,
     question: Option<Question>,
     comparing: Option<Comparing>,
     /// Whether the keyboard still has to come back from a comparison.
@@ -135,6 +140,7 @@ impl Files {
             shown: None,
             busy: None,
             note: None,
+            said: None,
             question: None,
             comparing: None,
             compared_last: false,
@@ -228,9 +234,18 @@ impl Files {
         let command = Command::ALL
             .into_iter()
             .find(|command| !command.works_everywhere(cx) && command.takes(&event.keystroke, cx));
+        // Escape closes an open filter first, the next one deselects.
+        if command == Some(Command::Deselect) && self.close_filter(window, cx) {
+            return;
+        }
         if let Some(command) = command {
             self.run(command, window, cx);
         }
+    }
+
+    fn close_filter(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        self.view(self.active)
+            .update(cx, |view, cx| view.close_filter(window, cx))
     }
 
     fn columns(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -269,12 +284,14 @@ impl Render for Files {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         div()
             .size_full()
+            .relative()
             .flex()
             .flex_col()
             .gap(px(8.))
             .on_key_down(cx.listener(Self::key))
             .children(self.note(cx))
             .child(self.columns(cx))
+            .children(self.toast(cx))
             .children(self.menu.as_ref().map(OpenMenu::element))
     }
 }

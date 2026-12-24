@@ -67,8 +67,10 @@ impl ColumnView {
             .filter(|entry| entry.kind == EntryKind::File)
             .map(|entry| entry.size)
             .sum();
+        let filtered = column.filter().is_some_and(|text| !text.trim().is_empty());
         strings::folder_summary(
             column.shown().len(),
+            filtered.then(|| column.listed().len()),
             selection.len(),
             (size > 0).then(|| format::size(size)).as_deref(),
         )

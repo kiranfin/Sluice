@@ -70,9 +70,13 @@ impl Shell {
             line(Command::Delete),
             line(Command::NewFolder),
             MenuLine::Separator,
+            line(Command::CopyPath),
+            line(Command::CopyScp),
+            MenuLine::Separator,
             line(Command::SelectAll),
             line(Command::Deselect),
             MenuLine::Separator,
+            line(Command::Filter),
             MenuLine::Item(Self::action_item(Action::Search, cx)),
         ]
     }

@@ -38,6 +38,7 @@ impl Bench {
             FileEntry {
                 kind: FileKind::of(&name, false),
                 name: name.into(),
+                marked: Vec::new(),
                 size: "8,4 KB".into(),
                 date: "18. Dez.".into(),
                 status: None,

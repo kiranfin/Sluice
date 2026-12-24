@@ -84,11 +84,12 @@ impl Files {
             .collect()
     }
 
-    /// What "upload all" would send: the marked entries on screen that may replace theirs.
+    /// What "upload all" would send: the marked entries of the folder that may replace
+    /// theirs, also those a filter hides.
     pub(super) fn pending(&self, cx: &App) -> Vec<Entry> {
         let local = self.column(Side::Local, cx).read(cx);
         local
-            .shown()
+            .listed()
             .iter()
             .filter(|entry| local.mark(&entry.name).is_some_and(Mark::is_uploadable))
             .cloned()
@@ -99,7 +100,7 @@ impl Files {
     pub(super) fn has_unchecked_folders(&self, cx: &App) -> bool {
         let local = self.column(Side::Local, cx).read(cx);
         local
-            .shown()
+            .listed()
             .iter()
             .any(|entry| entry.kind == EntryKind::Folder && local.mark(&entry.name).is_none())
     }

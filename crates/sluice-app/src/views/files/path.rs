@@ -94,10 +94,7 @@ impl ColumnView {
         let Some(from) = self.model.read(cx).place().cloned() else {
             return;
         };
-        let text = match &from {
-            Place::Local(folder) => folder.display().to_string(),
-            Place::Remote(folder) => folder.as_str().to_owned(),
-        };
+        let text = from.text();
         let field = field_state("", false, window, cx);
         field.update(cx, |field, cx| {
             field.set_value(text.clone(), window, cx);

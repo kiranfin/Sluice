@@ -89,10 +89,7 @@ impl Files {
         reason: Option<gpui_kit::SharedString>,
         cx: &mut Context<Self>,
     ) {
-        let path = match place {
-            Place::Local(folder) => folder.display().to_string(),
-            Place::Remote(folder) => folder.as_str().to_owned(),
-        };
+        let path = place.text();
         let (title, body) = match reason {
             None => (
                 strings::NO_SUCH_FOLDER.into(),

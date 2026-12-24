@@ -85,11 +85,16 @@ impl Files {
             Place::Local(folder) => {
                 let only_case = to.to_lowercase() == from.to_lowercase();
                 let (old, new) = (folder.join(&from), folder.join(to));
+                let (before, after) = (from.clone(), to.to_owned());
+                let follow = move |this: &mut Self, cx: &mut Context<Self>| {
+                    this.column(side, cx)
+                        .update(cx, |column, cx| column.renamed(&before, &after, cx));
+                };
                 let work = async move {
                     rename_local(&old, &new, only_case)
                         .map_err(|reason| strings::change_failed(&from, &reason))
                 };
-                self.change(None, side, work, |_, _| {}, cx);
+                self.change(None, side, work, follow, cx);
             }
             Place::Remote(folder) => {
                 let (Some((server, files)), Some(old), Some(new)) =
@@ -98,11 +103,14 @@ impl Files {
                     return;
                 };
                 let moved = (old.clone(), new.clone());
+                let (before, after) = (from.clone(), to.to_owned());
                 // What is open in the editor goes to the new name from now on.
                 let follow = move |this: &mut Self, cx: &mut Context<Self>| {
                     this.edits.update(cx, |edits, cx| {
                         edits.renamed(&server.id, &moved.0, &moved.1, cx);
                     });
+                    this.column(side, cx)
+                        .update(cx, |column, cx| column.renamed(&before, &after, cx));
                 };
                 let work = async move {
                     files.rename(old, new).await.map_err(|error| {

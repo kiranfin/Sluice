@@ -21,6 +21,7 @@ impl Column {
         self.request += 1;
         self.typed += 1;
         self.place = None;
+        self.filter = None;
         self.entries.clear();
         self.selected.clear();
         self.listing = listing;
@@ -80,6 +81,7 @@ impl Column {
 
     /// Shows a folder that has already been read.
     fn arrive(&mut self, place: Place, entries: Vec<Entry>, cx: &mut Context<Self>) {
+        self.leave_for(&place);
         self.place = Some(place);
         self.request += 1;
         self.selected.clear();
@@ -91,6 +93,7 @@ impl Column {
 
     /// Reads `place` and shows it once it arrives.
     pub fn open(&mut self, place: Place, cx: &mut Context<Self>) {
+        self.leave_for(&place);
         self.place = Some(place);
         self.listing = Listing::Loading;
         self.entries.clear();
@@ -98,6 +101,13 @@ impl Column {
         self.scroll.scroll_to_item(0, gpui_kit::ScrollStrategy::Top);
         self.arrange(cx);
         self.fetch(cx);
+    }
+
+    /// Another folder starts without the filter of this one.
+    fn leave_for(&mut self, place: &Place) {
+        if self.place.as_ref() != Some(place) {
+            self.filter = None;
+        }
     }
 
     /// Reads the folder again, keeping what is on screen until the answer is there.

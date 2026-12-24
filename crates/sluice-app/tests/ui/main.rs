@@ -13,6 +13,7 @@ mod edit;
 mod editor;
 mod editor_comfort;
 mod editor_safety;
+mod helpers;
 mod layout;
 mod manage;
 mod naming;

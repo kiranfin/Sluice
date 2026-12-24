@@ -4,9 +4,10 @@
 use std::ops::Range;
 
 use gpui_kit::{
-    AnyElement, App, AppContext as _, ClickEvent, Div, ElementId, Entity, InteractiveElement as _,
-    IntoElement, MouseButton, ParentElement as _, Pixels, Point, RenderOnce, SharedString,
-    StatefulInteractiveElement as _, Styled as _, UniformListScrollHandle, Window,
+    AnyElement, App, AppContext as _, ClickEvent, Div, ElementId, Entity, HighlightStyle,
+    InteractiveElement as _, IntoElement, MouseButton, ParentElement as _, Pixels, Point,
+    RenderOnce, Rgba, SharedString, StatefulInteractiveElement as _, Styled as _, StyledText,
+    UniformListScrollHandle, Window,
     base::Button,
     base::TestSupportExt as _,
     component::{Sizable as _, input::Input},
@@ -23,11 +24,16 @@ use super::{
 };
 use crate::theme;
 
+/// How strong the color behind what a filter found is.
+const MARK_ALPHA: f32 = 0.34;
+
 /// What a row shows about one file or folder, already formatted.
 #[derive(Debug, Clone)]
 pub struct FileEntry {
     /// File name.
     pub name: SharedString,
+    /// Parts of the name a filter found, as ranges of bytes.
+    pub marked: Vec<Range<usize>>,
     /// Decides the icon.
     pub kind: FileKind,
     /// Size; empty for folders.
@@ -167,8 +173,9 @@ impl RenderOnce for FileRow {
                 .into_any_element();
         }
         let note = self.entry.note.clone();
+        let text = marked_name(self.entry.name.clone(), self.entry.marked, cx);
         let name = name
-            .child(div().min_w_0().truncate().child(self.entry.name.clone()))
+            .child(div().min_w_0().truncate().child(text))
             .children(note.map(|note| div().flex_shrink_0().text_color(c.ok).child(note)));
 
         let button = Button::new(self.id);
@@ -225,6 +232,22 @@ impl FileRow {
         });
         [size, date].into_iter().chain(status).collect()
     }
+}
+
+/// `name` with a color behind the parts a filter found.
+fn marked_name(name: SharedString, marked: Vec<Range<usize>>, cx: &App) -> StyledText {
+    let color = theme::current(cx).colors.status_changed;
+    let mark = HighlightStyle {
+        background_color: Some(
+            Rgba {
+                a: MARK_ALPHA,
+                ..color
+            }
+            .into(),
+        ),
+        ..HighlightStyle::default()
+    };
+    StyledText::new(name).with_highlights(marked.into_iter().map(|range| (range, mark)))
 }
 
 /// The first cell with the icon, which the name or its field follows.

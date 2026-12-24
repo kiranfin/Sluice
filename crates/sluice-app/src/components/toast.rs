@@ -1,0 +1,60 @@
+//! A short word about something that just happened, which goes away by itself.
+
+use gpui_kit::{
+    AnyElement, App, BoxShadow, InteractiveElement as _, IntoElement as _, ParentElement as _,
+    SharedString, Styled as _, base::TestSupportExt as _, div, point, px,
+};
+
+use super::code_editor::without_ligatures;
+use crate::theme;
+
+/// `text` above the lower edge of its parent, followed by `code` in fixed pitch.
+pub fn toast(
+    id: &'static str,
+    text: impl Into<SharedString>,
+    code: Option<SharedString>,
+    cx: &App,
+) -> AnyElement {
+    let c = &theme::current(cx).colors;
+    let shadow = BoxShadow {
+        color: c.shadow.into(),
+        offset: point(px(0.), px(8.)),
+        blur_radius: px(22.),
+        spread_radius: px(0.),
+        inset: false,
+    };
+    let code = code.map(|code| {
+        div()
+            .min_w_0()
+            .font_family("Geist Mono")
+            // A command has to show every space, which joined signs would swallow.
+            .font_features(without_ligatures())
+            .text_color(c.muted)
+            .child(code)
+    });
+    let card = div()
+        .id(id)
+        .test_support()
+        .max_w(gpui_kit::relative(0.8))
+        .flex()
+        .flex_wrap()
+        .gap_x(px(6.))
+        .px(px(14.))
+        .py(px(9.))
+        .rounded(px(9.))
+        .bg(c.float)
+        .border_1()
+        .border_color(c.line)
+        .shadow(vec![shadow])
+        .child(div().min_w_0().child(text.into()))
+        .children(code);
+    div()
+        .absolute()
+        .left_0()
+        .right_0()
+        .bottom(px(36.))
+        .flex()
+        .justify_center()
+        .child(card)
+        .into_any_element()
+}

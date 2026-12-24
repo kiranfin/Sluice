@@ -57,6 +57,41 @@ pub fn folder_not_found(path: &str) -> String {
 }
 /// Menu entry that turns the path into a field.
 pub const TYPE_PATH: &str = "Pfad eingeben …";
+/// Menu entry that opens the field above the list.
+pub const FILTER_LIST: &str = "Liste filtern";
+/// Grey text in that field.
+pub const FILTER_HINT: &str = "Liste filtern";
+/// Button behind that field.
+pub const CLOSE_FILTER: &str = "Filter schließen (Esc)";
+/// Shown in place of a list the filter leaves nothing of.
+pub const NOTHING_MATCHES: &str = "Nichts passt zum Filter.";
+/// Button below that.
+pub const CLEAR_FILTER: &str = "Filter löschen";
+/// How many entries the filter found.
+#[must_use]
+pub fn filter_hits(found: usize, all: usize) -> String {
+    format!("{found} von {all}")
+}
+
+/// Menu entry.
+pub const COPY_PATH: &str = "Pfad kopieren";
+/// The same with several entries selected.
+pub const COPY_PATHS: &str = "Pfade kopieren";
+/// Menu entry.
+pub const COPY_SCP: &str = "scp-Befehl kopieren";
+/// Said after one path went to the clipboard.
+pub const PATH_COPIED: &str = "Pfad kopiert:";
+/// Said after the command went there.
+pub const SCP_COPIED: &str = "scp-Befehl kopiert:";
+/// Said after several paths went there.
+#[must_use]
+pub fn paths_copied(count: usize) -> String {
+    format!("{count} Pfade kopiert")
+}
+/// Said instead for a name that could do something when pasted.
+pub const NOT_COPIED: &str =
+    "Nicht kopiert: Ein Name enthält Steuerzeichen und könnte beim Einfügen etwas ausführen.";
+
 /// Button next to an error.
 pub const RETRY: &str = "Erneut versuchen";
 /// Button after the connection dropped.

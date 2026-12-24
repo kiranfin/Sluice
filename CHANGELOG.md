@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.10.0
+
+Daily helpers.
+
+- Strg+F, "Liste filtern" in the menus, opens a field above the list of the active side. Every
+  typed word has to be in the name, what was found is marked, and the list says "12 von 340".
+  Escape closes the filter first and deselects only the next time.
+- "Alle hochladen" and the search (Strg+K) still see the whole folder. Selecting, copying and
+  deleting only touch what is shown.
+- Typing in a list goes to the first name that starts so. The same letter again goes to the next
+  one.
+- "Pfad kopieren" copies the full paths of the selection, on either side.
+- "scp-Befehl kopieren" writes the command for PowerShell that fetches a file or folder from an
+  SFTP server, with port and key file. Names that cannot be written safely get no command.
+- A renamed file or folder stays selected.
+
 ## 0.9.0
 
 Comparing whole folders, seeing what differs and keeping what an upload replaces.

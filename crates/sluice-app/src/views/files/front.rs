@@ -62,13 +62,14 @@ impl Files {
         self.resume = folders;
     }
 
-    /// What the lists on screen show, for the search.
+    /// What the folders on screen hold, for the search. A filter does not hide anything
+    /// from it.
     pub(crate) fn entries_on_screen(&self, cx: &gpui_kit::App) -> Vec<(Side, Entry)> {
         let sides = self.visible_sides(cx).iter();
         sides
             .flat_map(|&side| {
-                let shown = self.column(side, cx).read(cx).shown();
-                let entries: Vec<_> = shown.iter().map(|entry| (side, entry.clone())).collect();
+                let listed = self.column(side, cx).read(cx).listed();
+                let entries: Vec<_> = listed.iter().map(|entry| (side, entry.clone())).collect();
                 entries
             })
             .collect()

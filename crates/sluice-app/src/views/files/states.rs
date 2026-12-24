@@ -32,10 +32,25 @@ impl ColumnView {
             }
             Listing::Missing => notice(strings::NOT_HERE_YET, false, None, cx),
             Listing::Ready if self.model.read(cx).shown().is_empty() => {
-                notice(strings::EMPTY_FOLDER, false, None, cx)
+                if self.model.read(cx).listed().is_empty() {
+                    notice(strings::EMPTY_FOLDER, false, None, cx)
+                } else {
+                    let clear = self.clear_filter(cx);
+                    notice(strings::NOTHING_MATCHES, false, Some(clear), cx)
+                }
             }
             Listing::Ready => self.list(cx),
         }
+    }
+
+    fn clear_filter(&self, cx: &mut Context<Self>) -> AnyElement {
+        let id = self.side.id("local-filter-clear", "remote-filter-clear");
+        ActionButton::new(id, strings::CLEAR_FILTER, ButtonKind::Secondary)
+            .small()
+            .on_click(cx.listener(|this, _, window, cx| {
+                this.close_filter(window, cx);
+            }))
+            .into_any_element()
     }
 
     /// Reads the folder again, or connects again when the connection is gone.

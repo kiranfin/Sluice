@@ -134,11 +134,18 @@ pub fn changes(count: usize, files_only: bool) -> String {
 
 /// Last line of a column: what is in the folder and what of it is selected.
 #[must_use]
-pub fn folder_summary(count: usize, chosen: usize, size: Option<&str>) -> String {
-    let entries = if count == 1 {
-        "1 Eintrag".to_owned()
-    } else {
-        format!("{count} Einträge")
+pub fn folder_summary(
+    count: usize,
+    of: Option<usize>,
+    chosen: usize,
+    size: Option<&str>,
+) -> String {
+    let entries = match of {
+        // With a filter, how many of all of them are left.
+        Some(1) => format!("{count} von 1 Eintrag"),
+        Some(all) => format!("{count} von {all} Einträgen"),
+        None if count == 1 => "1 Eintrag".to_owned(),
+        None => format!("{count} Einträge"),
     };
     match (chosen, size) {
         (0, _) => entries,
@@ -247,9 +254,13 @@ mod tests {
         assert_eq!(changes(1, true), "1 Datei ist neu oder geändert");
         assert_eq!(changes(3, false), "3 Einträge sind neu oder geändert");
         assert_eq!(transferring(2), "2 Dateien werden übertragen");
-        assert_eq!(folder_summary(1, 0, None), "1 Eintrag");
+        assert_eq!(folder_summary(1, None, 0, None), "1 Eintrag");
         assert_eq!(
-            folder_summary(13, 2, Some("14,3 KB")),
+            folder_summary(12, Some(340), 0, None),
+            "12 von 340 Einträgen"
+        );
+        assert_eq!(
+            folder_summary(13, None, 2, Some("14,3 KB")),
             "13 Einträge, 2 ausgewählt (14,3 KB)"
         );
     }
