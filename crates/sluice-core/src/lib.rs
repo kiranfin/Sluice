@@ -9,6 +9,7 @@ mod file_kind;
 mod filezilla;
 mod ignore;
 mod known_hosts;
+mod language;
 mod layout;
 mod link;
 mod local;
@@ -23,6 +24,7 @@ mod shortcut;
 mod store;
 mod synced;
 mod terminal;
+mod text_file;
 
 pub use accent::{AccentColor, Hsv, READABLE};
 pub use appearance::{Accent, Appearance, ColorScheme, Density, Typeface};
@@ -33,6 +35,7 @@ pub use file_kind::FileKind;
 pub use filezilla::{Import, ImportError, ImportedServer, parse_sitemanager};
 pub use ignore::IgnoreRules;
 pub use known_hosts::{HostKey, KnownHost, KnownHosts, Previous, Trust};
+pub use language::Language;
 pub use layout::{ColumnWidths, Layout, Panes, TerminalPlace};
 pub use link::Link;
 pub use local::list_folder;
@@ -42,7 +45,7 @@ pub use remote_path::RemotePath;
 pub use retry::{PARALLEL_TRANSFERS, retry_delay};
 pub use search::search;
 pub use server_icon::ServerIcon;
-pub use settings::Settings;
+pub use settings::{EditWith, EditorFontSize, Settings};
 pub use shortcut::{Binding, Chord, Reach, Shortcuts, Unusable};
 pub use store::{Store, StoreError};
 pub use synced::Synced;
@@ -50,3 +53,4 @@ pub use terminal::{
     Cell, CellColor, Cursor, CursorKind, KeyPress, Screenful, Style, TerminalSize, key_bytes,
     link_at, paste_asks, paste_bytes, pasted_lines, xterm_rgb,
 };
+pub use text_file::{Encoding, LineEnding, Opening, TextFile, TextFormat, Unmappable};

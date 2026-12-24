@@ -3,11 +3,13 @@
 mod action_button;
 mod check_row;
 mod choice;
+mod code_editor;
 mod color_wheel;
 mod column_header;
 mod dialog;
 mod dock;
 mod drag;
+mod editor_frame;
 mod file_list;
 mod hit_list;
 mod icon;
@@ -28,6 +30,7 @@ mod strip;
 mod surfaces;
 mod tab_strip;
 mod terminal_grid;
+mod text_button;
 mod text_field;
 mod tiles;
 mod title_bar;
@@ -37,11 +40,13 @@ mod transfer_panel;
 pub use action_button::{ActionButton, ButtonKind};
 pub use check_row::CheckRow;
 pub use choice::Choice;
+pub use code_editor::{CodeEditor, CodeState, code_state};
 pub use color_wheel::{ColorPicked, ColorWheel, accent_on_screen};
 pub use column_header::ColumnHeader;
 pub use dialog::Dialog;
 pub use dock::{DockTab, dock};
 pub use drag::{DragChip, DropTarget, drop_zone};
+pub use editor_frame::{EditorFrame, progress_bar};
 pub use file_list::{FileEntry, FileRow, file_list};
 pub use hit_list::{Hit, hit_list};
 #[cfg(test)]
@@ -65,6 +70,7 @@ pub use strip::strip;
 pub use surfaces::{floating, mono_box};
 pub use tab_strip::{TabActions, TabItem, TabSign, tab_strip};
 pub use terminal_grid::{GridContent, GridGeometry, terminal_grid};
+pub use text_button::TextButton;
 pub use text_field::{
     FieldEvent, FieldState, TextField, field_state, form_block, form_row, path_box,
 };

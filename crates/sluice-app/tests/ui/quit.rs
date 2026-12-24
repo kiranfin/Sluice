@@ -93,6 +93,7 @@ fn the_quit_entry_asks_too(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn quitting_with_a_save_that_is_not_sent_yet_asks(cx: &mut TestAppContext) {
     let world = world();
+    world.seed("settings.json", r#"{"edit_with":"External"}"#);
     let mut app = connected(&world, cx);
     app.click(("remote-files", NOTES));
     app.press("f4");

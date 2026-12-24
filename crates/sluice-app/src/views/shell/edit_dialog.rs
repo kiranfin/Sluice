@@ -129,7 +129,7 @@ fn leftover(edit: &Edit, server_known: bool) -> Wording {
         let body = strings::leftover_body(server, edit.remote.as_str());
         (body, vec![resume, discard])
     } else {
-        let file = edit.file().display().to_string();
+        let file = edit.kept_at().display().to_string();
         (strings::leftover_orphan(server, &file), vec![discard])
     };
     Wording {

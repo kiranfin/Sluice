@@ -12,6 +12,7 @@ use crate::{
     components::{ActionButton, ButtonKind, Dialog},
     model::{Edit, Phase, Session, Transfers},
     strings, theme,
+    views::editor::EditorView,
 };
 
 /// What the user does with a tab.
@@ -130,6 +131,7 @@ impl Shell {
     }
 
     fn end_edits(&mut self, index: usize, cx: &mut Context<Self>) {
+        self.editor.update(cx, EditorView::keep_draft);
         if let Some(server) = self.edited_alone(index, cx) {
             self.edits
                 .update(cx, |edits, cx| edits.end_for(&server, cx));
@@ -179,6 +181,11 @@ impl Shell {
     }
 
     fn give_back_keyboard(&self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.edits.read(cx).has_editor() {
+            return self
+                .editor
+                .update(cx, |editor, cx| editor.take_keyboard(window, cx));
+        }
         let files = &self.tabs.front().files;
         files.update(cx, |files, cx| files.take_keyboard(window, cx));
     }

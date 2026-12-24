@@ -34,13 +34,23 @@ fn month(names: &[&'static str; 12], time: &ZonedDateTime) -> &'static str {
         .unwrap_or_default()
 }
 
+/// The time of day, such as `18:33`.
+#[must_use]
+pub fn clock(seconds: i64, zone: &TimeZone) -> String {
+    local(seconds, zone).map_or_else(String::new, |time| of_day(&time))
+}
+
+fn of_day(time: &ZonedDateTime) -> String {
+    format!("{:02}:{:02}", time.hour(), time.minute())
+}
+
 /// Today and yesterday with the time, otherwise the day; the year only if it differs.
 #[must_use]
 pub fn date(seconds: i64, now: i64, zone: &TimeZone) -> String {
     let (Some(time), Some(now)) = (local(seconds, zone), local(now, zone)) else {
         return String::new();
     };
-    let clock = format!("{:02}:{:02}", time.hour(), time.minute());
+    let clock = of_day(&time);
     if time.date() == now.date() {
         return format!("{}, {clock}", strings::TODAY);
     }

@@ -1,12 +1,15 @@
 //! One server file that is being edited.
 
-use std::{path::PathBuf, sync::Arc};
+use std::{io, path::PathBuf, sync::Arc};
 
 use gpui_kit::SharedString;
 use sluice_core::{FileState, RemotePath, SaveWatch, ServerId, Stamp, name_beside};
 use sluice_remote::{Control, DirectWrite, RemoteFs, Replace};
 
-use super::workspace::{Record, Workspace};
+use super::{
+    Page,
+    workspace::{Record, Workspace},
+};
 
 /// Where an edit stands.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -46,10 +49,14 @@ pub struct Edit {
     /// When a save last arrived on the server.
     pub uploaded_at: Option<i64>,
     pub(super) workspace: Workspace,
+    /// Whether it belongs to the editor inside Sluice, which saves by itself.
+    pub(super) built_in: bool,
+    /// What that editor shows; `None` for other edits and while nothing is loaded.
+    pub(super) page: Option<Page>,
     /// Name of the copy, which stays when the remote name changes.
     pub(super) copy: String,
     pub(super) files: Option<Arc<dyn RemoteFs>>,
-    pub(super) control: Arc<Control>,
+    pub(crate) control: Arc<Control>,
     pub(super) expected: Option<Stamp>,
     pub(super) uploaded: Option<FileState>,
     pub(super) watch: Option<SaveWatch>,
@@ -77,6 +84,8 @@ impl Edit {
             state: EditState::Downloading,
             uploaded_at: None,
             workspace,
+            built_in: false,
+            page: None,
             files: None,
             control: Arc::default(),
             expected: None,
@@ -97,7 +106,55 @@ impl Edit {
         edit.copy = record.copy;
         edit.expected = record.expected;
         edit.uploaded = record.uploaded;
+        edit.built_in = record.built_in;
         edit
+    }
+
+    /// What the built-in editor shows for it.
+    #[must_use]
+    pub fn page(&self) -> Option<&Page> {
+        self.page.as_ref()
+    }
+
+    /// Whether the built-in editor has it on screen, or could.
+    #[must_use]
+    pub fn is_shown(&self) -> bool {
+        self.page.is_some() && self.is_open()
+    }
+
+    /// Whether text is kept that was typed into the built-in editor but not saved.
+    #[must_use]
+    pub fn has_draft(&self) -> bool {
+        self.workspace.has_draft()
+    }
+
+    /// That text, to go on with it.
+    #[must_use]
+    pub fn draft(&self) -> Option<String> {
+        self.workspace.draft().unwrap_or_else(|error| {
+            tracing::error!(%error, "a draft cannot be read");
+            None
+        })
+    }
+
+    /// Where the newest text of this edit lies on this PC.
+    #[must_use]
+    pub fn kept_at(&self) -> PathBuf {
+        if self.has_draft() {
+            self.workspace.draft_path()
+        } else {
+            self.file()
+        }
+    }
+
+    /// The file an upload reads. The built-in editor may write the copy at any time, so it
+    /// sends it from a second one.
+    pub(super) fn to_send(&self) -> io::Result<PathBuf> {
+        if self.built_in {
+            self.workspace.snapshot(&self.copy)
+        } else {
+            Ok(self.file())
+        }
     }
 
     /// The name of the server file.
@@ -151,6 +208,7 @@ impl Edit {
             copy: self.copy.clone(),
             expected: self.expected,
             uploaded: self.uploaded,
+            built_in: self.built_in,
         };
         if let Err(error) = self.workspace.save(&record) {
             // Only the offer after a crash is lost.

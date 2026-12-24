@@ -21,11 +21,12 @@ pub use gpui_kit::component::input::InputEvent as FieldEvent;
 
 /// A new empty field with a greyed out `hint`; `masked` hides what is typed.
 pub fn field_state<T: 'static>(
-    hint: &'static str,
+    hint: impl Into<SharedString>,
     masked: bool,
     window: &mut Window,
     cx: &mut Context<T>,
 ) -> Entity<FieldState> {
+    let hint = hint.into();
     cx.new(|cx| InputState::new(window, cx).placeholder(hint).masked(masked))
 }
 

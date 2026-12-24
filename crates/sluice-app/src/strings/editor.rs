@@ -1,0 +1,144 @@
+//! Texts of the editor inside Sluice.
+
+/// The button that closes the editor once the server has the text.
+pub const SAVE_AND_CLOSE: &str = "Speichern und schließen";
+/// Button that tries a download once more.
+pub const EDITOR_RETRY: &str = "Erneut versuchen";
+/// Button for a file the editor does not take.
+pub const EDITOR_DOWNLOAD: &str = "Herunterladen";
+/// Button for a file the editor does not take.
+pub const EDITOR_OUTSIDE: &str = "Mit externem Programm öffnen";
+/// What a file that is not text means for the editor.
+pub const NOT_TEXT_BODY: &str = "Im Editor würde die Datei beschädigt. Du kannst sie \
+    herunterladen oder mit einem anderen Programm öffnen.";
+/// Note above a text that is too long to be colored.
+pub const NO_COLORS_NOTE: &str = "Große Datei, darum ohne Farben.";
+/// Instead of the file type of a text that is too long to be colored.
+pub const NO_COLORS: &str = "Text ohne Farben";
+/// Status of a text that was changed.
+pub const UNSAVED: &str = "Nicht gespeichert";
+/// Status while a save is on its way.
+pub const SENDING: &str = "Wird hochgeladen …";
+/// Status of a save that was held back.
+pub const NOT_SENT: &str = "Noch nicht hochgeladen";
+/// Why a save did not reach the copy.
+pub const COPY_NOT_WRITTEN: &str = "Die Datei auf diesem PC ließ sich nicht schreiben.";
+
+/// Buttons above the text, each with its keys.
+pub const UNDO_TIP: &str = "Rückgängig (Strg+Z)";
+/// See [`UNDO_TIP`].
+pub const REDO_TIP: &str = "Wiederholen (Strg+Y)";
+/// See [`UNDO_TIP`].
+pub const FIND_TIP: &str = "Suchen und ersetzen (Strg+F)";
+/// See [`UNDO_TIP`].
+pub const WRAP_TIP: &str = "Zeilen umbrechen";
+/// What the field of the search is for.
+pub const FIND_HINT: &str = "Suchen";
+/// What the second field of the search is for.
+pub const REPLACE_HINT: &str = "Ersetzen durch";
+/// Button of the search.
+pub const PREVIOUS_HIT_TIP: &str = "Vorheriger Treffer (Umschalt+Enter)";
+/// Button of the search.
+pub const NEXT_HIT_TIP: &str = "Nächster Treffer (Enter)";
+/// Button of the search.
+pub const END_SEARCH_TIP: &str = "Suche schließen (Esc)";
+/// Button that replaces the marked hit.
+pub const REPLACE_HIT: &str = "Ersetzen";
+/// Button that replaces every hit.
+pub const REPLACE_EVERY_HIT: &str = "Alle ersetzen";
+/// Instead of the number of hits.
+pub const NO_HITS: &str = "Nichts gefunden";
+/// Tooltip of the line and column below the text.
+pub const GO_TO_TIP: &str = "Zu Zeile springen (Strg+G)";
+/// Button that jumps to the typed line.
+pub const GO_TO: &str = "Gehe zu";
+/// Tooltip of the file type below the text.
+pub const FILE_TYPE_TIP: &str = "Dateityp ändern";
+
+/// Which hit is marked, counted from 1.
+#[must_use]
+pub fn hit_of(at: usize, hits: usize) -> String {
+    format!("{at} von {hits}")
+}
+
+/// What can be typed to go to a line.
+#[must_use]
+pub fn line_range(last: usize) -> String {
+    format!("Zeile 1 bis {last}")
+}
+
+/// While the file is fetched.
+#[must_use]
+pub fn loading(name: &str) -> String {
+    format!("{name} wird geladen …")
+}
+
+/// Heading when the file did not arrive.
+#[must_use]
+pub fn not_loaded_title(name: &str) -> String {
+    format!("{name} konnte nicht geladen werden")
+}
+
+/// Heading for a file that a text editor would damage.
+#[must_use]
+pub fn not_text_title(name: &str) -> String {
+    format!("{name} ist keine Textdatei")
+}
+
+/// Heading for a file above the size limit.
+#[must_use]
+pub fn too_large_title(name: &str) -> String {
+    format!("{name} ist zu groß für den Editor")
+}
+
+/// The size of that file and the limit.
+#[must_use]
+pub fn too_large_body(size: &str) -> String {
+    format!("Die Datei hat {size}. Sluice bearbeitet Dateien bis 10 MB.")
+}
+
+/// Where the cursor is, counted from one.
+#[must_use]
+pub fn cursor_at(line: u32, column: u32) -> String {
+    format!("Zeile {line}, Spalte {column}")
+}
+
+/// Status after a save that arrived.
+#[must_use]
+pub fn sent_at(when: &str) -> String {
+    format!("Hochgeladen, {when}")
+}
+
+/// Status after a save that did not arrive.
+#[must_use]
+pub fn not_sent(reason: &str) -> String {
+    format!("Nicht hochgeladen: {reason}")
+}
+
+/// Heading of the question before unsaved text is closed.
+#[must_use]
+pub fn unsaved_text_title(name: &str) -> String {
+    format!("Änderungen an {name} speichern?")
+}
+/// What that question is about.
+pub const UNSAVED_TEXT_BODY: &str = "Die Änderungen sind noch nicht gespeichert.";
+
+/// Heading of the question about characters the file cannot hold.
+pub const UNMAPPABLE_TITLE: &str = "Zeichen fehlen in Windows-1252";
+/// What switching the encoding means.
+pub const UTF8_MEANS: &str = "Als UTF-8 bleiben alle Zeichen erhalten. Programme, die \
+    Windows-1252 erwarten, zeigen Umlaute dann falsch an.";
+/// Button that switches the encoding and saves.
+pub const USE_UTF8: &str = "Als UTF-8 speichern";
+/// Button that leads back to the text.
+pub const BACK: &str = "Zurück";
+
+/// Characters the encoding of the file cannot hold.
+#[must_use]
+pub fn unmappable(characters: &[char]) -> String {
+    let list: Vec<String> = characters.iter().take(5).map(char::to_string).collect();
+    format!(
+        "Diese Zeichen gibt es in Windows-1252 nicht: {}",
+        list.join(" ")
+    )
+}

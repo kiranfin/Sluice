@@ -18,14 +18,19 @@ A fast, calm SFTP, FTPS and FTP client for Windows 11, written in Rust with
 - **SFTP, FTPS and FTP,** several connections at once in tabs.
 - **Reliable transfers.** Files and folders in both directions, by button or drag and drop, with a
   queue, retry and resume. An upload replaces its target only once it is complete.
-- **Edit server files** in your own editor. Every save is uploaded, and Sluice asks first if the
-  file on the server has changed in the meantime.
+- **Edit server files** inside Sluice, with syntax colors, search and replace, and Strg+S to
+  upload. Sluice asks first if the file on the server has changed in the meantime, and unsaved
+  text survives a crash. An editor of your own works too.
 - **SSH terminal** for SFTP servers, below the files, beside them or in a window of its own.
 - **Safe by default.** Passwords stay in the Windows Credential Manager, unknown or changed server
   keys and certificates have to be confirmed, and files deleted on this PC go to the recycle bin.
 - **Made to fit.** Nine color schemes plus your own, any accent color, changeable shortcuts and a
   search for files, servers and commands (Strg+K).
 - **Import from FileZilla.** Your saved servers come with you.
+
+### Built-in editor
+
+![A server configuration file open in the built-in editor](.github/screenshots/editor.png)
 
 ### SSH terminal
 

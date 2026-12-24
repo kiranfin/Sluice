@@ -45,6 +45,7 @@ const ICONS: &[(&str, &[u8])] = embedded!(
     "pc.svg",
     "plus.svg",
     "pop-out.svg",
+    "redo.svg",
     "rename.svg",
     "retry.svg",
     "server.svg",
@@ -53,10 +54,12 @@ const ICONS: &[(&str, &[u8])] = embedded!(
     "text.svg",
     "transfers.svg",
     "trash.svg",
+    "undo.svg",
     "up.svg",
     "upload-all.svg",
     "upload.svg",
-    "warn.svg"
+    "warn.svg",
+    "wrap.svg"
 );
 
 // The pictures a server can have besides our own, taken from the set the UI kit comes with.

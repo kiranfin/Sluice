@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.8.0
+
+A built-in editor for server files.
+
+- The base of it: syntax colors for about two hundred file types, taken from the colors of the
+  chosen scheme. Typing stays smooth with colors at 1 MB and without them at 10 MB.
+- The rules for reading a file: its type, its character set (UTF-8, UTF-16 and Windows-1252)
+  and its line ends. What is not changed is written back byte for byte.
+- "Bearbeiten" now opens a server file inside Sluice, and Strg+S uploads it. Another program
+  can still be chosen on the settings page "Editor". `.svg` files can be edited now.
+- Nothing typed gets lost: closing asks about unsaved changes, and two seconds after the last
+  key the text is kept on this PC. After a crash it is offered again and is never uploaded
+  without Strg+S.
+- A failed upload stays in the editor with "Erneut versuchen", and a save during an upload is
+  sent after it. Characters that Windows-1252 lacks can be saved as UTF-8.
+- Search and replace (Strg+F and Strg+H), where "Alle ersetzen" is one step to undo, and going
+  to a line (Strg+G). Undo, redo and line breaks have buttons above the text, and the file type
+  can be changed below it.
+- The settings page "Editor" has the font size and the line breaks, and the menu of a server
+  file has "Mit externem Programm bearbeiten".
+- In the light schemes, marked text and search hits could hardly be seen, in every field.
+  They now take the accent color, and code lies on a lighter surface there.
+
 ## 0.7.2 (in development)
 
 Fixes from the security and bug review.

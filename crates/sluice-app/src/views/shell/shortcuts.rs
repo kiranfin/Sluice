@@ -13,11 +13,20 @@ use crate::views::{
 
 /// Goes through the tabs the other way round.
 const PREVIOUS_TAB: Chord = Chord::ctrl_shift("tab");
+/// Saves the text in the editor.
+const SAVE: Chord = Chord::ctrl("s");
 
 impl Shell {
     /// Whether a dialog is in front, which has to be answered first.
     fn asks(&self, cx: &Context<Self>) -> bool {
-        self.asks_first(cx) || self.edits.read(cx).question().is_some()
+        let edits = self.edits.read(cx);
+        self.asks_first(cx) || edits.question().is_some() || edits.has_editor()
+    }
+
+    /// Whether the editor is on top, so that the keys are its own.
+    fn editor_on_top(&self, cx: &Context<Self>) -> bool {
+        let edits = self.edits.read(cx);
+        edits.has_editor() && edits.question().is_none() && !self.asks_first(cx)
     }
 
     /// Whether a dialog is open that a question about an edit waits behind.
@@ -63,6 +72,14 @@ impl Shell {
         }
         if self.taken_by_dialog(stroke, window, cx) {
             cx.stop_propagation();
+            return;
+        }
+        // The editor gets every key; the one for saving is meant for it, not for the window.
+        if self.editor_on_top(cx) {
+            if keys::matches(&SAVE, stroke) {
+                cx.stop_propagation();
+                self.editor.update(cx, |editor, cx| editor.save(window, cx));
+            }
             return;
         }
         if self.terminal_has_keyboard(window, cx) && !self.asks(cx) {

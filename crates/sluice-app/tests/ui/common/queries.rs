@@ -36,6 +36,12 @@ impl App<'_> {
         settings.pointer(pointer).cloned().unwrap_or_default()
     }
 
+    /// How tall the element is.
+    pub fn height(&mut self, id: impl Into<ElementId>) -> Pixels {
+        self.cx
+            .update(|window, _| window.find(id).bounds().size.height)
+    }
+
     /// How wide the element is.
     pub fn width(&mut self, id: impl Into<ElementId>) -> Pixels {
         self.cx

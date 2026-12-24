@@ -3,9 +3,9 @@
 use std::rc::Rc;
 
 use gpui_kit::{
-    AnyElement, App, Context, DismissEvent, Edges, Entity, Focusable as _, InteractiveElement as _,
-    IntoElement, ParentElement as _, Pixels, Point, RenderOnce, SharedString, Styled as _,
-    Subscription, Window, anchored,
+    Anchor, AnyElement, App, Context, DismissEvent, Edges, Entity, Focusable as _,
+    InteractiveElement as _, IntoElement, ParentElement as _, Pixels, Point, RenderOnce,
+    SharedString, Styled as _, Subscription, Window, anchored,
     base::Button,
     component::menu::{PopupMenu, PopupMenuItem},
     deferred, div,
@@ -111,6 +111,7 @@ fn content(
 pub struct OpenMenu {
     menu: Entity<PopupMenu>,
     position: Option<Point<Pixels>>,
+    upward: bool,
     _closed: Subscription,
 }
 
@@ -124,9 +125,35 @@ impl OpenMenu {
         window: &mut Window,
         cx: &mut Context<T>,
     ) -> Self {
-        let back = window.focused(cx);
         // Left to itself the toolkit caps a long menu at half the window.
         let height = window.viewport_size().height - px(MARGIN);
+        Self::capped(height, lines, position, on_close, window, cx)
+    }
+
+    /// Like [`Self::new`], but ending at `position` and scrolling above `height`: for a
+    /// long list opened from the bottom of the window.
+    pub fn above<T: 'static>(
+        height: Pixels,
+        lines: Vec<MenuLine>,
+        position: Point<Pixels>,
+        on_close: impl Fn(&mut T, &mut Context<T>) + 'static,
+        window: &mut Window,
+        cx: &mut Context<T>,
+    ) -> Self {
+        let mut menu = Self::capped(height, lines, Some(position), on_close, window, cx);
+        menu.upward = true;
+        menu
+    }
+
+    fn capped<T: 'static>(
+        height: Pixels,
+        lines: Vec<MenuLine>,
+        position: Option<Point<Pixels>>,
+        on_close: impl Fn(&mut T, &mut Context<T>) + 'static,
+        window: &mut Window,
+        cx: &mut Context<T>,
+    ) -> Self {
+        let back = window.focused(cx);
         let menu = PopupMenu::build(window, cx, move |menu, _, _| {
             let menu = menu
                 .min_w(px(220.))
@@ -146,6 +173,7 @@ impl OpenMenu {
         Self {
             menu,
             position,
+            upward: false,
             _closed: closed,
         }
     }
@@ -154,6 +182,11 @@ impl OpenMenu {
     #[must_use]
     pub fn element(&self) -> AnyElement {
         let place = anchored().snap_to_window_with_margin(Edges::all(px(6.)));
+        let place = if self.upward {
+            place.anchor(Anchor::BottomLeft)
+        } else {
+            place
+        };
         let place = match self.position {
             Some(position) => place.position(position),
             None => place,

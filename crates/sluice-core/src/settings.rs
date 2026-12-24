@@ -6,6 +6,46 @@ use serde::{Deserialize, Serialize};
 
 use crate::{Appearance, Layout, Shortcuts, SortOrder};
 
+/// Where server files are edited.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum EditWith {
+    /// In the editor inside Sluice.
+    #[default]
+    BuiltIn,
+    /// In another program; saving there uploads the file.
+    External,
+}
+
+/// How large the letters of the built-in editor are.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum EditorFontSize {
+    /// 12 pixels.
+    Small,
+    /// 13 pixels.
+    #[default]
+    Normal,
+    /// 14 pixels.
+    Large,
+    /// 16 pixels.
+    Larger,
+}
+
+impl EditorFontSize {
+    /// All sizes, smallest first.
+    pub const ALL: [Self; 4] = [Self::Small, Self::Normal, Self::Large, Self::Larger];
+
+    /// The size in pixels.
+    #[must_use]
+    pub const fn pixels(self) -> u8 {
+        match self {
+            Self::Small => 12,
+            Self::Normal => 13,
+            Self::Large => 14,
+            Self::Larger => 16,
+        }
+    }
+}
+
 /// Everything in `settings.json`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -20,8 +60,14 @@ pub struct Settings {
     pub appearance: Appearance,
     /// Sizes of the window's areas and which of them are shown.
     pub layout: Layout,
+    /// Where "edit" opens a server file.
+    pub edit_with: EditWith,
     /// The program server files are edited with; without one Sluice decides by the file.
     pub editor: Option<PathBuf>,
+    /// The letters of the built-in editor.
+    pub editor_font_size: EditorFontSize,
+    /// Whether the built-in editor breaks long lines.
+    pub editor_wrap: bool,
     /// The keys the user changed.
     pub shortcuts: Shortcuts,
 }

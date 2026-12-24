@@ -57,10 +57,14 @@ struct Gate {
 /// `/srv` holds a folder, a file and a hidden file; the folder holds one file.
 pub struct FakeServer {
     nodes: Mutex<BTreeMap<String, Node>>,
+    /// What files hold that were written or uploaded; the others are filled with `x`.
+    contents: Mutex<BTreeMap<String, Vec<u8>>>,
     /// Names whose transfers are refused.
     pub refused: Mutex<HashSet<String>>,
     /// Uploaded files get the server's time instead of the source's.
     pub forgets_times: AtomicBool,
+    /// Transfers fail as if the connection were gone.
+    pub lost: AtomicBool,
     /// Uploads only work when they write into the file itself.
     pub direct_only: AtomicBool,
     /// Transfers do not end before [`FakeServer::release`].
@@ -79,8 +83,10 @@ impl Default for FakeServer {
     fn default() -> Self {
         let server = Self {
             nodes: Mutex::default(),
+            contents: Mutex::default(),
             refused: Mutex::default(),
             forgets_times: AtomicBool::new(false),
+            lost: AtomicBool::new(false),
             direct_only: AtomicBool::new(false),
             held: AtomicBool::new(false),
             queued: AtomicBool::new(false),
@@ -109,6 +115,23 @@ impl FakeServer {
 
     pub fn size(&self, path: &str) -> Option<u64> {
         self.node(path).map(|node| node.size)
+    }
+
+    /// A file with this content.
+    pub fn write(&self, path: &str, content: &[u8]) {
+        let size = content.len() as u64;
+        self.put(path, Node::file(size, SEEDED));
+        let mut contents = self.contents.lock().unwrap();
+        contents.insert(path.to_owned(), content.to_vec());
+    }
+
+    /// What the file holds.
+    pub fn content(&self, path: &str) -> Vec<u8> {
+        let known = self.contents.lock().unwrap().get(path).cloned();
+        known.unwrap_or_else(|| {
+            let size = self.size(path).unwrap();
+            vec![b'x'; usize::try_from(size).unwrap()]
+        })
     }
 
     /// A file that only this server has.
@@ -177,8 +200,12 @@ impl FakeServer {
             return Err(RemoteError::AlreadyExists);
         }
         let node = self.node(from).ok_or(RemoteError::NotFound)?;
+        let content = self.contents.lock().unwrap().remove(from);
         self.remove(from);
         self.put(to, node);
+        if let Some(content) = content {
+            self.contents.lock().unwrap().insert(to.to_owned(), content);
+        }
         Ok(())
     }
 
@@ -190,6 +217,9 @@ impl FakeServer {
         };
         if control.is_cancelled() {
             return Err(RemoteError::Cancelled);
+        }
+        if self.lost.load(Ordering::Relaxed) {
+            return Err(RemoteError::Disconnected);
         }
         let name = path.name();
         if self.refused.lock().unwrap().contains(name) {
@@ -227,12 +257,15 @@ impl FakeServer {
                     modified
                 };
                 self.put(to.as_str(), Node::file(read, kept));
+                let content = fs::read(from).unwrap();
+                let mut contents = self.contents.lock().unwrap();
+                contents.insert(to.as_str().to_owned(), content);
                 self.copies.fetch_add(1, Ordering::Relaxed);
                 Ok(receipt(read, modified, kept))
             }
             Job::Download { from, to } => {
                 let node = self.node(from.as_str()).ok_or(RemoteError::NotFound)?;
-                fs::write(to, vec![b'x'; usize::try_from(node.size).unwrap()]).unwrap();
+                fs::write(to, self.content(from.as_str())).unwrap();
                 Ok(receipt(node.size, node.modified, node.modified))
             }
         }

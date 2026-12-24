@@ -83,21 +83,22 @@ impl Shell {
             .update(cx, |edits, cx| edits.attach(&server, &files, cx));
     }
 
-    /// The part of the status bar about the files in the editor, if there is something to
-    /// say.
+    /// The part of the status bar about the files in another editor, if there is something
+    /// to say. The editor inside Sluice says it itself.
     pub(super) fn edit_status(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let front = self.tabs.front().session.read(cx).chosen();
         let edits = self.edits.read(cx);
         let ours = |edit: &&Edit| Some(&edit.server) == front;
+        let listed = |edit: &&Edit| edit.is_open() && edit.page().is_none();
         let edit = edits
             .items()
             .iter()
-            .filter(|edit| edit.is_open() && (ours(edit) || rank(&edit.state) == 0))
+            .filter(|edit| listed(edit) && (ours(edit) || rank(&edit.state) == 0))
             .min_by_key(|edit| (rank(&edit.state), !ours(edit)))?;
         let open: Vec<u64> = edits
             .items()
             .iter()
-            .filter(|edit| edit.is_open() && ours(edit))
+            .filter(|edit| listed(edit) && ours(edit))
             .map(|edit| edit.id)
             .collect();
         let calm = edit.state == EditState::Open;
