@@ -1,7 +1,7 @@
 //! Texts of comparing, copying and changing files.
 
 use sluice_core::NameError;
-use sluice_remote::{DirectWrite, RemoteError, Skip};
+use sluice_remote::{DirectWrite, RemoteError};
 
 use super::remote_error;
 
@@ -225,31 +225,6 @@ pub fn change_failed(name: &str, reason: &str) -> String {
     format!("{name}: {reason}")
 }
 
-/// The entries a plan leaves out, with the reason.
-#[must_use]
-pub fn left_out(entries: &[(String, Skip)]) -> String {
-    let listed: Vec<String> = entries
-        .iter()
-        .take(3)
-        .map(|(name, why)| {
-            let why = match why {
-                Skip::UnsafeName => "unsicherer Name",
-                Skip::LinkedFolder => "Verknüpfung zu einem Ordner",
-                Skip::Clash => "Name schon anders belegt",
-                Skip::Unreadable => "nicht lesbar",
-            };
-            format!("{name} ({why})")
-        })
-        .collect();
-    let more = entries.len().saturating_sub(listed.len());
-    let rest = if more > 0 {
-        format!(" und {more} weitere")
-    } else {
-        String::new()
-    };
-    format!("Ausgelassen: {}{rest}", listed.join(", "))
-}
-
 /// Tab of the lower area, with the number of transfers under way.
 #[must_use]
 pub fn transfers_tab(active: usize) -> String {
@@ -274,13 +249,5 @@ mod tests {
             folder_summary(13, 2, Some("14,3 KB")),
             "13 Einträge, 2 ausgewählt (14,3 KB)"
         );
-    }
-
-    #[test]
-    fn a_long_list_of_left_out_names_is_shortened() {
-        let entries: Vec<(String, Skip)> = ["a", "b", "c", "d"]
-            .map(|name| (name.to_owned(), Skip::Clash))
-            .into();
-        assert!(left_out(&entries).ends_with("c (Name schon anders belegt) und 1 weitere"));
     }
 }

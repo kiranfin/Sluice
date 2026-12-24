@@ -1,5 +1,6 @@
 //! Transfers, folder changes and planning against a server in memory.
 
+mod compare;
 mod memory;
 mod ops;
 mod plan;
@@ -12,7 +13,7 @@ use std::{
     sync::Arc,
 };
 
-use sluice_core::RemotePath;
+use sluice_core::{CompareRules, IgnoreRules, RemotePath, ServerId, Synced};
 use tokio::runtime::Handle;
 
 use crate::{Control, DirectWrite, Job, Receipt, RemoteError, RemoteFs, Replace, files::Files};
@@ -48,6 +49,22 @@ impl TempFolder {
 impl Drop for TempFolder {
     fn drop(&mut self) {
         let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+/// Gives a file of this PC the time the files in memory have.
+fn keep_time(path: &Path) {
+    let time = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_000);
+    let file = fs::File::options().write(true).open(path).unwrap();
+    file.set_modified(time).unwrap();
+}
+
+/// What comparisons take into account in tests.
+fn rules() -> CompareRules {
+    CompareRules {
+        server: ServerId("test".into()),
+        ignore: IgnoreRules::default(),
+        synced: Synced::default(),
     }
 }
 

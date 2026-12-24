@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.0 (in development)
+
+- Uploading a folder leaves out the files the server already has and says how many. A file picked
+  directly is always sent.
+- The rules and the tree walk for comparing whole folders, not yet shown in the app.
+
 ## 0.8.0
 
 A built-in editor for server files.

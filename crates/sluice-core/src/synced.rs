@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{RemotePath, ServerId, Stamp};
+use crate::{Entry, Mark, RemotePath, ServerId, Stamp, compare};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 struct Pairing {
@@ -45,15 +45,24 @@ impl Synced {
         self.files.insert(key, pairing) != Some(pairing)
     }
 
-    /// Whether both files are still as the last transfer left them.
+    /// How `local` differs from `there`, the server entry at `path`: like [`compare`], but
+    /// what the last transfer left counts as equal, whatever times the server shows.
     #[must_use]
-    pub fn unchanged(
+    pub fn compare(
         &self,
         server: &ServerId,
         path: &RemotePath,
-        local: Stamp,
-        remote: Stamp,
-    ) -> bool {
+        local: &Entry,
+        there: Option<&Entry>,
+    ) -> Option<Mark> {
+        let mark = compare(local, there)?;
+        let unchanged = there
+            .is_some_and(|there| self.unchanged(server, path, Stamp::of(local), Stamp::of(there)));
+        (!unchanged).then_some(mark)
+    }
+
+    /// Whether both files are still as the last transfer left them.
+    fn unchanged(&self, server: &ServerId, path: &RemotePath, local: Stamp, remote: Stamp) -> bool {
         self.files
             .get(&key(server, path))
             .is_some_and(|known| known.local == local && known.server == remote)
@@ -81,6 +90,22 @@ mod tests {
         assert!(synced.unchanged(&server, &path, stamp(100), stamp(900)));
         assert!(!synced.unchanged(&server, &path, stamp(101), stamp(900)));
         assert!(!synced.unchanged(&server, &path, stamp(100), stamp(901)));
+    }
+
+    #[test]
+    fn what_the_last_transfer_left_is_not_a_difference() {
+        let (server, path) = (ServerId("a".into()), RemotePath::parse("/x"));
+        let local = Entry::file("x", 3, Some(100));
+        let there = Entry::file("x", 3, Some(900));
+        let mut synced = Synced::default();
+        let mark = synced.compare(&server, &path, &local, Some(&there));
+        assert_eq!(mark, Some(Mark::ServerNewer));
+
+        synced.record(&server, &path, stamp(100), stamp(900));
+
+        assert_eq!(synced.compare(&server, &path, &local, Some(&there)), None);
+        let new = synced.compare(&server, &path, &local, None);
+        assert_eq!(new, Some(Mark::New));
     }
 
     #[test]

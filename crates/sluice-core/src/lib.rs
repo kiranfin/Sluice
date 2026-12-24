@@ -25,6 +25,7 @@ mod store;
 mod synced;
 mod terminal;
 mod text_file;
+mod tree;
 
 pub use accent::{AccentColor, Hsv, READABLE};
 pub use appearance::{Accent, Appearance, ColorScheme, Density, Typeface};
@@ -54,3 +55,4 @@ pub use terminal::{
     link_at, paste_asks, paste_bytes, pasted_lines, xterm_rgb,
 };
 pub use text_file::{Encoding, LineEnding, Opening, TextFile, TextFormat, Unmappable};
+pub use tree::{CompareRules, Difference, State};

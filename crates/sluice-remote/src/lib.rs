@@ -24,7 +24,9 @@ mod tests;
 pub use error::{DirectWrite, RemoteError};
 pub use fs::{Connector, Identity, Pending, RemoteFs};
 pub use network::NetworkConnector;
-pub use plan::{Folder, Plan, PlannedFile, Skip, plan_download, plan_upload};
+pub use plan::{
+    Comparison, Folder, Plan, PlannedFile, Scan, Skip, compare_tree, plan_download, plan_upload,
+};
 pub use shell::{Shell, ShellInput, ShellOutput, ShellPeer, ShellRequest};
 pub use target::Target;
 pub use transfer::{Control, Job, Phase, Receipt, Replace};

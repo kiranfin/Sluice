@@ -107,6 +107,9 @@ impl Wire for MemoryWire {
     async fn list(&self, folder: &RemotePath) -> Result<Vec<Entry>, RemoteError> {
         let state = self.state()?;
         let path = Self::real(&state, folder.as_str());
+        if state.locked.contains(&path) {
+            return Err(RemoteError::PermissionDenied);
+        }
         if !state.items.contains_key(&path) {
             return Err(RemoteError::NotFound);
         }

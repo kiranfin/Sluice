@@ -5,7 +5,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use sluice_core::{Entry, EntryKind, IgnoreRules, RemotePath, Stamp, list_folder};
+use sluice_core::{CompareRules, Entry, EntryKind, RemotePath, Stamp, list_folder};
 
 use super::{Folder, Plan, PlannedFile, Skip};
 use crate::{Job, RemoteError, RemoteFs, Replace};
@@ -37,12 +37,12 @@ impl Target {
 
 struct Upload<'a> {
     files: &'a dyn RemoteFs,
-    ignore: &'a IgnoreRules,
+    rules: &'a CompareRules,
     plan: Plan,
 }
 
 /// Plans copying `sources` into the server folder `into`. What the user picked is taken as
-/// it is; inside picked folders the ignored names stay behind.
+/// it is; inside picked folders the ignored names and the unchanged files stay behind.
 ///
 /// # Errors
 ///
@@ -51,11 +51,11 @@ pub async fn plan_upload(
     files: &dyn RemoteFs,
     sources: Vec<PathBuf>,
     into: RemotePath,
-    ignore: &IgnoreRules,
+    rules: &CompareRules,
 ) -> Result<Plan, RemoteError> {
     let mut upload = Upload {
         files,
-        ignore,
+        rules,
         plan: Plan::default(),
     };
     let target = Target::open(files, into, &mut upload.plan).await?;
@@ -91,7 +91,7 @@ impl Upload<'_> {
             return Ok(());
         }
         if !metadata.is_dir() {
-            self.file(source, name, to, existing);
+            self.file(source, name, to, existing, nested);
             return Ok(());
         }
         if nested && own.is_symlink() {
@@ -123,15 +123,27 @@ impl Upload<'_> {
             }
         };
         for child in children {
-            if !self.ignore.matches(&child.name) {
+            if !self.rules.ignore.matches(&child.name) {
                 self.item(&source.join(&child.name), &target, true).await?;
             }
         }
         Ok(())
     }
 
-    fn file(&mut self, source: &Path, name: &str, to: RemotePath, existing: Option<&Entry>) {
+    fn file(
+        &mut self,
+        source: &Path,
+        name: &str,
+        to: RemotePath,
+        existing: Option<&Entry>,
+        nested: bool,
+    ) {
         let stamp = list_stamp(source);
+        // A file the user picked is sent whatever the server holds.
+        if nested && self.is_there(name, stamp, &to, existing) {
+            self.plan.unchanged += 1;
+            return;
+        }
         self.plan.files.push(PlannedFile {
             job: Job::Upload {
                 from: source.to_owned(),
@@ -143,6 +155,16 @@ impl Upload<'_> {
             size: stamp.size,
             replaces_newer: existing.is_some_and(|entry| Stamp::of(entry).is_newer_than(stamp)),
         });
+    }
+
+    /// Whether the server already has this file of this PC.
+    fn is_there(&self, name: &str, stamp: Stamp, to: &RemotePath, there: Option<&Entry>) -> bool {
+        let local = Entry::file(name, stamp.size, stamp.modified);
+        let rules = self.rules;
+        rules
+            .synced
+            .compare(&rules.server, to, &local, there)
+            .is_none()
     }
 }
 

@@ -3,7 +3,7 @@
 use std::{fs, path::PathBuf};
 
 use gpui_kit::Context;
-use sluice_core::{Entry, RemotePath};
+use sluice_core::{CompareRules, Entry, RemotePath};
 use sluice_remote::{Folder, Plan, RemoteError, plan_download, plan_upload};
 
 use super::{Files, Question, side::Side};
@@ -37,7 +37,8 @@ impl Files {
         let Some((server, files)) = self.connection(cx) else {
             return;
         };
-        let plan = async move { plan_upload(&*files, paths, into, &server.ignore).await };
+        let rules = CompareRules::new(&server, self.catalog.read(cx).synced());
+        let plan = async move { plan_upload(&*files, paths, into, &rules).await };
         self.prepare(true, plan, cx);
     }
 
@@ -99,9 +100,7 @@ impl Files {
                 self.note = Some(strings::remote_error(&error));
             }
             Ok(plan) => {
-                if !plan.skipped.is_empty() {
-                    self.note = Some(strings::left_out(&plan.skipped).into());
-                }
+                self.note = strings::plan_note(&plan).map(Into::into);
                 for side in [Side::Local, Side::Remote] {
                     self.column(side, cx)
                         .update(cx, crate::model::Column::deselect);

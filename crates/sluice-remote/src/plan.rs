@@ -1,6 +1,7 @@
 //! What copying a selection of files and folders comes down to: the folders to create, the
 //! files to copy, and what is left out.
 
+mod compare;
 mod download;
 mod upload;
 
@@ -10,6 +11,7 @@ use sluice_core::RemotePath;
 
 use crate::Job;
 
+pub use compare::{Comparison, Scan, compare_tree};
 pub use download::plan_download;
 pub use upload::plan_upload;
 
@@ -58,6 +60,8 @@ pub struct Plan {
     pub files: Vec<PlannedFile>,
     /// Names that are left out.
     pub skipped: Vec<(String, Skip)>,
+    /// Files in picked folders that are not sent, because the server already has them.
+    pub unchanged: usize,
 }
 
 impl Plan {

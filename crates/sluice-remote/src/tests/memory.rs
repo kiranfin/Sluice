@@ -33,6 +33,8 @@ pub(super) struct State {
     pub(super) items: BTreeMap<String, Item>,
     /// Folders that take no new files.
     pub(super) closed: HashSet<String>,
+    /// Folders that cannot be listed.
+    pub(super) locked: HashSet<String>,
     pub(super) can_replace: bool,
     /// Links look like what they lead to, as on Pure-FTPd with `-b`.
     pub(super) hides_links: bool,
@@ -83,6 +85,7 @@ impl Memory {
         let state = State {
             items: BTreeMap::from([("/".into(), item(NodeKind::Folder, &[]))]),
             closed: HashSet::new(),
+            locked: HashSet::new(),
             can_replace: true,
             hides_links: false,
             keeps_times: true,

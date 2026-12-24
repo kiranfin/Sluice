@@ -6,7 +6,7 @@ use std::{
 };
 
 use gpui_kit::{App, Context};
-use sluice_core::{Entry, EntryKind, Link, Mark, RemotePath, ServerProfile, Stamp, compare};
+use sluice_core::{Entry, EntryKind, Link, Mark, RemotePath, ServerProfile};
 use sluice_remote::Job;
 
 use super::{Files, side::Side};
@@ -58,16 +58,10 @@ impl Files {
                 return None;
             }
             let other = there.get(entry.name.as_str()).copied();
-            let mark = compare(entry, other)?;
-            // Servers that do not keep file times: trust what the last transfer left.
-            let unchanged = other.is_some_and(|other| {
-                mark != Mark::New
-                    && folder.join(&entry.name).is_some_and(|path| {
-                        let synced = self.catalog.read(cx).synced();
-                        synced.unchanged(&server.id, &path, Stamp::of(entry), Stamp::of(other))
-                    })
-            });
-            (!unchanged).then(|| (entry.name.clone(), mark))
+            let path = folder.join(&entry.name)?;
+            let synced = self.catalog.read(cx).synced();
+            let mark = synced.compare(&server.id, &path, entry, other)?;
+            Some((entry.name.clone(), mark))
         });
         Some(marks.collect())
     }
