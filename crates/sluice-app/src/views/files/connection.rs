@@ -102,6 +102,7 @@ impl Files {
         self.note = None;
         self.question = None;
         self.comparing = None;
+        self.drop_permissions();
     }
 
     /// Forgets the folders, so that the next server starts with its own.

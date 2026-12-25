@@ -99,7 +99,11 @@ impl Files {
         };
         // A question that is already open must not be replaced under the pointer.
         if self.question.is_none() {
-            self.question = Some(Question::Notice { title, body });
+            self.question = Some(Question::Notice {
+                title,
+                body,
+                names: Vec::new(),
+            });
         } else {
             self.note = Some(body);
         }

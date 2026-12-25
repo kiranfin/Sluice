@@ -15,8 +15,8 @@ use std::{
 
 use sluice_core::{Entry, RemotePath, Replaced, Stamp, TerminalSize};
 use sluice_remote::{
-    Control, DirectWrite, Job, Keep, Pending, Phase, Receipt, RemoteError, RemoteFs, Replace,
-    Shell, Unkept,
+    Control, DirectWrite, Job, Keep, ModeJob, ModeReport, ModeRun, Pending, Phase, Receipt,
+    RemoteError, RemoteFs, Replace, Shell, Unkept,
 };
 
 use super::shells::Shells;
@@ -29,6 +29,8 @@ pub struct Node {
     pub folder: bool,
     pub size: u64,
     pub modified: i64,
+    pub mode: u32,
+    pub link: bool,
 }
 
 impl Node {
@@ -37,6 +39,8 @@ impl Node {
             folder: true,
             size: 0,
             modified: SEEDED,
+            mode: 0o755,
+            link: false,
         }
     }
 
@@ -45,6 +49,8 @@ impl Node {
             folder: false,
             size,
             modified,
+            mode: 0o644,
+            link: false,
         }
     }
 }
@@ -61,7 +67,9 @@ pub struct FakeServer {
     nodes: Mutex<BTreeMap<String, Node>>,
     /// What files hold that were written or uploaded; the others are filled with `x`.
     contents: Mutex<BTreeMap<String, Vec<u8>>>,
-    /// Names whose transfers are refused.
+    /// The server knows no command to change rights.
+    pub no_chmod: AtomicBool,
+    /// Names whose transfers and changes of rights are refused.
     pub refused: Mutex<HashSet<String>>,
     /// Uploaded files get the server's time instead of the source's.
     pub forgets_times: AtomicBool,
@@ -92,6 +100,7 @@ impl Default for FakeServer {
         let server = Self {
             nodes: Mutex::default(),
             contents: Mutex::default(),
+            no_chmod: AtomicBool::new(false),
             refused: Mutex::default(),
             forgets_times: AtomicBool::new(false),
             lost: AtomicBool::new(false),
@@ -125,6 +134,14 @@ impl FakeServer {
 
     pub fn put(&self, path: &str, node: Node) {
         self.nodes.lock().unwrap().insert(path.to_owned(), node);
+    }
+
+    pub fn all_nodes(&self) -> Vec<(String, Node)> {
+        let nodes = self.nodes.lock().unwrap();
+        nodes
+            .iter()
+            .map(|(path, node)| (path.clone(), *node))
+            .collect()
     }
 
     pub fn node(&self, path: &str) -> Option<Node> {
@@ -199,6 +216,8 @@ impl FakeServer {
                     Entry::file(name, node.size, Some(node.modified))
                 };
                 entry.hidden = name.starts_with('.');
+                entry.link = node.link;
+                entry.permissions = Some(node.mode);
                 entry
             })
         });
@@ -380,6 +399,11 @@ impl RemoteFs for FakeFiles {
             server.remove(path.as_str());
             Ok(())
         })
+    }
+
+    fn set_permissions(&self, job: ModeJob, run: Arc<ModeRun>) -> Pending<ModeReport> {
+        let server = self.0.clone();
+        Box::pin(async move { server.change_modes(&job, &run) })
     }
 
     fn transfer(&self, job: Job, control: Arc<Control>) -> Pending<Receipt> {

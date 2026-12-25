@@ -10,6 +10,7 @@ mod support;
 
 mod compare;
 mod ftp;
+mod permissions;
 mod shell;
 mod ssh;
 mod transfer;

@@ -35,6 +35,7 @@ impl Files {
             Command::Download => from == Some(Side::Remote) && self.can_send(Side::Local, cx),
             Command::Rename => selected == 1,
             Command::Delete => selected > 0,
+            Command::Permissions => self.has_rights_to_change(cx),
             Command::NewFolder => {
                 matches!(column.listing(), Listing::Ready | Listing::Missing)
             }
@@ -67,6 +68,7 @@ impl Files {
                 }
             }
             Command::Delete => self.ask_delete(cx),
+            Command::Permissions => self.ask_permissions(window, cx),
             Command::Edit => self.edit_selection(cx),
             Command::NewFolder => self
                 .view(self.active)
@@ -128,6 +130,9 @@ impl Files {
         }
         lines.push(MenuLine::Separator);
         lines.extend(self.copy_lines(cx));
+        if self.active == Side::Remote {
+            lines.extend([MenuLine::Separator, line(Command::Permissions)]);
+        }
         lines.extend([
             MenuLine::Separator,
             line(Command::Rename),

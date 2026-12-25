@@ -3,6 +3,7 @@
 mod desktop;
 pub mod fakes;
 mod queries;
+mod rights;
 pub mod server;
 mod shells;
 

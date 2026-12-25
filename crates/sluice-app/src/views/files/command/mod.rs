@@ -24,6 +24,7 @@ pub(crate) enum Command {
     Edit,
     Rename,
     Delete,
+    Permissions,
     NewFolder,
     ChooseFolder,
     TypePath,
@@ -38,7 +39,7 @@ pub(crate) enum Command {
 
 impl Command {
     /// Every command, in the order of the overview of keys.
-    pub(crate) const ALL: [Self; 17] = [
+    pub(crate) const ALL: [Self; 18] = [
         Self::UploadAll,
         Self::Compare,
         Self::Upload,
@@ -46,6 +47,7 @@ impl Command {
         Self::Edit,
         Self::Rename,
         Self::Delete,
+        Self::Permissions,
         Self::NewFolder,
         Self::ChooseFolder,
         Self::TypePath,
@@ -68,6 +70,7 @@ impl Command {
             Self::Edit => "edit",
             Self::Rename => "rename",
             Self::Delete => "delete",
+            Self::Permissions => "permissions",
             Self::NewFolder => "new-folder",
             Self::ChooseFolder => "choose-folder",
             Self::TypePath => "type-path",
@@ -90,6 +93,7 @@ impl Command {
             Self::Edit => strings::EDIT,
             Self::Rename => strings::RENAME,
             Self::Delete => strings::DELETE,
+            Self::Permissions => strings::PERMISSIONS,
             Self::NewFolder => strings::NEW_FOLDER,
             Self::ChooseFolder => strings::CHOOSE_LOCAL_FOLDER,
             Self::TypePath => strings::TYPE_PATH,
@@ -118,7 +122,11 @@ impl Command {
             Self::SelectAll => Some(Chord::ctrl("a")),
             Self::Deselect => Some(Chord::plain("escape")),
             Self::Refresh => Some(Chord::plain("f5")),
-            Self::ChooseFolder | Self::CopyPath | Self::CopyScp | Self::LinkFolders => None,
+            Self::Permissions
+            | Self::ChooseFolder
+            | Self::CopyPath
+            | Self::CopyScp
+            | Self::LinkFolders => None,
         }
     }
 
@@ -166,6 +174,7 @@ impl Command {
             Self::Edit | Self::TypePath => "edit",
             Self::Rename => "rename",
             Self::Delete => "trash",
+            Self::Permissions => "config",
             Self::NewFolder => "new-folder",
             Self::ChooseFolder => "folder",
             Self::Filter => "find",

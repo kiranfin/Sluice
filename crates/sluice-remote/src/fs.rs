@@ -4,7 +4,10 @@ use std::{future::Future, pin::Pin, sync::Arc};
 
 use sluice_core::{Entry, HostKey, RemotePath, TerminalSize};
 
-use crate::{Control, Job, Receipt, RemoteError, Shell, Target, ssh::Credential};
+use crate::{
+    Control, Job, ModeJob, ModeReport, ModeRun, Receipt, RemoteError, Shell, Target,
+    ssh::Credential,
+};
 
 /// A network operation under way. It runs on its own and may be awaited anywhere.
 pub type Pending<T> = Pin<Box<dyn Future<Output = Result<T, RemoteError>> + Send>>;
@@ -28,6 +31,9 @@ pub trait RemoteFs: Send + Sync {
 
     /// Gives a file or folder another name. Never replaces anything.
     fn rename(&self, from: RemotePath, to: RemotePath) -> Pending<()>;
+
+    /// Changes rights. Links are left out.
+    fn set_permissions(&self, job: ModeJob, run: Arc<ModeRun>) -> Pending<ModeReport>;
 
     /// Removes a file, or a folder with everything in it. Links are removed, not followed.
     fn delete(&self, path: RemotePath) -> Pending<()>;

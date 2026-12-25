@@ -41,7 +41,7 @@ impl Files {
 
     /// Whether a question waits in a dialog.
     pub(crate) fn has_question(&self) -> bool {
-        self.question.is_some()
+        self.question.is_some() || self.permissions.is_some()
     }
 
     /// Whether something on the server is being changed right now.

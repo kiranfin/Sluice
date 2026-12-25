@@ -5,6 +5,7 @@ use gpui_kit::{
     SharedString, Styled as _, div, point, px,
 };
 
+use super::code_editor::without_ligatures;
 use crate::theme;
 
 /// The raised surface of dialogs and of what is dragged.
@@ -36,6 +37,16 @@ pub fn mono_box(text: impl Into<SharedString>, cx: &App) -> AnyElement {
         .rounded(px(9.))
         .bg(c.bg)
         .font_family("Geist Mono")
+        .child(text.into())
+        .into_any_element()
+}
+
+/// Quiet letters in fixed pitch, each drawn on its own, such as `rw-r--r--`.
+pub fn fixed_letters(text: impl Into<SharedString>, cx: &App) -> AnyElement {
+    div()
+        .font_family("Geist Mono")
+        .font_features(without_ligatures())
+        .text_color(theme::current(cx).colors.muted)
         .child(text.into())
         .into_any_element()
 }

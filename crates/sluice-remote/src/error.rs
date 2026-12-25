@@ -49,6 +49,9 @@ pub enum RemoteError {
     /// The server takes logins but offers no shell.
     #[error("the server offers no shell")]
     NoShell,
+    /// The server knows no command to change rights.
+    #[error("the server cannot change rights")]
+    ChmodUnsupported,
     /// The account may not do this.
     #[error("permission denied")]
     PermissionDenied,

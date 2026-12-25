@@ -22,6 +22,12 @@ Daily helpers.
   not in front, Windows shows a message. It counts the files and names the server, and a click
   brings Sluice back. Settings, Layout switches it off.
 - Downloads over slow connections move their progress twice a second.
+- "Zugriffsrechte …" changes the rights of what is picked on the server, by ticks or as a number.
+  Where the picked entries differ, only what you tick changes.
+- The content of folders changes only after an extra tick, with their own rights for folders and
+  files. Links are left out, and what could not be changed is listed.
+- Pure-FTPd with `-b` shows links to files as ordinary files. There the rights of the file they
+  point to change with them.
 
 ## 0.9.0
 

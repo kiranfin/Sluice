@@ -265,6 +265,8 @@ fn a_file_above_the_limit_can_be_downloaded(cx: &mut TestAppContext) {
             folder: false,
             size: 11 * 1024 * 1024,
             modified: 1,
+            mode: 0o644,
+            link: false,
         },
     );
     let mut app = connected(&world, cx);

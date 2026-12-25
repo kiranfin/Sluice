@@ -54,6 +54,14 @@ pub(super) struct State {
     away: usize,
     /// Owners and rights cannot be changed.
     pub(super) refuses_attributes: bool,
+    /// Entries of another user, whose rights cannot be changed.
+    pub(super) foreign: HashSet<String>,
+    /// The server does not know how to change rights.
+    pub(super) no_chmod: bool,
+    /// Bits the server silently leaves off.
+    pub(super) drops_bits: u32,
+    /// Whose rights were changed, in order.
+    pub(super) chmodded: Vec<String>,
     /// The rights new files come with; `None` if the server does not tell.
     pub(super) new_mode: Option<u32>,
     /// Every mode a file had while content was written into it.
@@ -100,6 +108,10 @@ impl Memory {
             away_after_drop: 0,
             away: 0,
             refuses_attributes: false,
+            foreign: HashSet::new(),
+            no_chmod: false,
+            drops_bits: 0,
+            chmodded: Vec::new(),
             new_mode: Some(0o644),
             written_under: Vec::new(),
             moved: 0,

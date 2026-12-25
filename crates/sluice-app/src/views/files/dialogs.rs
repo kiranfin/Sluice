@@ -16,7 +16,7 @@ use crate::{
 };
 
 /// A question names this many entries and counts the others.
-const NAMED: usize = 5;
+pub(super) const NAMED: usize = 5;
 
 /// What the file view waits for the user to decide.
 pub(super) enum Question {
@@ -35,6 +35,8 @@ pub(super) enum Question {
     Notice {
         title: SharedString,
         body: SharedString,
+        /// What it is about, one line each.
+        names: Vec<SharedString>,
     },
 }
 
@@ -90,11 +92,11 @@ impl Question {
                 Wording::danger(strings::overwrite_title(&names), body, strings::OVERWRITE)
             }
             Self::DeleteCompared(deletions) => compared_wording(deletions, server),
-            Self::Notice { title, body } => Wording {
+            Self::Notice { title, body, names } => Wording {
                 direct: Vec::new(),
                 title: title.clone(),
                 body: body.clone(),
-                names: Vec::new(),
+                names: names.clone(),
                 confirm: (strings::OK, ButtonKind::Primary),
                 cancel: false,
             },
@@ -130,19 +132,27 @@ impl Files {
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let wording = self.wording(cx);
-        match (&wording, self.dialog_return.is_some()) {
-            (Some(_), false) => self.enter_dialog(window, cx),
-            (None, true) => {
+        let open = wording.is_some() || self.permissions.is_some();
+        match (open, self.dialog_return.is_some()) {
+            (true, false) => self.enter_dialog(window, cx),
+            (false, true) => {
                 if let Some(back) = self.dialog_return.take() {
                     back.focus(window, cx);
                 }
             }
             _ => {}
         }
-        wording.map(|wording| {
-            self.asked_direct.clone_from(&wording.direct);
-            self.draw(wording, cx)
-        })
+        if std::mem::take(&mut self.refocus) {
+            self.focus_dialog(window, cx);
+        }
+        let rights = self.permissions.as_ref();
+        let rights = rights.map(|open| open.view.clone().into_any_element());
+        wording
+            .map(|wording| {
+                self.asked_direct.clone_from(&wording.direct);
+                self.draw(wording, cx)
+            })
+            .or(rights)
     }
 
     fn wording(&self, cx: &Context<Self>) -> Option<Wording> {
@@ -189,6 +199,10 @@ impl Files {
         self.dialog_return = window
             .focused(cx)
             .or_else(|| Some(self.dialog_focus.clone()));
+        self.focus_dialog(window, cx);
+    }
+
+    fn focus_dialog(&self, window: &mut Window, cx: &mut Context<Self>) {
         let focus = self.dialog_focus.clone();
         // After this frame, so that the dialog is there to take the keyboard.
         window.defer(cx, move |window, cx| focus.focus(window, cx));

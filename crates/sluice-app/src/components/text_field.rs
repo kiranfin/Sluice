@@ -12,7 +12,7 @@ use gpui_kit::{
 use crate::theme;
 
 /// Width of the labels of a form, so that all fields start in one line.
-const LABEL_WIDTH: f32 = 138.;
+pub(super) const LABEL_WIDTH: f32 = 138.;
 
 /// The content and cursor of a field. Views own one per field.
 pub type FieldState = InputState;
@@ -47,6 +47,7 @@ pub struct TextField {
     state: Entity<FieldState>,
     note: Option<SharedString>,
     place: Label,
+    wrong: bool,
 }
 
 impl TextField {
@@ -62,7 +63,15 @@ impl TextField {
             state: state.clone(),
             note: None,
             place: Label::Above,
+            wrong: false,
         }
+    }
+
+    /// Marks what is in it as something that cannot be used.
+    #[must_use]
+    pub fn wrong(mut self, wrong: bool) -> Self {
+        self.wrong = wrong;
+        self
     }
 
     /// A short explanation below the field.
@@ -100,7 +109,11 @@ impl RenderOnce for TextField {
             .items_center()
             .rounded(px(8.))
             .border_1()
-            .border_color(if focused { c.accent } else { c.line })
+            .border_color(match (self.wrong, focused) {
+                (true, _) => c.bad,
+                (false, true) => c.accent,
+                (false, false) => c.line,
+            })
             .bg(c.bg)
             .child(Input::new(&self.state).appearance(false));
         match self.place {

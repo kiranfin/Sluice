@@ -38,6 +38,7 @@ mod terminal_grid;
 mod text_button;
 mod text_field;
 mod tick_box;
+mod tick_grid;
 mod tiles;
 mod title_bar;
 mod toast;
@@ -81,7 +82,7 @@ pub use state_screen::state_screen;
 pub use status_text::Status;
 pub(crate) use status_text::status_text;
 pub use strip::{strip, warning_strip};
-pub use surfaces::{floating, mono_box};
+pub use surfaces::{fixed_letters, floating, mono_box};
 pub use tab_strip::{TabActions, TabItem, TabSign, tab_strip};
 pub use terminal_grid::{GridContent, GridGeometry, terminal_grid};
 pub use text_button::{Link, TextButton};
@@ -89,6 +90,7 @@ pub use text_field::{
     FieldEvent, FieldState, TextField, field_state, form_block, form_row, path_box,
 };
 pub use tick_box::Tick;
+pub use tick_grid::TickGrid;
 pub use tiles::{Tile, Tiles, swatch};
 pub use title_bar::{title_bar, window_bar};
 pub use toast::toast;

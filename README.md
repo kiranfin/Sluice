@@ -22,6 +22,8 @@ A fast, calm SFTP, FTPS and FTP client for Windows 11, written in Rust with
   or below each other.
 - **Earlier versions.** Before an upload replaces a server file, its old content is kept on this PC
   and can be compared and restored.
+- **Rights on the server.** "Zugriffsrechte …" sets who may read, write and run, for one entry or
+  many, and after an extra tick for everything inside folders. Links are left alone.
 - **SFTP, FTPS and FTP,** several connections at once in tabs.
 - **Reliable transfers.** Files and folders in both directions, by button or drag and drop, with a
   queue, retry and resume. An upload replaces its target only once it is complete.

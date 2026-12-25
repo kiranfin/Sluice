@@ -16,7 +16,9 @@ mod front;
 mod heading;
 mod pair;
 mod path;
+mod permissions;
 mod pointer;
+mod rights;
 mod rows;
 mod side;
 mod states;
@@ -88,6 +90,10 @@ pub(crate) struct Files {
     /// A short word about what just happened.
     said: Option<toast::Said>,
     question: Option<Question>,
+    /// The dialog for rights, below any question.
+    permissions: Option<rights::Permissions>,
+    /// Whether the dialog on screen lost the keyboard to the one before it.
+    refocus: bool,
     comparing: Option<Comparing>,
     /// Whether the keyboard still has to come back from a comparison.
     compared_last: bool,
@@ -142,6 +148,8 @@ impl Files {
             note: None,
             said: None,
             question: None,
+            permissions: None,
+            refocus: false,
             comparing: None,
             compared_last: false,
             dialog_focus: cx.focus_handle(),

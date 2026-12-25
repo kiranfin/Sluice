@@ -4,6 +4,7 @@
 //! SFTP, FTPS and FTP are behind it. SFTP and FTPS check who the server is before anything
 //! secret is sent.
 
+mod chmod;
 mod error;
 mod files;
 mod fs;
@@ -21,6 +22,7 @@ mod wire;
 #[cfg(test)]
 mod tests;
 
+pub use chmod::{Inside, Miss, Missed, ModeJob, ModeReport, ModeRun};
 pub use error::{DirectWrite, RemoteError};
 pub use fs::{Connector, Identity, Pending, RemoteFs};
 pub use network::NetworkConnector;

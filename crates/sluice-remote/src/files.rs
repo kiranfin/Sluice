@@ -6,7 +6,8 @@ use sluice_core::{Entry, RemotePath, TerminalSize};
 use tokio::runtime::Handle;
 
 use crate::{
-    Control, Job, Pending, Receipt, RemoteError, RemoteFs, Shell, ops,
+    Control, Job, ModeJob, ModeReport, ModeRun, Pending, Receipt, RemoteError, RemoteFs, Shell,
+    chmod, ops,
     transfer::{self, Pool},
     wire::{Dialer, Wire},
 };
@@ -71,6 +72,10 @@ impl<D: Dialer> RemoteFs for Files<D> {
 
     fn delete(&self, path: RemotePath) -> Pending<()> {
         self.browsing(|wire| async move { ops::remove(wire.as_ref(), &path).await })
+    }
+
+    fn set_permissions(&self, job: ModeJob, run: Arc<ModeRun>) -> Pending<ModeReport> {
+        self.browsing(|wire| async move { chmod::change_modes(wire.as_ref(), &job, &run).await })
     }
 
     fn transfer(&self, job: Job, control: Arc<Control>) -> Pending<Receipt> {

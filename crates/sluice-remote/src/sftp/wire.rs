@@ -117,6 +117,7 @@ impl SftpWire {
             modified: metadata.mtime.map(i64::from),
             hidden: name.starts_with('.'),
             link,
+            permissions: metadata.permissions.map(|mode| mode & 0o7777),
             name,
         }
     }
@@ -234,7 +235,14 @@ impl Wire for SftpWire {
             ..FileAttributes::empty()
         };
         let set = self.session.set_metadata(path.as_str(), attributes).await;
-        set.map_err(|error| self.explain(error))
+        set.map_err(|error| match error {
+            SftpError::Status(status)
+                if status.status_code == StatusCode::OpUnsupported && permissions.is_some() =>
+            {
+                RemoteError::ChmodUnsupported
+            }
+            other => self.explain(other),
+        })
     }
 
     async fn reader(&self, path: &RemotePath, offset: u64) -> Result<Reader, RemoteError> {

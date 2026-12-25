@@ -2,7 +2,8 @@
 
 use gpui_kit::{
     AnyElement, App, BoxShadow, InteractiveElement as _, IntoElement as _, ParentElement as _,
-    SharedString, Styled as _, base::TestSupportExt as _, div, point, px,
+    Role, SharedString, StatefulInteractiveElement as _, Styled as _, base::TestSupportExt as _,
+    div, point, px,
 };
 
 use super::code_editor::without_ligatures;
@@ -32,9 +33,12 @@ pub fn toast(
             .text_color(c.muted)
             .child(code)
     });
+    let text = text.into();
     let card = div()
         .id(id)
         .test_support()
+        .role(Role::Status)
+        .aria_label(text.clone())
         .max_w(gpui_kit::relative(0.8))
         .flex()
         .flex_wrap()
@@ -46,7 +50,7 @@ pub fn toast(
         .border_1()
         .border_color(c.line)
         .shadow(vec![shadow])
-        .child(div().min_w_0().child(text.into()))
+        .child(div().min_w_0().child(text))
         .children(code);
     div()
         .absolute()

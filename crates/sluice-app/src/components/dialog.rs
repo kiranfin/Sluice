@@ -4,8 +4,10 @@ use std::rc::Rc;
 
 use gpui_kit::{
     AnyElement, App, ElementId, FocusHandle, FontWeight, InteractiveElement as _, IntoElement,
-    ParentElement as _, Pixels, RenderOnce, SharedString, StatefulInteractiveElement as _,
-    Styled as _, Window, base::FocusTrapElement as _, div, px,
+    ParentElement as _, Pixels, RenderOnce, Role, SharedString, StatefulInteractiveElement as _,
+    Styled as _, Window,
+    base::{FocusTrapElement as _, TestSupportExt as _},
+    div, px,
 };
 
 use super::{ActionButton, IconButton, floating};
@@ -139,6 +141,10 @@ fn heading(title: SharedString, on_close: CancelHandler) -> AnyElement {
         .pr(px(10.))
         .child(
             div()
+                .id("dialog-title")
+                .test_support()
+                .role(Role::Heading)
+                .aria_label(title.clone())
                 .min_w_0()
                 .truncate()
                 .text_size(px(15.))

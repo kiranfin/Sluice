@@ -73,6 +73,8 @@ impl Shell {
             line(Command::CopyPath),
             line(Command::CopyScp),
             MenuLine::Separator,
+            line(Command::Permissions),
+            MenuLine::Separator,
             line(Command::SelectAll),
             line(Command::Deselect),
             MenuLine::Separator,

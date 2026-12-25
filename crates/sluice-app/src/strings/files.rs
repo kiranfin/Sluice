@@ -135,6 +135,7 @@ pub fn remote_error(error: &RemoteError) -> gpui_kit::SharedString {
             .into(),
         RemoteError::NoShell => "Der Server bietet keine Shell an.".into(),
         RemoteError::PermissionDenied => "Du hast keinen Zugriff auf diesen Ordner.".into(),
+        RemoteError::ChmodUnsupported => "Dieser Server kann keine Rechte ändern.".into(),
         RemoteError::NotFound => NO_SUCH_FOLDER.into(),
         RemoteError::Disconnected => "Die Verbindung wurde getrennt.".into(),
         RemoteError::AlreadyExists => "Dort gibt es schon etwas mit diesem Namen.".into(),

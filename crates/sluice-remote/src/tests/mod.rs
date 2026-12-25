@@ -1,5 +1,6 @@
 //! Transfers, folder changes and planning against a server in memory.
 
+mod chmod;
 mod compare;
 mod memory;
 mod ops;
