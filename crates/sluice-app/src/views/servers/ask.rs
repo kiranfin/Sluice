@@ -16,6 +16,8 @@ use crate::{
 pub(super) enum Next {
     /// To another server in the list, or to an empty form.
     Show(Option<ServerId>),
+    /// To a duplicate of a saved server.
+    Copy(ServerId),
     /// Out of the dialog.
     Close,
 }

@@ -214,3 +214,14 @@ fn the_form_removes_a_pair_and_refuses_a_wrong_web_address(cx: &mut TestAppConte
     assert_eq!(server["web_address"], "https://example.net");
     assert_eq!(server["more_pairs"], json!([]));
 }
+
+#[gpui_kit::test]
+fn the_note_about_missing_pairs_wraps_inside_the_form(cx: &mut TestAppContext) {
+    let world = World::new();
+    world.seed_server();
+    let mut app = world.start(cx);
+    app.click("nav-servers");
+
+    let form = app.room_right_of("server-form");
+    assert!(app.room_right_of("no-pairs") >= form);
+}

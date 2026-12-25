@@ -21,6 +21,8 @@ pub(super) enum LoginChoice {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Draft {
     pub(super) name: String,
+    /// The heading in the lists, empty for none.
+    pub(super) group: String,
     pub(super) icon: ServerIcon,
     /// `None` until one is chosen for a new server, which then gets the next in line.
     pub(super) color: Option<u8>,
@@ -49,6 +51,7 @@ impl Default for Draft {
     fn default() -> Self {
         Self {
             name: String::new(),
+            group: String::new(),
             icon: ServerIcon::default(),
             color: None,
             protocol: Protocol::Sftp,
@@ -81,6 +84,7 @@ impl Draft {
         };
         Self {
             name: server.name.clone(),
+            group: server.group.clone().unwrap_or_default(),
             icon: server.icon,
             color: Some(server.color),
             protocol: server.protocol,
@@ -166,9 +170,11 @@ impl Draft {
             name => name,
         };
         let remote_dir = self.remote_dir.trim();
+        let group = self.group.trim();
         Ok(ServerProfile {
             id: old.map_or_else(ServerId::new, |server| server.id.clone()),
             name: name.to_owned(),
+            group: (!group.is_empty()).then(|| group.to_owned()),
             protocol,
             host: host.to_owned(),
             port,

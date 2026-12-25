@@ -122,7 +122,12 @@ impl Servers {
             LoginChoice::Password => {
                 let field =
                     TextField::new("password", strings::PASSWORD, &self.form.password).in_row();
-                Some(field.note(strings::PASSWORD_NOTE).into_any_element())
+                let note = if self.form.copy_of.is_some() {
+                    strings::PASSWORD_COPIED
+                } else {
+                    strings::PASSWORD_NOTE
+                };
+                Some(field.note(note).into_any_element())
             }
         }
     }
@@ -191,6 +196,7 @@ impl Servers {
             .gap(px(9.))
             .py(px(1.))
             .child(TextField::new("name", strings::FIELD_NAME, &form.name).in_row())
+            .child(self.group_row(cx))
             .children(self.look_rows(cx))
             .child(form_row(
                 strings::FIELD_PROTOCOL,

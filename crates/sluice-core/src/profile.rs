@@ -88,6 +88,9 @@ pub struct ServerProfile {
     pub id: ServerId,
     /// What the user calls it.
     pub name: String,
+    /// The heading it stands below in the lists.
+    #[serde(default)]
+    pub group: Option<String>,
     /// How files travel.
     #[serde(default)]
     pub protocol: Protocol,
@@ -173,6 +176,7 @@ pub(crate) mod tests {
         ServerProfile {
             id: ServerId::new(),
             name: "web".into(),
+            group: None,
             protocol: Protocol::Sftp,
             host: host.into(),
             port: 22,

@@ -4,9 +4,11 @@
 mod actions;
 mod ask;
 mod draft;
+mod duplicate;
 mod folders;
 mod form;
 mod form_view;
+mod group;
 mod import;
 mod list;
 mod look;
@@ -20,7 +22,12 @@ use gpui_kit::{
 };
 use sluice_core::{ImportedServer, ServerId};
 
-use crate::{components::Dialog, model::Catalog, services::Services, strings, theme};
+use crate::{
+    components::{Dialog, OpenMenu},
+    model::Catalog,
+    services::Services,
+    strings, theme,
+};
 use ask::{Ask, Next};
 use form::Form;
 
@@ -43,6 +50,8 @@ pub(crate) struct Servers {
     form: Form,
     /// Holds the keyboard while the dialog is open.
     focus: FocusHandle,
+    /// The open list of known groups.
+    group_menu: Option<OpenMenu>,
     /// Holds the keyboard while a question is on top of it.
     ask_focus: FocusHandle,
     ask: Option<Ask>,
@@ -72,6 +81,7 @@ impl Servers {
             catalog,
             form,
             focus: cx.focus_handle(),
+            group_menu: None,
             ask_focus: cx.focus_handle(),
             ask: None,
             filezilla: Vec::new(),
@@ -90,6 +100,7 @@ impl Servers {
         cx: &mut Context<Self>,
     ) {
         self.ask = None;
+        self.group_menu = None;
         self.picking = None;
         self.wants_import = false;
         self.read_filezilla(window, cx);
@@ -97,6 +108,12 @@ impl Servers {
         let focus = self.focus.clone();
         // After this frame, so that a closing menu does not take the keyboard back.
         window.defer(cx, move |window, cx| focus.focus(window, cx));
+    }
+
+    /// Prepares the dialog with a duplicate of the server `id` in the form.
+    pub(crate) fn open_copy(&mut self, id: &ServerId, window: &mut Window, cx: &mut Context<Self>) {
+        self.open(Some(id), window, cx);
+        self.show_copy(id, window, cx);
     }
 
     /// Prepares the dialog with the import from `FileZilla` on top, once its list is read.
@@ -138,6 +155,7 @@ impl Servers {
     fn proceed(&mut self, next: Next, window: &mut Window, cx: &mut Context<Self>) {
         match next {
             Next::Show(id) => self.show(id.as_ref(), window, cx),
+            Next::Copy(id) => self.show_copy(&id, window, cx),
             Next::Close => cx.emit(ServersEvent::Close),
         }
     }
@@ -177,5 +195,7 @@ impl Render for Servers {
             .inset_0()
             .child(dialog.child(columns).buttons(self.footer(cx)))
             .children(self.question(cx))
+            // Beside the dialog, so that Escape only closes the menu.
+            .children(self.group_menu.as_ref().map(OpenMenu::element))
     }
 }

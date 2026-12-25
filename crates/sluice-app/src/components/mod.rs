@@ -15,6 +15,7 @@ mod editor_frame;
 mod file_list;
 mod filter_bar;
 mod filter_chips;
+mod group_heading;
 mod hit_list;
 mod icon;
 mod icon_button;
@@ -62,6 +63,7 @@ pub use editor_frame::{EditorFrame, progress_bar};
 pub use file_list::{FileEntry, FileRow, file_list};
 pub use filter_bar::filter_bar;
 pub use filter_chips::{FilterChip, filter_chips};
+pub use group_heading::{GroupHeading, group_divider};
 pub use hit_list::{Hit, hit_list};
 #[cfg(test)]
 pub(crate) use icon::server_icon_file;

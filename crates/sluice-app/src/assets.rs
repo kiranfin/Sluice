@@ -35,6 +35,7 @@ const ICONS: &[(&str, &[u8])] = embedded!(
     "download.svg",
     "edit.svg",
     "expand.svg",
+    "fold.svg",
     "find.svg",
     "folder.svg",
     "globe.svg",

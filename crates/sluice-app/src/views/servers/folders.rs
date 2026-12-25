@@ -64,9 +64,9 @@ impl PairFields {
 }
 
 impl Servers {
-    /// The lists of a saved server; a new one has none yet.
+    /// The lists of a saved server or of its duplicate; a new one has none yet.
     pub(super) fn saved_folder_rows(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        if self.form.editing.is_none() {
+        if self.form.editing.is_none() && self.form.copy_of.is_none() {
             return Vec::new();
         }
         let pairs: Vec<_> = (0..self.form.pairs.len())
@@ -76,8 +76,14 @@ impl Servers {
             .map(|index| self.mark_row(index, cx))
             .collect();
         vec![
-            form_block(strings::MORE_PAIRS, listed(pairs, strings::NO_PAIRS, cx)),
-            form_block(strings::MARKED, listed(marks, strings::NOTHING_MARKED, cx)),
+            form_block(
+                strings::MORE_PAIRS,
+                listed(pairs, ("no-pairs", strings::NO_PAIRS), cx),
+            ),
+            form_block(
+                strings::MARKED,
+                listed(marks, ("no-marks", strings::NOTHING_MARKED), cx),
+            ),
         ]
     }
 
@@ -165,7 +171,11 @@ fn folder_line(side: &'static str, path: &str, cx: &App) -> AnyElement {
 }
 
 /// The entries below each other, or why there are none.
-fn listed(entries: Vec<AnyElement>, none: &'static str, cx: &App) -> AnyElement {
+fn listed(
+    entries: Vec<AnyElement>,
+    (id, none): (&'static str, &'static str),
+    cx: &App,
+) -> AnyElement {
     if entries.is_empty() {
         let muted = theme::current(cx).colors.muted;
         return div()
@@ -173,7 +183,7 @@ fn listed(entries: Vec<AnyElement>, none: &'static str, cx: &App) -> AnyElement 
             .flex()
             .items_center()
             .text_color(muted)
-            .child(none)
+            .child(div().id(id).min_w_0().child(none).test_support())
             .into_any_element();
     }
     div()

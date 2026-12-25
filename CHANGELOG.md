@@ -38,6 +38,12 @@ Daily helpers.
   meanwhile.
 - "Webadresse kopieren" copies the address of a file or folder, for pairs that have a web
   address (`http` or `https`).
+- Servers can be grouped. The form takes a group and offers the known ones. The sidebar, the
+  server dialog and the menu "Server" list each group below its name.
+- A heading folds its group away, and it stays folded. A connected server stays in sight. The
+  narrow rail shows every server, with a line between groups.
+- "Duplizieren", in the menu of a server and in the server dialog, puts a copy into the form.
+  Saving it takes the password along if server, user and protocol are still the same.
 
 ## 0.9.0
 

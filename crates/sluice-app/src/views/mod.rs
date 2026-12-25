@@ -4,6 +4,7 @@ mod compare;
 mod diff;
 mod editor;
 mod files;
+mod grouped;
 mod keys;
 mod prompt;
 mod search;

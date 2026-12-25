@@ -147,10 +147,15 @@ impl Shell {
         let edit = move |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
             this.manage(Some(&edited), window, cx);
         };
+        let copied = id.clone();
+        let copy = move |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
+            this.duplicate_server(&copied, window, cx);
+        };
         let lines: Vec<MenuItem> = vec![
             Self::item(strings::CONNECT, connect(false), cx),
             Self::item(strings::CONNECT_NEW_TAB, connect(true), cx),
             Self::item(strings::EDIT_SERVER, edit, cx),
+            Self::item(strings::DUPLICATE, copy, cx),
         ];
         let mut lines: Vec<_> = lines.into_iter().map(MenuLine::Item).collect();
         lines.insert(2, MenuLine::Separator);

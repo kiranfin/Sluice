@@ -18,6 +18,7 @@ use crate::{
 /// Fields and choices of the form.
 pub(super) struct Form {
     pub(super) name: Entity<FieldState>,
+    pub(super) group: Entity<FieldState>,
     pub(super) host: Entity<FieldState>,
     pub(super) port: Entity<FieldState>,
     pub(super) user: Entity<FieldState>,
@@ -45,6 +46,8 @@ pub(super) struct Form {
     pub(super) editing: Option<ServerId>,
     /// That server as the form was filled with it.
     pub(super) shown: Option<ServerProfile>,
+    /// The server a new one was duplicated from, whose password it may take over.
+    pub(super) copy_of: Option<ServerProfile>,
     pub(super) error: Option<&'static str>,
     /// The form as it was filled, to tell whether something would be lost.
     base: Draft,
@@ -55,6 +58,7 @@ impl Form {
     pub(super) fn new(window: &mut Window, cx: &mut Context<Servers>) -> Self {
         let mut field = |hint, masked| field_state(hint, masked, window, cx);
         let name = field(strings::NAME_HINT, false);
+        let group = field(strings::NO_GROUP, false);
         let host = field(strings::HOST_HINT, false);
         let port = field("22", false);
         let user = field("", false);
@@ -67,6 +71,7 @@ impl Form {
         });
         let fields = [
             &name,
+            &group,
             &host,
             &port,
             &user,
@@ -78,6 +83,7 @@ impl Form {
         let typing = fields.map(|state| listen(state, window, cx)).into();
         Self {
             name,
+            group,
             host,
             port,
             user,
@@ -99,6 +105,7 @@ impl Form {
             versions: true,
             editing: None,
             shown: None,
+            copy_of: None,
             error: None,
             base: Draft::default(),
             _typing: typing,
@@ -107,7 +114,9 @@ impl Form {
 
     /// Whether the form holds something that is not saved.
     pub(super) fn dirty(&self, cx: &gpui_kit::App) -> bool {
-        self.draft(cx) != self.base || !self.password(cx).is_empty()
+        // A duplicate is only in the form until it is saved.
+        let unsaved = self.copy_of.is_some() || !self.password(cx).is_empty();
+        self.draft(cx) != self.base || unsaved
     }
 
     /// What is typed at the moment.
@@ -115,6 +124,7 @@ impl Form {
         let text = |state: &Entity<FieldState>| state.read(cx).value().to_string();
         Draft {
             name: text(&self.name),
+            group: text(&self.group),
             icon: self.icon,
             color: self.color,
             protocol: self.protocol,
@@ -142,6 +152,7 @@ impl Form {
         self.base = draft.clone();
         let values = [
             (&self.name, draft.name),
+            (&self.group, draft.group),
             (&self.host, draft.host),
             (&self.port, draft.port),
             (&self.user, draft.user),
@@ -166,6 +177,7 @@ impl Form {
             .collect();
         self.marks = draft.bookmarks;
         self.versions = draft.versions;
+        self.copy_of = None;
         self.error = None;
         self.protocols = protocol_choice(draft.protocol, window, cx);
         self.hint_port(draft.protocol, window, cx);
@@ -205,6 +217,25 @@ impl Form {
         self.fill(Draft::of(server), window, cx);
         self.editing = Some(server.id.clone());
         self.shown = Some(server.clone());
+        self.hint_password(saved_password, window, cx);
+    }
+
+    /// A new server that starts as `original` under another name.
+    pub(super) fn load_copy(
+        &mut self,
+        original: ServerProfile,
+        saved_password: bool,
+        window: &mut Window,
+        cx: &mut Context<Servers>,
+    ) {
+        let draft = Draft {
+            name: strings::copy_name(&original.name),
+            ..Draft::of(&original)
+        };
+        self.fill(draft, window, cx);
+        self.editing = None;
+        self.shown = None;
+        self.copy_of = Some(original);
         self.hint_password(saved_password, window, cx);
     }
 

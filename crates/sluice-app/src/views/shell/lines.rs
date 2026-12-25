@@ -1,7 +1,7 @@
 //! What stands in the menus of the title line.
 
 use gpui_kit::{App, Context, SharedString, Window};
-use sluice_core::Settings;
+use sluice_core::{Settings, grouped};
 
 use super::{Shell, closing::Leave, menus::Menu};
 use crate::{
@@ -163,19 +163,32 @@ impl Shell {
         lines
     }
 
-    fn server_lines(&self, cx: &mut Context<Self>) -> Vec<MenuLine> {
+    /// The saved servers, each group below its name.
+    fn connect_lines(&self, cx: &mut Context<Self>) -> Vec<MenuLine> {
         let servers = self.catalog.read(cx).servers().to_vec();
-        let mut lines: Vec<_> = servers
-            .into_iter()
-            .map(|server| {
+        let mut lines = Vec::new();
+        for group in grouped(&servers) {
+            if let Some(name) = group.name {
+                if !lines.is_empty() {
+                    lines.push(MenuLine::Separator);
+                }
+                lines.push(MenuLine::Heading(name.to_owned().into()));
+            }
+            lines.extend(group.servers.into_iter().map(|(_, server)| {
                 let open = self.chosen_in_front(&server.id, cx) && self.live(cx);
+                let id = server.id.clone();
                 let connect =
                     move |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
-                        this.connect(server.id.clone(), false, window, cx);
+                        this.connect(id.clone(), false, window, cx);
                     };
-                MenuLine::Item(Self::item(server.name, connect, cx).checked(open))
-            })
-            .collect();
+                MenuLine::Item(Self::item(server.name.clone(), connect, cx).checked(open))
+            }));
+        }
+        lines
+    }
+
+    fn server_lines(&self, cx: &mut Context<Self>) -> Vec<MenuLine> {
+        let mut lines = self.connect_lines(cx);
         if !lines.is_empty() {
             lines.push(MenuLine::Separator);
         }

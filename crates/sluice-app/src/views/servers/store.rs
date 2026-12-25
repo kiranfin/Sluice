@@ -45,7 +45,7 @@ impl Servers {
 
     /// Brings the Credential Manager in line with what the form says.
     fn keep_secret(
-        &self,
+        &mut self,
         old: Option<&ServerProfile>,
         new: &ServerProfile,
         cx: &mut Context<Self>,
@@ -62,6 +62,7 @@ impl Servers {
         } else if other_method || elsewhere {
             secrets.delete(&new.id)
         } else {
+            self.copy_secret(new, cx);
             return;
         };
         if let Err(error) = result {
@@ -89,7 +90,7 @@ impl Servers {
 
 /// Whether the saved password would now go to someone else, or unencrypted. Then it is
 /// asked for again.
-fn goes_elsewhere(old: &ServerProfile, new: &ServerProfile) -> bool {
+pub(super) fn goes_elsewhere(old: &ServerProfile, new: &ServerProfile) -> bool {
     !old.host.eq_ignore_ascii_case(&new.host)
         || old.user != new.user
         || (old.protocol != new.protocol && new.protocol == Protocol::Ftp)

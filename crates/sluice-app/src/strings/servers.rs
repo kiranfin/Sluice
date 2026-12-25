@@ -18,6 +18,22 @@ pub const FIELD_NAME: &str = "Name";
 /// Field hint.
 pub const NAME_HINT: &str = "Sonst die Adresse";
 /// Field label.
+pub const FIELD_GROUP: &str = "Gruppe";
+/// Field hint, and the menu entry that takes a server out of its group.
+pub const NO_GROUP: &str = "Keine Gruppe";
+/// Opens the list of the known groups.
+pub const CHOOSE_GROUP: &str = "Gruppe wählen";
+/// Makes a new server from a saved one.
+pub const DUPLICATE: &str = "Duplizieren";
+/// The name the new one starts with.
+#[must_use]
+pub fn copy_name(name: &str) -> String {
+    format!("{name} (Kopie)")
+}
+/// Explanation below the password of a duplicated server.
+pub const PASSWORD_COPIED: &str = "Das Passwort wird beim Speichern mitkopiert, solange Server, \
+     Benutzer und Protokoll gleich bleiben.";
+/// Field label.
 pub const FIELD_ICON: &str = "Symbol";
 /// The icons of a server, in the order of `ServerIcon::ALL`.
 pub const SERVER_ICON_NAMES: [&str; 59] = [

@@ -1,5 +1,7 @@
 //! How the user arranged the window.
 
+use std::collections::BTreeSet;
+
 use serde::{Deserialize, Serialize};
 
 use crate::SortKey;
@@ -87,6 +89,8 @@ pub struct Layout {
     pub sidebar: bool,
     /// Whether the server list is only a narrow rail of icons.
     pub sidebar_narrow: bool,
+    /// Groups of servers whose entries are folded away.
+    pub folded_groups: BTreeSet<String>,
     /// Whether the area below the file lists is open.
     pub bottom_open: bool,
     /// Share of the list of this PC in thousandths of the room of both lists, so that they
@@ -110,6 +114,7 @@ impl Default for Layout {
             panes: Panes::default(),
             sidebar: true,
             sidebar_narrow: false,
+            folded_groups: BTreeSet::new(),
             bottom_open: false,
             split_share: None,
             bottom_height: 190,
@@ -124,6 +129,15 @@ impl Default for Layout {
 impl Layout {
     /// A share that is all of the room, as it is saved.
     pub const WHOLE: u16 = 1000;
+
+    /// Folds the group of servers `name` away, or out again.
+    pub fn fold_group(&mut self, name: &str, fold: bool) {
+        if fold {
+            self.folded_groups.insert(name.to_owned());
+        } else {
+            self.folded_groups.remove(name);
+        }
+    }
 
     /// A saved share as the part of the room it stands for, from 0 to 1.
     #[must_use]

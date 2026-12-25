@@ -92,6 +92,7 @@ fn server(fields: &xml::Fields) -> Option<ImportedServer> {
         icon: ServerIcon::default(),
         color: 0,
         last_connected: None,
+        group: None,
         host,
     };
     Some(ImportedServer {
