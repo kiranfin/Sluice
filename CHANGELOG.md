@@ -28,6 +28,8 @@ Daily helpers.
   files. Links are left out, and what could not be changed is listed.
 - Pure-FTPd with `-b` shows links to files as ordinary files. There the rights of the file they
   point to change with them.
+- "Terminal hier öffnen" starts the SSH terminal in the selected server folder, or in the one on
+  screen. A terminal that already runs only gets the `cd` line, which Enter sends.
 
 ## 0.9.0
 

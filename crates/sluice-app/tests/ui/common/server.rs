@@ -421,8 +421,8 @@ impl RemoteFs for FakeFiles {
         })
     }
 
-    fn shell(&self, size: TerminalSize) -> Pending<Shell> {
+    fn shell(&self, size: TerminalSize, folder: Option<RemotePath>) -> Pending<Shell> {
         let server = self.0.clone();
-        Box::pin(async move { server.shells.open(size) })
+        Box::pin(async move { server.shells.open(size, folder) })
     }
 }

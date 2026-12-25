@@ -182,7 +182,7 @@ impl Dialer for FtpDialer {
         clippy::unused_async_trait_impl,
         reason = "the trait asks for a future"
     )]
-    async fn shell(&self, _: TerminalSize) -> Result<Shell, RemoteError> {
+    async fn shell(&self, _: TerminalSize, _: Option<RemotePath>) -> Result<Shell, RemoteError> {
         Err(RemoteError::NoShell)
     }
 }

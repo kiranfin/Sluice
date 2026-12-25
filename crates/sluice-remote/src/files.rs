@@ -84,11 +84,10 @@ impl<D: Dialer> RemoteFs for Files<D> {
             transfer::transfer(&pool, job, &control).await
         })
     }
-    fn shell(&self, size: TerminalSize) -> Pending<Shell> {
+    fn shell(&self, size: TerminalSize, folder: Option<RemotePath>) -> Pending<Shell> {
         let pool = Arc::clone(&self.pool);
-        run(
-            &self.runtime,
-            async move { pool.dialer().shell(size).await },
-        )
+        run(&self.runtime, async move {
+            pool.dialer().shell(size, folder).await
+        })
     }
 }

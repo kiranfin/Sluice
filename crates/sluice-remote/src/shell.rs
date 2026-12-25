@@ -59,6 +59,8 @@ pub struct Shell {
     pub input: ShellInput,
     /// Where the output comes from.
     pub output: ShellOutput,
+    /// Whether a folder was asked for and the shell started in the home folder instead.
+    pub outside_folder: bool,
 }
 
 /// The other end of a [`Shell`], for whoever runs it.
@@ -79,6 +81,7 @@ impl Shell {
         let shell = Self {
             input: ShellInput(input),
             output: ShellOutput(received),
+            outside_folder: false,
         };
         (shell, ShellPeer { requests, output })
     }

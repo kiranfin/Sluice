@@ -102,6 +102,10 @@ pub(crate) trait Dialer: Send + Sync + 'static {
 
     fn dial(&self) -> impl Future<Output = Result<Self::Wire, RemoteError>> + Send;
 
-    /// Starts a shell over a connection of its own.
-    fn shell(&self, size: TerminalSize) -> impl Future<Output = Result<Shell, RemoteError>> + Send;
+    /// Starts a shell over a connection of its own, in `folder` if one is given.
+    fn shell(
+        &self,
+        size: TerminalSize,
+        folder: Option<RemotePath>,
+    ) -> impl Future<Output = Result<Shell, RemoteError>> + Send;
 }

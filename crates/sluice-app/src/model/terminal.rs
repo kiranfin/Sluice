@@ -6,7 +6,9 @@ mod screen;
 use std::time::Duration;
 
 use gpui_kit::{AsyncApp, Context, Entity, SharedString, Subscription, Task, WeakEntity};
-use sluice_core::{KeyPress, Protocol, TerminalSize, key_bytes, paste_bytes};
+use sluice_core::{
+    KeyPress, Protocol, RemotePath, TerminalSize, key_bytes, paste_bytes, shell_quote,
+};
 use sluice_remote::{RemoteError, Shell, ShellInput, ShellOutput};
 
 use super::{Phase, Session};
@@ -34,6 +36,16 @@ pub(crate) enum ShellStatus {
     Failed(SharedString),
 }
 
+/// What became of asking the terminal to go to a folder.
+pub(crate) enum Went {
+    /// A new shell starts there.
+    Starts,
+    /// The line stands in the running shell and waits for Enter.
+    Typed,
+    /// The name of the folder cannot be typed.
+    Unwritable,
+}
+
 /// One shell and its screen.
 pub(crate) struct Terminal {
     session: Entity<Session>,
@@ -43,6 +55,8 @@ pub(crate) struct Terminal {
     screen: Option<Screen>,
     input: Option<ShellInput>,
     size: TerminalSize,
+    /// Where the next shell starts, instead of the home folder.
+    folder: Option<RemotePath>,
     /// Reads the output. Dropping it closes the shell.
     reader: Option<Task<()>>,
     _session: Subscription,
@@ -58,6 +72,7 @@ impl Terminal {
             screen: None,
             input: None,
             size: TerminalSize::default(),
+            folder: None,
             reader: None,
             _session: watched,
         }
@@ -122,6 +137,21 @@ impl Terminal {
         self.open(cx);
     }
 
+    /// Takes the terminal to a folder of the server. A running shell only gets the line, as a
+    /// program may be in front of it; otherwise a new shell starts there.
+    pub(crate) fn go_to(&mut self, folder: RemotePath, cx: &mut Context<Self>) -> Went {
+        if self.status == ShellStatus::Open {
+            let Some(word) = shell_quote(folder.as_str()) else {
+                return Went::Unwritable;
+            };
+            self.paste(&format!("cd {word}"), cx);
+            return Went::Typed;
+        }
+        self.reset(cx);
+        self.folder = Some(folder);
+        Went::Starts
+    }
+
     fn open(&mut self, cx: &mut Context<Self>) {
         if !Self::available(&self.session, cx) {
             return;
@@ -130,7 +160,7 @@ impl Terminal {
         let Phase::Connected(files) = session.phase() else {
             return;
         };
-        let opening = files.shell(self.size);
+        let opening = files.shell(self.size, self.folder.clone());
         self.attempt = session.attempt();
         self.status = ShellStatus::Opening;
         let asked = self.size;
@@ -159,7 +189,13 @@ impl Terminal {
                 if asked != self.size {
                     shell.input.resize(self.size);
                 }
-                self.screen = Some(Screen::new(self.size, shell.input.clone()));
+                let mut screen = Screen::new(self.size, shell.input.clone());
+                if shell.outside_folder {
+                    let note = format!("{}\r\n", strings::SHELL_OUTSIDE_FOLDER);
+                    screen.feed(note.as_bytes());
+                }
+                self.folder = None;
+                self.screen = Some(screen);
                 self.input = Some(shell.input);
                 self.status = ShellStatus::Open;
                 Some(shell.output)
@@ -195,6 +231,8 @@ impl Terminal {
         let session = self.session.read(cx);
         let same = session.attempt() == self.attempt && Self::available(&self.session, cx);
         if self.status != ShellStatus::Closed && !same {
+            // The folder was one of the server before.
+            self.folder = None;
             self.reset(cx);
         }
         // A terminal on screen starts a new shell when its connection is back.

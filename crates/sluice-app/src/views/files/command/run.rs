@@ -24,6 +24,7 @@ impl Files {
             Command::TypePath | Command::CopyPath => column.place().is_some(),
             Command::Filter => *column.listing() == Listing::Ready,
             Command::CopyScp => self.scp(cx).is_some(),
+            Command::TerminalHere => self.terminal_folder(cx).is_some(),
             Command::SelectAll => !column.shown().is_empty(),
             Command::Deselect => selected > 0,
             Command::Edit => self.editable(cx).is_some(),
@@ -69,6 +70,7 @@ impl Files {
             }
             Command::Delete => self.ask_delete(cx),
             Command::Permissions => self.ask_permissions(window, cx),
+            Command::TerminalHere => self.open_terminal_here(cx),
             Command::Edit => self.edit_selection(cx),
             Command::NewFolder => self
                 .view(self.active)
@@ -131,7 +133,11 @@ impl Files {
         lines.push(MenuLine::Separator);
         lines.extend(self.copy_lines(cx));
         if self.active == Side::Remote {
-            lines.extend([MenuLine::Separator, line(Command::Permissions)]);
+            lines.push(MenuLine::Separator);
+            if self.speaks_sftp(cx) {
+                lines.push(line(Command::TerminalHere));
+            }
+            lines.push(line(Command::Permissions));
         }
         lines.extend([
             MenuLine::Separator,

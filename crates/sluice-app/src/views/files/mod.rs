@@ -14,6 +14,7 @@ mod editor;
 mod filter;
 mod front;
 mod heading;
+mod here;
 mod pair;
 mod path;
 mod permissions;
@@ -66,6 +67,8 @@ pub(crate) enum FilesEvent {
     },
     /// Show the earlier versions of a server file.
     Versions(Box<Subject>),
+    /// Open the terminal in this folder of the server.
+    TerminalHere(RemotePath),
 }
 
 /// The file view of one tab. It points both columns at the folders of its server.

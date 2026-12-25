@@ -151,3 +151,21 @@ fn escape_closes_without_changing_and_links_have_no_rights(cx: &mut TestAppConte
     ask(&mut app, 3);
     assert!(!app.has("dialog-title"), "the entry is off for a link");
 }
+
+#[gpui_kit::test]
+fn the_search_offers_it_for_what_is_picked_on_the_server(cx: &mut TestAppContext) {
+    let world = World::new();
+    let mut app = connected(&world, cx);
+    app.click(("remote-files", 2_usize));
+
+    app.press("ctrl-k");
+    app.cx
+        .update(|window, cx| window.input("zugriffsrechte", cx));
+    app.settle();
+    app.press("enter");
+
+    assert_eq!(
+        label(&mut app, "dialog-title"),
+        "Zugriffsrechte von index.html"
+    );
+}

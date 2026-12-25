@@ -12,12 +12,12 @@ use gpui_kit::{
     Render, Styled as _, Window, base::TestSupportExt as _, div, prelude::FluentBuilder as _, px,
     size,
 };
-use sluice_core::{KeyPress, TerminalSize};
+use sluice_core::{KeyPress, RemotePath, TerminalSize};
 
 use super::keys::TerminalKey;
 use crate::{
     components::{ActionButton, ButtonKind, GridContent, GridGeometry, OpenMenu, terminal_grid},
-    model::{Catalog, Screen, Session, ShellStatus, Terminal},
+    model::{Catalog, Screen, Session, ShellStatus, Terminal, Went},
     strings, theme,
 };
 use pointer::Pointer;
@@ -79,6 +79,12 @@ impl TerminalView {
             detached: false,
             question_dropped: false,
         }
+    }
+
+    /// See [`Terminal::go_to`].
+    pub(crate) fn go_to(&mut self, folder: RemotePath, cx: &mut Context<Self>) -> Went {
+        self.terminal
+            .update(cx, |terminal, cx| terminal.go_to(folder, cx))
     }
 
     pub(crate) fn set_detached(&mut self, detached: bool, cx: &mut Context<Self>) {

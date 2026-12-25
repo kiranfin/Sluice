@@ -42,8 +42,9 @@ pub trait RemoteFs: Send + Sync {
     /// stops it.
     fn transfer(&self, job: Job, control: Arc<Control>) -> Pending<Receipt>;
 
-    /// Starts the login shell of the account over a connection of its own.
-    fn shell(&self, size: TerminalSize) -> Pending<Shell>;
+    /// Starts the login shell of the account over a connection of its own, in `folder` if
+    /// one is given.
+    fn shell(&self, size: TerminalSize, folder: Option<RemotePath>) -> Pending<Shell>;
 }
 
 /// How a server proves that it is the one that is meant.

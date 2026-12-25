@@ -53,9 +53,13 @@ impl Dialer for SftpDialer {
         self.open().await
     }
 
-    async fn shell(&self, size: TerminalSize) -> Result<Shell, RemoteError> {
+    async fn shell(
+        &self,
+        size: TerminalSize,
+        folder: Option<RemotePath>,
+    ) -> Result<Shell, RemoteError> {
         let connection = Connection::open(&self.target, &self.trusted, &self.credential).await?;
-        connection.shell(size).await
+        connection.shell(size, folder.as_ref()).await
     }
 }
 

@@ -5,7 +5,7 @@ use std::sync::{
     atomic::{AtomicBool, Ordering},
 };
 
-use sluice_core::TerminalSize;
+use sluice_core::{RemotePath, TerminalSize};
 use sluice_remote::{RemoteError, Shell, ShellPeer, ShellRequest};
 
 /// Every shell that was started, with the size it has now.
@@ -14,15 +14,26 @@ pub struct Shells {
     started: Mutex<Vec<(TerminalSize, ShellPeer)>>,
     /// Requests for a shell are refused.
     pub refused: AtomicBool,
+    /// Shells start in the home folder, whatever folder was asked for.
+    pub ignores_folders: AtomicBool,
+    /// The folder each shell was asked for.
+    folders: Mutex<Vec<Option<String>>>,
 }
 
 impl Shells {
     /// What the server answers to a request for a shell.
-    pub fn open(&self, size: TerminalSize) -> Result<Shell, RemoteError> {
+    pub fn open(
+        &self,
+        size: TerminalSize,
+        folder: Option<RemotePath>,
+    ) -> Result<Shell, RemoteError> {
         if self.refused.load(Ordering::Relaxed) {
             return Err(RemoteError::NoShell);
         }
-        let (shell, peer) = Shell::pair();
+        let (mut shell, peer) = Shell::pair();
+        shell.outside_folder = folder.is_some() && self.ignores_folders.load(Ordering::Relaxed);
+        let asked = folder.map(|folder| folder.as_str().to_owned());
+        self.folders.lock().unwrap().push(asked);
         self.started.lock().unwrap().push((size, peer));
         Ok(shell)
     }
@@ -30,6 +41,11 @@ impl Shells {
     /// How many shells have been started.
     pub fn count(&self) -> usize {
         self.started.lock().unwrap().len()
+    }
+
+    /// The folder a shell was asked for.
+    pub fn folder(&self, shell: usize) -> Option<String> {
+        self.folders.lock().unwrap()[shell].clone()
     }
 
     /// The size a shell was last given.

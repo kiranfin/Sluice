@@ -132,6 +132,9 @@ impl Shell {
                         this.show_differences(versions, opener, cx);
                     }
                     FilesEvent::Versions(subject) => this.show_versions(subject, cx),
+                    FilesEvent::TerminalHere(folder) => {
+                        this.terminal_here(folder.clone(), window, cx);
+                    }
                 },
             ),
             cx.subscribe(&tab.prompt, move |this, _, _: &Cancelled, cx| {

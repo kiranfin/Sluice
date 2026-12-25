@@ -19,7 +19,7 @@ pub(super) struct Said {
 }
 
 impl Files {
-    pub(super) fn say(
+    pub(crate) fn say(
         &mut self,
         text: impl Into<SharedString>,
         code: Option<SharedString>,
