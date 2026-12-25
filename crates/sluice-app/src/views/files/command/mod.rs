@@ -32,6 +32,7 @@ pub(crate) enum Command {
     Filter,
     CopyPath,
     CopyScp,
+    CopyWeb,
     LinkFolders,
     SelectAll,
     Deselect,
@@ -40,7 +41,7 @@ pub(crate) enum Command {
 
 impl Command {
     /// Every command, in the order of the overview of keys.
-    pub(crate) const ALL: [Self; 19] = [
+    pub(crate) const ALL: [Self; 20] = [
         Self::UploadAll,
         Self::Compare,
         Self::Upload,
@@ -56,6 +57,7 @@ impl Command {
         Self::Filter,
         Self::CopyPath,
         Self::CopyScp,
+        Self::CopyWeb,
         Self::LinkFolders,
         Self::SelectAll,
         Self::Deselect,
@@ -80,6 +82,7 @@ impl Command {
             Self::Filter => "filter",
             Self::CopyPath => "copy-path",
             Self::CopyScp => "copy-scp",
+            Self::CopyWeb => "copy-web",
             Self::LinkFolders => "link-folders",
             Self::SelectAll => "select-all",
             Self::Deselect => "deselect",
@@ -104,6 +107,7 @@ impl Command {
             Self::Filter => strings::FILTER_LIST,
             Self::CopyPath => strings::COPY_PATH,
             Self::CopyScp => strings::COPY_SCP,
+            Self::CopyWeb => strings::COPY_WEB,
             Self::LinkFolders => strings::LINK_FOLDERS,
             Self::SelectAll => strings::SELECT_ALL,
             Self::Deselect => strings::DESELECT,
@@ -131,6 +135,7 @@ impl Command {
             | Self::ChooseFolder
             | Self::CopyPath
             | Self::CopyScp
+            | Self::CopyWeb
             | Self::LinkFolders => None,
         }
     }
@@ -185,6 +190,7 @@ impl Command {
             Self::ChooseFolder => "folder",
             Self::Filter => "find",
             Self::CopyPath | Self::CopyScp => "copy",
+            Self::CopyWeb => "globe",
             Self::LinkFolders => "transfers",
             Self::SelectAll => "check",
             Self::Deselect => "close",

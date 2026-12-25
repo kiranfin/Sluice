@@ -24,6 +24,7 @@ impl Files {
             Command::TypePath | Command::CopyPath => column.place().is_some(),
             Command::Filter => *column.listing() == Listing::Ready,
             Command::CopyScp => self.scp(cx).is_some(),
+            Command::CopyWeb => selected < 2 && self.web_address(cx).is_some(),
             Command::TerminalHere => self.terminal_folder(cx).is_some(),
             Command::SelectAll => !column.shown().is_empty(),
             Command::Deselect => selected > 0,
@@ -84,6 +85,7 @@ impl Files {
                 .update(cx, |view, cx| view.open_filter(window, cx)),
             Command::CopyPath => self.copy_paths(cx),
             Command::CopyScp => self.copy_scp(cx),
+            Command::CopyWeb => self.copy_web(cx),
             Command::LinkFolders => self.link_folders(cx),
             Command::SelectAll => self.column(self.active, cx).update(cx, Column::select_all),
             Command::Deselect => self.deselect(cx),
@@ -167,6 +169,11 @@ impl Files {
         let mut lines = vec![command.line_as(label, &view, self.can(command, cx), cx)];
         if self.active == Side::Remote && self.speaks_sftp(cx) {
             let command = Command::CopyScp;
+            lines.push(command.line(&view, self.can(command, cx), cx));
+        }
+        // Offered only where a pair names a web address.
+        if self.web_address(cx).is_some() {
+            let command = Command::CopyWeb;
             lines.push(command.line(&view, self.can(command, cx), cx));
         }
         lines

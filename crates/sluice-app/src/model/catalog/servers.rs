@@ -21,13 +21,36 @@ impl Catalog {
 
     /// Adds `server` or replaces the one with the same id.
     pub fn save_server(&mut self, server: &ServerProfile, cx: &mut Context<Self>) {
+        self.put_server(server, None, cx);
+    }
+
+    /// Saves what a form that was filled with `shown` has become. Folders that were linked
+    /// or bookmarked since then stay.
+    pub fn save_edited(
+        &mut self,
+        server: &ServerProfile,
+        shown: &ServerProfile,
+        cx: &mut Context<Self>,
+    ) {
+        self.put_server(server, Some(shown), cx);
+    }
+
+    fn put_server(
+        &mut self,
+        server: &ServerProfile,
+        shown: Option<&ServerProfile>,
+        cx: &mut Context<Self>,
+    ) {
         let change = |servers: &mut Vec<ServerProfile>| {
             let same = servers.iter_mut().find(|known| known.id == server.id);
             match same {
                 Some(known) => {
-                    let last = known.last_connected.max(server.last_connected);
-                    known.clone_from(server);
-                    known.last_connected = last;
+                    let mut next = server.clone();
+                    next.last_connected = known.last_connected.max(server.last_connected);
+                    if let Some(shown) = shown {
+                        next.keep_added(shown, known);
+                    }
+                    *known = next;
                 }
                 None => servers.push(server.clone()),
             }

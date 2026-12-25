@@ -1,7 +1,7 @@
 //! Paths and commands that go to the clipboard.
 
 use gpui_kit::{App, ClipboardItem, Context};
-use sluice_core::{EntryKind, Protocol, path_lines, scp_command};
+use sluice_core::{EntryKind, Links, Protocol, path_lines, scp_command};
 
 use super::{Files, side::Side};
 use crate::{model::Place, strings};
@@ -58,6 +58,32 @@ impl Files {
         };
         let path = folder.join(&entry.name)?;
         scp_command(&server, &path, entry.kind == EntryKind::Folder)
+    }
+
+    /// The web address of the first picked entry of the active column, or of its folder,
+    /// if the pair around it has one.
+    pub(super) fn web_address(&self, cx: &App) -> Option<String> {
+        let (server, _) = self.connection(cx)?;
+        let column = self.column(self.active, cx);
+        let column = column.read(cx);
+        let folder = column.place()?;
+        let place = match column.selection().first() {
+            Some(entry) => folder.child(&entry.name)?,
+            None => folder.clone(),
+        };
+        let links = Links::of(&server);
+        match place {
+            Place::Local(path) => links.web_for_local(&path),
+            Place::Remote(path) => links.web_for_remote(&path),
+        }
+    }
+
+    pub(super) fn copy_web(&mut self, cx: &mut Context<Self>) {
+        let Some(address) = self.web_address(cx) else {
+            return;
+        };
+        cx.write_to_clipboard(ClipboardItem::new_string(address.clone()));
+        self.say(strings::WEB_COPIED, Some(address.into()), cx);
     }
 
     pub(super) fn copy_scp(&mut self, cx: &mut Context<Self>) {

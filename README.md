@@ -15,6 +15,8 @@ A fast, calm SFTP, FTPS and FTP client for Windows 11, written in Rust with
   changed or newer on the server.
 - **Upload what changed.** One button sends everything that is new or changed and never replaces a
   newer file on the server.
+- **Folders at hand.** A server links as many folder pairs as you need, the star in the path bar
+  keeps folders, and "Webadresse kopieren" gives you the address of a file on your website.
 - **Compare whole folders.** "Abgleichen" (F6) looks through both folders with everything inside
   them and lists what is new, changed, newer on the server or only there. You tick what to upload,
   and what only the server has is deleted only after a question.

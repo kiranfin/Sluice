@@ -8,7 +8,7 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
-use crate::{IgnoreRules, ServerIcon};
+use crate::{Bookmark, FolderPair, IgnoreRules, ServerIcon};
 
 /// How files travel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -106,6 +106,15 @@ pub struct ServerProfile {
     /// Folder of the server that opens first.
     #[serde(default)]
     pub remote_dir: Option<String>,
+    /// Where `remote_dir` is reached in a browser.
+    #[serde(default)]
+    pub web_address: Option<String>,
+    /// Further folders that belong together.
+    #[serde(default)]
+    pub more_pairs: Vec<FolderPair>,
+    /// Folders to come back to.
+    #[serde(default)]
+    pub bookmarks: Vec<Bookmark>,
     /// Names that are neither compared nor uploaded with a folder.
     #[serde(default)]
     pub ignore: IgnoreRules,
@@ -171,6 +180,9 @@ pub(crate) mod tests {
             login: Login::Password,
             local_dir: None,
             remote_dir: None,
+            web_address: None,
+            more_pairs: Vec::new(),
+            bookmarks: Vec::new(),
             ignore: IgnoreRules::default(),
             no_versions: false,
             icon: ServerIcon::default(),

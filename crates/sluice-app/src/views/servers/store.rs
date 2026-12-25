@@ -29,8 +29,11 @@ impl Servers {
         };
         let id = profile.id.clone();
         self.keep_secret(old.as_ref(), &profile, cx);
-        self.catalog
-            .update(cx, |catalog, cx| catalog.save_server(&profile, cx));
+        let shown = self.form.shown.clone();
+        self.catalog.update(cx, |catalog, cx| match shown {
+            Some(shown) => catalog.save_edited(&profile, &shown, cx),
+            None => catalog.save_server(&profile, cx),
+        });
         self.show(Some(&id), window, cx);
         Some(id)
     }

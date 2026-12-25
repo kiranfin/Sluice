@@ -120,6 +120,7 @@ impl Shell {
                 |this, _, event, window, cx| match event {
                     FilesEvent::NewServer => this.manage(None, window, cx),
                     FilesEvent::Connect(server) => this.connect(server.clone(), false, window, cx),
+                    FilesEvent::Manage(server) => this.manage(Some(server), window, cx),
                     FilesEvent::Differences {
                         versions,
                         from_comparison,

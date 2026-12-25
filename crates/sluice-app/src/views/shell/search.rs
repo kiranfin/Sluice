@@ -7,14 +7,14 @@ use super::Shell;
 use crate::{
     strings,
     views::{
-        files::Command,
+        files::{Command, mark_text},
         keys::Action,
         search::{Candidate, Picture, Target},
     },
 };
 
 /// The commands the search offers, if they would do something right now.
-const COMMANDS: [Command; 15] = [
+const COMMANDS: [Command; 16] = [
     Command::UploadAll,
     Command::Compare,
     Command::Upload,
@@ -29,6 +29,7 @@ const COMMANDS: [Command; 15] = [
     Command::Filter,
     Command::CopyPath,
     Command::CopyScp,
+    Command::CopyWeb,
     Command::Refresh,
 ];
 
@@ -51,6 +52,7 @@ fn plain(label: &'static str) -> SharedString {
 impl Shell {
     pub(super) fn open_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let mut candidates = self.file_candidates(cx);
+        candidates.extend(self.mark_candidates(cx));
         candidates.extend(self.server_candidates(cx));
         candidates.extend(self.command_candidates(cx));
         self.search
@@ -71,6 +73,18 @@ impl Shell {
                 place: side.name_or(&server),
                 picture: Picture::File(FileKind::of(&entry.name, entry.kind == EntryKind::Folder)),
                 target: Target::File(side, entry.name),
+            })
+            .collect()
+    }
+
+    fn mark_candidates(&self, cx: &Context<Self>) -> Vec<Candidate> {
+        let marks = self.tabs.front().files.read(cx).bookmarks(cx).into_iter();
+        marks
+            .map(|mark| Candidate {
+                label: mark_text(&mark).into(),
+                place: strings::HIT_MARK.into(),
+                picture: Picture::Tool("star"),
+                target: Target::Mark(mark),
             })
             .collect()
     }
@@ -111,6 +125,10 @@ impl Shell {
             Target::File(side, name) => {
                 let files = self.tabs.front().files.clone();
                 files.update(cx, |files, cx| files.reveal(*side, name, window, cx));
+            }
+            Target::Mark(mark) => {
+                let files = self.tabs.front().files.clone();
+                files.update(cx, |files, cx| files.open_mark(mark, window, cx));
             }
             Target::Server(id) => self.connect(id.clone(), false, window, cx),
             Target::Command(command) => {

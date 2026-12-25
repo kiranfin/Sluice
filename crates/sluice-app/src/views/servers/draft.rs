@@ -2,7 +2,10 @@
 
 use std::path::PathBuf;
 
-use sluice_core::{IgnoreRules, Login, Protocol, ServerIcon, ServerId, ServerProfile};
+use sluice_core::{
+    Bookmark, FolderPair, IgnoreRules, Login, Protocol, RemotePath, ServerIcon, ServerId,
+    ServerProfile, is_web_address,
+};
 
 use crate::strings;
 
@@ -30,6 +33,12 @@ pub(super) struct Draft {
     pub(super) key: Option<PathBuf>,
     pub(super) local_dir: Option<PathBuf>,
     pub(super) remote_dir: String,
+    /// Where `remote_dir` is reached in a browser.
+    pub(super) web_address: String,
+    /// The further pairs that are left, as named.
+    pub(super) more_pairs: Vec<FolderPair>,
+    /// The bookmarks that are left.
+    pub(super) bookmarks: Vec<Bookmark>,
     pub(super) ignore: String,
     /// Whether earlier versions of replaced files are kept.
     pub(super) versions: bool,
@@ -51,6 +60,9 @@ impl Default for Draft {
             key: None,
             local_dir: None,
             remote_dir: String::new(),
+            web_address: String::new(),
+            more_pairs: Vec::new(),
+            bookmarks: Vec::new(),
             ignore: IgnoreRules::default().to_text(),
             versions: true,
         }
@@ -80,6 +92,9 @@ impl Draft {
             key,
             local_dir: server.local_dir.clone(),
             remote_dir: server.remote_dir.clone().unwrap_or_default(),
+            web_address: server.web_address.clone().unwrap_or_default(),
+            more_pairs: server.more_pairs.clone(),
+            bookmarks: server.bookmarks.clone(),
             ignore: server.ignore.to_text(),
             versions: !server.no_versions,
         }
@@ -92,6 +107,23 @@ impl Draft {
             (LoginChoice::Password, _) if self.ask => Login::Ask,
             (LoginChoice::Password, _) => Login::Password,
         })
+    }
+
+    /// The further pairs, each with a name and a usable web address.
+    fn named_pairs(&self) -> Result<Vec<FolderPair>, &'static str> {
+        let named = |pair: &FolderPair| {
+            let folder = RemotePath::parse(&pair.remote);
+            let name = match pair.name.trim() {
+                "" => folder.name(),
+                name => name,
+            };
+            Ok(FolderPair {
+                name: name.to_owned(),
+                web_address: web_address(pair.web_address.as_deref().unwrap_or_default())?,
+                ..pair.clone()
+            })
+        };
+        self.more_pairs.iter().map(named).collect()
     }
 
     /// Changes the protocol and what depends on it. Returns the port to show instead, if
@@ -144,12 +176,24 @@ impl Draft {
             login: self.login()?,
             local_dir: self.local_dir.clone(),
             remote_dir: (!remote_dir.is_empty()).then(|| remote_dir.to_owned()),
+            web_address: web_address(&self.web_address)?,
+            more_pairs: self.named_pairs()?,
+            bookmarks: self.bookmarks.clone(),
             ignore: IgnoreRules::parse(&self.ignore),
             no_versions: !self.versions,
             icon: self.icon,
             color: self.color.unwrap_or(next_color),
             last_connected: old.and_then(|server| server.last_connected),
         })
+    }
+}
+
+/// What is typed as a web address: nothing, or one that can be used.
+fn web_address(typed: &str) -> Result<Option<String>, &'static str> {
+    match typed.trim() {
+        "" => Ok(None),
+        address if is_web_address(address) => Ok(Some(address.to_owned())),
+        _ => Err(strings::BAD_WEB_ADDRESS),
     }
 }
 
@@ -220,6 +264,26 @@ mod tests {
         assert_eq!(changed.id, saved.id);
         assert_eq!((changed.color, changed.last_connected), (3, Some(5)));
         assert_eq!(changed.login, Login::Ask);
+    }
+
+    #[test]
+    fn web_addresses_are_checked_and_pairs_stay_named() {
+        let mut draft = filled();
+        draft.web_address = " https://a.test ".into();
+        draft.more_pairs = vec![FolderPair {
+            name: " ".into(),
+            local: r"C:\blog".into(),
+            remote: "/srv/blog".into(),
+            web_address: Some(String::new()),
+        }];
+
+        let profile = draft.profile(None, 0).unwrap();
+
+        assert_eq!(profile.web_address.as_deref(), Some("https://a.test"));
+        assert_eq!(profile.more_pairs[0].name, "blog");
+        assert_eq!(profile.more_pairs[0].web_address, None);
+        draft.more_pairs[0].web_address = Some("javascript:alert(1)".into());
+        assert_eq!(draft.profile(None, 0).err(), Some(strings::BAD_WEB_ADDRESS));
     }
 
     #[test]

@@ -6,28 +6,30 @@ use std::{
 };
 
 use gpui_kit::{App, Context};
-use sluice_core::{Entry, EntryKind, Link, Mark, RemotePath, ServerProfile};
+use sluice_core::{Entry, EntryKind, Links, Mark, RemotePath, ServerProfile};
 use sluice_remote::Job;
 
 use super::{Files, side::Side};
-use crate::model::{Listing, Place};
+use crate::{
+    model::{Listing, Place},
+    strings,
+};
 
 impl Files {
-    fn link(&self, cx: &App) -> Option<Link> {
-        self.connection(cx)
-            .and_then(|(server, _)| Link::of(&server))
+    pub(super) fn links(&self, cx: &App) -> Option<Links> {
+        self.connection(cx).map(|(server, _)| Links::of(&server))
     }
 
     /// The folders on screen, if both can be read and belong together.
     pub(super) fn joined(&self, cx: &App) -> Option<(PathBuf, RemotePath)> {
-        let link = self.link(cx)?;
+        let links = self.links(cx)?;
         let local = self.column(Side::Local, cx).read(cx);
         let remote = self.column(Side::Remote, cx).read(cx);
         let readable = *local.listing() == Listing::Ready
             && matches!(remote.listing(), Listing::Ready | Listing::Missing);
         match (local.place()?, remote.place()?) {
             (Place::Local(local), Place::Remote(remote))
-                if readable && link.joins(local, remote) =>
+                if readable && links.joins(local, remote) =>
             {
                 Some((local.clone(), remote.clone()))
             }
@@ -105,12 +107,16 @@ impl Files {
             .any(|entry| entry.kind == EntryKind::Folder && local.mark(&entry.name).is_none())
     }
 
-    /// The two folders on screen, if the server has no pair yet and these make sense as one.
+    /// Whether the server links folders, but not the two on screen.
+    pub(super) fn apart(&self, cx: &App) -> bool {
+        let linking = self.links(cx).is_some_and(|links| !links.is_empty());
+        let ready = |side| *self.column(side, cx).read(cx).listing() == Listing::Ready;
+        linking && ready(Side::Local) && ready(Side::Remote) && self.joined(cx).is_none()
+    }
+
+    /// The two folders on screen, if they are not linked yet and make sense as a pair.
     pub(super) fn linkable(&self, cx: &App) -> Option<(PathBuf, RemotePath)> {
-        let (server, _) = self.connection(cx)?;
-        if Link::of(&server).is_some() {
-            return None;
-        }
+        let links = self.links(cx)?;
         let local = self.column(Side::Local, cx).read(cx);
         let remote = self.column(Side::Remote, cx).read(cx);
         if *local.listing() != Listing::Ready || *remote.listing() != Listing::Ready {
@@ -119,7 +125,9 @@ impl Files {
         match (local.place()?, remote.place()?) {
             // The home folder or a whole drive is where one starts, not what one publishes.
             (Place::Local(local), Place::Remote(remote))
-                if local.parent().is_some() && local != Path::new(&self.services.home) =>
+                if local.parent().is_some()
+                    && local != Path::new(&self.services.home)
+                    && !links.joins(local, remote) =>
             {
                 Some((local.clone(), remote.clone()))
             }
@@ -132,12 +140,10 @@ impl Files {
         else {
             return;
         };
-        let link = move |server: &mut ServerProfile| {
-            server.local_dir = Some(local.clone());
-            server.remote_dir = Some(remote.as_str().to_owned());
-        };
+        let link = move |server: &mut ServerProfile| server.link(local.clone(), &remote);
         self.catalog.update(cx, |catalog, cx| {
             catalog.change_server(&server.id, link, cx);
         });
+        self.say(strings::FOLDERS_LINKED, None, cx);
     }
 }

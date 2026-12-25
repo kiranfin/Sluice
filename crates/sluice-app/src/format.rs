@@ -4,6 +4,19 @@ use jiff::{Timestamp, ZonedDateTime, tz::TimeZone};
 
 use crate::strings;
 
+/// The end of a path, for places where a long one has no room. The end names the folder.
+#[must_use]
+pub fn short_path(path: &str, letters: usize) -> String {
+    let cut = path.chars().count().checked_sub(letters);
+    match cut {
+        Some(over) if over > 0 => {
+            let rest: String = path.chars().skip(over + 1).collect();
+            format!("…{rest}")
+        }
+        _ => path.to_owned(),
+    }
+}
+
 /// Bytes with one decimal from a kilobyte on, in the German way: `8,4 KB`.
 #[must_use]
 pub fn size(bytes: u64) -> String {
@@ -92,6 +105,18 @@ mod tests {
     /// 2026-12-22 19:00:00 UTC.
     const NOW: i64 = 1_797_966_000;
     const DAY: i64 = 86_400;
+
+    #[test]
+    fn long_paths_keep_their_end() {
+        assert_eq!(short_path("/var/log", 48), "/var/log");
+        let long = format!("/{}/uploads", "a".repeat(60));
+        let short = short_path(&long, 48);
+        assert_eq!(short.chars().count(), 48);
+        assert!(
+            short.starts_with('…') && short.ends_with("/uploads"),
+            "{short}"
+        );
+    }
 
     #[test]
     fn sizes_use_one_decimal_and_a_comma() {

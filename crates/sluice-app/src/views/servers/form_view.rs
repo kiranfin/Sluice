@@ -127,7 +127,7 @@ impl Servers {
         }
     }
 
-    fn folder_rows(&self, cx: &mut Context<Self>) -> [AnyElement; 2] {
+    fn folder_rows(&self, cx: &mut Context<Self>) -> [AnyElement; 3] {
         let local = chosen_path(
             "choose-local-dir",
             strings::FIELD_LOCAL_DIR,
@@ -140,7 +140,12 @@ impl Servers {
             strings::FIELD_REMOTE_DIR,
             &self.form.remote_dir,
         );
-        [local, remote.in_row().into_any_element()]
+        let web = TextField::new("web-address", strings::FIELD_WEB, &self.form.web_address);
+        [
+            local,
+            remote.in_row().into_any_element(),
+            web.in_row().into_any_element(),
+        ]
     }
 
     fn versions_rows(&self, cx: &mut Context<Self>) -> [AnyElement; 2] {
@@ -163,9 +168,11 @@ impl Servers {
     pub(super) fn form_view(&self, cx: &mut Context<Self>) -> AnyElement {
         let bad = theme::current(cx).colors.bad;
         let form = &self.form;
-        let error = form
-            .error
-            .map(|error| form_row("", div().text_color(bad).child(error)));
+        let said = |error: &'static str| form_row("", div().text_color(bad).child(error));
+        // A wrong web address is told where those are typed, further down.
+        let web = |error: &&str| *error == strings::BAD_WEB_ADDRESS;
+        let error = form.error.filter(|error| !web(error)).map(said);
+        let web_error = form.error.filter(web).map(said);
         let plain = (form.protocol == Protocol::Ftp).then(|| {
             let warning = div().id("ftp-warning").test_support();
             warning.text_color(bad).child(strings::FTP_WARNING)
@@ -196,8 +203,11 @@ impl Servers {
             .child(self.login_row(cx))
             .children(self.secret_row(cx))
             .children(self.folder_rows(cx))
+            .children(web_error)
+            .children(self.saved_folder_rows(cx))
             .child(ignore)
             .children(self.versions_rows(cx))
+            .test_support()
             .into_any_element()
     }
 }

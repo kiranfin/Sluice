@@ -13,7 +13,7 @@ use desktop::{FakeBin, FakeEditor};
 pub use fakes::{FakeConnector, MemorySecrets};
 use gpui_kit::{
     AppContext as _, ExternalPaths, FileDropEvent, Modifiers, MouseButton, NavigationDirection,
-    TestAppContext, VisualTestContext,
+    ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext,
     base::Root,
     point, px, size,
     test::{ClickOptions, TestWindowExt},
@@ -287,6 +287,19 @@ impl App<'_> {
     pub fn click_with(&mut self, id: impl Into<gpui_kit::ElementId>, modifiers: Modifiers) {
         self.cx
             .update(|window, cx| window.click_with_modifiers(id, modifiers, cx));
+        self.settle();
+    }
+
+    /// Brings the end of the server form into sight.
+    pub fn scroll_form_down(&mut self) {
+        let position = self
+            .cx
+            .update(|window, _| window.find("server-form").bounds().center());
+        self.cx.simulate_event(ScrollEvent {
+            position,
+            delta: ScrollDelta::Pixels(point(px(0.), px(-2000.))),
+            ..ScrollEvent::default()
+        });
         self.settle();
     }
 

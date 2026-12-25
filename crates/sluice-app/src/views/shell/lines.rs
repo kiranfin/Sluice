@@ -72,6 +72,7 @@ impl Shell {
             MenuLine::Separator,
             line(Command::CopyPath),
             line(Command::CopyScp),
+            line(Command::CopyWeb),
             MenuLine::Separator,
             line(Command::Permissions),
             MenuLine::Separator,

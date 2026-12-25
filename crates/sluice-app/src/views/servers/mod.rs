@@ -4,6 +4,7 @@
 mod actions;
 mod ask;
 mod draft;
+mod folders;
 mod form;
 mod form_view;
 mod import;

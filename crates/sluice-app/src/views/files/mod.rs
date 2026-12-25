@@ -22,6 +22,7 @@ mod pointer;
 mod rights;
 mod rows;
 mod side;
+mod star;
 mod states;
 mod status;
 mod toast;
@@ -49,6 +50,7 @@ pub(crate) use command::Command;
 use comparison::Comparing;
 use dialogs::Question;
 pub(crate) use side::Side;
+pub(crate) use star::mark_text;
 
 /// How narrow a column can be dragged.
 const COLUMN_MIN: f32 = 260.;
@@ -69,6 +71,8 @@ pub(crate) enum FilesEvent {
     Versions(Box<Subject>),
     /// Open the terminal in this folder of the server.
     TerminalHere(RemotePath),
+    /// Open the form of this server.
+    Manage(ServerId),
 }
 
 /// The file view of one tab. It points both columns at the folders of its server.

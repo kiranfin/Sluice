@@ -83,6 +83,10 @@ pub const COPY_SCP: &str = "scp-Befehl kopieren";
 pub const PATH_COPIED: &str = "Pfad kopiert:";
 /// Said after the command went there.
 pub const SCP_COPIED: &str = "scp-Befehl kopiert:";
+/// Menu entry.
+pub const COPY_WEB: &str = "Webadresse kopieren";
+/// Said after the address went to the clipboard.
+pub const WEB_COPIED: &str = "Webadresse kopiert:";
 /// Said after several paths went there.
 #[must_use]
 pub fn paths_copied(count: usize) -> String {

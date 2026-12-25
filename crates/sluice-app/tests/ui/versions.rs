@@ -141,6 +141,7 @@ fn a_server_can_be_left_out(cx: &mut TestAppContext) {
     let world = world();
     let mut app = world.start(cx);
     app.click("nav-servers");
+    app.scroll_form_down();
     app.click("keep-versions");
     app.click("save");
     assert!(

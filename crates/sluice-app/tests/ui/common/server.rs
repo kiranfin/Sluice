@@ -34,7 +34,7 @@ pub struct Node {
 }
 
 impl Node {
-    fn folder() -> Self {
+    pub fn folder() -> Self {
         Self {
             folder: true,
             size: 0,

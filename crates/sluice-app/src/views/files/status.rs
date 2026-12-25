@@ -12,7 +12,9 @@ use crate::{
 impl Files {
     /// How the folders stand, for the status bar.
     pub(crate) fn status(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        if self.can(Command::LinkFolders, cx) {
+        // Once a server links folders, the star and the menus are enough to add to them.
+        let none = self.links(cx).is_some_and(|links| links.is_empty());
+        if none && self.can(Command::LinkFolders, cx) {
             let link = ActionButton::new(
                 Command::LinkFolders.id(),
                 strings::LINK_FOLDERS,
@@ -42,7 +44,9 @@ impl Files {
     }
 
     fn difference(&self, cx: &App) -> Option<String> {
-        self.joined(cx)?;
+        if self.joined(cx).is_none() {
+            return self.apart(cx).then(|| strings::NOT_LINKED.to_owned());
+        }
         let count = self.pending_count(cx);
         if count > 0 {
             return Some(strings::changes(count, self.only_files_pending(cx)));

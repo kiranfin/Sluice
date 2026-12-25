@@ -85,6 +85,7 @@ impl ColumnView {
             &self.steps(cx),
             move |index, _, cx| jump.update(cx, |this, cx| this.jump(index, cx)),
             move |_, window, cx| edit.update(cx, |this, cx| this.edit_path(window, cx)),
+            self.star(cx),
             cx,
         )
     }

@@ -30,6 +30,14 @@ Daily helpers.
   point to change with them.
 - "Terminal hier öffnen" starts the SSH terminal in the selected server folder, or in the one on
   screen. A terminal that already runs only gets the `cd` line, which Enter sends.
+- A server can link more than one folder pair. "Ordner verknüpfen" adds a further one, and
+  comparing and uploading work in each.
+- The star in the path bar marks folders and leads back to them, and opens both sides of a pair.
+  Bookmarks are also found with Strg+K.
+- The server form lists further pairs and bookmarks. Saving it keeps what was linked or marked
+  meanwhile.
+- "Webadresse kopieren" copies the address of a file or folder, for pairs that have a web
+  address (`http` or `https`).
 
 ## 0.9.0
 

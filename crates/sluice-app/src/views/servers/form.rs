@@ -3,11 +3,12 @@
 use std::path::PathBuf;
 
 use gpui_kit::{Context, Entity, Subscription, Window};
-use sluice_core::{Protocol, ServerIcon, ServerId, ServerProfile};
+use sluice_core::{Bookmark, Protocol, ServerIcon, ServerId, ServerProfile};
 
 use super::{
     Servers,
     draft::{Draft, LoginChoice},
+    folders::PairFields,
 };
 use crate::{
     components::{Choice, FieldEvent, FieldState, field_state},
@@ -22,6 +23,11 @@ pub(super) struct Form {
     pub(super) user: Entity<FieldState>,
     pub(super) password: Entity<FieldState>,
     pub(super) remote_dir: Entity<FieldState>,
+    pub(super) web_address: Entity<FieldState>,
+    /// The further pairs of the saved server.
+    pub(super) pairs: Vec<PairFields>,
+    /// Its bookmarks.
+    pub(super) marks: Vec<Bookmark>,
     pub(super) ignore: Entity<FieldState>,
     pub(super) icon: ServerIcon,
     /// Whether all icons are folded out.
@@ -37,6 +43,8 @@ pub(super) struct Form {
     pub(super) versions: bool,
     /// The saved server being changed.
     pub(super) editing: Option<ServerId>,
+    /// That server as the form was filled with it.
+    pub(super) shown: Option<ServerProfile>,
     pub(super) error: Option<&'static str>,
     /// The form as it was filled, to tell whether something would be lost.
     base: Draft,
@@ -52,20 +60,22 @@ impl Form {
         let user = field("", false);
         let password = field("", true);
         let remote_dir = field(strings::REMOTE_DIR_HINT, false);
+        let web_address = field(strings::WEB_HINT, false);
         let ignore = field("", false);
         ignore.update(cx, |state, cx| {
             state.set_value(Draft::default().ignore, window, cx);
         });
-        let typing = [&name, &host, &port, &user, &password, &remote_dir, &ignore]
-            .map(|state| {
-                cx.subscribe_in(state, window, |this, _, event, window, cx| match event {
-                    FieldEvent::PressEnter { .. } => this.connect(window, cx),
-                    // Whether "save" is offered depends on what is typed.
-                    FieldEvent::Change => cx.notify(),
-                    _ => {}
-                })
-            })
-            .into();
+        let fields = [
+            &name,
+            &host,
+            &port,
+            &user,
+            &password,
+            &remote_dir,
+            &web_address,
+            &ignore,
+        ];
+        let typing = fields.map(|state| listen(state, window, cx)).into();
         Self {
             name,
             host,
@@ -73,6 +83,9 @@ impl Form {
             user,
             password,
             remote_dir,
+            web_address,
+            pairs: Vec::new(),
+            marks: Vec::new(),
             ignore,
             icon: ServerIcon::default(),
             all_icons: false,
@@ -85,6 +98,7 @@ impl Form {
             local_dir: None,
             versions: true,
             editing: None,
+            shown: None,
             error: None,
             base: Draft::default(),
             _typing: typing,
@@ -112,6 +126,9 @@ impl Form {
             key: self.key.clone(),
             local_dir: self.local_dir.clone(),
             remote_dir: text(&self.remote_dir),
+            web_address: text(&self.web_address),
+            more_pairs: self.pairs.iter().map(|pair| pair.pair(cx)).collect(),
+            bookmarks: self.marks.clone(),
             ignore: text(&self.ignore),
             versions: self.versions,
         }
@@ -130,6 +147,7 @@ impl Form {
             (&self.user, draft.user),
             (&self.password, String::new()),
             (&self.remote_dir, draft.remote_dir),
+            (&self.web_address, draft.web_address),
             (&self.ignore, draft.ignore),
         ];
         for (state, value) in values {
@@ -142,6 +160,11 @@ impl Form {
         self.ask = draft.ask;
         self.key = draft.key;
         self.local_dir = draft.local_dir;
+        let pairs = draft.more_pairs.iter();
+        self.pairs = pairs
+            .map(|pair| PairFields::new(pair, window, cx))
+            .collect();
+        self.marks = draft.bookmarks;
         self.versions = draft.versions;
         self.error = None;
         self.protocols = protocol_choice(draft.protocol, window, cx);
@@ -181,6 +204,7 @@ impl Form {
     ) {
         self.fill(Draft::of(server), window, cx);
         self.editing = Some(server.id.clone());
+        self.shown = Some(server.clone());
         self.hint_password(saved_password, window, cx);
     }
 
@@ -188,6 +212,7 @@ impl Form {
     pub(super) fn reset(&mut self, window: &mut Window, cx: &mut Context<Servers>) {
         self.fill(Draft::default(), window, cx);
         self.editing = None;
+        self.shown = None;
         self.hint_password(false, window, cx);
     }
 
@@ -197,6 +222,20 @@ impl Form {
         self.password
             .update(cx, |state, cx| state.set_placeholder(hint, window, cx));
     }
+}
+
+/// Keeps the dialog in step with what is typed into a field of the form.
+pub(super) fn listen(
+    state: &Entity<FieldState>,
+    window: &mut Window,
+    cx: &mut Context<Servers>,
+) -> Subscription {
+    cx.subscribe_in(state, window, |this, _, event, window, cx| match event {
+        FieldEvent::PressEnter { .. } => this.connect(window, cx),
+        // Whether "save" is offered depends on what is typed.
+        FieldEvent::Change => cx.notify(),
+        _ => {}
+    })
 }
 
 /// The select of the protocol, showing `chosen`.

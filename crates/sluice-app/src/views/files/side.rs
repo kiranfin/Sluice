@@ -87,6 +87,8 @@ pub(super) enum Request {
     Activate(Side),
     /// Show the menu of the right mouse button here.
     Menu(Point<Pixels>),
+    /// Show the menu of the star of this column here.
+    Star(Side, Point<Pixels>),
     /// There is no server yet: create the first one.
     NewServer,
     /// Open this server.

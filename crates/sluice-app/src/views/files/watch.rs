@@ -1,13 +1,13 @@
 //! How the file view keeps up with its columns, its connection and the rest of the app.
 
-use gpui_kit::{Context, Entity, Window};
+use gpui_kit::{Context, Entity, Pixels, Point, Window};
 
 use super::{
     Files, FilesEvent, column::ColumnView, command::Command, dialogs::Question, side::Request,
     side::Side,
 };
 use crate::{
-    components::OpenMenu,
+    components::{MenuLine, OpenMenu},
     model::{Catalog, Column, ColumnEvent, Edits, Place, Session, Transfers, Uploaded},
     strings,
 };
@@ -130,13 +130,27 @@ impl Files {
             Request::Connect(id) => cx.emit(FilesEvent::Connect(id.clone())),
             Request::Menu(position) => {
                 let lines = self.context_menu(cx);
-                let close = |this: &mut Self, cx: &mut Context<Self>| {
-                    this.menu = None;
-                    cx.notify();
-                };
-                self.menu = Some(OpenMenu::new(lines, Some(*position), close, window, cx));
-                cx.notify();
+                self.open_menu(lines, *position, window, cx);
+            }
+            Request::Star(side, position) => {
+                let lines = self.star_menu(*side, cx);
+                self.open_menu(lines, *position, window, cx);
             }
         }
+    }
+
+    fn open_menu(
+        &mut self,
+        lines: Vec<MenuLine>,
+        position: Point<Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let close = |this: &mut Self, cx: &mut Context<Self>| {
+            this.menu = None;
+            cx.notify();
+        };
+        self.menu = Some(OpenMenu::new(lines, Some(position), close, window, cx));
+        cx.notify();
     }
 }
