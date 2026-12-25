@@ -17,6 +17,8 @@ A fast, calm SFTP, FTPS and FTP client for Windows 11, written in Rust with
   newer file on the server.
 - **Folders at hand.** A server links as many folder pairs as you need, the star in the path bar
   keeps folders, and "Webadresse kopieren" gives you the address of a file on your website.
+- **Find and copy.** Strg+F filters a list, typing jumps to a name, and the path of a file or the
+  `scp` command that fetches it is one click away.
 - **Compare whole folders.** "Abgleichen" (F6) looks through both folders with everything inside
   them and lists what is new, changed, newer on the server or only there. You tick what to upload,
   and what only the server has is deleted only after a question.
@@ -28,7 +30,8 @@ A fast, calm SFTP, FTPS and FTP client for Windows 11, written in Rust with
   many, and after an extra tick for everything inside folders. Links are left alone.
 - **SFTP, FTPS and FTP,** several connections at once in tabs.
 - **Reliable transfers.** Files and folders in both directions, by button or drag and drop, with a
-  queue, retry and resume. An upload replaces its target only once it is complete.
+  queue, retry and resume. An upload replaces its target only once it is complete. Sluice shows
+  speed and time left, and Windows tells you when a long queue ends while you do something else.
 - **Edit server files** inside Sluice, with syntax colors, search and replace, and Strg+S to
   upload. Sluice asks first if the file on the server has changed in the meantime, and unsaved
   text survives a crash. An editor of your own works too.
@@ -38,6 +41,8 @@ A fast, calm SFTP, FTPS and FTP client for Windows 11, written in Rust with
   keys and certificates have to be confirmed, and files deleted on this PC go to the recycle bin.
 - **Made to fit.** Nine color schemes plus your own, any accent color, changeable shortcuts and a
   search for files, servers and commands (Strg+K).
+- **Servers in order.** Put them into groups that fold away, or duplicate one that is almost
+  the same.
 - **Import from FileZilla.** Your saved servers come with you.
 
 ### Comparing whole folders
