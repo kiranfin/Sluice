@@ -83,7 +83,9 @@ impl Files {
     fn wait(&self, phase: &Phase, cx: &mut Context<Self>) {
         let listing = match phase {
             Phase::Connecting | Phase::Asks(_) => Listing::Loading,
-            Phase::Failed(message) => Listing::Failed(message.clone()),
+            Phase::Failed(message) | Phase::AgentTrouble { message, .. } => {
+                Listing::Failed(message.clone())
+            }
             Phase::Setback(Setback::Rejected) => Listing::Failed(strings::ANSWER_REJECTED.into()),
             Phase::Setback(Setback::HungUp { .. }) => {
                 Listing::Failed(strings::LOGIN_EXPIRED.into())

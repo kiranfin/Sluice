@@ -150,7 +150,9 @@ impl LoginQuestion {
         let session = self.session.read(cx);
         let server = session.server(cx);
         let title = strings::login_title(server.map_or("", |server| &server.name));
-        let by_key = server.is_some_and(|server| matches!(server.login, Login::KeyFile { .. }));
+        let by_key = server.is_some_and(|server| {
+            matches!(server.login, Login::KeyFile { .. } | Login::Agent { .. })
+        });
         let lead = if by_key {
             strings::MORE_THAN_KEY
         } else {

@@ -4,6 +4,7 @@
 
 mod common;
 
+mod agent;
 mod browse;
 mod compare;
 mod connect;

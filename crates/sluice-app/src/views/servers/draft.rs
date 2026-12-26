@@ -1,21 +1,17 @@
 //! What is typed into the server form, and the profile it becomes.
 
+mod login;
+
 use std::path::PathBuf;
 
 use sluice_core::{
-    Bookmark, FolderPair, IgnoreRules, Login, Protocol, RemotePath, ServerIcon, ServerId,
+    AgentKey, Bookmark, FolderPair, IgnoreRules, Login, Protocol, RemotePath, ServerIcon, ServerId,
     ServerProfile, is_web_address,
 };
 
 use crate::strings;
 
-/// How the form says to log in.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub(super) enum LoginChoice {
-    #[default]
-    Password,
-    KeyFile,
-}
+pub(super) use login::LoginChoice;
 
 /// The raw content of the form.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -33,6 +29,8 @@ pub(super) struct Draft {
     pub(super) login: LoginChoice,
     pub(super) ask: bool,
     pub(super) key: Option<PathBuf>,
+    /// The one key of the SSH agent to try, if one is chosen.
+    pub(super) agent_key: Option<AgentKey>,
     pub(super) local_dir: Option<PathBuf>,
     pub(super) remote_dir: String,
     /// Where `remote_dir` is reached in a browser.
@@ -61,6 +59,7 @@ impl Default for Draft {
             login: LoginChoice::default(),
             ask: false,
             key: None,
+            agent_key: None,
             local_dir: None,
             remote_dir: String::new(),
             web_address: String::new(),
@@ -75,13 +74,7 @@ impl Default for Draft {
 impl Draft {
     /// The content of the form for a saved server.
     pub(super) fn of(server: &ServerProfile) -> Self {
-        let (login, key) = match &server.login {
-            // Only SFTP knows key files; an imported FTP server may still name one.
-            Login::KeyFile { path } if server.protocol == Protocol::Sftp => {
-                (LoginChoice::KeyFile, Some(path.clone()))
-            }
-            Login::KeyFile { .. } | Login::Password | Login::Ask => (LoginChoice::Password, None),
-        };
+        let (login, key, agent_key) = login::choice(&server.login, server.protocol);
         Self {
             name: server.name.clone(),
             group: server.group.clone().unwrap_or_default(),
@@ -94,6 +87,7 @@ impl Draft {
             login,
             ask: server.login == Login::Ask,
             key,
+            agent_key,
             local_dir: server.local_dir.clone(),
             remote_dir: server.remote_dir.clone().unwrap_or_default(),
             web_address: server.web_address.clone().unwrap_or_default(),
@@ -102,15 +96,6 @@ impl Draft {
             ignore: server.ignore.to_text(),
             versions: !server.no_versions,
         }
-    }
-
-    fn login(&self) -> Result<Login, &'static str> {
-        Ok(match (self.login, &self.key) {
-            (LoginChoice::KeyFile, Some(path)) => Login::KeyFile { path: path.clone() },
-            (LoginChoice::KeyFile, None) => return Err(strings::NEED_KEY),
-            (LoginChoice::Password, _) if self.ask => Login::Ask,
-            (LoginChoice::Password, _) => Login::Password,
-        })
     }
 
     /// The further pairs, each with a name and a usable web address.

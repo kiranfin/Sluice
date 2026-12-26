@@ -24,6 +24,12 @@ impl Session {
         let Some(server) = self.profile(cx) else {
             return;
         };
+        if let Login::Agent { key } = &server.login
+            && server.protocol == Protocol::Sftp
+        {
+            // Nothing secret is saved for it.
+            return self.try_login(Credential::Agent { key: key.clone() }, cx);
+        }
         // FTP knows no key files, but an imported server may name one.
         let key = match &server.login {
             Login::KeyFile { path } if server.protocol == Protocol::Sftp => Some(path.clone()),
@@ -80,7 +86,7 @@ impl Session {
         };
         self.enter(Phase::Connecting, cx);
         let attempt = self.attempt;
-        let with_key = matches!(credential, Credential::KeyFile { .. });
+        let with_key = !matches!(credential, Credential::Password(_));
         let (questions, asked) = Questions::channel();
         let connecting =
             self.services
@@ -120,6 +126,14 @@ impl Session {
             Err(RemoteError::AuthRejected) => self.ask(SecretKind::Password, true, cx),
             Err(RemoteError::PassphraseRequired) => self.ask(SecretKind::Passphrase, false, cx),
             Err(RemoteError::PassphraseRejected) => self.ask(SecretKind::Passphrase, true, cx),
+            Err(
+                error @ (RemoteError::NoAgent
+                | RemoteError::AgentEmpty
+                | RemoteError::AgentDeclined),
+            ) => self.agent_trouble(&error, false, cx),
+            Err(
+                error @ (RemoteError::AgentKeyMissing(_) | RemoteError::AgentKeysRejected { .. }),
+            ) => self.agent_trouble(&error, true, cx),
             // The key changed between looking and logging in: look again.
             Err(RemoteError::HostKeyChanged { .. }) => {
                 if let Some(id) = self.server.clone() {
@@ -128,6 +142,12 @@ impl Session {
             }
             Err(error) => self.fail(&error, cx),
         }
+    }
+
+    fn agent_trouble(&mut self, error: &RemoteError, edit: bool, cx: &mut Context<Self>) {
+        tracing::warn!(%error, "login with the SSH agent failed");
+        let message = strings::remote_error(error);
+        self.enter(Phase::AgentTrouble { message, edit }, cx);
     }
 
     fn connected(&mut self, files: Arc<dyn RemoteFs>, cx: &mut Context<Self>) {

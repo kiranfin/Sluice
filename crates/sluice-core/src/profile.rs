@@ -8,7 +8,7 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Bookmark, FolderPair, IgnoreRules, ServerIcon};
+use crate::{AgentKey, Bookmark, FolderPair, IgnoreRules, ServerIcon};
 
 /// How files travel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -45,6 +45,12 @@ pub enum Login {
     KeyFile {
         /// Path of the key.
         path: PathBuf,
+    },
+    /// A key that an SSH agent holds.
+    Agent {
+        /// The only key to try; the agent's keys in turn without one.
+        #[serde(default)]
+        key: Option<AgentKey>,
     },
     /// Ask for the password every time.
     Ask,
@@ -216,6 +222,20 @@ pub(crate) mod tests {
         saved.as_object_mut().unwrap().remove("icon");
         let loaded: ServerProfile = serde_json::from_value(saved).unwrap();
         assert_eq!(loaded.icon, ServerIcon::Server);
+    }
+
+    #[test]
+    fn logins_are_saved_by_their_method() {
+        let saved = |json: &str| serde_json::from_str::<Login>(json).unwrap();
+        assert_eq!(saved(r#"{"method":"password"}"#), Login::Password);
+        assert_eq!(saved(r#"{"method":"agent"}"#), Login::Agent { key: None });
+        let key = AgentKey {
+            fingerprint: "SHA256:made-up".into(),
+            comment: "laptop".into(),
+        };
+        let fixed = Login::Agent { key: Some(key) };
+        let text = serde_json::to_string(&fixed).unwrap();
+        assert_eq!(saved(&text), fixed);
     }
 
     #[test]

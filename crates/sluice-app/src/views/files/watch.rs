@@ -127,6 +127,7 @@ impl Files {
             Request::Edit => self.run(Command::Edit, window, cx),
             Request::Activate(side) => self.activate(*side, cx),
             Request::NewServer => cx.emit(FilesEvent::NewServer),
+            Request::Manage(id) => cx.emit(FilesEvent::Manage(id.clone())),
             Request::Connect(id) => cx.emit(FilesEvent::Connect(id.clone())),
             Request::Menu(position) => {
                 let lines = self.context_menu(cx);

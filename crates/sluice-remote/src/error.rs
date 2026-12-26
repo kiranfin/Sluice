@@ -34,6 +34,28 @@ pub enum RemoteError {
     /// The server refused after the user had answered one of its questions.
     #[error("the server rejected the answers")]
     AnswerRejected,
+    /// The login is by SSH agent and none is running.
+    #[error("no SSH agent is running")]
+    NoAgent,
+    /// The SSH agent holds no key.
+    #[error("the SSH agent holds no key")]
+    AgentEmpty,
+    /// The SSH agent does not hold the key chosen for the server; holds its comment.
+    #[error("the SSH agent does not hold the key {0}")]
+    AgentKeyMissing(String),
+    /// The SSH agent did not sign, such as when its question was answered with no.
+    #[error("the SSH agent did not sign")]
+    AgentDeclined,
+    /// The server took none of the keys of the SSH agent that were offered to it.
+    #[error("the server rejected {tried} of {held} keys of the SSH agent")]
+    AgentKeysRejected {
+        /// It was the one chosen for the server.
+        chosen: bool,
+        /// How many were offered.
+        tried: usize,
+        /// How many the agent holds.
+        held: usize,
+    },
     /// The server ended the connection while a question waited for the user.
     #[error("the server ended the login while a question was open")]
     HungUp,

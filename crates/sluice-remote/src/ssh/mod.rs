@@ -5,6 +5,8 @@ mod host_key;
 mod line;
 mod shell;
 mod socket;
+#[cfg(test)]
+mod stub;
 
 use std::{sync::Arc, time::Duration};
 
@@ -15,7 +17,8 @@ use russh_sftp::client::SftpSession;
 use sluice_core::HostKey;
 use tokio::net::TcpStream;
 
-pub use auth::Credential;
+pub(crate) use auth::held_keys;
+pub use auth::{Credential, HeldKey};
 pub(crate) use line::Line;
 
 use crate::{Questions, RemoteError, Target};

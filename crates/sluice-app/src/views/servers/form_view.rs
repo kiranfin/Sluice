@@ -18,11 +18,12 @@ use crate::{
 /// Width of the port field.
 const PORT_WIDTH: f32 = 72.;
 
-/// The three ways to log in as one choice; the draft keeps "ask" apart from the method.
+/// The ways to log in as one choice; the draft keeps "ask" apart from the method.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Way {
     Password,
     KeyFile,
+    Agent,
     Ask,
 }
 
@@ -84,33 +85,38 @@ impl Servers {
 
     fn login_row(&self, cx: &mut Context<Self>) -> AnyElement {
         let mut choices = vec![(Way::Password, strings::LOGIN_PASSWORD)];
-        // Key files belong to SSH.
+        // Keys belong to SSH.
         if self.form.protocol == Protocol::Sftp {
             choices.push((Way::KeyFile, strings::LOGIN_KEY));
+            choices.push((Way::Agent, strings::LOGIN_AGENT));
         }
         choices.push((Way::Ask, strings::LOGIN_ASK));
         let chosen = match (self.form.login, self.form.ask) {
             (LoginChoice::KeyFile, _) => Way::KeyFile,
+            (LoginChoice::Agent, _) => Way::Agent,
             (LoginChoice::Password, true) => Way::Ask,
             (LoginChoice::Password, false) => Way::Password,
         };
         let view = cx.entity();
-        let choose = Segmented::new("login", &choices, chosen, move |way, _, cx| {
+        let choose = Segmented::new("login", &choices, chosen, move |way, window, cx| {
             view.update(cx, |this, cx| {
                 this.form.login = match way {
                     Way::KeyFile => LoginChoice::KeyFile,
+                    Way::Agent => LoginChoice::Agent,
                     Way::Password | Way::Ask => LoginChoice::Password,
                 };
                 this.form.ask = way == Way::Ask;
+                this.refresh_agent_keys(window, cx);
                 cx.notify();
             });
         });
         form_row(strings::FIELD_LOGIN, div().flex().child(choose))
     }
 
-    /// The password or the key file, or nothing when it is asked for every time.
+    /// The password or the key, or nothing when the password is asked for every time.
     fn secret_row(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         match self.form.login {
+            LoginChoice::Agent => Some(self.agent_rows(cx)),
             LoginChoice::KeyFile => Some(chosen_path(
                 "choose-key",
                 strings::LOGIN_KEY,

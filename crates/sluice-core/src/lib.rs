@@ -1,6 +1,7 @@
 //! Core of Sluice: models and rules without any user interface or network code.
 
 mod accent;
+mod agent_key;
 mod appearance;
 mod compare;
 mod contrast;
@@ -39,6 +40,7 @@ mod versions;
 mod web_address;
 
 pub use accent::{AccentColor, Hsv, READABLE};
+pub use agent_key::{AgentKey, key_kind};
 pub use appearance::{Accent, Appearance, ColorScheme, Density, Typeface};
 pub use compare::{Mark, Stamp, compare};
 pub use contrast::{CONTRAST_LIMIT, Contrast, Note};

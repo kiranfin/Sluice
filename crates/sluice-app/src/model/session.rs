@@ -59,6 +59,13 @@ pub enum Phase {
     Asks(Question),
     /// A login that the user was asked about did not work.
     Setback(Setback),
+    /// The SSH agent did not get us in.
+    AgentTrouble {
+        /// Why.
+        message: SharedString,
+        /// Another key chosen for the server could help.
+        edit: bool,
+    },
     /// Files can be listed.
     Connected(Arc<dyn RemoteFs>),
     /// The message says why.
@@ -131,6 +138,7 @@ impl Session {
             self.phase,
             Phase::Idle
                 | Phase::Failed(_)
+                | Phase::AgentTrouble { .. }
                 | Phase::Setback(Setback::Rejected | Setback::HungUp { noticed: true })
         )
     }

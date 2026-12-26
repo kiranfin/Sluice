@@ -91,6 +91,8 @@ pub(super) enum Request {
     Star(Side, Point<Pixels>),
     /// There is no server yet: create the first one.
     NewServer,
+    /// Open the form of this server.
+    Manage(ServerId),
     /// Open this server.
     Connect(ServerId),
 }

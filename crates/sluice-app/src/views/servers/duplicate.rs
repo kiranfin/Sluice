@@ -14,6 +14,7 @@ impl Servers {
         };
         let saved = matches!(self.services.secrets.get(id), Ok(Some(_)));
         self.form.load_copy(original, saved, window, cx);
+        self.refresh_agent_keys(window, cx);
         cx.notify();
     }
 

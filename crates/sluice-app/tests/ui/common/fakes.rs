@@ -14,10 +14,10 @@ use std::{
 
 use secrecy::{ExposeSecret as _, SecretString};
 use sluice_app::secrets::{SecretError, SecretStore};
-use sluice_core::{HostKey, Protocol, ServerId};
+use sluice_core::{AgentKey, HostKey, Protocol, ServerId};
 use sluice_remote::{
     Connector, Identity, Pending, Prompt, Question, Questions, RemoteError, RemoteFs, Target,
-    ssh::Credential,
+    ssh::{Credential, HeldKey},
 };
 
 use super::{
@@ -53,7 +53,10 @@ impl SecretStore for MemorySecrets {
     }
 }
 
-/// Accepts [`PASSWORD`] and presents [`FINGERPRINT`], as a key over SFTP and as a
+/// The one key of the SSH agent that the server takes.
+pub const ACCEPTED_KEY: &str = "SHA256:made-up-laptop";
+
+/// Accepts [`PASSWORD`] or [`ACCEPTED_KEY`] and presents [`FINGERPRINT`], as a key over SFTP and as a
 /// certificate over FTPS. Only the certificate of `certified.test` is signed.
 #[derive(Default)]
 pub struct FakeConnector {
@@ -67,6 +70,30 @@ pub struct FakeConnector {
     pub asked: Arc<Mutex<usize>>,
     /// The server gives up on a question once [`FakeServer::release`] is called.
     pub hangs_up: Arc<AtomicBool>,
+    /// The keys the SSH agent holds; `None` while none runs.
+    pub agent: Mutex<Option<Vec<AgentKey>>>,
+}
+
+/// Why the keys of the agent do not get us in, if they do not.
+fn offer(agent: Option<Vec<AgentKey>>, chosen: Option<&AgentKey>) -> Result<(), RemoteError> {
+    let mut keys = agent.ok_or(RemoteError::NoAgent)?;
+    if let Some(chosen) = chosen {
+        keys.retain(|key| key.fingerprint == chosen.fingerprint);
+        if keys.is_empty() {
+            return Err(RemoteError::AgentKeyMissing(chosen.comment.clone()));
+        }
+    }
+    if keys.is_empty() {
+        return Err(RemoteError::AgentEmpty);
+    }
+    if keys.iter().any(|key| key.fingerprint == ACCEPTED_KEY) {
+        return Ok(());
+    }
+    Err(RemoteError::AgentKeysRejected {
+        chosen: chosen.is_some(),
+        tried: keys.len(),
+        held: keys.len(),
+    })
 }
 
 /// What an `OpenSSH` server with a one-time code asks.
@@ -125,6 +152,18 @@ impl Connector for FakeConnector {
         Box::pin(async { Ok(identity) })
     }
 
+    fn agent_keys(&self) -> Pending<Vec<HeldKey>> {
+        let keys = self.agent.lock().unwrap().clone();
+        let held = keys.ok_or(RemoteError::NoAgent).map(|keys| {
+            let held = keys.into_iter().map(|key| HeldKey {
+                key,
+                algorithm: "ssh-ed25519".into(),
+            });
+            held.collect()
+        });
+        Box::pin(async { held })
+    }
+
     fn connect(
         &self,
         to: Target,
@@ -135,10 +174,11 @@ impl Connector for FakeConnector {
         *self.logins.lock().unwrap() += 1;
         let code = *self.code.lock().unwrap();
         let (asked, hangs_up) = (self.asked.clone(), self.hangs_up.clone());
-        let accepted = matches!(
-            credential,
-            Credential::Password(password) if password.expose_secret() == PASSWORD
-        );
+        let proven = match credential {
+            Credential::Password(password) if password.expose_secret() == PASSWORD => Ok(()),
+            Credential::Agent { key } => offer(self.agent.lock().unwrap().clone(), key.as_ref()),
+            _ => Err(RemoteError::AuthRejected),
+        };
         let server = if to.host == "db.test" {
             self.db.clone()
         } else {
@@ -153,11 +193,7 @@ impl Connector for FakeConnector {
             }
             let login = Arc::new(FakeLogin::new(account, &server));
             let files = FakeFiles { server, login };
-            if accepted {
-                Ok(Arc::new(files) as Arc<dyn RemoteFs>)
-            } else {
-                Err(RemoteError::AuthRejected)
-            }
+            proven.map(|()| Arc::new(files) as Arc<dyn RemoteFs>)
         })
     }
 }

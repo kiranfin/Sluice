@@ -125,6 +125,11 @@ pub fn remote_error(error: &RemoteError) -> gpui_kit::SharedString {
         }
         RemoteError::AuthRejected => "Der Server hat die Anmeldung abgelehnt.".into(),
         RemoteError::AnswerRejected => super::ANSWER_REJECTED.into(),
+        RemoteError::NoAgent
+        | RemoteError::AgentEmpty
+        | RemoteError::AgentDeclined
+        | RemoteError::AgentKeyMissing(_)
+        | RemoteError::AgentKeysRejected { .. } => super::agent_error(error).into(),
         RemoteError::HungUp => super::LOGIN_EXPIRED.into(),
         RemoteError::NoChannel => super::NO_SESSION.into(),
         RemoteError::ServerChanged => "Der Server wurde inzwischen geändert.".into(),

@@ -11,7 +11,7 @@ use crate::{
     files::{Files, run},
     ftp::{self, FtpDialer, Roots, Security},
     sftp::SftpWire,
-    ssh::{Credential, Line, probe_host_key},
+    ssh::{Credential, HeldKey, Line, held_keys, probe_host_key},
     wire::Dialer,
 };
 
@@ -71,6 +71,10 @@ impl Connector for NetworkConnector {
                 Protocol::Ftp => Ok(Identity::Unprotected),
             }
         })
+    }
+
+    fn agent_keys(&self) -> Pending<Vec<HeldKey>> {
+        run(&self.handle, held_keys())
     }
 
     fn connect(

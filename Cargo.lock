@@ -7878,6 +7878,7 @@ name = "sluice-remote"
 version = "0.10.0"
 dependencies = [
  "aws-lc-rs",
+ "futures",
  "jiff 1.1.1",
  "russh",
  "russh-sftp",

@@ -17,6 +17,15 @@ Login.
   were. No dialog opens by itself, and Windows tells you when only waiting ones are left.
 - If the server's address, user or key was changed in the meantime, the waiting transfers fail
   and say so.
+- "SSH-Agent" is a fourth way to log in over SFTP. The keys of the Windows OpenSSH agent and of
+  Pageant, which KeePassXC and 1Password also speak, form one list. Sluice saves no key and no
+  password for it.
+- "Automatisch" tries up to five of those keys, or one is chosen in the server form. A chosen key
+  that the agent does not have at the moment stays shown as missing.
+- Files, transfers and the terminal share one connection, so a hardware key wants one touch. When
+  that connection is lost, it is opened again by itself.
+- Where the login with the agent fails, the message says why: no agent runs, it has no key, the chosen
+  one is missing, the request was declined or the server took none.
 
 ## 0.10.0
 

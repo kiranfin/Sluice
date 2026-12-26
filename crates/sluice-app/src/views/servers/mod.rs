@@ -2,6 +2,7 @@
 //! right. Nothing is saved without the user saying so.
 
 mod actions;
+mod agent;
 mod ask;
 mod draft;
 mod duplicate;
@@ -32,7 +33,7 @@ use ask::{Ask, Next};
 use form::Form;
 
 /// Width of the dialog.
-const WIDTH: f32 = 740.;
+const WIDTH: f32 = 840.;
 /// Height of the list and the form, so that the dialog does not jump between servers.
 const HEIGHT: f32 = 580.;
 
@@ -136,6 +137,7 @@ impl Servers {
             }
             None => self.form.reset(window, cx),
         }
+        self.refresh_agent_keys(window, cx);
         cx.notify();
     }
 

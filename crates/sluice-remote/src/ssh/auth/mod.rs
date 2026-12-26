@@ -1,5 +1,6 @@
 //! Proving who we are, in as many steps as the server asks for.
 
+mod agent;
 mod key_file;
 mod keyboard;
 
@@ -9,9 +10,14 @@ use russh::client::{AuthResult, Handle};
 use russh::keys::PrivateKey;
 use russh::{MethodKind, MethodSet};
 use secrecy::{ExposeSecret, SecretString};
+use sluice_core::AgentKey;
 
 use super::{host_key::HostKeyCheck, socket::Watch};
 use crate::{Question, Questions, RemoteError};
+
+pub use agent::HeldKey;
+use agent::Keyring;
+pub(crate) use agent::held_keys;
 
 /// No server needs more steps than this; a longer chain means something is wrong.
 const MAX_STEPS: usize = 8;
@@ -28,6 +34,17 @@ pub enum Credential {
         /// Passphrase of the key, if it has one.
         passphrase: Option<SecretString>,
     },
+    /// A key that an SSH agent holds.
+    Agent {
+        /// The only key to try; the agent's keys in turn without one.
+        key: Option<AgentKey>,
+    },
+}
+
+/// The key to show the server, where the login has one.
+enum Proof {
+    File(Box<PrivateKey>),
+    Agent(Keyring),
 }
 
 /// What came of one way to log in.
@@ -78,10 +95,15 @@ pub(super) async fn authenticate(
     credential: &Credential,
     questions: &Questions,
 ) -> Result<bool, RemoteError> {
-    let (password, key) = match credential {
+    let (password, proof) = match credential {
         Credential::Password(password) => (Some(password), None),
         Credential::KeyFile { path, passphrase } => {
-            (None, Some(key_file::load(path, passphrase.as_ref())?))
+            let key = key_file::load(path, passphrase.as_ref())?;
+            (None, Some(Proof::File(Box::new(key))))
+        }
+        Credential::Agent { key } => {
+            let ring = Keyring::read(agent::running().await).await?;
+            (None, Some(Proof::Agent(ring.only(key.as_ref())?)))
         }
     };
     let mut login = Login {
@@ -93,7 +115,7 @@ pub(super) async fn authenticate(
         filled: false,
         answered: false,
     };
-    login.run(key).await?;
+    login.run(proof).await?;
     Ok(login.answered)
 }
 
@@ -112,7 +134,7 @@ fn next_method(remaining: &MethodSet, has_key: bool, used: &MethodSet) -> Option
 }
 
 impl Login<'_> {
-    async fn run(&mut self, key: Option<PrivateKey>) -> Result<(), RemoteError> {
+    async fn run(&mut self, mut proof: Option<Proof>) -> Result<(), RemoteError> {
         // Asking without proof is how a server is made to say what it accepts.
         let first = self
             .handle
@@ -125,16 +147,16 @@ impl Login<'_> {
                 remaining_methods, ..
             } => remaining_methods,
         };
-        let mut key = key;
         let mut used = MethodSet::empty();
         for _ in 0..MAX_STEPS {
-            let Some(method) = next_method(&remaining, key.is_some(), &used) else {
+            let Some(method) = next_method(&remaining, proof.is_some(), &used) else {
                 break;
             };
             used.push(method);
             let step = match method {
-                MethodKind::PublicKey => match key.take() {
-                    Some(key) => key_file::offer(self.handle, self.user, key).await?,
+                MethodKind::PublicKey => match proof.take() {
+                    Some(Proof::File(key)) => key_file::offer(self.handle, self.user, *key).await?,
+                    Some(Proof::Agent(ring)) => ring.offer(self.handle, self.user).await?,
                     None => break,
                 },
                 MethodKind::KeyboardInteractive => self.by_keyboard().await?,

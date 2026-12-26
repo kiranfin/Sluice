@@ -3,10 +3,11 @@
 use std::path::PathBuf;
 
 use gpui_kit::{Context, Entity, Subscription, Window};
-use sluice_core::{Bookmark, Protocol, ServerIcon, ServerId, ServerProfile};
+use sluice_core::{AgentKey, Bookmark, Protocol, ServerIcon, ServerId, ServerProfile};
 
 use super::{
     Servers,
+    agent::AgentKeys,
     draft::{Draft, LoginChoice},
     folders::PairFields,
 };
@@ -39,6 +40,9 @@ pub(super) struct Form {
     pub(super) login: LoginChoice,
     pub(super) ask: bool,
     pub(super) key: Option<PathBuf>,
+    pub(super) agent_key: Option<AgentKey>,
+    /// What the SSH agents hold, and the choice of one of it.
+    pub(super) agent: AgentKeys,
     pub(super) local_dir: Option<PathBuf>,
     /// Whether earlier versions of replaced files are kept.
     pub(super) versions: bool,
@@ -101,6 +105,8 @@ impl Form {
             login: LoginChoice::default(),
             ask: false,
             key: None,
+            agent_key: None,
+            agent: AgentKeys::new(window, cx),
             local_dir: None,
             versions: true,
             editing: None,
@@ -134,6 +140,7 @@ impl Form {
             login: self.login,
             ask: self.ask,
             key: self.key.clone(),
+            agent_key: self.agent_key.clone(),
             local_dir: self.local_dir.clone(),
             remote_dir: text(&self.remote_dir),
             web_address: text(&self.web_address),
@@ -170,6 +177,7 @@ impl Form {
         self.login = draft.login;
         self.ask = draft.ask;
         self.key = draft.key;
+        self.agent_key = draft.agent_key;
         self.local_dir = draft.local_dir;
         let pairs = draft.more_pairs.iter();
         self.pairs = pairs
