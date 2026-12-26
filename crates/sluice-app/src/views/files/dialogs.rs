@@ -1,5 +1,7 @@
 //! The questions of the file view.
 
+mod live;
+
 use gpui_kit::{
     AnyElement, Context, IntoElement as _, ParentElement as _, SharedString, Styled as _, Window,
     div,
@@ -29,6 +31,12 @@ pub(super) enum Question {
         plan: Plan,
         upload: bool,
     },
+    /// Send all of this to a live server.
+    Live {
+        plan: Plan,
+        /// It comes from the comparison.
+        compared: bool,
+    },
     /// Delete what a comparison found on the server only.
     DeleteCompared(Vec<Deletion>),
     /// Something the user only has to know.
@@ -51,6 +59,8 @@ struct Wording {
     confirm: (&'static str, ButtonKind),
     /// Whether there is something to decline.
     cancel: bool,
+    /// Whether it is about a live server, which its header says.
+    live: bool,
 }
 
 impl Wording {
@@ -62,11 +72,19 @@ impl Wording {
             names: Vec::new(),
             confirm: (confirm, ButtonKind::Danger),
             cancel: true,
+            live: false,
         }
     }
 }
 
 impl Question {
+    /// Whether it is the question before something on the server is deleted.
+    fn deletes_on_server(&self) -> bool {
+        let here = Side::Remote;
+        matches!(self, Self::Delete { side, .. } if *side == here)
+            || matches!(self, Self::DeleteCompared(_))
+    }
+
     /// `kept` says whether what an overwrite replaces on the server is kept.
     fn wording(&self, server: &str, kept: bool) -> Wording {
         match self {
@@ -91,6 +109,7 @@ impl Question {
                 };
                 Wording::danger(strings::overwrite_title(&names), body, strings::OVERWRITE)
             }
+            Self::Live { plan, compared } => live::upload_wording(plan, server, *compared, kept),
             Self::DeleteCompared(deletions) => compared_wording(deletions, server),
             Self::Notice { title, body, names } => Wording {
                 direct: Vec::new(),
@@ -99,6 +118,7 @@ impl Question {
                 names: names.clone(),
                 confirm: (strings::OK, ButtonKind::Primary),
                 cancel: false,
+                live: false,
             },
         }
     }
@@ -113,14 +133,23 @@ fn compared_wording(deletions: &[Deletion], server: &str) -> Wording {
         let body = format!("{} {}", wording.body, strings::DELETE_FOLDERS_TOO);
         wording.body = body.into();
     }
-    let named = deletions.iter().take(NAMED).map(|one| match one.kind {
-        EntryKind::Folder => format!("{}{}", one.line, strings::folder_holds(one.contains)),
-        EntryKind::File => one.line.clone(),
-    });
-    let more = deletions.len().saturating_sub(NAMED);
-    let rest = (more > 0).then(|| strings::and_more(more));
-    wording.names = named.chain(rest).map(SharedString::from).collect();
+    let named: Vec<String> = deletions
+        .iter()
+        .map(|one| match one.kind {
+            EntryKind::Folder => format!("{}{}", one.line, strings::folder_holds(one.contains)),
+            EntryKind::File => one.line.clone(),
+        })
+        .collect();
+    wording.names = shortened(&named);
     wording
+}
+
+/// The first names, one line each, and how many more there are.
+fn shortened(names: &[String]) -> Vec<SharedString> {
+    let more = names.len().saturating_sub(NAMED);
+    let rest = (more > 0).then(|| strings::and_more(more));
+    let first = names.iter().take(NAMED).cloned();
+    first.chain(rest).map(SharedString::from).collect()
 }
 
 impl Files {
@@ -159,14 +188,19 @@ impl Files {
         if let Some(question) = &self.question {
             let server = self.session.read(cx).server(cx);
             let name = server.map_or("", |server| server.name.as_str());
-            return Some(question.wording(name, self.keeps_replaced(question, cx)));
+            let mut wording = question.wording(name, self.keeps_replaced(question, cx));
+            if question.deletes_on_server() && server.is_some_and(|server| server.production) {
+                live::mark_deleting(&mut wording, name);
+            }
+            return Some(wording);
         }
         self.direct_wording(cx)
     }
 
     /// Whether every newer server file an upload would replace is kept.
     fn keeps_replaced(&self, question: &Question, cx: &Context<Self>) -> bool {
-        let Question::Overwrite { plan, upload: true } = question else {
+        let (Question::Overwrite { plan, upload: true } | Question::Live { plan, .. }) = question
+        else {
             return false;
         };
         let catalog = self.catalog.read(cx);
@@ -222,6 +256,7 @@ impl Files {
         let mut dialog = Dialog::new(wording.title, &self.dialog_focus, move |_, cx| {
             view.update(cx, Files::cancel);
         })
+        .live(wording.live)
         .child(body);
         if !wording.names.is_empty() {
             let lines = wording
@@ -240,7 +275,9 @@ impl Files {
             Some(Question::Delete {
                 folder, entries, ..
             }) => self.delete(folder, entries, cx),
-            Some(Question::Overwrite { plan, .. }) => self.send(plan, cx),
+            Some(Question::Overwrite { plan, .. } | Question::Live { plan, .. }) => {
+                self.send(plan, cx);
+            }
             Some(Question::DeleteCompared(deletions)) => self.delete_compared(deletions, cx),
             Some(Question::Notice { .. }) => {}
             None => self.answer_direct(true, cx),

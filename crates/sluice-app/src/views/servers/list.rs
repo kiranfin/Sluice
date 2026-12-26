@@ -44,7 +44,9 @@ impl Servers {
         let pick = cx.listener(move |this, _, window, cx| {
             this.go(Next::Show(Some(server.id.clone())), window, cx);
         });
-        NavEntry::new(("manage-server", index), mark, server.name, pick).current(shown)
+        NavEntry::new(("manage-server", index), mark, server.name, pick)
+            .current(shown)
+            .production(server.production)
     }
 
     fn list_buttons(&self, cx: &mut Context<Self>) -> [AnyElement; 2] {

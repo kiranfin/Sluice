@@ -19,6 +19,8 @@ pub(super) struct Draft {
     pub(super) name: String,
     /// The heading in the lists, empty for none.
     pub(super) group: String,
+    /// Whether it is a live server.
+    pub(super) production: bool,
     pub(super) icon: ServerIcon,
     /// `None` until one is chosen for a new server, which then gets the next in line.
     pub(super) color: Option<u8>,
@@ -52,6 +54,7 @@ impl Default for Draft {
         Self {
             name: String::new(),
             group: String::new(),
+            production: false,
             icon: ServerIcon::default(),
             color: None,
             protocol: Protocol::Sftp,
@@ -81,6 +84,7 @@ impl Draft {
         Self {
             name: server.name.clone(),
             group: server.group.clone().unwrap_or_default(),
+            production: server.production,
             icon: server.icon,
             color: Some(server.color),
             protocol: server.protocol,
@@ -166,6 +170,7 @@ impl Draft {
             id: old.map_or_else(ServerId::new, |server| server.id.clone()),
             name: name.to_owned(),
             group: (!group.is_empty()).then(|| group.to_owned()),
+            production: self.production,
             protocol,
             host: host.to_owned(),
             port,

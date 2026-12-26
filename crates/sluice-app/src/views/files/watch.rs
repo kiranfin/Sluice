@@ -3,8 +3,8 @@
 use gpui_kit::{Context, Entity, Pixels, Point, Window};
 
 use super::{
-    Files, FilesEvent, column::ColumnView, command::Command, dialogs::Question, side::Request,
-    side::Side,
+    Files, FilesEvent, column::ColumnView, command::Command, copy::Sending, dialogs::Question,
+    side::Request, side::Side,
 };
 use crate::{
     components::{MenuLine, OpenMenu},
@@ -123,7 +123,9 @@ impl Files {
             Request::CreateFolder { folder, name } => {
                 self.create(folder.clone(), name.clone(), cx);
             }
-            Request::Upload { paths, into } => self.upload(paths.clone(), into.clone(), cx),
+            Request::Upload { paths, into } => {
+                self.upload(paths.clone(), into.clone(), Sending::Picked, cx);
+            }
             Request::Edit => self.run(Command::Edit, window, cx),
             Request::Activate(side) => self.activate(*side, cx),
             Request::NewServer => cx.emit(FilesEvent::NewServer),

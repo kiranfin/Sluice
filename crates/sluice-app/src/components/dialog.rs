@@ -3,14 +3,14 @@
 use std::rc::Rc;
 
 use gpui_kit::{
-    AnyElement, App, ElementId, FocusHandle, FontWeight, InteractiveElement as _, IntoElement,
+    AnyElement, App, Div, ElementId, FocusHandle, FontWeight, InteractiveElement as _, IntoElement,
     ParentElement as _, Pixels, RenderOnce, Role, SharedString, StatefulInteractiveElement as _,
     Styled as _, Window,
     base::{FocusTrapElement as _, TestSupportExt as _},
     div, px,
 };
 
-use super::{ActionButton, IconButton, floating};
+use super::{ActionButton, IconButton, floating, live_chip};
 use crate::{strings, theme};
 
 /// Wide enough for a short question.
@@ -23,6 +23,7 @@ type CancelHandler = Rc<dyn Fn(&mut Window, &mut App)>;
 #[derive(IntoElement)]
 pub struct Dialog {
     title: SharedString,
+    live: bool,
     focus: FocusHandle,
     width: Pixels,
     body: Vec<AnyElement>,
@@ -40,6 +41,7 @@ impl Dialog {
     ) -> Self {
         Self {
             title: title.into(),
+            live: false,
             focus: focus.clone(),
             width: px(WIDTH),
             body: Vec::new(),
@@ -52,6 +54,13 @@ impl Dialog {
     #[must_use]
     pub fn width(mut self, width: f32) -> Self {
         self.width = px(width);
+        self
+    }
+
+    /// Says in the header that the question is about a live server.
+    #[must_use]
+    pub fn live(mut self, live: bool) -> Self {
+        self.live = live;
         self
     }
 
@@ -99,7 +108,12 @@ impl RenderOnce for Dialog {
             .flex()
             .flex_col()
             .overflow_hidden()
-            .child(heading(self.title, Rc::clone(&self.on_cancel)))
+            .child(heading(
+                self.title,
+                self.live,
+                Rc::clone(&self.on_cancel),
+                cx,
+            ))
             .child(body)
             .child(footer);
         let on_cancel = self.on_cancel;
@@ -123,7 +137,8 @@ impl RenderOnce for Dialog {
     }
 }
 
-fn heading(title: SharedString, on_close: CancelHandler) -> AnyElement {
+/// The title, with the chip of a live server, and the cross.
+fn heading(title: SharedString, live: bool, on_close: CancelHandler, cx: &App) -> AnyElement {
     let close = IconButton::new(
         "dialog-close",
         "close",
@@ -139,18 +154,33 @@ fn heading(title: SharedString, on_close: CancelHandler) -> AnyElement {
         .gap(px(12.))
         .pl(px(20.))
         .pr(px(10.))
-        .child(
-            div()
-                .id("dialog-title")
-                .test_support()
-                .role(Role::Heading)
-                .aria_label(title.clone())
-                .min_w_0()
-                .truncate()
-                .text_size(px(15.))
-                .font_weight(FontWeight::SEMIBOLD)
-                .child(title),
-        )
+        .child(named(title, live, cx))
         .child(close)
         .into_any_element()
+}
+
+fn named(title: SharedString, live: bool, cx: &App) -> Div {
+    let read = if live {
+        strings::live_name(&title).into()
+    } else {
+        title.clone()
+    };
+    let title = div()
+        .id("dialog-title")
+        .test_support()
+        .role(Role::Heading)
+        .aria_label(read)
+        .min_w_0()
+        .truncate()
+        .text_size(px(15.))
+        .font_weight(FontWeight::SEMIBOLD)
+        .child(title);
+    div()
+        .flex()
+        .flex_1()
+        .min_w_0()
+        .items_center()
+        .gap(px(8.))
+        .child(title)
+        .children(live.then(|| live_chip("dialog-live", cx)))
 }

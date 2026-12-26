@@ -3,10 +3,12 @@
 use gpui_kit::{App, Context, Window};
 use sluice_core::EntryKind;
 
-use super::{super::Files, super::column::ColumnView, super::side::Side, Command};
+use super::{
+    super::Files, super::column::ColumnView, super::copy::Sending, super::side::Side, Command,
+};
 use crate::{
     components::MenuLine,
-    model::{Column, Listing, Place},
+    model::{Column, Listing},
     strings,
 };
 
@@ -96,7 +98,8 @@ impl Files {
     fn upload_all(&mut self, cx: &mut Context<Self>) {
         let pending = self.pending(cx);
         if let Some((from, into)) = self.joined(cx) {
-            self.copy(&Place::Local(from), pending, &Place::Remote(into), cx);
+            let paths = pending.iter().map(|entry| from.join(&entry.name)).collect();
+            self.upload(paths, into, Sending::Everything, cx);
         }
     }
 

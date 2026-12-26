@@ -7,8 +7,8 @@ use gpui_kit::{
     prelude::FluentBuilder as _, px,
 };
 
-use super::icon::hint;
-use crate::theme;
+use super::{icon::hint, live::live_edge};
+use crate::{strings, theme};
 
 type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 type MenuHandler = Box<dyn Fn(Point<Pixels>, &mut Window, &mut App)>;
@@ -33,6 +33,7 @@ pub struct NavEntry {
     label: SharedString,
     current: bool,
     connected: bool,
+    production: bool,
     shape: Shape,
     on_click: ClickHandler,
     on_menu: Option<MenuHandler>,
@@ -52,6 +53,7 @@ impl NavEntry {
             label: label.into(),
             current: false,
             connected: false,
+            production: false,
             shape: Shape::Named,
             on_click: Box::new(on_click),
             on_menu: None,
@@ -93,6 +95,13 @@ impl NavEntry {
         self
     }
 
+    /// Gives a live server its red edge, and says so in the tooltip and the name.
+    #[must_use]
+    pub fn production(mut self, production: bool) -> Self {
+        self.production = production;
+        self
+    }
+
     /// Shows the green dot of a live connection.
     #[must_use]
     pub fn connected(mut self, connected: bool) -> Self {
@@ -128,8 +137,15 @@ impl RenderOnce for NavEntry {
         let dot = self.connected.then(|| connection_dot(true, cx));
         let narrow = self.shape == Shape::Icon;
         let indented = self.shape == Shape::Indented;
+        let edge = self.production.then(|| live_edge(0., cx));
+        let named: SharedString = if self.production {
+            strings::live_name(&self.label).into()
+        } else {
+            self.label.clone()
+        };
+        let tip = (narrow || self.production).then(|| named.clone());
         Button::new(self.id)
-            .accessibility_label(self.label.clone())
+            .accessibility_label(named)
             .selected(self.current)
             .relative()
             .w_full()
@@ -137,7 +153,7 @@ impl RenderOnce for NavEntry {
             .flex_shrink_0()
             .when(!narrow, |this| this.justify_start().gap(px(9.)).px(px(9.)))
             .when(indented, |this| this.pl(px(18.)))
-            .when(narrow, |this| this.tooltip(hint(self.label.clone())))
+            .when_some(tip, |this, tip| this.tooltip(hint(tip)))
             .rounded(px(8.))
             .border_1()
             .border_color(gpui_kit::transparent_black())
@@ -148,6 +164,7 @@ impl RenderOnce for NavEntry {
             })
             .on_click(self.on_click)
             .when_some(self.on_menu, on_right_click)
+            .children(edge)
             .child(self.icon)
             .map(|this| {
                 if narrow {

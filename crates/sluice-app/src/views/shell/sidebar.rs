@@ -85,6 +85,7 @@ impl Shell {
         NavEntry::new(("nav-server", index), mark, server.name, open)
             .icon_only(narrow)
             .current(chosen)
+            .production(server.production)
             .connected(live)
             .on_menu(move |position, window, cx| {
                 view.update(cx, |this, cx| {

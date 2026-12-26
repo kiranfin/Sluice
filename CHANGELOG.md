@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.12.0
+
+Automation.
+
+- A server can be marked as "Live-Server" in the server form. Its tab and its entry in the lists
+  get a red edge, the status bar says "Live", and tooltips and screen readers say it too. A copy
+  of such a server is marked as well.
+- On a live server, "Alle hochladen" and uploads from the comparison ask first and name the
+  files. Where newer files on the server would be replaced, the same question says so.
+- The question before deleting on such a server names it and carries the mark. Single uploads and
+  saving in the editor do not ask.
+
 ## 0.11.0
 
 Login.

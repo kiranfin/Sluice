@@ -200,6 +200,7 @@ fn the_form_removes_a_pair_and_refuses_a_wrong_web_address(cx: &mut TestAppConte
     let mut app = connected(&world, &json!({ "more_pairs": pair }), cx);
     app.click("nav-servers");
 
+    app.scroll_form_down();
     app.fill("web-address", "example.net");
     app.click("save");
     assert_eq!(saved(&world)[0]["web_address"], Value::Null);

@@ -134,6 +134,7 @@ impl Builder<'_> {
             id: ServerId::new(),
             name: hop.host.clone(),
             group: None,
+            production: false,
             protocol: Protocol::Sftp,
             host,
             port: port.ok_or(LeftOutReason::Port)?,

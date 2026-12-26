@@ -83,6 +83,7 @@ fn server(fields: &xml::Fields) -> Option<ImportedServer> {
         color: 0,
         last_connected: None,
         group: None,
+        production: false,
         host,
     };
     Some(ImportedServer {

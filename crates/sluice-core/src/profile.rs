@@ -97,6 +97,10 @@ pub struct ServerProfile {
     /// The heading it stands below in the lists.
     #[serde(default)]
     pub group: Option<String>,
+    /// Whether others see what goes wrong there, so that Sluice asks before it changes
+    /// something on it.
+    #[serde(default)]
+    pub production: bool,
     /// How files travel.
     #[serde(default)]
     pub protocol: Protocol,
@@ -188,6 +192,7 @@ pub(crate) mod tests {
             id: ServerId::new(),
             name: "web".into(),
             group: None,
+            production: false,
             protocol: Protocol::Sftp,
             host: host.into(),
             port: 22,
@@ -220,6 +225,15 @@ pub(crate) mod tests {
         assert_eq!(server.address(), "deploy@example.net:2222");
         server.user.clear();
         assert_eq!(server.address(), "example.net:2222");
+    }
+
+    #[test]
+    fn a_server_saved_before_live_servers_loads_unchanged() {
+        let server = profile("example.net");
+        let mut saved = serde_json::to_value(&server).unwrap();
+        saved.as_object_mut().unwrap().remove("production");
+        let loaded: ServerProfile = serde_json::from_value(saved).unwrap();
+        assert_eq!(loaded, server);
     }
 
     #[test]

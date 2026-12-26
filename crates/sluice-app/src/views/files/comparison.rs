@@ -77,7 +77,12 @@ impl Files {
             }),
             CompareEvent::Upload(plan) => {
                 let plan = Plan::clone(plan);
-                if plan.newer_targets().next().is_some() {
+                if self.asks_live(&plan, cx) {
+                    self.question = Some(Question::Live {
+                        plan,
+                        compared: true,
+                    });
+                } else if plan.newer_targets().next().is_some() {
                     self.question = Some(Question::Overwrite { plan, upload: true });
                 } else {
                     self.send(plan, cx);

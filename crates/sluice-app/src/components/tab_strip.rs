@@ -11,6 +11,7 @@ use gpui_kit::{
 use super::{
     connection_dot,
     icon::{hint, icon},
+    live::live_edge,
 };
 use crate::theme;
 
@@ -45,6 +46,8 @@ pub struct TabItem {
     pub state: SharedString,
     /// Whether it is on screen.
     pub current: bool,
+    /// Whether its server is a live one, which gives it a red edge.
+    pub production: bool,
 }
 
 /// Something done to the tab at a position.
@@ -162,6 +165,7 @@ fn tab(index: usize, item: TabItem, actions: &Rc<TabActions>, cx: &App) -> AnyEl
         })
         .child(main)
         .child(close)
+        .children(item.production.then(|| live_edge(1., cx)))
         .into_any_element()
 }
 

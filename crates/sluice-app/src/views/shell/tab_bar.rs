@@ -48,7 +48,14 @@ impl Shell {
         let same = earlier
             .filter(|other| other.session.read(cx).chosen() == session.chosen())
             .count();
+        let production = server.is_some_and(|server| server.production);
+        let state = if production {
+            strings::live_name(&state)
+        } else {
+            state
+        };
         TabItem {
+            production,
             label: self.tab_name(index, cx).into(),
             number: (server.is_some() && same > 0).then_some(same + 1),
             sign,

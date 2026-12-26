@@ -159,21 +159,49 @@ impl Servers {
         ]
     }
 
-    fn versions_rows(&self, cx: &mut Context<Self>) -> [AnyElement; 2] {
-        let flip = cx.listener(|this, _, _, cx| {
-            this.form.versions = !this.form.versions;
+    /// A box that is ticked for this server, with what that means below it.
+    fn ticked_rows(
+        (id, title, note): (&'static str, &'static str, &'static str),
+        checked: bool,
+        value: fn(&mut Form) -> &mut bool,
+        cx: &mut Context<Self>,
+    ) -> [AnyElement; 2] {
+        let flip = cx.listener(move |this, _, _, cx| {
+            let value = value(&mut this.form);
+            *value = !*value;
             cx.notify();
         });
-        let keep = CheckRow::new(
-            "keep-versions",
-            strings::SERVER_KEEPS_VERSIONS,
-            self.form.versions,
-            flip,
-        );
+        let row = CheckRow::new(id, title, checked, flip);
         let note = div()
             .text_color(theme::current(cx).colors.muted)
-            .child(strings::SERVER_VERSIONS_NOTE);
-        [form_row("", keep), form_row("", note)]
+            .child(note);
+        [form_row("", row), form_row("", note)]
+    }
+
+    fn live_rows(&self, cx: &mut Context<Self>) -> [AnyElement; 2] {
+        Self::ticked_rows(
+            (
+                "live-server",
+                strings::LIVE_SERVER,
+                strings::LIVE_SERVER_NOTE,
+            ),
+            self.form.ticks.production,
+            |form| &mut form.ticks.production,
+            cx,
+        )
+    }
+
+    fn versions_rows(&self, cx: &mut Context<Self>) -> [AnyElement; 2] {
+        Self::ticked_rows(
+            (
+                "keep-versions",
+                strings::SERVER_KEEPS_VERSIONS,
+                strings::SERVER_VERSIONS_NOTE,
+            ),
+            self.form.ticks.versions,
+            |form| &mut form.ticks.versions,
+            cx,
+        )
     }
 
     pub(super) fn form_view(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -209,6 +237,7 @@ impl Servers {
                 form.protocols.element("protocol"),
             ))
             .children(plain)
+            .children(self.live_rows(cx))
             .child(self.address_row())
             .children(error)
             .child(TextField::new("user", strings::FIELD_USER, &form.user).in_row())

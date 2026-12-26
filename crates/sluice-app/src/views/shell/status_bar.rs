@@ -7,7 +7,12 @@ use gpui_kit::{
 use sluice_core::{Protocol, TimeLeft};
 
 use super::{Shell, queue};
-use crate::{components::connection_dot, format, model::Phase, strings, theme};
+use crate::{
+    components::{connection_dot, live_chip},
+    format,
+    model::Phase,
+    strings, theme,
+};
 
 fn part() -> Div {
     div()
@@ -44,7 +49,13 @@ impl Shell {
             .role(Role::Status)
             .aria_label(text.clone())
             .child(text);
-        let connection = part().child(connection_dot(live, cx)).child(words);
+        let chip = server
+            .is_some_and(|server| server.production)
+            .then(|| live_chip("status-live", cx));
+        let connection = part()
+            .child(connection_dot(live, cx))
+            .child(words)
+            .children(chip);
         let edit = self.edit_status(cx);
         // What the editor has matters more than how the folders stand.
         let folders = if self.shows_files(cx) && edit.is_none() {

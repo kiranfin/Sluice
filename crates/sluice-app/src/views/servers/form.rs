@@ -1,5 +1,7 @@
 //! What the form on the right holds: a new connection, or changes to a saved one.
 
+mod loading;
+
 use std::path::PathBuf;
 
 use gpui_kit::{Context, Entity, Subscription, Window};
@@ -16,6 +18,25 @@ use crate::{
     components::{Choice, FieldEvent, FieldState, field_state},
     strings,
 };
+
+/// The boxes of the form that are ticked for a server.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Ticks {
+    /// It is a live server.
+    pub(super) production: bool,
+    /// Earlier versions of replaced files are kept.
+    pub(super) versions: bool,
+}
+
+/// What a new server starts with.
+impl Default for Ticks {
+    fn default() -> Self {
+        Self {
+            production: false,
+            versions: true,
+        }
+    }
+}
 
 /// Fields and choices of the form.
 pub(super) struct Form {
@@ -48,8 +69,7 @@ pub(super) struct Form {
     /// The choice of the jump host among the saved servers.
     pub(super) jumps: Choice<Option<ServerId>>,
     pub(super) local_dir: Option<PathBuf>,
-    /// Whether earlier versions of replaced files are kept.
-    pub(super) versions: bool,
+    pub(super) ticks: Ticks,
     /// The saved server being changed.
     pub(super) editing: Option<ServerId>,
     /// That server as the form was filled with it.
@@ -114,7 +134,7 @@ impl Form {
             jump: None,
             jumps: jump_choice(&[(None, strings::DIRECT.to_owned())], None, window, cx),
             local_dir: None,
-            versions: true,
+            ticks: Ticks::default(),
             editing: None,
             shown: None,
             copy_of: None,
@@ -137,6 +157,7 @@ impl Form {
         Draft {
             name: text(&self.name),
             group: text(&self.group),
+            production: self.ticks.production,
             icon: self.icon,
             color: self.color,
             protocol: self.protocol,
@@ -154,49 +175,12 @@ impl Form {
             more_pairs: self.pairs.iter().map(|pair| pair.pair(cx)).collect(),
             bookmarks: self.marks.clone(),
             ignore: text(&self.ignore),
-            versions: self.versions,
+            versions: self.ticks.versions,
         }
     }
 
     pub(super) fn password(&self, cx: &gpui_kit::App) -> String {
         self.password.read(cx).value().to_string()
-    }
-
-    fn fill(&mut self, draft: Draft, window: &mut Window, cx: &mut Context<Servers>) {
-        self.base = draft.clone();
-        let values = [
-            (&self.name, draft.name),
-            (&self.group, draft.group),
-            (&self.host, draft.host),
-            (&self.port, draft.port),
-            (&self.user, draft.user),
-            (&self.password, String::new()),
-            (&self.remote_dir, draft.remote_dir),
-            (&self.web_address, draft.web_address),
-            (&self.ignore, draft.ignore),
-        ];
-        for (state, value) in values {
-            state.update(cx, |state, cx| state.set_value(value, window, cx));
-        }
-        self.icon = draft.icon;
-        self.all_icons = false;
-        self.color = draft.color;
-        self.login = draft.login;
-        self.ask = draft.ask;
-        self.key = draft.key;
-        self.agent_key = draft.agent_key;
-        self.jump = draft.jump;
-        self.local_dir = draft.local_dir;
-        let pairs = draft.more_pairs.iter();
-        self.pairs = pairs
-            .map(|pair| PairFields::new(pair, window, cx))
-            .collect();
-        self.marks = draft.bookmarks;
-        self.versions = draft.versions;
-        self.copy_of = None;
-        self.error = None;
-        self.protocols = protocol_choice(draft.protocol, window, cx);
-        self.hint_port(draft.protocol, window, cx);
     }
 
     /// Takes another protocol over from the choice.
@@ -221,53 +205,6 @@ impl Form {
         self.protocol = protocol;
         let hint = protocol.default_port().to_string();
         self.port
-            .update(cx, |state, cx| state.set_placeholder(hint, window, cx));
-    }
-
-    pub(super) fn load(
-        &mut self,
-        server: &ServerProfile,
-        saved_password: bool,
-        window: &mut Window,
-        cx: &mut Context<Servers>,
-    ) {
-        self.fill(Draft::of(server), window, cx);
-        self.editing = Some(server.id.clone());
-        self.shown = Some(server.clone());
-        self.hint_password(saved_password, window, cx);
-    }
-
-    /// A new server that starts as `original` under another name.
-    pub(super) fn load_copy(
-        &mut self,
-        original: ServerProfile,
-        saved_password: bool,
-        window: &mut Window,
-        cx: &mut Context<Servers>,
-    ) {
-        let draft = Draft {
-            name: strings::copy_name(&original.name),
-            ..Draft::of(&original)
-        };
-        self.fill(draft, window, cx);
-        self.editing = None;
-        self.shown = None;
-        self.copy_of = Some(original);
-        self.hint_password(saved_password, window, cx);
-    }
-
-    /// Back to an empty form for a new connection.
-    pub(super) fn reset(&mut self, window: &mut Window, cx: &mut Context<Servers>) {
-        self.fill(Draft::default(), window, cx);
-        self.editing = None;
-        self.shown = None;
-        self.hint_password(false, window, cx);
-    }
-
-    /// An empty password field means "leave the saved one alone".
-    fn hint_password(&self, saved: bool, window: &mut Window, cx: &mut Context<Servers>) {
-        let hint = if saved { strings::PASSWORD_KEPT } else { "" };
-        self.password
             .update(cx, |state, cx| state.set_placeholder(hint, window, cx));
     }
 }

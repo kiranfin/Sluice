@@ -21,6 +21,7 @@ mod helpers;
 mod import;
 mod jump;
 mod layout;
+mod live;
 mod login;
 mod manage;
 mod naming;

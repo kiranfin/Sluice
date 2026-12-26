@@ -107,3 +107,12 @@ fn a_chosen_look_replaces_the_old_one() {
 
     assert_eq!((changed.icon, changed.color), (ServerIcon::Cloud, 5));
 }
+
+#[test]
+fn a_copy_of_a_live_server_is_live_too() {
+    let mut draft = filled();
+    draft.production = true;
+    let saved = draft.profile(None, 0).unwrap();
+    let copy = Draft::of(&saved).profile(None, 0).unwrap();
+    assert!(copy.production);
+}

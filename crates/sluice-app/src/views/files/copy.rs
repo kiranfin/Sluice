@@ -9,6 +9,15 @@ use sluice_remote::{Folder, Plan, RemoteError, plan_download, plan_upload};
 use super::{Files, Question, side::Side};
 use crate::{model::Place, strings};
 
+/// How much an upload takes, which decides whether a live server asks first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Sending {
+    /// What the user picked or dragged.
+    Picked,
+    /// Everything that differs.
+    Everything,
+}
+
 impl Files {
     /// Copies entries of the folder `from` into the folder `into` of the other side.
     pub(super) fn copy(
@@ -24,7 +33,7 @@ impl Files {
                     .iter()
                     .map(|entry| folder.join(&entry.name))
                     .collect();
-                self.upload(paths, into.clone(), cx);
+                self.upload(paths, into.clone(), Sending::Picked, cx);
             }
             (Place::Remote(from), Place::Local(into)) => {
                 self.download(from.clone(), entries, into.clone(), cx);
@@ -33,13 +42,19 @@ impl Files {
         }
     }
 
-    pub(super) fn upload(&mut self, paths: Vec<PathBuf>, into: RemotePath, cx: &mut Context<Self>) {
+    pub(super) fn upload(
+        &mut self,
+        paths: Vec<PathBuf>,
+        into: RemotePath,
+        sending: Sending,
+        cx: &mut Context<Self>,
+    ) {
         let Some((server, files)) = self.connection(cx) else {
             return;
         };
         let rules = CompareRules::new(&server, self.catalog.read(cx).synced());
         let plan = async move { plan_upload(&*files, paths, into, &rules).await };
-        self.prepare(true, plan, cx);
+        self.prepare(Some(sending), plan, cx);
     }
 
     fn download(
@@ -53,13 +68,13 @@ impl Files {
             return;
         };
         let plan = async move { plan_download(&*files, from, entries, into).await };
-        self.prepare(false, plan, cx);
+        self.prepare(None, plan, cx);
     }
 
-    /// Looks through the selection in the background.
+    /// Looks through the selection in the background. `sending` is `None` for a download.
     fn prepare(
         &mut self,
-        upload: bool,
+        sending: Option<Sending>,
         plan: impl Future<Output = Result<Plan, RemoteError>> + Send + 'static,
         cx: &mut Context<Self>,
     ) {
@@ -68,13 +83,13 @@ impl Files {
         }
         self.busy = Some(strings::PREPARING);
         self.note = None;
-        self.changing += usize::from(upload);
+        self.changing += usize::from(sending.is_some());
         let attempt = self.session.read(cx).attempt();
         let plan = cx.background_executor().spawn(plan);
         cx.spawn(async move |this, cx| {
             let plan = plan.await;
             // The view is gone when the window closes; then nobody waits for this.
-            this.update(cx, |this, cx| this.planned(attempt, upload, plan, cx))
+            this.update(cx, |this, cx| this.planned(attempt, sending, plan, cx))
                 .ok();
         })
         .detach();
@@ -84,11 +99,11 @@ impl Files {
     fn planned(
         &mut self,
         attempt: u64,
-        upload: bool,
+        sending: Option<Sending>,
         plan: Result<Plan, RemoteError>,
         cx: &mut Context<Self>,
     ) {
-        self.changing -= usize::from(upload);
+        self.changing -= usize::from(sending.is_some());
         // The answer of a server the user has left.
         if attempt != self.session.read(cx).attempt() {
             return;
@@ -105,14 +120,25 @@ impl Files {
                     self.column(side, cx)
                         .update(cx, crate::model::Column::deselect);
                 }
-                if plan.newer_targets().next().is_some() {
-                    self.question = Some(Question::Overwrite { plan, upload });
-                } else {
-                    self.start(plan, cx);
-                }
+                self.ask_or_start(sending, plan, cx);
             }
         }
         cx.notify();
+    }
+
+    /// Starts a plan, unless there is something to ask first.
+    fn ask_or_start(&mut self, sending: Option<Sending>, plan: Plan, cx: &mut Context<Self>) {
+        if sending == Some(Sending::Everything) && self.asks_live(&plan, cx) {
+            self.question = Some(Question::Live {
+                plan,
+                compared: false,
+            });
+        } else if plan.newer_targets().next().is_some() {
+            let upload = sending.is_some();
+            self.question = Some(Question::Overwrite { plan, upload });
+        } else {
+            self.start(plan, cx);
+        }
     }
 
     /// Creates the folders of a plan and queues its files.
