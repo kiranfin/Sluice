@@ -7,6 +7,7 @@ mod files;
 mod grouped;
 mod keys;
 mod prompt;
+mod questions;
 mod search;
 mod servers;
 mod settings;

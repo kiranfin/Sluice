@@ -25,7 +25,7 @@ pub(crate) use highlight::{highlighter_factory, spans_of};
 pub use place::{Listing, Place, Source};
 pub use restoring::Restoring;
 pub use selection::Pick;
-pub use session::{Phase, SecretKind, SecretRequest, Session};
+pub use session::{Phase, SecretKind, SecretRequest, Session, Setback};
 pub use tabs::{Destination, Occupant, SavedTabs, destination, front_after_close};
 pub(crate) use terminal::{Grain, Screen, ScreenLink, ShellStatus, Spot, Terminal, Went};
 pub use transfers::{Arrived, Ended, Outcome, TransferItem, Transfers};

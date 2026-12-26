@@ -5,34 +5,39 @@ use std::sync::Arc;
 use gpui_kit::Context;
 use secrecy::SecretString;
 use sluice_core::{Login, Protocol, ServerProfile};
-use sluice_remote::{Identity, RemoteError, RemoteFs, ssh::Credential};
+use sluice_remote::{Identity, Questions, RemoteError, RemoteFs, ssh::Credential};
 
-use super::{Phase, SecretKind, SecretRequest, Session, now, target};
+use super::{Phase, SecretKind, SecretRequest, Session, Setback, now, target};
 use crate::strings;
 
+/// A secret the user typed for this login.
+#[derive(Clone)]
+pub(super) struct Typed {
+    secret: SecretString,
+    /// Save it once the login works.
+    remember: bool,
+}
+
 impl Session {
-    /// Logs in with what is saved, or asks for what is missing.
+    /// Logs in with what was typed or is saved, or asks for what is missing.
     pub(super) fn log_in(&mut self, cx: &mut Context<Self>) {
         let Some(server) = self.profile(cx) else {
             return;
         };
-        match &server.login {
-            // FTP knows no key files, but an imported server may name one.
-            Login::KeyFile { .. } if server.protocol != Protocol::Sftp => {
-                self.ask(SecretKind::Password, false, cx);
+        // FTP knows no key files, but an imported server may name one.
+        let key = match &server.login {
+            Login::KeyFile { path } if server.protocol == Protocol::Sftp => Some(path.clone()),
+            _ => None,
+        };
+        let saved = server.login == Login::Password || key.is_some();
+        let typed = self.typed.as_ref().map(|typed| typed.secret.clone());
+        let secret = typed.or_else(|| saved.then(|| self.saved_secret(&server)).flatten());
+        match (key, secret) {
+            (Some(path), passphrase) => {
+                self.try_login(Credential::KeyFile { path, passphrase }, cx);
             }
-            Login::Ask => self.ask(SecretKind::Password, false, cx),
-            Login::Password => match self.saved_secret(&server) {
-                Some(password) => self.try_login(Credential::Password(password), None, cx),
-                None => self.ask(SecretKind::Password, false, cx),
-            },
-            Login::KeyFile { path } => {
-                let credential = Credential::KeyFile {
-                    path: path.clone(),
-                    passphrase: self.saved_secret(&server),
-                };
-                self.try_login(credential, None, cx);
-            }
+            (None, Some(password)) => self.try_login(Credential::Password(password), cx),
+            (None, None) => self.ask(SecretKind::Password, false, cx),
         }
     }
 
@@ -47,7 +52,7 @@ impl Session {
             })
     }
 
-    fn ask(&mut self, kind: SecretKind, rejected: bool, cx: &mut Context<Self>) {
+    pub(super) fn ask(&mut self, kind: SecretKind, rejected: bool, cx: &mut Context<Self>) {
         let can_remember = self
             .server(cx)
             .is_some_and(|server| server.login != Login::Ask);
@@ -64,43 +69,30 @@ impl Session {
         let Phase::NeedsSecret(request) = self.phase else {
             return;
         };
-        let Some(server) = self.profile(cx) else {
-            return;
-        };
-        let credential = match (&server.login, request.kind) {
-            (Login::KeyFile { path }, SecretKind::Passphrase) => Credential::KeyFile {
-                path: path.clone(),
-                passphrase: Some(secret.clone()),
-            },
-            _ => Credential::Password(secret.clone()),
-        };
-        let keep = (remember && request.can_remember).then_some(secret);
-        self.try_login(credential, keep, cx);
+        let remember = remember && request.can_remember;
+        self.typed = Some(Typed { secret, remember });
+        self.log_in(cx);
     }
 
-    /// Connects; `keep` is saved only if the login works.
-    fn try_login(
-        &mut self,
-        credential: Credential,
-        keep: Option<SecretString>,
-        cx: &mut Context<Self>,
-    ) {
+    fn try_login(&mut self, credential: Credential, cx: &mut Context<Self>) {
         let (Some(server), Some(trusted)) = (self.profile(cx), self.trusted.clone()) else {
             return;
         };
         self.enter(Phase::Connecting, cx);
         let attempt = self.attempt;
         let with_key = matches!(credential, Credential::KeyFile { .. });
-        let connecting = self
-            .services
-            .connector
-            .connect(target(&server), trusted, credential);
+        let (questions, asked) = Questions::channel();
+        let connecting =
+            self.services
+                .connector
+                .connect(target(&server), trusted, credential, questions);
+        self.hear(asked, cx);
         cx.spawn(async move |this, cx| {
             let outcome = connecting.await;
             // The session is gone when the window closes; then nobody waits for this.
             this.update(cx, |this, cx| {
                 if this.attempt == attempt {
-                    this.arrive(outcome, keep, with_key, cx);
+                    this.arrive(outcome, with_key, cx);
                 }
             })
             .ok();
@@ -111,12 +103,17 @@ impl Session {
     fn arrive(
         &mut self,
         outcome: Result<Arc<dyn RemoteFs>, RemoteError>,
-        keep: Option<SecretString>,
         with_key: bool,
         cx: &mut Context<Self>,
     ) {
         match outcome {
-            Ok(files) => self.connected(files, keep, cx),
+            Ok(files) => self.connected(files, cx),
+            Err(RemoteError::AnswerRejected) => {
+                self.enter(Phase::Setback(Setback::Rejected), cx);
+            }
+            Err(RemoteError::HungUp) => {
+                self.enter(Phase::Setback(Setback::HungUp { noticed: false }), cx);
+            }
             Err(RemoteError::AuthRejected) if with_key => {
                 self.enter(Phase::Failed(strings::KEY_REJECTED.into()), cx);
             }
@@ -133,16 +130,14 @@ impl Session {
         }
     }
 
-    fn connected(
-        &mut self,
-        files: Arc<dyn RemoteFs>,
-        keep: Option<SecretString>,
-        cx: &mut Context<Self>,
-    ) {
+    fn connected(&mut self, files: Arc<dyn RemoteFs>, cx: &mut Context<Self>) {
         let Some(id) = self.server.clone() else {
             return;
         };
-        if let Some(secret) = keep
+        if let Some(Typed {
+            secret,
+            remember: true,
+        }) = self.typed.take()
             && let Err(error) = self.services.secrets.set(&id, &secret)
         {
             tracing::error!(%error, "saving the secret failed");

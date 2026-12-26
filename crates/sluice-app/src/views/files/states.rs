@@ -1,11 +1,11 @@
 //! What fills a column: the list, or why there is none.
 
-use gpui_kit::{AnyElement, Context, IntoElement as _};
+use gpui_kit::{AnyElement, Context, IntoElement as _, ParentElement as _, Styled as _, div, px};
 
 use super::{column::ColumnView, side::Side};
 use crate::{
     components::{ActionButton, ButtonKind, notice},
-    model::{Column, Listing, Phase},
+    model::{Column, Listing, Phase, Session, Setback},
     strings,
 };
 
@@ -27,8 +27,13 @@ impl ColumnView {
                 notice(text, false, None, cx)
             }
             Listing::Failed(message) => {
-                let retry = self.retry(cx);
-                notice(message, true, Some(retry), cx)
+                let ways = match self.session.read(cx).phase() {
+                    Phase::Setback(setback) if self.side == Side::Remote => {
+                        self.after_setback(*setback, cx)
+                    }
+                    _ => self.retry(cx),
+                };
+                notice(message, true, Some(ways), cx)
             }
             Listing::Missing => notice(strings::NOT_HERE_YET, false, None, cx),
             Listing::Ready if self.model.read(cx).shown().is_empty() => {
@@ -50,6 +55,31 @@ impl ColumnView {
             .on_click(cx.listener(|this, _, window, cx| {
                 this.close_filter(window, cx);
             }))
+            .into_any_element()
+    }
+
+    /// Another try at a login the user was asked about, or another password first.
+    fn after_setback(&self, setback: Setback, cx: &mut Context<Self>) -> AnyElement {
+        let session = self.session.clone();
+        let again = ActionButton::new("login-again", strings::TRY_AGAIN, ButtonKind::Secondary)
+            .on_click(move |_, _, cx| session.update(cx, Session::retry));
+        let refused = setback == Setback::Rejected && self.session.read(cx).takes_password(cx);
+        let session = self.session.clone();
+        let other = refused.then(|| {
+            ActionButton::new(
+                "other-password",
+                strings::OTHER_PASSWORD,
+                ButtonKind::Secondary,
+            )
+            .on_click(move |_, _, cx| session.update(cx, Session::other_password))
+        });
+        div()
+            .flex()
+            .flex_wrap()
+            .justify_center()
+            .gap(px(8.))
+            .child(again)
+            .children(other)
             .into_any_element()
     }
 
@@ -77,7 +107,7 @@ impl ColumnView {
 
     fn lost_connection(&self, cx: &Context<Self>) -> bool {
         match self.session.read(cx).phase() {
-            Phase::Failed(_) => true,
+            Phase::Failed(_) | Phase::Setback(_) => true,
             Phase::Connected(_) => matches!(
                 self.model.read(cx).listing(),
                 Listing::Failed(message) if *message == strings::remote_error(

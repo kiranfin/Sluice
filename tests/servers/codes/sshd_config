@@ -1,0 +1,21 @@
+Port 22
+UsePAM yes
+PasswordAuthentication no
+KbdInteractiveAuthentication yes
+PubkeyAuthentication yes
+PermitRootLogin no
+# Short, so that the test of a server that stops waiting does not take long.
+LoginGraceTime 30
+# The tests fail logins on purpose, which must not lock them out.
+PerSourcePenalties no
+MaxStartups 100
+PrintMotd no
+Subsystem sftp internal-sftp
+
+Match User sluice
+    AuthenticationMethods keyboard-interactive
+
+# Few sessions on a connection, so that transfers have to wait for one another.
+Match User sluice-key
+    AuthenticationMethods publickey,keyboard-interactive
+    MaxSessions 3

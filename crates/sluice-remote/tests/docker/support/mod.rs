@@ -14,7 +14,9 @@ use sluice_core::{HostKey, Protocol, RemotePath};
 use sluice_remote::russh_sftp::client::SftpSession;
 use sluice_remote::russh_sftp::protocol::FileAttributes;
 use sluice_remote::ssh::{Connection, Credential, probe_host_key};
-use sluice_remote::{Connector, Identity, Job, NetworkConnector, RemoteFs, Replace, Target};
+use sluice_remote::{
+    Connector, Identity, Job, NetworkConnector, Questions, RemoteFs, Replace, Target,
+};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt, copy},
     net::{TcpListener, TcpStream},
@@ -80,7 +82,12 @@ impl Sandbox {
             .await
             .expect("test server is running");
         let files = connector
-            .connect(target.clone(), Identity::Key(key.clone()), password())
+            .connect(
+                target.clone(),
+                Identity::Key(key.clone()),
+                password(),
+                Questions::nobody(),
+            )
             .await
             .expect("login");
         let home = files.home().await.expect("home");

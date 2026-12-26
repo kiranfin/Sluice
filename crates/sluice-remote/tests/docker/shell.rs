@@ -9,7 +9,7 @@ use std::time::Duration;
 use secrecy::SecretString;
 use sluice_core::{Protocol, RemotePath, TerminalSize};
 use sluice_remote::ssh::Credential;
-use sluice_remote::{Connector, NetworkConnector, Shell, Target};
+use sluice_remote::{Connector, NetworkConnector, Questions, Shell, Target};
 use tokio::time::timeout;
 
 /// A shell of the test account, and the connector whose threads carry it. It starts in
@@ -28,7 +28,7 @@ async fn shell_in(folder: Option<&str>, make: bool) -> (Shell, NetworkConnector)
         .expect("test server is running");
     let password = Credential::Password(SecretString::from(test_server::PASSWORD.to_owned()));
     let files = connector
-        .connect(target, key, password)
+        .connect(target, key, password, Questions::nobody())
         .await
         .expect("login");
     let size = TerminalSize {

@@ -11,6 +11,7 @@ use crate::{
     views::{
         files::{Files, FilesEvent},
         prompt::{Cancelled, Prompt},
+        questions::LoginQuestion,
         terminal::{TerminalEvent, TerminalView},
         trust::KeyQuestion,
     },
@@ -24,6 +25,7 @@ pub(super) struct Tab {
     pub(super) files: Entity<Files>,
     pub(super) prompt: Entity<Prompt>,
     pub(super) keys: Entity<KeyQuestion>,
+    pub(super) questions: Entity<LoginQuestion>,
     pub(super) terminal: Entity<TerminalView>,
     /// Where that terminal is drawn.
     pub(super) detached: Detached,
@@ -73,6 +75,7 @@ impl Shell {
         });
         let prompt = cx.new(|cx| Prompt::new(session.clone(), window, cx));
         let keys = cx.new(|cx| KeyQuestion::new(session.clone(), cx));
+        let questions = cx.new(|cx| LoginQuestion::new(session.clone(), window, cx));
         let catalog = self.catalog.clone();
         let terminal = cx.new(|cx| TerminalView::new(session.clone(), catalog, cx));
         let tab = Tab {
@@ -81,6 +84,7 @@ impl Shell {
             files,
             prompt,
             keys,
+            questions,
             terminal,
             detached: Detached::No,
             _subscriptions: Vec::new(),
@@ -142,6 +146,9 @@ impl Shell {
                 this.disconnect_tab(id, cx);
             }),
             cx.subscribe(&tab.keys, move |this, _, _: &Cancelled, cx| {
+                this.disconnect_tab(id, cx);
+            }),
+            cx.subscribe(&tab.questions, move |this, _, _: &Cancelled, cx| {
                 this.disconnect_tab(id, cx);
             }),
         ]
@@ -239,6 +246,7 @@ impl Shell {
         });
         tab.prompt.update(cx, Prompt::bring_forward);
         tab.keys.update(cx, KeyQuestion::bring_forward);
+        tab.questions.update(cx, LoginQuestion::bring_forward);
         self.tabs.scroll.scroll_to_item(self.tabs.front);
         self.remember_tabs(cx);
         cx.notify();

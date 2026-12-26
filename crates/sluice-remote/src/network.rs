@@ -7,11 +7,11 @@ use sluice_core::{HostKey, Protocol};
 use tokio::runtime::{Handle, Runtime};
 
 use crate::{
-    Connector, Identity, Pending, RemoteError, RemoteFs, Target,
+    Connector, Identity, Pending, Questions, RemoteError, RemoteFs, Target,
     files::{Files, run},
     ftp::{self, FtpDialer, Roots, Security},
-    sftp::SftpDialer,
-    ssh::{Credential, probe_host_key},
+    sftp::SftpWire,
+    ssh::{Credential, Line, probe_host_key},
     wire::Dialer,
 };
 
@@ -78,6 +78,7 @@ impl Connector for NetworkConnector {
         target: Target,
         trusted: Identity,
         credential: Credential,
+        questions: Questions,
     ) -> Pending<Arc<dyn RemoteFs>> {
         let runtime = self.handle.clone();
         let roots = self.roots.clone();
@@ -87,7 +88,10 @@ impl Connector for NetworkConnector {
                 let Identity::Key(key) = trusted else {
                     return Err(RemoteError::NoHostKey);
                 };
-                return open(runtime, SftpDialer::new(target, key, credential)).await;
+                let (line, first) = Line::open(target, key, credential, &questions).await?;
+                let browse = SftpWire::over(first).await?;
+                let files: Arc<dyn RemoteFs> = Arc::new(Files::new(runtime, browse, line));
+                return Ok(files);
             }
             // FTP knows no key files.
             let Credential::Password(password) = credential else {

@@ -12,6 +12,7 @@ mod ftp;
 mod network;
 mod ops;
 mod plan;
+mod questions;
 mod sftp;
 mod shell;
 pub mod ssh;
@@ -29,6 +30,7 @@ pub use network::NetworkConnector;
 pub use plan::{
     Comparison, Folder, Plan, PlannedFile, Scan, Skip, compare_tree, plan_download, plan_upload,
 };
+pub use questions::{Asked, Prompt, Question, Questions, Reply};
 pub use shell::{Shell, ShellInput, ShellOutput, ShellPeer, ShellRequest};
 pub use target::Target;
 pub use transfer::{Control, Job, Keep, Phase, Receipt, Replace, Unkept, is_temporary};

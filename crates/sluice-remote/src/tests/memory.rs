@@ -69,6 +69,8 @@ pub(super) struct State {
     /// Bytes that travelled, in either direction.
     pub(super) moved: usize,
     pub(super) dials: usize,
+    /// How many further sessions the server accepts, if it limits them.
+    pub(super) sessions: Option<usize>,
     generation: usize,
 }
 
@@ -116,6 +118,7 @@ impl Memory {
             written_under: Vec::new(),
             moved: 0,
             dials: 0,
+            sessions: None,
             generation: 0,
         };
         Self(Arc::new(Mutex::new(state)))
@@ -174,7 +177,9 @@ impl State {
 
 pub(super) struct MemoryDialer(pub(super) Memory);
 
-#[expect(clippy::unused_async_trait_impl, reason = "the fake answers at once")]
+/// How long a session that the server accepts takes to open; a refusal is faster.
+const OPENING_STEPS: usize = 8;
+
 impl Dialer for MemoryDialer {
     type Wire = MemoryWire;
 
@@ -189,9 +194,21 @@ impl Dialer for MemoryDialer {
         if unreachable {
             return Err(RemoteError::Unreachable("off".into()));
         }
+        let limited = {
+            let mut state = self.0.state();
+            if state.sessions == Some(0) {
+                return Err(RemoteError::NoChannel);
+            }
+            state.sessions = state.sessions.map(|left| left - 1);
+            state.sessions.is_some()
+        };
+        for _ in 0..if limited { OPENING_STEPS } else { 0 } {
+            tokio::task::yield_now().await;
+        }
         Ok(self.0.wire())
     }
 
+    #[expect(clippy::unused_async_trait_impl, reason = "the fake answers at once")]
     async fn shell(&self, _: TerminalSize, _: Option<RemotePath>) -> Result<Shell, RemoteError> {
         Err(RemoteError::NoShell)
     }

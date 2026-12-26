@@ -84,7 +84,7 @@ pub use state_screen::state_screen;
 pub use status_text::Status;
 pub(crate) use status_text::status_text;
 pub use strip::{strip, warning_strip};
-pub use surfaces::{fixed_letters, floating, mono_box};
+pub use surfaces::{fixed_letters, floating, mono_box, quoted};
 pub use tab_strip::{TabActions, TabItem, TabSign, tab_strip};
 pub use terminal_grid::{GridContent, GridGeometry, terminal_grid};
 pub use text_button::{Link, TextButton};

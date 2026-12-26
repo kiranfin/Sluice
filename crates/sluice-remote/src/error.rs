@@ -31,6 +31,15 @@ pub enum RemoteError {
     /// The server refused the login.
     #[error("the server rejected the login")]
     AuthRejected,
+    /// The server refused after the user had answered one of its questions.
+    #[error("the server rejected the answers")]
+    AnswerRejected,
+    /// The server ended the connection while a question waited for the user.
+    #[error("the server ended the login while a question was open")]
+    HungUp,
+    /// The server allows no further session on this connection.
+    #[error("the server allows no further session")]
+    NoChannel,
     /// The key file is encrypted and no passphrase was given.
     #[error("the key file needs a passphrase")]
     PassphraseRequired,

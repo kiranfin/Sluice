@@ -1,6 +1,6 @@
 //! [`RemoteFs`] for every protocol that offers [`Wire`]s.
 
-use std::sync::Arc;
+use std::{sync::Arc, time::Duration};
 
 use sluice_core::{Entry, RemotePath, TerminalSize};
 use tokio::runtime::Handle;
@@ -24,7 +24,12 @@ pub(crate) fn run<T: Send + 'static>(
     })
 }
 
-/// A connected account: one connection for browsing, more for transfers.
+/// How often a session that found no room is tried again, and how long apart: closing
+/// another one takes a moment on the server.
+const ROOM_TRIES: u32 = 10;
+const ROOM_PAUSE: Duration = Duration::from_millis(100);
+
+/// A connected account: one session for browsing, more for transfers.
 pub(crate) struct Files<D: Dialer> {
     runtime: Handle,
     browse: Arc<D::Wire>,
@@ -86,8 +91,27 @@ impl<D: Dialer> RemoteFs for Files<D> {
     }
     fn shell(&self, size: TerminalSize, folder: Option<RemotePath>) -> Pending<Shell> {
         let pool = Arc::clone(&self.pool);
-        run(&self.runtime, async move {
-            pool.dialer().shell(size, folder).await
-        })
+        run(
+            &self.runtime,
+            async move { shell(&pool, size, folder).await },
+        )
     }
+}
+
+/// A shell, for which sessions that only wait for the next transfer make room.
+async fn shell<D: Dialer>(
+    pool: &Pool<D>,
+    size: TerminalSize,
+    folder: Option<RemotePath>,
+) -> Result<Shell, RemoteError> {
+    let mut started = pool.dialer().shell(size, folder.clone()).await;
+    for _ in 0..ROOM_TRIES {
+        if !matches!(started, Err(RemoteError::NoChannel)) {
+            break;
+        }
+        pool.drop_idle();
+        tokio::time::sleep(ROOM_PAUSE).await;
+        started = pool.dialer().shell(size, folder.clone()).await;
+    }
+    started
 }

@@ -21,10 +21,10 @@ pub(super) async fn run<D: Dialer, T: Task<D::Wire>>(
     };
     task.discard_local().await;
     if task.has_leftover()
-        && let Ok(wire) = pool.take().await
+        && let Ok(loan) = pool.take().await
     {
         // The copy may have arrived after all, or the old file has to go back first.
-        let arrived = match task.settle(&wire).await {
+        let arrived = match task.settle(&loan.wire).await {
             Ok(arrived) => arrived,
             Err(error) => {
                 tracing::warn!(%error, "the server was not tidied up");
@@ -32,9 +32,9 @@ pub(super) async fn run<D: Dialer, T: Task<D::Wire>>(
             }
         };
         if arrived.is_none() {
-            task.discard(&wire).await;
+            task.discard(&loan.wire).await;
         }
-        pool.give_back(wire);
+        pool.give_back(loan);
         if let Some(receipt) = arrived {
             return Ok(receipt);
         }
@@ -52,14 +52,14 @@ async fn attempts<D: Dialer, T: Task<D::Wire>>(
     loop {
         let failure = match control.guard(pool.take()).await? {
             Err(error) => error,
-            Ok(wire) => match attempt(&wire, task, control).await {
+            Ok(loan) => match attempt(&loan.wire, task, control).await {
                 Ok(receipt) => {
-                    pool.give_back(wire);
+                    pool.give_back(loan);
                     return Ok(receipt);
                 }
-                Err(error) if broken(&wire, &error).await => error,
+                Err(error) if broken(&loan.wire, &error).await => error,
                 Err(error) => {
-                    pool.give_back(wire);
+                    pool.give_back(loan);
                     return Err(error);
                 }
             },

@@ -1,15 +1,15 @@
-//! One SSH connection with an SFTP session on it.
+//! One SFTP session on an SSH connection, which may carry others too.
 
-use std::io::SeekFrom;
+use std::{io::SeekFrom, sync::Arc};
 
 use russh_sftp::client::{SftpSession, error::Error as SftpError, fs::DirEntry};
 use russh_sftp::protocol::{FileAttributes, FileType, OpenFlags, StatusCode};
-use sluice_core::{Entry, EntryKind, HostKey, RemotePath, TerminalSize};
+use sluice_core::{Entry, EntryKind, RemotePath, TerminalSize};
 use tokio::io::AsyncSeekExt;
 
 use crate::{
-    RemoteError, Shell, Target,
-    ssh::{Connection, Credential},
+    RemoteError, Shell,
+    ssh::{Connection, Line},
     wire::{Dialer, Node, NodeKind, Reader, Wire, Writer},
 };
 
@@ -19,38 +19,11 @@ const REQUEST_SECONDS: u64 = 120;
 /// More than can be on its way at once, so that resuming leaves no gap.
 const REWIND: u64 = 8 * 1024 * 1024;
 
-/// Knows how to log in once more.
-pub(crate) struct SftpDialer {
-    target: Target,
-    trusted: HostKey,
-    credential: Credential,
-}
-
-impl SftpDialer {
-    pub(crate) fn new(target: Target, trusted: HostKey, credential: Credential) -> Self {
-        Self {
-            target,
-            trusted,
-            credential,
-        }
-    }
-
-    pub(crate) async fn open(&self) -> Result<SftpWire, RemoteError> {
-        let connection = Connection::open(&self.target, &self.trusted, &self.credential).await?;
-        let session = connection.sftp().await?;
-        session.set_timeout(REQUEST_SECONDS);
-        Ok(SftpWire {
-            session,
-            connection,
-        })
-    }
-}
-
-impl Dialer for SftpDialer {
+impl Dialer for Line {
     type Wire = SftpWire;
 
     async fn dial(&self) -> Result<SftpWire, RemoteError> {
-        self.open().await
+        SftpWire::over(self.connection().await?).await
     }
 
     async fn shell(
@@ -58,18 +31,28 @@ impl Dialer for SftpDialer {
         size: TerminalSize,
         folder: Option<RemotePath>,
     ) -> Result<Shell, RemoteError> {
-        let connection = Connection::open(&self.target, &self.trusted, &self.credential).await?;
+        let connection = self.connection().await?;
         connection.shell(size, folder.as_ref()).await
     }
 }
 
 pub(crate) struct SftpWire {
     session: SftpSession,
-    // Dropping the connection closes it, so it lives as long as the session.
-    connection: Connection,
+    // Dropping the last user of a connection closes it, so it lives as long as the session.
+    connection: Arc<Connection>,
 }
 
 impl SftpWire {
+    /// A session of its own on `connection`.
+    pub(crate) async fn over(connection: Arc<Connection>) -> Result<Self, RemoteError> {
+        let session = connection.sftp().await?;
+        session.set_timeout(REQUEST_SECONDS);
+        Ok(Self {
+            session,
+            connection,
+        })
+    }
+
     fn explain(&self, error: SftpError) -> RemoteError {
         if self.connection.is_closed() {
             return RemoteError::Disconnected;

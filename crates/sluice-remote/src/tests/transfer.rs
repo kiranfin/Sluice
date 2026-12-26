@@ -245,3 +245,33 @@ fn only_the_temporary_names_of_sluice_count_as_temporary() {
     assert!(!crate::is_temporary("video.part"));
     assert!(!crate::is_temporary(".sluice-notes.txt"));
 }
+
+#[tokio::test]
+async fn transfers_wait_where_the_server_allows_fewer_sessions() {
+    let server = Memory::new();
+    // The two refusals arrive while the one session is still being opened.
+    server.state().sessions = Some(1);
+    let folder = TempFolder::new();
+    let files = files(&server);
+    let send = |name: &str| {
+        let source = folder.file(name, &pattern(1000));
+        let job = upload(&source, &format!("/{name}"));
+        files.transfer(job, Arc::new(Control::default()))
+    };
+
+    let (a, b, c) = tokio::join!(send("a"), send("b"), send("c"));
+
+    assert!(a.is_ok() && b.is_ok() && c.is_ok(), "{a:?} {b:?} {c:?}");
+}
+
+#[tokio::test]
+async fn a_server_without_room_for_a_single_transfer_says_why() {
+    let server = Memory::new();
+    server.state().sessions = Some(0);
+    let folder = TempFolder::new();
+    let source = folder.file("a", b"a");
+
+    let result = run(&server, upload(&source, "/a")).await;
+
+    assert!(matches!(result, Err(RemoteError::NoChannel)));
+}

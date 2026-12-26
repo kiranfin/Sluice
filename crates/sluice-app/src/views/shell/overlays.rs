@@ -142,6 +142,7 @@ impl Shell {
         let question = tab.files.update(cx, |files, cx| files.dialog(window, cx));
         let keys = Some(tab.keys.clone().into_any_element());
         let prompt = Some(tab.prompt.clone().into_any_element());
+        let login = Some(tab.questions.clone().into_any_element());
         let edit = self.edit_dialog(window, cx);
         // Below every question. Always there, so that it can give the keyboard back.
         let editor = Some(self.editor.clone().into_any_element());
@@ -156,6 +157,7 @@ impl Shell {
             question,
             keys,
             prompt,
+            login,
             edit,
             self.paste_dialog(cx),
             self.closing_dialog(cx),

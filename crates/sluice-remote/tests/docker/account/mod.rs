@@ -6,7 +6,7 @@ use secrecy::SecretString;
 use sluice_core::{Entry, Protocol, RemotePath};
 use sluice_remote::ssh::Credential;
 use sluice_remote::{
-    Connector, Control, Job, NetworkConnector, Receipt, RemoteError, RemoteFs, Target,
+    Connector, Control, Job, NetworkConnector, Questions, Receipt, RemoteError, RemoteFs, Target,
 };
 
 use crate::{
@@ -79,7 +79,12 @@ impl Account {
             .await
             .expect("test server is running");
         let files = connector
-            .connect(server.target(), identity, password(test_server::PASSWORD))
+            .connect(
+                server.target(),
+                identity,
+                password(test_server::PASSWORD),
+                Questions::nobody(),
+            )
             .await
             .expect("login");
         let home = files.home().await.expect("home");

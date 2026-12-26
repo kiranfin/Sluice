@@ -5,7 +5,7 @@ use std::{future::Future, pin::Pin, sync::Arc};
 use sluice_core::{Entry, HostKey, RemotePath, TerminalSize};
 
 use crate::{
-    Control, Job, ModeJob, ModeReport, ModeRun, Receipt, RemoteError, Shell, Target,
+    Control, Job, ModeJob, ModeReport, ModeRun, Questions, Receipt, RemoteError, Shell, Target,
     ssh::Credential,
 };
 
@@ -38,12 +38,12 @@ pub trait RemoteFs: Send + Sync {
     /// Removes a file, or a folder with everything in it. Links are removed, not followed.
     fn delete(&self, path: RemotePath) -> Pending<()>;
 
-    /// Copies one file over a connection of its own. `control` shows the progress and
-    /// stops it.
+    /// Copies one file over a session of its own. `control` shows the progress and stops
+    /// it.
     fn transfer(&self, job: Job, control: Arc<Control>) -> Pending<Receipt>;
 
-    /// Starts the login shell of the account over a connection of its own, in `folder` if
-    /// one is given.
+    /// Starts the login shell of the account in a session of its own, in `folder` if one
+    /// is given.
     fn shell(&self, size: TerminalSize, folder: Option<RemotePath>) -> Pending<Shell>;
 }
 
@@ -64,11 +64,13 @@ pub trait Connector: Send + Sync {
     /// trusted key, so that a server with several keys shows the same one again.
     fn identify(&self, target: Target, known: Option<HostKey>) -> Pending<Identity>;
 
-    /// Connects and logs in, but only to a server that proves to be `trusted`.
+    /// Connects and logs in, but only to a server that proves to be `trusted`. What the
+    /// server asks beyond `credential` goes to `questions`.
     fn connect(
         &self,
         target: Target,
         trusted: Identity,
         credential: Credential,
+        questions: Questions,
     ) -> Pending<Arc<dyn RemoteFs>>;
 }

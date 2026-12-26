@@ -1,15 +1,19 @@
 //! The way to a connected server: check the key, find the secret, log in.
 
 mod login;
+mod questions;
 
 use std::sync::Arc;
 
 use gpui_kit::{Context, Entity, SharedString};
 use sluice_core::{HostKey, Previous, ServerId, ServerProfile, Trust};
-use sluice_remote::{Identity, RemoteError, RemoteFs, Target};
+use sluice_remote::{Identity, Question, RemoteError, RemoteFs, Reply, Target};
 
 use super::{Catalog, now};
 use crate::{services::Services, strings};
+
+use login::Typed;
+pub use questions::Setback;
 
 /// Which secret Sluice needs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -51,6 +55,10 @@ pub enum Phase {
     },
     /// A password or passphrase is missing.
     NeedsSecret(SecretRequest),
+    /// The server asks something that only the user knows.
+    Asks(Question),
+    /// A login that the user was asked about did not work.
+    Setback(Setback),
     /// Files can be listed.
     Connected(Arc<dyn RemoteFs>),
     /// The message says why.
@@ -66,6 +74,12 @@ pub struct Session {
     /// What the server has to prove to be before a password goes to it.
     trusted: Option<Identity>,
     attempt: u64,
+    /// Takes the answers to the question on screen; dropping it ends that login.
+    reply: Option<Reply>,
+    /// Counts the questions, so that views notice a new one.
+    round: u64,
+    /// What the user last typed, for another try at this login.
+    typed: Option<Typed>,
 }
 
 impl Session {
@@ -79,6 +93,9 @@ impl Session {
             phase: Phase::Idle,
             trusted: None,
             attempt: 0,
+            reply: None,
+            round: 0,
+            typed: None,
         }
     }
 
@@ -103,7 +120,12 @@ impl Session {
     /// Whether it is connected or on the way there.
     #[must_use]
     pub fn is_busy(&self) -> bool {
-        !matches!(self.phase, Phase::Idle | Phase::Failed(_))
+        !matches!(
+            self.phase,
+            Phase::Idle
+                | Phase::Failed(_)
+                | Phase::Setback(Setback::Rejected | Setback::HungUp { noticed: true })
+        )
     }
 
     /// Whether the connection waits for an answer of the user.
@@ -111,7 +133,11 @@ impl Session {
     pub fn awaits_user(&self) -> bool {
         matches!(
             self.phase,
-            Phase::UnknownKey(_) | Phase::ChangedKey { .. } | Phase::NeedsSecret(_)
+            Phase::UnknownKey(_)
+                | Phase::ChangedKey { .. }
+                | Phase::NeedsSecret(_)
+                | Phase::Asks(_)
+                | Phase::Setback(Setback::HungUp { noticed: false })
         )
     }
 
@@ -132,6 +158,9 @@ impl Session {
     }
 
     fn enter(&mut self, phase: Phase, cx: &mut Context<Self>) {
+        if !matches!(phase, Phase::Asks(_)) {
+            self.reply = None;
+        }
         self.phase = phase;
         cx.notify();
     }
@@ -141,6 +170,7 @@ impl Session {
         self.attempt += 1;
         self.server = Some(id);
         self.trusted = None;
+        self.typed = None;
         let Some(server) = self.profile(cx) else {
             return self.enter(Phase::Idle, cx);
         };
@@ -231,6 +261,7 @@ impl Session {
     pub fn disconnect(&mut self, cx: &mut Context<Self>) {
         self.attempt += 1;
         self.trusted = None;
+        self.typed = None;
         self.enter(Phase::Idle, cx);
     }
 

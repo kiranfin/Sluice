@@ -50,3 +50,29 @@ pub fn fixed_letters(text: impl Into<SharedString>, cx: &App) -> AnyElement {
         .child(text.into())
         .into_any_element()
 }
+
+/// Words that are not Sluice's own, set apart below a line that says whose they are.
+pub fn quoted(
+    caption: impl Into<SharedString>,
+    words: impl Into<SharedString>,
+    cx: &App,
+) -> AnyElement {
+    let c = &theme::current(cx).colors;
+    let caption = div()
+        .text_size(px(12.))
+        .text_color(c.muted)
+        .child(caption.into());
+    div()
+        .w_full()
+        .flex_shrink_0()
+        .flex()
+        .flex_col()
+        .gap(px(2.))
+        .px(px(12.))
+        .py(px(8.))
+        .rounded(px(9.))
+        .bg(c.bg)
+        .child(caption)
+        .child(div().text_color(c.text).child(words.into()))
+        .into_any_element()
+}

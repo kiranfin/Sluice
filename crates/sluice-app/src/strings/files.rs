@@ -124,6 +124,9 @@ pub fn remote_error(error: &RemoteError) -> gpui_kit::SharedString {
             "Der Schlüssel des Servers konnte nicht geprüft werden.".into()
         }
         RemoteError::AuthRejected => "Der Server hat die Anmeldung abgelehnt.".into(),
+        RemoteError::AnswerRejected => super::ANSWER_REJECTED.into(),
+        RemoteError::HungUp => super::LOGIN_EXPIRED.into(),
+        RemoteError::NoChannel => super::NO_SESSION.into(),
         RemoteError::PassphraseRequired | RemoteError::PassphraseRejected => {
             "Die Passphrase passt nicht zur Schlüsseldatei.".into()
         }

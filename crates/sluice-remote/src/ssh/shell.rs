@@ -1,5 +1,7 @@
 //! The login shell of an account in a pseudo terminal, in the home folder or another one.
 
+use std::sync::Arc;
+
 use russh::client::Msg;
 use russh::{Channel, ChannelMsg, ChannelReadHalf, ChannelWriteHalf};
 use sluice_core::{RemotePath, TerminalSize, shell_quote};
@@ -17,7 +19,8 @@ const ENTER: &str = r#"cd -- "$1"; exec "${SHELL:-/bin/sh}" -l"#;
 
 impl Connection {
     /// Starts the login shell in a pseudo terminal of the given size, in `folder` if one is
-    /// given. The connection belongs to the shell from now on. Has to run inside a runtime.
+    /// given. The shell keeps the connection open as long as it runs. Has to run inside a
+    /// runtime.
     ///
     /// The locale is left as the server sets it.
     ///
@@ -25,11 +28,11 @@ impl Connection {
     ///
     /// Returns [`RemoteError::NoShell`] if the server refuses the terminal or the shell.
     pub async fn shell(
-        self,
+        self: Arc<Self>,
         size: TerminalSize,
         folder: Option<&RemotePath>,
     ) -> Result<Shell, RemoteError> {
-        let mut channel = self.handle.channel_open_session().await.map_err(protocol)?;
+        let mut channel = self.channel().await?;
         channel
             .request_pty(
                 false,
@@ -102,7 +105,7 @@ async fn accepted(channel: &mut Channel<Msg>) -> Result<Vec<u8>, RemoteError> {
 }
 
 /// Carries both directions until the shell ends or its user lets go of it.
-async fn run(connection: Connection, channel: Channel<Msg>, peer: ShellPeer) {
+async fn run(connection: Arc<Connection>, channel: Channel<Msg>, peer: ShellPeer) {
     let (mut read, write) = channel.split();
     // Both at once, so that a full line in one direction never stops the other.
     tokio::select! {

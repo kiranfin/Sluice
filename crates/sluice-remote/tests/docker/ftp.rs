@@ -9,7 +9,8 @@ use crate::account::{ALL, Account, PROFTPD, PUREFTPD, VSFTPD, password};
 use crate::support::{Sandbox, pattern};
 use sluice_core::{EntryKind, HostKey};
 use sluice_remote::{
-    Connector, Control, Identity, Job, NetworkConnector, RemoteError, Replace, Skip, plan_download,
+    Connector, Control, Identity, Job, NetworkConnector, Questions, RemoteError, Replace, Skip,
+    plan_download,
 };
 
 fn modified(path: &Path) -> u64 {
@@ -238,10 +239,20 @@ async fn an_unknown_certificate_is_told_and_a_changed_one_blocks_the_login() {
         });
         // A wrong password as well: had it been sent, the error would be `AuthRejected`.
         let blocked = connector
-            .connect(server.target(), other, password("wrong"))
+            .connect(
+                server.target(),
+                other,
+                password("wrong"),
+                Questions::nobody(),
+            )
             .await;
         let rejected = connector
-            .connect(server.target(), identity.clone(), password("wrong"))
+            .connect(
+                server.target(),
+                identity.clone(),
+                password("wrong"),
+                Questions::nobody(),
+            )
             .await;
 
         assert!(matches!(identity, Identity::Key(key) if key.is_certificate()));

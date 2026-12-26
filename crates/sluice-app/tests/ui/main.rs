@@ -18,6 +18,7 @@ mod folders;
 mod groups;
 mod helpers;
 mod layout;
+mod login;
 mod manage;
 mod naming;
 mod operation;

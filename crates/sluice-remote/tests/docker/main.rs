@@ -8,6 +8,7 @@ mod test_server;
 mod account;
 mod support;
 
+mod codes;
 mod compare;
 mod ftp;
 mod permissions;

@@ -2,20 +2,25 @@
 
 mod auth;
 mod host_key;
+mod line;
 mod shell;
+mod socket;
 
 use std::{sync::Arc, time::Duration};
 
-use russh::client::{self, Handle};
+use russh::client::{self, Handle, Msg};
 use russh::keys::Algorithm;
-use russh::{Disconnect, Preferred};
+use russh::{Channel, Disconnect, Preferred};
 use russh_sftp::client::SftpSession;
 use sluice_core::HostKey;
+use tokio::net::TcpStream;
 
 pub use auth::Credential;
+pub(crate) use line::Line;
 
-use crate::{RemoteError, Target};
+use crate::{Questions, RemoteError, Target};
 use host_key::{HostKeyCheck, Seen};
+use socket::{Socket, Watch};
 
 /// Data the server may send before it has to wait for us. The default of 2 MiB made
 /// downloads noticeably slower than OpenSSH.
@@ -51,7 +56,6 @@ fn preferred(known: Option<&HostKey>) -> Preferred {
 fn config(known: Option<&HostKey>) -> Arc<client::Config> {
     Arc::new(client::Config {
         preferred: preferred(known),
-        nodelay: true,
         window_size: WINDOW_SIZE,
         maximum_packet_size: PACKET_SIZE,
         keepalive_interval: Some(KEEPALIVE),
@@ -66,9 +70,17 @@ async fn handshake(
     known: Option<&HostKey>,
     expected: Option<&HostKey>,
     seen: &Seen,
-) -> Result<Handle<HostKeyCheck>, RemoteError> {
+) -> Result<(Handle<HostKeyCheck>, Watch), RemoteError> {
     let check = HostKeyCheck::new(expected, seen);
-    let connecting = client::connect(config(known), (host, port), check);
+    let connecting = async {
+        let tcp = TcpStream::connect((host, port)).await?;
+        // Small packets, such as what is typed into a terminal, must not wait for more. A
+        // connection without that is only slower.
+        tcp.set_nodelay(true).ok();
+        let (socket, watch) = Socket::new(tcp);
+        let handle = client::connect_stream(config(known), socket, check).await?;
+        Ok::<_, russh::Error>((handle, watch))
+    };
     let outcome = tokio::time::timeout(CONNECT_TIMEOUT, connecting)
         .await
         .map_err(|_| RemoteError::Unreachable("timed out".into()))?;
@@ -95,7 +107,7 @@ pub async fn probe_host_key(
     known: Option<&HostKey>,
 ) -> Result<HostKey, RemoteError> {
     let seen = Seen::default();
-    let handle = handshake((host, port), known, None, &seen).await?;
+    let (handle, _) = handshake((host, port), known, None, &seen).await?;
     // The key is already known here; a failing goodbye changes nothing.
     let _ = handle.disconnect(Disconnect::ByApplication, "", "en").await;
     seen.get().cloned().ok_or(RemoteError::NoHostKey)
@@ -104,10 +116,13 @@ pub async fn probe_host_key(
 /// An authenticated SSH connection.
 pub struct Connection {
     handle: Handle<HostKeyCheck>,
+    /// The user had to answer a question to log in.
+    asked: bool,
 }
 
 impl Connection {
-    /// Connects, checks the host key against `trusted` and only then logs in.
+    /// Connects, checks the host key against `trusted` and only then logs in. For logins
+    /// nobody watches: a server that asks for more than `credential` gives is refusing.
     ///
     /// # Errors
     ///
@@ -118,11 +133,30 @@ impl Connection {
         trusted: &HostKey,
         credential: &Credential,
     ) -> Result<Self, RemoteError> {
+        Self::open_asking(target, trusted, credential, &Questions::nobody()).await
+    }
+
+    /// Like [`Connection::open`], but the server's further questions reach the user.
+    ///
+    /// # Errors
+    ///
+    /// Also fails with [`RemoteError::HungUp`] if the server does not wait for an answer.
+    pub async fn open_asking(
+        target: &Target,
+        trusted: &HostKey,
+        credential: &Credential,
+        questions: &Questions,
+    ) -> Result<Self, RemoteError> {
         let seen = Seen::default();
         let server = (target.host.as_str(), target.port);
-        let mut handle = handshake(server, Some(trusted), Some(trusted), &seen).await?;
-        auth::authenticate(&mut handle, &target.user, credential).await?;
-        Ok(Self { handle })
+        let (mut handle, watch) = handshake(server, Some(trusted), Some(trusted), &seen).await?;
+        let user = &target.user;
+        let asked = auth::authenticate(&mut handle, &watch, user, credential, questions).await?;
+        Ok(Self { handle, asked })
+    }
+
+    fn was_asked(&self) -> bool {
+        self.asked
     }
 
     /// Whether the connection has ended.
@@ -131,13 +165,23 @@ impl Connection {
         self.handle.is_closed()
     }
 
+    /// A new channel for a session, of which a server allows only so many at a time.
+    async fn channel(&self) -> Result<Channel<Msg>, RemoteError> {
+        let opened = self.handle.channel_open_session().await;
+        opened.map_err(|error| match error {
+            russh::Error::ChannelOpenFailure(_) => RemoteError::NoChannel,
+            _ if self.is_closed() => RemoteError::Disconnected,
+            other => protocol(other),
+        })
+    }
+
     /// Opens an SFTP session on its own channel.
     ///
     /// # Errors
     ///
-    /// Fails if the server offers no SFTP subsystem.
+    /// Fails if the server offers no SFTP subsystem or allows no further session.
     pub async fn sftp(&self) -> Result<SftpSession, RemoteError> {
-        let channel = self.handle.channel_open_session().await.map_err(protocol)?;
+        let channel = self.channel().await?;
         channel
             .request_subsystem(true, "sftp")
             .await

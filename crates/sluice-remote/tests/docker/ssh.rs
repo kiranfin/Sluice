@@ -10,7 +10,9 @@ use std::sync::Arc;
 use secrecy::SecretString;
 use sluice_core::{EntryKind, HostKey, Protocol, RemotePath};
 use sluice_remote::ssh::Credential;
-use sluice_remote::{Connector, Identity, NetworkConnector, RemoteError, RemoteFs, Target};
+use sluice_remote::{
+    Connector, Identity, NetworkConnector, Questions, RemoteError, RemoteFs, Target,
+};
 
 fn target() -> Target {
     Target {
@@ -49,7 +51,7 @@ async fn host_key(connector: &NetworkConnector) -> Identity {
 async fn connect(connector: &NetworkConnector, credential: Credential) -> Arc<dyn RemoteFs> {
     let key = host_key(connector).await;
     connector
-        .connect(target(), key, credential)
+        .connect(target(), key, credential, Questions::nobody())
         .await
         .expect("login")
 }
@@ -110,7 +112,12 @@ async fn a_server_with_several_keys_shows_the_kind_that_is_known() {
         assert_eq!(key.algorithm, algorithm);
         let trusted = Identity::Key(key);
         connector
-            .connect(target(), trusted, password(test_server::PASSWORD))
+            .connect(
+                target(),
+                trusted,
+                password(test_server::PASSWORD),
+                Questions::nobody(),
+            )
             .await
             .expect("login with that key");
     }
@@ -125,7 +132,7 @@ async fn a_changed_host_key_blocks_the_login() {
     });
     // A wrong password as well: had it been sent, the error would be `AuthRejected`.
     let result = connector()
-        .connect(target(), other, password("wrong"))
+        .connect(target(), other, password("wrong"), Questions::nobody())
         .await;
 
     assert!(matches!(result, Err(RemoteError::HostKeyChanged { .. })));
@@ -137,7 +144,9 @@ async fn a_wrong_password_is_rejected() {
     let connector = connector();
     let key = host_key(&connector).await;
 
-    let result = connector.connect(target(), key, password("wrong")).await;
+    let result = connector
+        .connect(target(), key, password("wrong"), Questions::nobody())
+        .await;
 
     assert!(matches!(result, Err(RemoteError::AuthRejected)));
 }

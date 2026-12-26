@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.11.0
+
+Login.
+
+- Servers that ask for a one-time code work. Their questions appear in a dialog, after the
+  password or after a key, and what you type is not saved. A saved password is filled in only
+  where a server plainly asks for it.
+- After such a login, files, transfers and the terminal share that one connection, so the code is
+  asked only once. Where the server allows only a few sessions on it, transfers wait for each
+  other.
+- A wrong code or password offers "Noch einmal", or another password. A server that stops
+  waiting for the answer is reported.
+
 ## 0.10.0
 
 Daily helpers.

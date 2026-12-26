@@ -7,7 +7,10 @@ use sluice_core::{RemotePath, ServerProfile};
 use sluice_remote::RemoteFs;
 
 use super::{Files, side::Side};
-use crate::model::{Listing, Phase, Place, Source};
+use crate::{
+    model::{Listing, Phase, Place, Setback, Source},
+    strings,
+};
 
 impl Files {
     /// Keeps the columns in step with the connection.
@@ -79,8 +82,12 @@ impl Files {
     /// No connection: this PC stays, the server side says why it is empty.
     fn wait(&self, phase: &Phase, cx: &mut Context<Self>) {
         let listing = match phase {
-            Phase::Connecting => Listing::Loading,
+            Phase::Connecting | Phase::Asks(_) => Listing::Loading,
             Phase::Failed(message) => Listing::Failed(message.clone()),
+            Phase::Setback(Setback::Rejected) => Listing::Failed(strings::ANSWER_REJECTED.into()),
+            Phase::Setback(Setback::HungUp { .. }) => {
+                Listing::Failed(strings::LOGIN_EXPIRED.into())
+            }
             _ => Listing::Idle,
         };
         self.column(Side::Remote, cx)

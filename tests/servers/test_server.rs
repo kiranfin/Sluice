@@ -6,8 +6,13 @@
 
 pub const HOST: &str = "127.0.0.1";
 pub const SSH_PORT: u16 = 2222;
+pub const CODES_PORT: u16 = 2223;
 pub const VSFTPD_PORT: u16 = 2121;
 pub const PROFTPD_PORT: u16 = 2122;
 pub const PUREFTPD_PORT: u16 = 2123;
 pub const USER: &str = "sluice";
 pub const PASSWORD: &str = "sluice-test-password-7f3a";
+/// The account of the `codes` server that logs in with a key and a code.
+pub const KEY_USER: &str = "sluice-key";
+/// Where the one-time codes of the `codes` server come from, in base32.
+pub const TOTP_SECRET: &str = "SLUICETESTSECRET234567AAAA";
