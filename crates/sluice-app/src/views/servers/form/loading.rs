@@ -88,6 +88,7 @@ impl Form {
         self.commands = commands
             .map(|command| CommandFields::new(command, window, cx))
             .collect();
+        self.after = draft.after_upload;
         self.ticks = Ticks {
             production: draft.production,
             versions: draft.versions,
@@ -96,6 +97,8 @@ impl Form {
         self.error = None;
         self.protocols = protocol_choice(draft.protocol, window, cx);
         self.hint_port(draft.protocol, window, cx);
+        // After the commands are in the form, which only the whole view can be asked about.
+        cx.defer_in(window, Servers::refresh_after_choice);
     }
 
     /// An empty password field means "leave the saved one alone".

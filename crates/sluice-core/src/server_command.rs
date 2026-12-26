@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::{RemotePath, ServerProfile, unique_id};
+use crate::{Protocol, RemotePath, ServerProfile, unique_id};
 
 /// Names a saved command, so that a renamed one stays the same.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -65,6 +65,17 @@ impl ServerCommand {
 }
 
 impl ServerProfile {
+    /// The command that follows an upload to this server. Only SFTP can run one, and a
+    /// chosen command that is gone counts as none.
+    #[must_use]
+    pub fn command_after_upload(&self) -> Option<&ServerCommand> {
+        let chosen = self.after_upload.as_ref()?;
+        let sftp = self.protocol == Protocol::Sftp;
+        self.commands
+            .iter()
+            .find(|command| sftp && command.id == *chosen)
+    }
+
     /// Where a command of this server runs: in the folder of the command, else in the server
     /// folder of the profile, else (`None`) in the home folder. Never in the folder that
     /// happens to be open, which could be the wrong one for what the command does.
@@ -118,5 +129,22 @@ mod tests {
             folder(&server, Some("/opt/app")).as_deref(),
             Some("/opt/app")
         );
+    }
+
+    #[test]
+    fn only_a_saved_command_of_an_sftp_server_follows_an_upload() {
+        let mut server = profile("example.net");
+        server.commands = vec![command("Bauen", "make", None)];
+        assert_eq!(server.command_after_upload(), None, "none chosen");
+
+        server.after_upload = Some(server.commands[0].id.clone());
+        assert_eq!(server.command_after_upload(), server.commands.first());
+
+        server.protocol = Protocol::Ftps;
+        assert_eq!(server.command_after_upload(), None, "FTPS runs nothing");
+
+        server.protocol = Protocol::Sftp;
+        server.commands.clear();
+        assert_eq!(server.command_after_upload(), None, "removed");
     }
 }

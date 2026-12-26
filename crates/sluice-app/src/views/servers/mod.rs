@@ -2,6 +2,7 @@
 //! right. Nothing is saved without the user saying so.
 
 mod actions;
+mod after;
 mod agent;
 mod ask;
 mod commands;

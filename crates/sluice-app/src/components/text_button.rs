@@ -2,8 +2,8 @@
 
 use gpui_kit::{
     App, ClickEvent, ElementId, InteractiveElement as _, IntoElement, ParentElement as _,
-    RenderOnce, SharedString, StatefulInteractiveElement as _, Styled, Window, accesskit::Toggled,
-    base::Button, prelude::FluentBuilder as _, px,
+    RenderOnce, Rgba, SharedString, StatefulInteractiveElement as _, Styled, Window,
+    accesskit::Toggled, base::Button, prelude::FluentBuilder as _, px,
 };
 
 use super::icon::hint;
@@ -20,6 +20,8 @@ pub struct TextButton {
     label: SharedString,
     /// `None` for a word that switches nothing.
     pressed: Option<bool>,
+    /// The color of a word that says how something went.
+    tone: Option<Rgba>,
     on_click: ClickHandler,
 }
 
@@ -36,8 +38,16 @@ impl TextButton {
             text: text.into(),
             label: label.into(),
             pressed: None,
+            tone: None,
             on_click: Box::new(on_click),
         }
+    }
+
+    /// For a word that says how something went, in a color of the theme.
+    #[must_use]
+    pub fn toned(mut self, tone: Rgba) -> Self {
+        self.tone = Some(tone);
+        self
     }
 
     /// For a word that switches something: shows that it is on.
@@ -54,7 +64,9 @@ impl RenderOnce for TextButton {
         let (hover, text, accent) = (c.control, c.text, c.accent);
         let on = self.pressed == Some(true);
         let lit = on.then_some(c.control_hover);
-        let color = if on { text } else { c.muted };
+        let color = self.tone.unwrap_or(if on { text } else { c.muted });
+        // A toned word keeps its color under the pointer.
+        let lit_color = self.tone.unwrap_or(text);
         // What it shows and what a click does, so that neither is lost on a screen reader.
         let name = format!("{}, {}", self.text, self.label);
         Button::new(self.id)
@@ -73,7 +85,7 @@ impl RenderOnce for TextButton {
             })
             .text_color(color)
             .when_some(lit, Styled::bg)
-            .hover(move |style| style.bg(lit.unwrap_or(hover)).text_color(text))
+            .hover(move |style| style.bg(lit.unwrap_or(hover)).text_color(lit_color))
             .tooltip(hint(self.label))
             .on_click(self.on_click)
             .child(self.text)

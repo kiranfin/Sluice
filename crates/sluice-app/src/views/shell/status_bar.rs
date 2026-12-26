@@ -14,7 +14,8 @@ use crate::{
     strings, theme,
 };
 
-fn part() -> Div {
+/// One piece of the status bar.
+pub(super) fn part() -> Div {
     div()
         .flex()
         .flex_shrink_0()
@@ -64,6 +65,7 @@ impl Shell {
         } else {
             Vec::new()
         };
+        let follower = self.follower_status(cx);
         let running = self.transfer_status(cx);
         let waiting = self.login_status(cx);
         div()
@@ -79,6 +81,7 @@ impl Shell {
             .child(part().children(folders))
             .children(edit)
             .child(div().flex_1())
+            .children(follower)
             .children(running)
             .children(waiting)
             .into_any_element()

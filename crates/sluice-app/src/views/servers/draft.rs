@@ -5,8 +5,8 @@ mod login;
 use std::path::PathBuf;
 
 use sluice_core::{
-    AgentKey, Bookmark, CommandError, FolderPair, IgnoreRules, Login, Protocol, RemotePath,
-    ServerCommand, ServerIcon, ServerId, ServerProfile, is_web_address,
+    AgentKey, Bookmark, CommandError, CommandId, FolderPair, IgnoreRules, Login, Protocol,
+    RemotePath, ServerCommand, ServerIcon, ServerId, ServerProfile, is_web_address,
 };
 
 use crate::strings;
@@ -45,6 +45,8 @@ pub(super) struct Draft {
     pub(super) bookmarks: Vec<Bookmark>,
     /// The server commands, as typed.
     pub(super) commands: Vec<ServerCommand>,
+    /// The one of them that follows an upload.
+    pub(super) after_upload: Option<CommandId>,
     pub(super) ignore: String,
     /// Whether earlier versions of replaced files are kept.
     pub(super) versions: bool,
@@ -74,6 +76,7 @@ impl Default for Draft {
             more_pairs: Vec::new(),
             bookmarks: Vec::new(),
             commands: Vec::new(),
+            after_upload: None,
             ignore: IgnoreRules::default().to_text(),
             versions: true,
         }
@@ -105,6 +108,7 @@ impl Draft {
             more_pairs: server.more_pairs.clone(),
             bookmarks: server.bookmarks.clone(),
             commands: server.commands.clone(),
+            after_upload: server.after_upload.clone(),
             ignore: server.ignore.to_text(),
             versions: !server.no_versions,
         }
@@ -189,6 +193,10 @@ impl Draft {
         };
         let remote_dir = self.remote_dir.trim();
         let group = self.group.trim();
+        let commands = self.saved_commands()?;
+        // A removed command follows nothing any more.
+        let after_upload = self.after_upload.clone();
+        let after_upload = after_upload.filter(|id| commands.iter().any(|one| one.id == *id));
         Ok(ServerProfile {
             id: old.map_or_else(ServerId::new, |server| server.id.clone()),
             name: name.to_owned(),
@@ -205,7 +213,8 @@ impl Draft {
             web_address: web_address(&self.web_address)?,
             more_pairs: self.named_pairs()?,
             bookmarks: self.bookmarks.clone(),
-            commands: self.saved_commands()?,
+            commands,
+            after_upload,
             ignore: IgnoreRules::parse(&self.ignore),
             no_versions: !self.versions,
             icon: self.icon,

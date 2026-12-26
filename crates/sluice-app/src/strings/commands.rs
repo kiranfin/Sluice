@@ -150,6 +150,56 @@ pub fn run_ended_title(name: &str, good: bool) -> String {
     }
 }
 
+/// The choice of the command that follows an upload, and its entry for none.
+pub const AFTER_UPLOAD: &str = "Nach dem Hochladen";
+/// See above.
+pub const NOTHING_AFTER: &str = "Nichts ausführen";
+/// Below the choice, once a command is chosen.
+pub const AFTER_NOTE: &str =
+    "Läuft, wenn alle Uploads angekommen sind. Speichern im Editor startet ihn nicht.";
+/// The same for a live server.
+pub const AFTER_NOTE_LIVE: &str =
+    "Auf einem Live-Server läuft er nicht von selbst. Unten erscheint ein Knopf.";
+/// In the status bar, before the button that runs the command.
+pub const ALL_UPLOADED: &str = "Alles hochgeladen";
+/// Runs the command although files are missing.
+pub const RUN_ANYWAY: &str = "Trotzdem ausführen";
+/// What a click on the state of the command does.
+pub const SHOW_OUTPUT: &str = "Ausgabe zeigen";
+
+/// The button that runs the command after upload.
+#[must_use]
+pub fn run_named(name: &str) -> String {
+    format!("„{name}“ ausführen")
+}
+
+/// Why the command after upload did not run.
+#[must_use]
+pub fn not_run_missing(count: usize) -> String {
+    match count {
+        1 => "Nicht ausgeführt, 1 Datei fehlt".to_owned(),
+        count => format!("Nicht ausgeführt, {count} Dateien fehlen"),
+    }
+}
+
+/// How the command after upload stands.
+#[must_use]
+pub fn still_running(name: &str) -> String {
+    format!("„{name}“ läuft …")
+}
+
+/// See above.
+#[must_use]
+pub fn went_well(name: &str) -> String {
+    format!("„{name}“ fertig")
+}
+
+/// See above.
+#[must_use]
+pub fn went_wrong(name: &str) -> String {
+    format!("„{name}“ fehlgeschlagen")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

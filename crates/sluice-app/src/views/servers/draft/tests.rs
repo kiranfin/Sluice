@@ -169,3 +169,22 @@ fn another_protocol_keeps_the_commands_it_cannot_run() {
     );
     assert_eq!(commands[0].name, "Bauen");
 }
+
+#[test]
+fn a_command_after_upload_is_kept_until_the_command_is_gone() {
+    let mut draft = filled();
+    draft.commands = vec![typed("Bauen", "make", None)];
+    let chosen = Some(draft.commands[0].id.clone());
+    draft.after_upload = chosen.clone();
+    assert_eq!(draft.profile(None, 0).unwrap().after_upload, chosen);
+
+    draft.switch(Protocol::Ftps);
+    assert_eq!(
+        draft.profile(None, 0).unwrap().after_upload,
+        chosen,
+        "hidden"
+    );
+
+    draft.commands.clear();
+    assert_eq!(draft.profile(None, 0).unwrap().after_upload, None);
+}

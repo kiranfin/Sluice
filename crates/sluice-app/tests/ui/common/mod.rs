@@ -303,12 +303,17 @@ impl App<'_> {
 
     /// Brings the end of the server form into sight.
     pub fn scroll_form_down(&mut self) {
+        self.scroll_form(-2000.);
+    }
+
+    /// Scrolls the server form, down for a negative distance.
+    pub fn scroll_form(&mut self, distance: f32) {
         let position = self
             .cx
             .update(|window, _| window.find("server-form").bounds().center());
         self.cx.simulate_event(ScrollEvent {
             position,
-            delta: ScrollDelta::Pixels(point(px(0.), px(-2000.))),
+            delta: ScrollDelta::Pixels(point(px(0.), px(distance))),
             ..ScrollEvent::default()
         });
         self.settle();

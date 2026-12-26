@@ -10,7 +10,8 @@ use sluice_core::{CommandId, Protocol, ServerCommand};
 use super::{Servers, form::listen};
 use crate::{
     components::{
-        ActionButton, ButtonKind, FieldState, TextField, field_state, form_block, form_row,
+        ActionButton, ButtonKind, FieldEvent, FieldState, TextField, field_state, form_block,
+        form_row,
     },
     strings, theme,
 };
@@ -24,7 +25,7 @@ pub(super) struct CommandFields {
     name: Entity<FieldState>,
     line: Entity<FieldState>,
     folder: Entity<FieldState>,
-    _typing: [Subscription; 3],
+    _typing: [Subscription; 4],
 }
 
 impl CommandFields {
@@ -44,12 +45,18 @@ impl CommandFields {
         let (line, line_typing) = field(strings::COMMAND_LINE_HINT, &command.line);
         let folder = command.folder.as_deref().unwrap_or_default();
         let (folder, folder_typing) = field(strings::COMMAND_FOLDER_HINT, folder);
+        // The choice of the command after upload lists them by name.
+        let naming = cx.subscribe_in(&name, window, |this, _, event, window, cx| {
+            if matches!(event, FieldEvent::Change) {
+                this.refresh_after_choice(window, cx);
+            }
+        });
         Self {
             id: command.id.clone(),
             name,
             line,
             folder,
-            _typing: [name_typing, line_typing, folder_typing],
+            _typing: [name_typing, line_typing, folder_typing, naming],
         }
     }
 
@@ -106,6 +113,7 @@ impl Servers {
         ];
         let error = self.form.error.filter(|error| about_commands(error));
         rows.extend(error.map(|error| form_row("", div().text_color(c.bad).child(error))));
+        rows.extend(self.after_rows(cx));
         rows
     }
 
@@ -118,16 +126,19 @@ impl Servers {
         };
         let fields = CommandFields::new(&command, window, cx);
         self.form.commands.push(fields);
-        cx.notify();
+        self.refresh_after_choice(window, cx);
     }
 
     fn command_card(&self, index: usize, cx: &mut Context<Self>) -> AnyElement {
         let fields = &self.form.commands[index];
         let remove = ActionButton::new("command-remove", strings::REMOVE, ButtonKind::Secondary)
             .small()
-            .on_click(cx.listener(move |this, _, _, cx| {
-                this.form.commands.remove(index);
-                cx.notify();
+            .on_click(cx.listener(move |this, _, window, cx| {
+                let removed = this.form.commands.remove(index);
+                if this.form.after.as_ref() == Some(&removed.id) {
+                    this.form.after = None;
+                }
+                this.refresh_after_choice(window, cx);
             }));
         let name = TextField::new("command-name", strings::COMMAND_NAME, &fields.name);
         let line = TextField::new("command-line", strings::COMMAND_LINE, &fields.line);

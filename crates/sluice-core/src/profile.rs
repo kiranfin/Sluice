@@ -8,7 +8,7 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
-use crate::{AgentKey, Bookmark, FolderPair, IgnoreRules, ServerCommand, ServerIcon};
+use crate::{AgentKey, Bookmark, CommandId, FolderPair, IgnoreRules, ServerCommand, ServerIcon};
 
 /// How files travel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -128,6 +128,9 @@ pub struct ServerProfile {
     /// What one click runs on the server. SFTP only; kept when the protocol changes.
     #[serde(default)]
     pub commands: Vec<ServerCommand>,
+    /// The one of the commands that follows an upload, if one is chosen.
+    #[serde(default)]
+    pub after_upload: Option<CommandId>,
     /// Further folders that belong together.
     #[serde(default)]
     pub more_pairs: Vec<FolderPair>,
@@ -206,6 +209,7 @@ pub(crate) mod tests {
             remote_dir: None,
             web_address: None,
             commands: Vec::new(),
+            after_upload: None,
             more_pairs: Vec::new(),
             bookmarks: Vec::new(),
             ignore: IgnoreRules::default(),
@@ -238,6 +242,7 @@ pub(crate) mod tests {
         let fields = saved.as_object_mut().unwrap();
         fields.remove("production");
         fields.remove("commands");
+        fields.remove("after_upload");
         let loaded: ServerProfile = serde_json::from_value(saved).unwrap();
         assert_eq!(loaded, server);
     }

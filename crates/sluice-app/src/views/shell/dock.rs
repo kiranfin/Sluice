@@ -55,16 +55,20 @@ impl Shell {
         cx.notify();
     }
 
+    /// Takes the keyboard out of a terminal of the lower area that is about to go away.
+    pub(super) fn give_up_terminal(&self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.terminal_below(cx) && self.terminal_has_keyboard(window, cx) {
+            let files = &self.tabs.front().files;
+            files.update(cx, |files, cx| files.take_keyboard(window, cx));
+        }
+    }
+
     pub(super) fn close_lower(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let typing = self.terminal_below(cx) && self.terminal_has_keyboard(window, cx);
+        self.give_up_terminal(window, cx);
         // Transfers that open it on their own are what it then shows.
         self.lower = Lower::Transfers;
         self.transfers
             .update(cx, |transfers, cx| transfers.set_open(false, cx));
-        if typing {
-            let files = &self.tabs.front().files;
-            files.update(cx, |files, cx| files.take_keyboard(window, cx));
-        }
         cx.notify();
     }
 

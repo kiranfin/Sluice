@@ -145,6 +145,7 @@ impl Builder<'_> {
             remote_dir: None,
             web_address: None,
             commands: Vec::new(),
+            after_upload: None,
             more_pairs: Vec::new(),
             bookmarks: Vec::new(),
             ignore: IgnoreRules::default(),

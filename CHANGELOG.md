@@ -21,6 +21,13 @@ Automation.
 - A live server asks before every command and shows the line and the folder.
 - Disconnecting, closing a tab or quitting while a command runs asks first. Windows tells you
   when a long command has ended while Sluice was not in front.
+- "Nach dem Hochladen": one of the commands can follow uploads. It runs once when all uploads to
+  that server have arrived, and once more if others arrived while it ran. Downloads and saving in
+  the editor do not start it.
+- If a file failed, was stopped or waits for an answer, it does not run; the status bar says how
+  many are missing and offers "Trotzdem ausführen". On a live server it never runs by itself, the
+  status bar offers it as a button.
+- The status bar says whether it runs, is done or has failed. Only a failure opens the output.
 
 ## 0.11.0
 

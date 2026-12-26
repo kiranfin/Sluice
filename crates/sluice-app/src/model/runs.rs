@@ -32,6 +32,8 @@ pub struct Request {
 
 /// A command has ended.
 pub struct Finished {
+    /// Which run it was.
+    pub id: u64,
     /// The server it ran on.
     pub server: ServerId,
     /// The name of the command.

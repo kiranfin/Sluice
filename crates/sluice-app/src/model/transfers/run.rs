@@ -10,7 +10,7 @@ use sluice_core::ServerId;
 use sluice_remote::{Control, Job, Phase, Receipt, RemoteError};
 
 use super::{
-    Arrived, Pace, TransferItem, Transfers,
+    Arrived, Pace, TransferItem, Transfers, UploadEnded,
     batch::{Batch, End},
     needs_attention,
 };
@@ -65,6 +65,9 @@ impl Transfers {
             batch.end(id, end);
         }
         let troubled = needs_attention(item);
+        if item.is_upload() {
+            cx.emit(UploadEnded(item.server.clone()));
+        }
         if let Ok(receipt) = result {
             let next = item.follow_up(receipt);
             let (server, job) = (item.server.clone(), item.job.clone());

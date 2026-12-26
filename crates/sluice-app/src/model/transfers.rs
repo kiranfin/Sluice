@@ -4,6 +4,7 @@ mod batch;
 mod item;
 mod login;
 mod run;
+mod uploads;
 
 use std::sync::Arc;
 
@@ -16,6 +17,7 @@ pub use batch::{Ended, Pace};
 use item::Request;
 pub use item::{Outcome, TransferItem};
 pub use login::LoginWanted;
+pub use uploads::UploadEnded;
 
 use super::Catalog;
 

@@ -9,7 +9,7 @@ use gpui_kit::{
 };
 use sluice_core::{Protocol, ServerCommand};
 
-use super::{Shell, dock::Lower, output::Shown};
+use super::{Shell, after_upload::AfterUpload, dock::Lower, output::Shown};
 use crate::{
     components::{ActionButton, ButtonKind, Dialog, mono_box},
     model::{Phase, Request, Runs, Session},
@@ -24,6 +24,8 @@ pub(super) struct Running {
     pub(super) runs: Entity<Runs>,
     /// Which run the output tab shows.
     pub(super) shown: Shown,
+    /// The command after upload of each server.
+    pub(super) after: AfterUpload,
     /// The command that waits for an answer, on a live server.
     asking: Option<Start>,
     focus: FocusHandle,
@@ -43,6 +45,7 @@ impl Running {
         Self {
             runs,
             shown: Shown::default(),
+            after: AfterUpload::default(),
             asking: None,
             focus: cx.focus_handle(),
         }
@@ -103,6 +106,10 @@ impl Shell {
         }
         let files = Arc::clone(files);
         let server = request.server.clone();
+        let follower = self.follower(&server, cx);
+        if follower.is_some_and(|one| one.id == request.command.id) {
+            self.running.after.take_offer_back(&server);
+        }
         let runs = &self.running.runs;
         if let Some(id) = runs.update(cx, |runs, cx| runs.start(request, files, cx)) {
             self.running.shown.choose(server, id);

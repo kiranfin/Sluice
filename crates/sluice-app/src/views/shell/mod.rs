@@ -1,6 +1,8 @@
 //! The window and what it keeps: the tabs, what lies over the page and what every part of
 //! it shares.
 
+mod after_status;
+mod after_upload;
 mod closing;
 mod connect;
 mod dock;
@@ -129,12 +131,14 @@ impl Shell {
                 .ok();
         });
         let place = catalog.read(cx).settings().layout.terminal_place;
+        let running = Running::new(cx);
+        Self::follow_uploads(&transfers, &running.runs, window, cx);
         let mut this = Self {
             services,
             catalog,
             transfers,
             edits,
-            running: Running::new(cx),
+            running,
             tabs: Tabs::default(),
             lower: Lower::default(),
             terminal_dock: TerminalDock::new(place),

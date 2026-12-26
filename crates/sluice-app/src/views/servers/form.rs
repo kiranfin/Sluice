@@ -5,10 +5,11 @@ mod loading;
 use std::path::PathBuf;
 
 use gpui_kit::{Context, Entity, Subscription, Window};
-use sluice_core::{AgentKey, Bookmark, Protocol, ServerIcon, ServerId, ServerProfile};
+use sluice_core::{AgentKey, Bookmark, CommandId, Protocol, ServerIcon, ServerId, ServerProfile};
 
 use super::{
     Servers,
+    after::after_choice,
     agent::AgentKeys,
     commands::CommandFields,
     draft::{Draft, LoginChoice},
@@ -55,6 +56,9 @@ pub(super) struct Form {
     pub(super) marks: Vec<Bookmark>,
     /// Its server commands.
     pub(super) commands: Vec<CommandFields>,
+    /// The one of them that follows an upload, and the choice of it.
+    pub(super) after: Option<CommandId>,
+    pub(super) afters: Choice<Option<CommandId>>,
     pub(super) ignore: Entity<FieldState>,
     pub(super) icon: ServerIcon,
     /// Whether all icons are folded out.
@@ -87,7 +91,12 @@ pub(super) struct Form {
 
 impl Form {
     pub(super) fn new(window: &mut Window, cx: &mut Context<Servers>) -> Self {
-        let mut field = |hint, masked| field_state(hint, masked, window, cx);
+        let mut typing = Vec::new();
+        let mut field = |hint, masked| {
+            let state = field_state(hint, masked, window, cx);
+            typing.push(listen(&state, window, cx));
+            state
+        };
         let name = field(strings::NAME_HINT, false);
         let group = field(strings::NO_GROUP, false);
         let host = field(strings::HOST_HINT, false);
@@ -100,18 +109,6 @@ impl Form {
         ignore.update(cx, |state, cx| {
             state.set_value(Draft::default().ignore, window, cx);
         });
-        let fields = [
-            &name,
-            &group,
-            &host,
-            &port,
-            &user,
-            &password,
-            &remote_dir,
-            &web_address,
-            &ignore,
-        ];
-        let typing = fields.map(|state| listen(state, window, cx)).into();
         Self {
             name,
             group,
@@ -124,6 +121,13 @@ impl Form {
             pairs: Vec::new(),
             marks: Vec::new(),
             commands: Vec::new(),
+            after: None,
+            afters: after_choice(
+                &[(None, strings::NOTHING_AFTER.to_owned())],
+                None,
+                window,
+                cx,
+            ),
             ignore,
             icon: ServerIcon::default(),
             all_icons: false,
@@ -179,6 +183,7 @@ impl Form {
             more_pairs: self.pairs.iter().map(|pair| pair.pair(cx)).collect(),
             bookmarks: self.marks.clone(),
             commands: self.commands.iter().map(|one| one.command(cx)).collect(),
+            after_upload: self.after.clone(),
             ignore: text(&self.ignore),
             versions: self.ticks.versions,
         }

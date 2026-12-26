@@ -101,6 +101,7 @@ impl Run {
         self.state = state;
         self.stopper = None;
         Finished {
+            id: self.id,
             server: self.server.clone(),
             name: self.command.name.clone(),
             good,

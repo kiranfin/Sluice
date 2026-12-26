@@ -4,6 +4,7 @@
 
 mod common;
 
+mod after_upload;
 mod agent;
 mod browse;
 mod commands;

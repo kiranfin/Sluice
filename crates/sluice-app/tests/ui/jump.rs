@@ -162,6 +162,12 @@ fn removing_a_jump_host_leaves_no_direct_way(cx: &mut TestAppContext) {
     assert!(world.saved("servers.json").contains(r#""jump": "door""#));
 }
 
+/// The choice of the way is in the middle of the form.
+fn scroll_to_jump(app: &mut App<'_>) {
+    app.scroll_form_down();
+    app.scroll_form(220.);
+}
+
 #[gpui_kit::test]
 fn the_form_offers_a_way_that_makes_no_circle(cx: &mut TestAppContext) {
     let world = trusted();
@@ -170,14 +176,14 @@ fn the_form_offers_a_way_that_makes_no_circle(cx: &mut TestAppContext) {
 
     // The only other server goes through this one, so direct is all there is.
     app.click(("manage-server", 0_usize));
-    app.scroll_form_down();
+    scroll_to_jump(&mut app);
     app.click("jump");
     app.press("down");
     app.press("enter");
     assert!(!app.has("save"), "nothing has changed");
 
     app.click(("manage-server", 1_usize));
-    app.scroll_form_down();
+    scroll_to_jump(&mut app);
     app.click("jump");
     app.press("up");
     app.press("enter");
