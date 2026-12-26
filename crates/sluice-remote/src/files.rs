@@ -6,8 +6,8 @@ use sluice_core::{Entry, RemotePath, TerminalSize};
 use tokio::runtime::Handle;
 
 use crate::{
-    Control, Job, ModeJob, ModeReport, ModeRun, Pending, Receipt, RemoteError, RemoteFs, Shell,
-    chmod, ops,
+    Control, Execution, Job, ModeJob, ModeReport, ModeRun, Pending, Receipt, RemoteError, RemoteFs,
+    Shell, chmod, ops,
     transfer::{self, Pool},
     wire::{Dialer, Wire},
 };
@@ -104,27 +104,43 @@ impl<D: Dialer> RemoteFs for Files<D> {
 
     fn shell(&self, size: TerminalSize, folder: Option<RemotePath>) -> Pending<Shell> {
         let pool = Arc::clone(&self.pool);
-        run(
-            &self.runtime,
-            async move { shell(&pool, size, folder).await },
-        )
+        run(&self.runtime, async move {
+            let open = || {
+                // Asked for again each time: a new login brings another dialer.
+                let (dialer, folder) = (pool.dialer(), folder.clone());
+                async move { dialer.shell(size, folder).await }
+            };
+            with_room(&pool, open).await
+        })
+    }
+
+    fn execute(&self, line: String, folder: Option<RemotePath>) -> Pending<Execution> {
+        let pool = Arc::clone(&self.pool);
+        run(&self.runtime, async move {
+            let open = || {
+                let dialer = pool.dialer();
+                let (line, folder) = (line.clone(), folder.clone());
+                async move { dialer.execute(line, folder).await }
+            };
+            with_room(&pool, open).await
+        })
     }
 }
 
-/// A shell, for which sessions that only wait for the next transfer make room.
-async fn shell<D: Dialer>(
-    pool: &Pool<D>,
-    size: TerminalSize,
-    folder: Option<RemotePath>,
-) -> Result<Shell, RemoteError> {
-    let mut started = pool.dialer().shell(size, folder.clone()).await;
+/// What needs a channel of its own, a shell or a command, for which sessions that only wait
+/// for the next transfer make room.
+async fn with_room<D: Dialer, T, F>(pool: &Pool<D>, open: impl Fn() -> F) -> Result<T, RemoteError>
+where
+    F: Future<Output = Result<T, RemoteError>>,
+{
+    let mut started = open().await;
     for _ in 0..ROOM_TRIES {
         if !matches!(started, Err(RemoteError::NoChannel)) {
             break;
         }
         pool.drop_idle();
         tokio::time::sleep(ROOM_PAUSE).await;
-        started = pool.dialer().shell(size, folder.clone()).await;
+        started = open().await;
     }
     started
 }

@@ -54,6 +54,7 @@ impl Shell {
         let mut candidates = self.file_candidates(cx);
         candidates.extend(self.mark_candidates(cx));
         candidates.extend(self.server_candidates(cx));
+        candidates.extend(self.server_command_candidates(cx));
         candidates.extend(self.command_candidates(cx));
         self.search
             .update(cx, |search, cx| search.show(candidates, window, cx));
@@ -101,6 +102,18 @@ impl Shell {
             .collect()
     }
 
+    fn server_command_candidates(&self, cx: &Context<Self>) -> Vec<Candidate> {
+        let commands = self.server_commands(cx).iter();
+        commands
+            .map(|command| Candidate {
+                label: command.name.clone().into(),
+                place: strings::HIT_SERVER_COMMAND.into(),
+                picture: Picture::Tool("term"),
+                target: Target::ServerCommand(command.clone()),
+            })
+            .collect()
+    }
+
     fn command_candidates(&self, cx: &Context<Self>) -> Vec<Candidate> {
         let command = |label, icon, target| Candidate {
             label,
@@ -135,6 +148,7 @@ impl Shell {
                 let files = self.tabs.front().files.clone();
                 files.update(cx, |files, cx| files.run(*command, window, cx));
             }
+            Target::ServerCommand(command) => self.run_command(command.clone(), window, cx),
             Target::Action(action) => self.act(*action, false, window, cx),
         }
         cx.notify();

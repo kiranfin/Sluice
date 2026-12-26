@@ -5,8 +5,8 @@ mod login;
 use std::path::PathBuf;
 
 use sluice_core::{
-    AgentKey, Bookmark, FolderPair, IgnoreRules, Login, Protocol, RemotePath, ServerIcon, ServerId,
-    ServerProfile, is_web_address,
+    AgentKey, Bookmark, CommandError, FolderPair, IgnoreRules, Login, Protocol, RemotePath,
+    ServerCommand, ServerIcon, ServerId, ServerProfile, is_web_address,
 };
 
 use crate::strings;
@@ -43,6 +43,8 @@ pub(super) struct Draft {
     pub(super) more_pairs: Vec<FolderPair>,
     /// The bookmarks that are left.
     pub(super) bookmarks: Vec<Bookmark>,
+    /// The server commands, as typed.
+    pub(super) commands: Vec<ServerCommand>,
     pub(super) ignore: String,
     /// Whether earlier versions of replaced files are kept.
     pub(super) versions: bool,
@@ -71,6 +73,7 @@ impl Default for Draft {
             web_address: String::new(),
             more_pairs: Vec::new(),
             bookmarks: Vec::new(),
+            commands: Vec::new(),
             ignore: IgnoreRules::default().to_text(),
             versions: true,
         }
@@ -101,6 +104,7 @@ impl Draft {
             web_address: server.web_address.clone().unwrap_or_default(),
             more_pairs: server.more_pairs.clone(),
             bookmarks: server.bookmarks.clone(),
+            commands: server.commands.clone(),
             ignore: server.ignore.to_text(),
             versions: !server.no_versions,
         }
@@ -121,6 +125,25 @@ impl Draft {
             })
         };
         self.more_pairs.iter().map(named).collect()
+    }
+
+    /// The commands to save, without the cards nothing was typed into. A protocol without
+    /// commands hides them, so there nothing can be asked about them.
+    fn saved_commands(&self) -> Result<Vec<ServerCommand>, &'static str> {
+        let hidden = self.protocol != Protocol::Sftp;
+        let mut saved = Vec::new();
+        for typed in &self.commands {
+            let command = trimmed(typed);
+            let blank =
+                command.name.is_empty() && command.line.is_empty() && command.folder.is_none();
+            match command.check() {
+                Ok(()) => saved.push(command),
+                Err(_) if blank || hidden => {}
+                Err(CommandError::Incomplete) => return Err(strings::NEED_COMMAND),
+                Err(CommandError::Control) => return Err(strings::BAD_COMMAND),
+            }
+        }
+        Ok(saved)
     }
 
     /// Changes the protocol and what depends on it. Returns the port to show instead, if
@@ -182,12 +205,26 @@ impl Draft {
             web_address: web_address(&self.web_address)?,
             more_pairs: self.named_pairs()?,
             bookmarks: self.bookmarks.clone(),
+            commands: self.saved_commands()?,
             ignore: IgnoreRules::parse(&self.ignore),
             no_versions: !self.versions,
             icon: self.icon,
             color: self.color.unwrap_or(next_color),
             last_connected: old.and_then(|server| server.last_connected),
         })
+    }
+}
+
+/// A command without the blanks around what was typed.
+fn trimmed(command: &ServerCommand) -> ServerCommand {
+    let folder = command.folder.as_deref().map(str::trim);
+    ServerCommand {
+        id: command.id.clone(),
+        name: command.name.trim().to_owned(),
+        line: command.line.trim().to_owned(),
+        folder: folder
+            .filter(|folder| !folder.is_empty())
+            .map(str::to_owned),
     }
 }
 

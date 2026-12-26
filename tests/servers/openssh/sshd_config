@@ -13,3 +13,8 @@ Subsystem sftp internal-sftp
 
 Match User sluice-closed
     AllowTcpForwarding no
+
+# Only transfers files. This way of forcing it answers a command with nothing and code 0,
+# which looks like success.
+Match User sluice-files
+    ForceCommand /usr/lib/openssh/sftp-server

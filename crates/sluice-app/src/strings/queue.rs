@@ -5,7 +5,7 @@ use sluice_core::TimeLeft;
 use crate::model::Ended;
 
 /// Name of the box in the settings.
-pub const QUEUE_MESSAGE: &str = "Windows-Meldung nach langen Übertragungen";
+pub const QUEUE_MESSAGE: &str = "Windows-Meldung nach langen Übertragungen und Befehlen";
 
 /// Status bar: how many transfers are under way, how fast and for how long.
 #[must_use]

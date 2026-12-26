@@ -16,11 +16,11 @@ use std::{
 
 use sluice_core::{Entry, RemotePath, Replaced, Stamp, TerminalSize};
 use sluice_remote::{
-    Control, DirectWrite, Job, Keep, ModeJob, ModeReport, ModeRun, Pending, Phase, Receipt,
-    RemoteError, RemoteFs, Replace, Shell, Unkept,
+    Control, DirectWrite, Execution, Job, Keep, ModeJob, ModeReport, ModeRun, Pending, Phase,
+    Receipt, RemoteError, RemoteFs, Replace, Shell, Unkept,
 };
 
-use super::{login::FakeLogin, shells::Shells};
+use super::{login::FakeLogin, runs::Runs, shells::Shells};
 
 /// When the seeded files were last changed.
 pub const SEEDED: i64 = 1_790_000_000;
@@ -93,6 +93,7 @@ pub struct FakeServer {
     /// Logins do not end before [`FakeServer::release`].
     pub slow_login: AtomicBool,
     pub shells: Shells,
+    pub runs: Runs,
     /// Of every transfer that started, so that a test can let bytes move.
     controls: Mutex<Vec<Arc<Control>>>,
     gate: Mutex<Gate>,
@@ -116,6 +117,7 @@ impl Default for FakeServer {
             copies: AtomicUsize::new(0),
             slow_login: AtomicBool::new(false),
             shells: Shells::default(),
+            runs: Runs::default(),
             controls: Mutex::default(),
             gate: Mutex::default(),
         };
@@ -449,5 +451,10 @@ impl RemoteFs for FakeFiles {
     fn shell(&self, size: TerminalSize, folder: Option<RemotePath>) -> Pending<Shell> {
         let server = self.server.clone();
         Box::pin(async move { server.shells.open(size, folder) })
+    }
+
+    fn execute(&self, line: String, folder: Option<RemotePath>) -> Pending<Execution> {
+        let server = self.server.clone();
+        Box::pin(async move { server.runs.execute(line, folder) })
     }
 }

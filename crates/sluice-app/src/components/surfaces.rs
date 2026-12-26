@@ -8,6 +8,9 @@ use gpui_kit::{
 use super::code_editor::without_ligatures;
 use crate::theme;
 
+/// The letters of a terminal, for paths, commands and what programs write.
+pub(super) const MONO: &str = "Geist Mono";
+
 /// The raised surface of dialogs and of what is dragged.
 pub fn floating(cx: &App) -> Div {
     let c = &theme::current(cx).colors;
@@ -36,7 +39,7 @@ pub fn mono_box(text: impl Into<SharedString>, cx: &App) -> AnyElement {
         .py(px(10.))
         .rounded(px(9.))
         .bg(c.bg)
-        .font_family("Geist Mono")
+        .font_family(MONO)
         .child(text.into())
         .into_any_element()
 }
@@ -44,7 +47,7 @@ pub fn mono_box(text: impl Into<SharedString>, cx: &App) -> AnyElement {
 /// Quiet letters in fixed pitch, each drawn on its own, such as `rw-r--r--`.
 pub fn fixed_letters(text: impl Into<SharedString>, cx: &App) -> AnyElement {
     div()
-        .font_family("Geist Mono")
+        .font_family(MONO)
         .font_features(without_ligatures())
         .text_color(theme::current(cx).colors.muted)
         .child(text.into())

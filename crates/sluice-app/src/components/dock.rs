@@ -60,9 +60,15 @@ impl DockTab {
     }
 }
 
-/// The panel with `tabs` in its first line, `tools` at the right end of it and `body`
-/// below, which gets all the room that is left.
-pub fn dock(tabs: Vec<DockTab>, tools: Vec<AnyElement>, body: AnyElement, cx: &App) -> AnyElement {
+/// The panel with `tabs` in its first line, `lead` after them, `tools` at the right end of it
+/// and `body` below, which gets all the room that is left.
+pub fn dock(
+    tabs: Vec<DockTab>,
+    lead: Vec<AnyElement>,
+    tools: Vec<AnyElement>,
+    body: AnyElement,
+    cx: &App,
+) -> AnyElement {
     let c = &theme::current(cx).colors;
     let heading = div()
         .h(px(40.))
@@ -72,6 +78,7 @@ pub fn dock(tabs: Vec<DockTab>, tools: Vec<AnyElement>, body: AnyElement, cx: &A
         .gap(px(3.))
         .px(px(9.))
         .children(tabs.into_iter().map(|tab| tab.render(cx)))
+        .children(lead)
         .child(div().flex_1())
         .children(tools);
     div()

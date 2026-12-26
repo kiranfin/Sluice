@@ -9,6 +9,7 @@ mod account;
 mod support;
 
 mod codes;
+mod commands;
 mod compare;
 mod ftp;
 mod jump;

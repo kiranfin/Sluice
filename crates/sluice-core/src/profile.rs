@@ -8,7 +8,7 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
-use crate::{AgentKey, Bookmark, FolderPair, IgnoreRules, ServerIcon};
+use crate::{AgentKey, Bookmark, FolderPair, IgnoreRules, ServerCommand, ServerIcon};
 
 /// How files travel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -125,6 +125,9 @@ pub struct ServerProfile {
     /// Where `remote_dir` is reached in a browser.
     #[serde(default)]
     pub web_address: Option<String>,
+    /// What one click runs on the server. SFTP only; kept when the protocol changes.
+    #[serde(default)]
+    pub commands: Vec<ServerCommand>,
     /// Further folders that belong together.
     #[serde(default)]
     pub more_pairs: Vec<FolderPair>,
@@ -202,6 +205,7 @@ pub(crate) mod tests {
             local_dir: None,
             remote_dir: None,
             web_address: None,
+            commands: Vec::new(),
             more_pairs: Vec::new(),
             bookmarks: Vec::new(),
             ignore: IgnoreRules::default(),
@@ -231,7 +235,9 @@ pub(crate) mod tests {
     fn a_server_saved_before_live_servers_loads_unchanged() {
         let server = profile("example.net");
         let mut saved = serde_json::to_value(&server).unwrap();
-        saved.as_object_mut().unwrap().remove("production");
+        let fields = saved.as_object_mut().unwrap();
+        fields.remove("production");
+        fields.remove("commands");
         let loaded: ServerProfile = serde_json::from_value(saved).unwrap();
         assert_eq!(loaded, server);
     }

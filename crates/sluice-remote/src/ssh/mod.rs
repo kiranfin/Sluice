@@ -1,6 +1,7 @@
 //! SSH connections with strict host key checking.
 
 mod auth;
+mod exec;
 mod host_key;
 mod line;
 mod shell;

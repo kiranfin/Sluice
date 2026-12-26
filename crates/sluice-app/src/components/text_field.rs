@@ -9,6 +9,7 @@ use gpui_kit::{
     px,
 };
 
+use super::surfaces::MONO;
 use crate::theme;
 
 /// Width of the labels of a form, so that all fields start in one line.
@@ -48,6 +49,7 @@ pub struct TextField {
     note: Option<SharedString>,
     place: Label,
     wrong: bool,
+    mono: bool,
 }
 
 impl TextField {
@@ -64,6 +66,7 @@ impl TextField {
             note: None,
             place: Label::Above,
             wrong: false,
+            mono: false,
         }
     }
 
@@ -72,6 +75,19 @@ impl TextField {
     pub fn wrong(mut self, wrong: bool) -> Self {
         self.wrong = wrong;
         self
+    }
+
+    /// The letters of a terminal, for what a shell reads.
+    #[must_use]
+    pub fn mono(mut self) -> Self {
+        self.mono = true;
+        self
+    }
+
+    /// What the field is called.
+    #[must_use]
+    pub fn label(&self) -> SharedString {
+        self.label.clone()
     }
 
     /// A short explanation below the field.
@@ -115,6 +131,7 @@ impl RenderOnce for TextField {
                 (false, false) => c.line,
             })
             .bg(c.bg)
+            .when(self.mono, |this| this.font_family(MONO))
             .child(Input::new(&self.state).appearance(false));
         match self.place {
             Label::None => input.into_any_element(),

@@ -35,7 +35,7 @@ pub fn split_prompt(prompt: &str) -> (&str, &str) {
 }
 
 /// Whether a character may be shown: nothing that moves the cursor or turns text around.
-fn shown(character: char) -> bool {
+pub(crate) fn shown(character: char) -> bool {
     let invisible = matches!(
         character,
         '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2066}'..='\u{2069}' | '\u{feff}'

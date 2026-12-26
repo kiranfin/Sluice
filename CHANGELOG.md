@@ -11,6 +11,16 @@ Automation.
   files. Where newer files on the server would be replaced, the same question says so.
 - The question before deleting on such a server names it and carries the mark. Single uploads and
   saving in the editor do not ask.
+- Server commands: an SFTP server can have saved commands, each with a name, one line and a
+  folder of its own if wanted. They start from the menu "Server" or from the search (Ctrl+K)
+  while connected, and run in the login shell. A command whose folder cannot be entered does
+  not run.
+- A new tab "Ausgabe" below the files shows what a command writes, how long it runs and how it
+  ended, with "Stoppen", "Noch einmal" and "Kopieren". The last ten runs of a server can be
+  looked at again. The output is kept in memory only.
+- A live server asks before every command and shows the line and the folder.
+- Disconnecting, closing a tab or quitting while a command runs asks first. Windows tells you
+  when a long command has ended while Sluice was not in front.
 
 ## 0.11.0
 

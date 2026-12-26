@@ -4,7 +4,8 @@
 pub const LIVE_SERVER: &str = "Live-Server";
 /// Below that tick.
 pub const LIVE_SERVER_NOTE: &str = "Sluice fragt vor „Alle hochladen“, vor Uploads aus dem \
-    Vergleich und vor dem Löschen. Tab und Liste bekommen eine rote Kante.";
+    Vergleich, vor dem Löschen und vor jedem Server-Befehl. Tab und Liste bekommen eine rote \
+    Kante.";
 /// The chip in the status bar and in the header of a question.
 pub const LIVE_CHIP: &str = "Live";
 /// Tooltip of the chip in the status bar.

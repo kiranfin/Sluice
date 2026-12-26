@@ -1,6 +1,7 @@
 //! Every text the user can read, in one place.
 
 mod agent;
+mod commands;
 mod compare;
 mod connect;
 mod diff;
@@ -23,6 +24,7 @@ mod transfer;
 mod versions;
 
 pub use agent::*;
+pub use commands::*;
 pub use compare::*;
 pub use connect::*;
 pub use diff::*;

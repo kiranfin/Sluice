@@ -228,7 +228,7 @@ impl Shell {
         );
         tools.push(close.into_any_element());
         let body = self.tabs.front().terminal.clone().into_any_element();
-        dock(vec![heading], tools, body, cx)
+        dock(vec![heading], Vec::new(), tools, body, cx)
     }
 
     /// The files and transfers in `page`, with the terminal beside them if it is there.

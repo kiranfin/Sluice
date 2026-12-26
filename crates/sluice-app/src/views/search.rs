@@ -6,7 +6,7 @@ use gpui_kit::{
     Keystroke, ParentElement as _, Render, ScrollHandle, SharedString, Styled as _, Subscription,
     Window, div,
 };
-use sluice_core::{Bookmark, FileKind, ServerIcon, ServerId, search};
+use sluice_core::{Bookmark, FileKind, ServerCommand, ServerIcon, ServerId, search};
 
 use super::{
     files::{Command, Side},
@@ -31,6 +31,7 @@ pub(crate) enum Target {
     Mark(Bookmark),
     Server(ServerId),
     Command(Command),
+    ServerCommand(ServerCommand),
     Action(Action),
 }
 

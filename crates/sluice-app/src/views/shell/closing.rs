@@ -49,8 +49,9 @@ impl Shell {
         self.transfers.read(cx).active_for(server)
     }
 
-    /// The server of a tab whose edits end with it, because no other tab is connected to it.
-    fn edited_alone(&self, index: usize, cx: &Context<Self>) -> Option<ServerId> {
+    /// The server of a tab whose edits and commands end with it, because no other tab is
+    /// connected to it.
+    fn connected_alone(&self, index: usize, cx: &Context<Self>) -> Option<ServerId> {
         let server = self.tabs.list[index].session.read(cx).chosen()?.clone();
         let other = self.tabs.list.iter().enumerate().any(|(at, tab)| {
             let session = tab.session.read(cx);
@@ -73,11 +74,15 @@ impl Shell {
                 reasons.push(strings::CLOSE_WHILE_CHANGING.to_owned());
             }
         }
-        if let Some(server) = self.edited_alone(index, cx) {
+        if let Some(server) = self.connected_alone(index, cx) {
             let edits = self.edits.read(cx);
             let names: Vec<&str> = edits.open_on(&server).map(Edit::name).collect();
             if !names.is_empty() {
                 reasons.push(strings::leave_while_editing(&names));
+            }
+            let commands = self.running.runs.read(cx).running_on(&server);
+            if commands > 0 {
+                reasons.push(strings::leave_while_running(commands));
             }
         }
         reasons
@@ -123,18 +128,22 @@ impl Shell {
     /// Gives up the connection of a tab without asking.
     pub(super) fn disconnect_tab(&mut self, id: u64, cx: &mut Context<Self>) {
         if let Some(index) = self.tabs.position(id) {
-            self.end_edits(index, cx);
+            self.end_work(index, cx);
             let session = &self.tabs.list[index].session;
             session.update(cx, Session::disconnect);
         }
         cx.notify();
     }
 
-    fn end_edits(&mut self, index: usize, cx: &mut Context<Self>) {
+    /// Ends what needs the connection of the tab: edits and commands.
+    fn end_work(&mut self, index: usize, cx: &mut Context<Self>) {
         self.editor.update(cx, EditorView::keep_draft);
-        if let Some(server) = self.edited_alone(index, cx) {
+        if let Some(server) = self.connected_alone(index, cx) {
             self.edits
                 .update(cx, |edits, cx| edits.end_for(&server, cx));
+            self.running
+                .runs
+                .update(cx, |runs, cx| runs.stop_for(&server, cx));
         }
     }
 
@@ -155,7 +164,7 @@ impl Shell {
                 transfers.cancel_for(&server, cx);
             });
         }
-        self.end_edits(index, cx);
+        self.end_work(index, cx);
         self.drop_tab(index, window, cx);
     }
 
@@ -180,7 +189,7 @@ impl Shell {
         cx.notify();
     }
 
-    fn give_back_keyboard(&self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn give_back_keyboard(&self, window: &mut Window, cx: &mut Context<Self>) {
         if self.edits.read(cx).has_editor() {
             return self
                 .editor

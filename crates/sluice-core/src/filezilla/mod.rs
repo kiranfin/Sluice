@@ -77,6 +77,7 @@ fn server(fields: &xml::Fields) -> Option<ImportedServer> {
         no_versions: false,
         jump: None,
         web_address: None,
+        commands: Vec::new(),
         more_pairs: Vec::new(),
         bookmarks: Vec::new(),
         icon: ServerIcon::default(),

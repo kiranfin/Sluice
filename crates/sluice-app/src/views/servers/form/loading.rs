@@ -6,7 +6,7 @@ use sluice_core::ServerProfile;
 use super::{Form, Ticks, protocol_choice};
 use crate::{
     strings,
-    views::servers::{Servers, draft::Draft, folders::PairFields},
+    views::servers::{Servers, commands::CommandFields, draft::Draft, folders::PairFields},
 };
 
 impl Form {
@@ -84,6 +84,10 @@ impl Form {
             .map(|pair| PairFields::new(pair, window, cx))
             .collect();
         self.marks = draft.bookmarks;
+        let commands = draft.commands.iter();
+        self.commands = commands
+            .map(|command| CommandFields::new(command, window, cx))
+            .collect();
         self.ticks = Ticks {
             production: draft.production,
             versions: draft.versions,

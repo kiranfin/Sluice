@@ -7,7 +7,7 @@ use gpui_kit::{Context, Window};
 
 use super::{Shell, closing::About};
 use crate::{
-    model::{Edit, Edits, Transfers},
+    model::{Edit, Edits, Runs, Transfers},
     strings,
     views::editor::EditorView,
 };
@@ -75,6 +75,10 @@ impl Shell {
         if !unsent.is_empty() {
             reasons.push(strings::quit_while_unsent(&unsent));
         }
+        let commands = self.running.runs.read(cx).running();
+        if commands > 0 {
+            reasons.push(strings::leave_while_running(commands));
+        }
         reasons
     }
 
@@ -88,6 +92,7 @@ impl Shell {
         self.transfers.read(cx).active() > 0
             || self.edits.read(cx).is_copying()
             || self.is_changing(cx)
+            || self.running.runs.read(cx).running() > 0
     }
 
     /// Cancels what runs and quits once it has ended.
@@ -95,6 +100,7 @@ impl Shell {
         self.quitting = Quitting::ClearingUp;
         self.transfers.update(cx, Transfers::cancel_all);
         self.edits.update(cx, Edits::cancel_copying);
+        self.running.runs.update(cx, Runs::stop_all);
         cx.spawn(async move |this, cx| {
             let steps = CLEAR_UP_LIMIT.as_millis() / CLEAR_UP_STEP.as_millis();
             for _ in 0..steps {

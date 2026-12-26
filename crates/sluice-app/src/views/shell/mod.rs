@@ -1,18 +1,21 @@
-//! The window: title line with menus and tabs and the toolbar above, servers on the left,
-//! the files of the front tab beside them and the status bar below.
+//! The window and what it keeps: the tabs, what lies over the page and what every part of
+//! it shares.
 
 mod closing;
 mod connect;
 mod dock;
 mod edit_dialog;
 mod editing;
+mod frame;
 mod lines;
 mod login;
 mod menus;
 mod notify;
+mod output;
 mod overlays;
 mod queue;
 mod quitting;
+mod running;
 mod search;
 mod shortcuts;
 mod sidebar;
@@ -24,9 +27,8 @@ mod terminal_window;
 mod toolbar;
 
 use gpui_kit::{
-    AnyElement, AnyWindowHandle, App, AppContext as _, Context, Div, Entity, FocusHandle,
-    FontFeatures, IntoElement, ParentElement as _, Render, Styled as _, Subscription, Window, div,
-    prelude::FluentBuilder as _, px, relative,
+    AnyElement, AnyWindowHandle, App, AppContext as _, Context, Entity, FocusHandle, Subscription,
+    Window,
 };
 use sluice_core::ServerId;
 
@@ -49,6 +51,7 @@ use closing::Closing;
 use dock::Lower;
 use menus::Menu;
 use quitting::Quitting;
+use running::Running;
 use tabs::Tabs;
 use terminal_place::TerminalDock;
 
@@ -58,6 +61,8 @@ pub struct Shell {
     catalog: Entity<Catalog>,
     transfers: Entity<Transfers>,
     edits: Entity<Edits>,
+    /// The server commands and their output.
+    running: Running,
     tabs: Tabs,
     /// What the lower area shows.
     lower: Lower,
@@ -129,6 +134,7 @@ impl Shell {
             catalog,
             transfers,
             edits,
+            running: Running::new(cx),
             tabs: Tabs::default(),
             lower: Lower::default(),
             terminal_dock: TerminalDock::new(place),
@@ -248,58 +254,5 @@ impl Shell {
     fn problem(&self, cx: &Context<Self>) -> Option<AnyElement> {
         let problem = self.catalog.read(cx).problem()?.clone();
         Some(strip(problem, None, cx))
-    }
-}
-
-/// The root of a window: the background and the letters everything in it inherits.
-fn surface(cx: &App) -> Div {
-    let theme = theme::current(cx);
-    div()
-        .size_full()
-        .flex()
-        .flex_col()
-        .bg(theme.colors.bg)
-        .text_color(theme.colors.text)
-        .font_family(theme.appearance.typeface.family())
-        .text_size(px(13.))
-        .line_height(relative(1.4))
-        .font_features(FontFeatures(std::sync::Arc::new(vec![("tnum".into(), 1)])))
-}
-
-impl Render for Shell {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let content = self.tabs.front().files.clone().into_any_element();
-        let dialogs = self.over_the_page(window, cx);
-        let sidebar = self.catalog.read(cx).settings().layout.sidebar;
-        let page = div()
-            .size_full()
-            .flex()
-            .flex_col()
-            .gap(px(8.))
-            .children(self.problem(cx))
-            .children(self.edit_notice(cx))
-            .child(div().flex_1().min_h_0().child(self.with_lower(content, cx)))
-            .into_any_element();
-        let page = div()
-            .flex_1()
-            .min_w_0()
-            .pr(px(10.))
-            .when(!sidebar, |this| this.pl(px(10.)))
-            .child(self.with_side(page, cx));
-        surface(cx)
-            .relative()
-            .child(self.title(cx))
-            .child(self.toolbar(window, cx))
-            .child(
-                div()
-                    .flex_1()
-                    .min_h_0()
-                    .flex()
-                    .children(sidebar.then(|| self.sidebar(cx)))
-                    .child(page),
-            )
-            .child(self.status_bar(cx))
-            .children(dialogs)
-            .children(self.context.as_ref().map(OpenMenu::element))
     }
 }

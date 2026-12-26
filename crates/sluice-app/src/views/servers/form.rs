@@ -10,6 +10,7 @@ use sluice_core::{AgentKey, Bookmark, Protocol, ServerIcon, ServerId, ServerProf
 use super::{
     Servers,
     agent::AgentKeys,
+    commands::CommandFields,
     draft::{Draft, LoginChoice},
     folders::PairFields,
     jump::jump_choice,
@@ -52,6 +53,8 @@ pub(super) struct Form {
     pub(super) pairs: Vec<PairFields>,
     /// Its bookmarks.
     pub(super) marks: Vec<Bookmark>,
+    /// Its server commands.
+    pub(super) commands: Vec<CommandFields>,
     pub(super) ignore: Entity<FieldState>,
     pub(super) icon: ServerIcon,
     /// Whether all icons are folded out.
@@ -120,6 +123,7 @@ impl Form {
             web_address,
             pairs: Vec::new(),
             marks: Vec::new(),
+            commands: Vec::new(),
             ignore,
             icon: ServerIcon::default(),
             all_icons: false,
@@ -174,6 +178,7 @@ impl Form {
             web_address: text(&self.web_address),
             more_pairs: self.pairs.iter().map(|pair| pair.pair(cx)).collect(),
             bookmarks: self.marks.clone(),
+            commands: self.commands.iter().map(|one| one.command(cx)).collect(),
             ignore: text(&self.ignore),
             versions: self.ticks.versions,
         }

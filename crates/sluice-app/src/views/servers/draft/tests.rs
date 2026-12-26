@@ -1,3 +1,5 @@
+use sluice_core::CommandId;
+
 use super::*;
 
 fn filled() -> Draft {
@@ -115,4 +117,55 @@ fn a_copy_of_a_live_server_is_live_too() {
     let saved = draft.profile(None, 0).unwrap();
     let copy = Draft::of(&saved).profile(None, 0).unwrap();
     assert!(copy.production);
+}
+
+fn typed(name: &str, line: &str, folder: Option<&str>) -> ServerCommand {
+    ServerCommand {
+        id: CommandId::new(),
+        name: name.into(),
+        line: line.into(),
+        folder: folder.map(str::to_owned),
+    }
+}
+
+#[test]
+fn commands_are_trimmed_and_cards_nobody_typed_into_are_left_out() {
+    let mut draft = filled();
+    draft.commands = vec![typed(" Bauen ", " make ", Some("  ")), typed("", "", None)];
+    let commands = draft.profile(None, 0).unwrap().commands;
+    assert_eq!(commands.len(), 1);
+    assert_eq!(commands[0].name, "Bauen");
+    assert_eq!(commands[0].line, "make");
+    assert_eq!(commands[0].folder, None);
+}
+
+#[test]
+fn a_command_needs_a_name_and_one_line() {
+    let refused = |command| {
+        let mut draft = filled();
+        draft.commands = vec![command];
+        draft.profile(None, 0).err()
+    };
+    let incomplete = Some(strings::NEED_COMMAND);
+    assert_eq!(refused(typed("Bauen", "", None)), incomplete);
+    assert_eq!(refused(typed("", "make", None)), incomplete);
+    assert_eq!(refused(typed("", "", Some("/srv"))), incomplete);
+    let control = Some(strings::BAD_COMMAND);
+    assert_eq!(refused(typed("Bauen", "make\nrm x", None)), control);
+}
+
+#[test]
+fn another_protocol_keeps_the_commands_it_cannot_run() {
+    let mut draft = filled();
+    draft.commands = vec![typed("Bauen", "make", None), typed("Halb", "", None)];
+    draft.switch(Protocol::Ftps);
+
+    let commands = draft.profile(None, 0).unwrap().commands;
+
+    assert_eq!(
+        commands.len(),
+        1,
+        "the unfinished one is hidden and dropped"
+    );
+    assert_eq!(commands[0].name, "Bauen");
 }

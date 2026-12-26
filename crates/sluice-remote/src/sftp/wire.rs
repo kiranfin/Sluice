@@ -8,7 +8,7 @@ use sluice_core::{Entry, EntryKind, RemotePath, TerminalSize};
 use tokio::io::AsyncSeekExt;
 
 use crate::{
-    RemoteError, Shell,
+    Execution, RemoteError, Shell,
     ssh::{Connection, Line},
     wire::{Dialer, Node, NodeKind, Reader, Wire, Writer},
 };
@@ -41,6 +41,15 @@ impl Dialer for Line {
     ) -> Result<Shell, RemoteError> {
         let connection = self.connection().await?;
         connection.shell(size, folder.as_ref()).await
+    }
+
+    async fn execute(
+        &self,
+        line: String,
+        folder: Option<RemotePath>,
+    ) -> Result<Execution, RemoteError> {
+        let connection = self.connection().await?;
+        connection.execute(&line, folder.as_ref()).await
     }
 }
 

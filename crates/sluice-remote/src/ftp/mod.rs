@@ -18,7 +18,7 @@ use sluice_core::{HostKey, Protocol, RemotePath, TerminalSize};
 use suppaftp::{FtpError, Mode, types::FileType};
 use tokio::net::TcpStream;
 
-use crate::{Identity, RemoteError, Shell, Target, wire::Dialer};
+use crate::{Execution, Identity, RemoteError, Shell, Target, wire::Dialer};
 use ask::Abilities;
 use line::{Ftp, Line, answer, explain};
 pub(crate) use tls::Roots;
@@ -183,6 +183,14 @@ impl Dialer for FtpDialer {
         reason = "the trait asks for a future"
     )]
     async fn shell(&self, _: TerminalSize, _: Option<RemotePath>) -> Result<Shell, RemoteError> {
+        Err(RemoteError::NoShell)
+    }
+
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "the trait asks for a future"
+    )]
+    async fn execute(&self, _: String, _: Option<RemotePath>) -> Result<Execution, RemoteError> {
         Err(RemoteError::NoShell)
     }
 }

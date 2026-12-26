@@ -5,6 +5,7 @@ pub mod fakes;
 mod login;
 mod queries;
 mod rights;
+mod runs;
 pub mod server;
 mod shells;
 

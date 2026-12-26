@@ -5,8 +5,8 @@ use std::{any::Any, future::Future, pin::Pin, sync::Arc};
 use sluice_core::{Entry, HostKey, RemotePath, TerminalSize};
 
 use crate::{
-    Control, Gate, Job, ModeJob, ModeReport, ModeRun, Questions, Receipt, RemoteError, Shell,
-    Target,
+    Control, Execution, Gate, Job, ModeJob, ModeReport, ModeRun, Questions, Receipt, RemoteError,
+    Shell, Target,
     ssh::{Credential, HeldKey},
 };
 
@@ -57,6 +57,10 @@ pub trait RemoteFs: Any + Send + Sync {
     /// Starts the login shell of the account in a session of its own, in `folder` if one
     /// is given.
     fn shell(&self, size: TerminalSize, folder: Option<RemotePath>) -> Pending<Shell>;
+
+    /// Runs one line in the login shell in a session of its own, in `folder` if one is given.
+    /// Without a terminal and without input. FTP and FTPS cannot.
+    fn execute(&self, line: String, folder: Option<RemotePath>) -> Pending<Execution>;
 }
 
 /// How a server proves that it is the one that is meant.

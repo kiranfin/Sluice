@@ -13,6 +13,8 @@ services:
       <<: *credentials
       # An account the server does not forward connections for.
       SLUICE_TEST_CLOSED_USER: sluice-closed
+      # An account that only transfers files and runs no commands.
+      SLUICE_TEST_FILES_USER: sluice-files
     volumes:
       - ./generated:/generated
     ports:

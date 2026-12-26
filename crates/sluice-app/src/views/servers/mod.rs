@@ -4,6 +4,7 @@
 mod actions;
 mod agent;
 mod ask;
+mod commands;
 mod draft;
 mod duplicate;
 mod folders;

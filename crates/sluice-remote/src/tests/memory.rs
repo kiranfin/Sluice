@@ -12,7 +12,7 @@ use sluice_core::{RemotePath, TerminalSize};
 use wire::MemoryWire;
 
 use crate::{
-    Control, RemoteError, Shell,
+    Control, Execution, RemoteError, Shell,
     wire::{Dialer, Node, NodeKind},
 };
 
@@ -248,6 +248,14 @@ impl Dialer for MemoryDialer {
 
     #[expect(clippy::unused_async_trait_impl, reason = "the fake answers at once")]
     async fn shell(&self, _: TerminalSize, _: Option<RemotePath>) -> Result<Shell, RemoteError> {
+        Err(RemoteError::NoShell)
+    }
+
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "the trait asks for a future"
+    )]
+    async fn execute(&self, _: String, _: Option<RemotePath>) -> Result<Execution, RemoteError> {
         Err(RemoteError::NoShell)
     }
 }

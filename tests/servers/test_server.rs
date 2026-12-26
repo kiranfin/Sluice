@@ -14,6 +14,8 @@ pub const USER: &str = "sluice";
 pub const PASSWORD: &str = "sluice-test-password-7f3a";
 /// The account of the `openssh` server that may not forward connections.
 pub const CLOSED_USER: &str = "sluice-closed";
+/// The account of the `openssh` server that transfers files and runs no commands.
+pub const FILES_USER: &str = "sluice-files";
 /// The server behind `openssh`, by the name it has there.
 pub const INNER_HOST: &str = "inner";
 /// The account of the `codes` server that logs in with a key and a code.

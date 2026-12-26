@@ -160,6 +160,7 @@ impl Shell {
             login,
             edit,
             self.paste_dialog(cx),
+            self.run_dialog(cx),
             self.closing_dialog(cx),
         ]
         .into_iter()

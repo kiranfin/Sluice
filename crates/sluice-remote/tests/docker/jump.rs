@@ -11,6 +11,7 @@ use sluice_remote::{
 use tokio::time::timeout;
 
 use crate::{
+    commands,
     support::{Proxy, Sandbox, TempFolder, pattern},
     test_server,
 };
@@ -60,7 +61,7 @@ async fn connect(connector: &NetworkConnector, to: Target) -> Arc<dyn RemoteFs> 
 
 #[tokio::test]
 #[ignore = "needs the Docker test servers"]
-async fn files_transfers_and_the_shell_go_through_the_jump_host() {
+async fn files_transfers_the_shell_and_commands_go_through_the_jump_host() {
     let connector = NetworkConnector::new().expect("network threads");
     let gate = jump_host(&connector, test_server::SSH_PORT, test_server::USER).await;
     let files = connect(&connector, inner(&gate)).await;
@@ -98,6 +99,8 @@ async fn files_transfers_and_the_shell_go_through_the_jump_host() {
         .await
         .expect("the shell ends");
     assert!(String::from_utf8_lossy(&seen).contains("a.bin"));
+    let ran = commands::ran(&files, "hostname; ls", Some(folder.clone())).await;
+    assert!(ran.output.ends_with("a.bin\n"), "{}", ran.output);
     files.delete(folder).await.expect("tidied up");
 }
 

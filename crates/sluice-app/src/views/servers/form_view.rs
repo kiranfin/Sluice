@@ -9,7 +9,7 @@ use gpui_kit::{
 };
 use sluice_core::Protocol;
 
-use super::{Servers, draft::LoginChoice, form::Form};
+use super::{Servers, commands::about_commands, draft::LoginChoice, form::Form};
 use crate::{
     components::{ActionButton, ButtonKind, CheckRow, Segmented, TextField, form_row, path_box},
     strings, theme,
@@ -208,9 +208,10 @@ impl Servers {
         let bad = theme::current(cx).colors.bad;
         let form = &self.form;
         let said = |error: &'static str| form_row("", div().text_color(bad).child(error));
-        // A wrong web address is told where those are typed, further down.
+        // A wrong web address or command is told where those are typed, further down.
         let web = |error: &&str| *error == strings::BAD_WEB_ADDRESS;
-        let error = form.error.filter(|error| !web(error)).map(said);
+        let elsewhere = |error: &&str| web(error) || about_commands(error);
+        let error = form.error.filter(|error| !elsewhere(error)).map(said);
         let web_error = form.error.filter(web).map(said);
         let plain = (form.protocol == Protocol::Ftp).then(|| {
             let warning = div().id("ftp-warning").test_support();
@@ -249,6 +250,7 @@ impl Servers {
             .children(self.saved_folder_rows(cx))
             .child(ignore)
             .children(self.versions_rows(cx))
+            .children(self.command_rows(cx))
             .test_support()
             .into_any_element()
     }

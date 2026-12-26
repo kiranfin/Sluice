@@ -192,6 +192,7 @@ impl Shell {
         if !lines.is_empty() {
             lines.push(MenuLine::Separator);
         }
+        lines.extend(self.run_lines(cx));
         let idle = matches!(self.tabs.front().session.read(cx).phase(), Phase::Idle);
         let leave = |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
             this.leave(this.tabs.front, Leave::Disconnect, window, cx);
@@ -199,6 +200,24 @@ impl Shell {
         let disconnect = Self::item(strings::DISCONNECT, leave, cx).enabled(!idle);
         let manage = Self::action_item(Action::Servers, cx);
         lines.extend([MenuLine::Item(disconnect), MenuLine::Item(manage)]);
+        lines
+    }
+
+    /// The commands of the server in front, while it is connected.
+    fn run_lines(&self, cx: &Context<Self>) -> Vec<MenuLine> {
+        let commands = self.server_commands(cx);
+        if commands.is_empty() {
+            return Vec::new();
+        }
+        let mut lines = vec![MenuLine::Heading(strings::COMMANDS_TITLE.into())];
+        lines.extend(commands.iter().map(|command| {
+            let started = command.clone();
+            let run = move |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
+                this.run_command(started.clone(), window, cx);
+            };
+            MenuLine::Item(Self::item(command.name.clone(), run, cx))
+        }));
+        lines.push(MenuLine::Separator);
         lines
     }
 

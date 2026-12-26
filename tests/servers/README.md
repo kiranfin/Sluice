@@ -30,6 +30,11 @@ The FTPS certificate is written to `tests/servers/generated` on the first start.
 server with address `inner`, port 22, and choose the first under "Verbinden über". The account
 `sluice-closed` on `openssh`, with the same password, may not forward connections.
 
+## An account without commands
+
+`sluice-files` on `openssh`, with the same password, may only transfer files. A command there
+answers nothing, which Sluice has to tell from a command that did nothing.
+
 ## One-time codes
 
 The `codes` server has two accounts, both with the password above where one is asked:

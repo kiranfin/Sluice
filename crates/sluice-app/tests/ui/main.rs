@@ -6,6 +6,7 @@ mod common;
 
 mod agent;
 mod browse;
+mod commands;
 mod compare;
 mod connect;
 mod customise;

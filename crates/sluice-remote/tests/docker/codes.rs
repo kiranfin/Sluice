@@ -17,6 +17,7 @@ use sluice_remote::{
 use tokio::time::timeout;
 
 use crate::{
+    commands,
     support::{Sandbox, TempFolder, pattern},
     test_server,
 };
@@ -122,7 +123,8 @@ async fn log_in(
     login.await.expect("task")
 }
 
-/// Three transfers at once and then a terminal, all without another question.
+/// Three transfers at once, then a terminal and a command beside it, all without another
+/// question.
 async fn use_everything(files: Arc<dyn RemoteFs>) {
     let local = TempFolder::new();
     let home = files.home().await.expect("home");
@@ -145,9 +147,12 @@ async fn use_everything(files: Arc<dyn RemoteFs>) {
         columns: 80,
         rows: 24,
     };
-    let mut shell = files.shell(size, Some(folder)).await.expect("shell");
+    let shell = files.shell(size, Some(folder.clone())).await;
+    let mut shell = shell.expect("shell");
     shell.input.write(b"ls; echo $((6 * 7))\r".to_vec());
     read_until(&mut shell, "42").await;
+    let ran = commands::ran(&files, "ls", Some(folder)).await;
+    assert_eq!(ran.output, "0.bin\n1.bin\n2.bin\n");
 }
 
 async fn read_until(shell: &mut sluice_remote::Shell, wanted: &str) {
