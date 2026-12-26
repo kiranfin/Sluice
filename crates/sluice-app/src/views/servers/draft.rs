@@ -13,14 +13,35 @@ use crate::strings;
 
 pub(super) use login::LoginChoice;
 
+/// The boxes of the form that are ticked for a server.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Ticks {
+    /// It is a live server.
+    pub(super) production: bool,
+    /// Earlier versions of replaced files are kept.
+    pub(super) versions: bool,
+    /// Saved files of the linked folders go up by themselves.
+    pub(super) upload_on_save: bool,
+}
+
+/// What a new server starts with.
+impl Default for Ticks {
+    fn default() -> Self {
+        Self {
+            production: false,
+            versions: true,
+            upload_on_save: false,
+        }
+    }
+}
+
 /// The raw content of the form.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Draft {
     pub(super) name: String,
     /// The heading in the lists, empty for none.
     pub(super) group: String,
-    /// Whether it is a live server.
-    pub(super) production: bool,
+    pub(super) ticks: Ticks,
     pub(super) icon: ServerIcon,
     /// `None` until one is chosen for a new server, which then gets the next in line.
     pub(super) color: Option<u8>,
@@ -48,8 +69,6 @@ pub(super) struct Draft {
     /// The one of them that follows an upload.
     pub(super) after_upload: Option<CommandId>,
     pub(super) ignore: String,
-    /// Whether earlier versions of replaced files are kept.
-    pub(super) versions: bool,
 }
 
 /// The empty form for a new server.
@@ -58,7 +77,7 @@ impl Default for Draft {
         Self {
             name: String::new(),
             group: String::new(),
-            production: false,
+            ticks: Ticks::default(),
             icon: ServerIcon::default(),
             color: None,
             protocol: Protocol::Sftp,
@@ -78,7 +97,6 @@ impl Default for Draft {
             commands: Vec::new(),
             after_upload: None,
             ignore: IgnoreRules::default().to_text(),
-            versions: true,
         }
     }
 }
@@ -90,7 +108,11 @@ impl Draft {
         Self {
             name: server.name.clone(),
             group: server.group.clone().unwrap_or_default(),
-            production: server.production,
+            ticks: Ticks {
+                production: server.production,
+                versions: !server.no_versions,
+                upload_on_save: server.upload_on_save,
+            },
             icon: server.icon,
             color: Some(server.color),
             protocol: server.protocol,
@@ -110,8 +132,13 @@ impl Draft {
             commands: server.commands.clone(),
             after_upload: server.after_upload.clone(),
             ignore: server.ignore.to_text(),
-            versions: !server.no_versions,
         }
+    }
+
+    /// Whether a folder of this PC is tied to one of the server.
+    pub(super) fn links_folders(&self) -> bool {
+        let first = self.local_dir.is_some() && !self.remote_dir.trim().is_empty();
+        first || !self.more_pairs.is_empty()
     }
 
     /// The further pairs, each with a name and a usable web address.
@@ -201,7 +228,7 @@ impl Draft {
             id: old.map_or_else(ServerId::new, |server| server.id.clone()),
             name: name.to_owned(),
             group: (!group.is_empty()).then(|| group.to_owned()),
-            production: self.production,
+            production: self.ticks.production,
             protocol,
             host: host.to_owned(),
             port,
@@ -216,7 +243,10 @@ impl Draft {
             commands,
             after_upload,
             ignore: IgnoreRules::parse(&self.ignore),
-            no_versions: !self.versions,
+            upload_on_save: self.ticks.upload_on_save
+                && !self.ticks.production
+                && self.links_folders(),
+            no_versions: !self.ticks.versions,
             icon: self.icon,
             color: self.color.unwrap_or(next_color),
             last_connected: old.and_then(|server| server.last_connected),

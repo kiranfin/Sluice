@@ -32,6 +32,9 @@ tracing = "0.1"
 # Recycle bin for deleting on this PC.
 trash = { version = "5.4", default-features = false, features = ["coinit_apartmentthreaded"] }
 
+# Reports saved files for upload on save. GPUI Kit builds the same crate.
+notify = "9.0"
+
 # Build: puts the app icon into the program. GPUI builds the same crate for its manifest.
 embed-resource = "3.0"
 

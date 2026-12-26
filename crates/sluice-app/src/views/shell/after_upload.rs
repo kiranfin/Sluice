@@ -116,7 +116,9 @@ impl Shell {
             self.running.after.servers.remove(server);
             return;
         };
-        let uploads = self.transfers.read(cx).uploads_of(server);
+        let mut uploads = self.transfers.read(cx).uploads_of(server);
+        // A saved file that stayed here has not arrived either.
+        uploads.missing += self.running.saves.read(cx).held_back(server);
         let busy = self.running.runs.read(cx).is_running(server, &command);
         let Some(follow) = self.running.after.servers.get_mut(server) else {
             return;

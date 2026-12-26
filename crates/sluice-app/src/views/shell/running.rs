@@ -1,5 +1,5 @@
-//! Server commands in the window: starting them and the question before one runs on a live
-//! server.
+//! What runs for a server: its commands, with the question before one runs on a live server,
+//! and upload on save.
 
 use std::sync::Arc;
 
@@ -12,20 +12,23 @@ use sluice_core::{Protocol, ServerCommand};
 use super::{Shell, after_upload::AfterUpload, dock::Lower, output::Shown};
 use crate::{
     components::{ActionButton, ButtonKind, Dialog, mono_box},
-    model::{Phase, Request, Runs, Session},
+    model::{Catalog, Phase, Request, Runs, Saves, Session, Transfers},
+    services::Services,
     strings, theme,
 };
 
 /// Room for a command line in the question.
 const QUESTION_WIDTH: f32 = 520.;
 
-/// What the window keeps for server commands.
+/// What the window keeps for server commands and upload on save.
 pub(super) struct Running {
     pub(super) runs: Entity<Runs>,
     /// Which run the output tab shows.
     pub(super) shown: Shown,
     /// The command after upload of each server.
     pub(super) after: AfterUpload,
+    /// The linked folders whose saved files go up.
+    pub(super) saves: Entity<Saves>,
     /// The command that waits for an answer, on a live server.
     asking: Option<Start>,
     focus: FocusHandle,
@@ -38,14 +41,23 @@ struct Start {
 }
 
 impl Running {
-    pub(super) fn new(cx: &mut Context<Shell>) -> Self {
+    pub(super) fn new(
+        services: &Services,
+        catalog: &Entity<Catalog>,
+        transfers: &Entity<Transfers>,
+        cx: &mut Context<Shell>,
+    ) -> Self {
         let runs = cx.new(|_| Runs::default());
         cx.observe(&runs, |_, _, cx| cx.notify()).detach();
         Shell::follow_run_end(&runs, cx);
+        let watcher = Arc::clone(&services.watcher);
+        let saves = cx.new(|cx| Saves::new(watcher, catalog.clone(), transfers.clone(), cx));
+        cx.observe(&saves, |_, _, cx| cx.notify()).detach();
         Self {
             runs,
             shown: Shown::default(),
             after: AfterUpload::default(),
+            saves,
             asking: None,
             focus: cx.focus_handle(),
         }

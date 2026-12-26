@@ -3,7 +3,7 @@
 use gpui_kit::{Context, Window};
 use sluice_core::ServerProfile;
 
-use super::{Form, Ticks, protocol_choice};
+use super::{Form, protocol_choice};
 use crate::{
     strings,
     views::servers::{Servers, commands::CommandFields, draft::Draft, folders::PairFields},
@@ -31,10 +31,12 @@ impl Form {
         window: &mut Window,
         cx: &mut Context<Servers>,
     ) {
-        let draft = Draft {
+        let mut draft = Draft {
             name: strings::copy_name(&original.name),
             ..Draft::of(&original)
         };
+        // Two servers that send the same folders by themselves would only fight.
+        draft.ticks.upload_on_save = false;
         self.fill(draft, window, cx);
         self.editing = None;
         self.shown = None;
@@ -89,10 +91,7 @@ impl Form {
             .map(|command| CommandFields::new(command, window, cx))
             .collect();
         self.after = draft.after_upload;
-        self.ticks = Ticks {
-            production: draft.production,
-            versions: draft.versions,
-        };
+        self.ticks = draft.ticks;
         self.copy_of = None;
         self.error = None;
         self.protocols = protocol_choice(draft.protocol, window, cx);

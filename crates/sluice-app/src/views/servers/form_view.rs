@@ -191,6 +191,28 @@ impl Servers {
         )
     }
 
+    /// The tick for upload on save, which stays out of reach where it cannot work.
+    fn save_rows(&self, cx: &mut Context<Self>) -> [AnyElement; 2] {
+        let draft = self.form.draft(cx);
+        let note = if draft.ticks.production {
+            strings::SAVE_NOT_LIVE
+        } else if draft.links_folders() {
+            strings::SAVE_NOTE
+        } else {
+            strings::SAVE_NEEDS_PAIR
+        };
+        let possible = !draft.ticks.production && draft.links_folders();
+        let flip = cx.listener(|this, _, _, cx| {
+            this.form.ticks.upload_on_save = !this.form.ticks.upload_on_save;
+            cx.notify();
+        });
+        let checked = possible && draft.ticks.upload_on_save;
+        let row = CheckRow::new("upload-on-save", strings::UPLOAD_ON_SAVE, checked, flip);
+        let muted = theme::current(cx).colors.muted;
+        let note = div().text_color(muted).child(note);
+        [form_row("", row.enabled(possible)), form_row("", note)]
+    }
+
     fn versions_rows(&self, cx: &mut Context<Self>) -> [AnyElement; 2] {
         Self::ticked_rows(
             (
@@ -249,6 +271,7 @@ impl Servers {
             .children(web_error)
             .children(self.saved_folder_rows(cx))
             .child(ignore)
+            .children(self.save_rows(cx))
             .children(self.versions_rows(cx))
             .children(self.command_rows(cx))
             .test_support()

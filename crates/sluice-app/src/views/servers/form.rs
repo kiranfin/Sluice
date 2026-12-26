@@ -12,7 +12,7 @@ use super::{
     after::after_choice,
     agent::AgentKeys,
     commands::CommandFields,
-    draft::{Draft, LoginChoice},
+    draft::{Draft, LoginChoice, Ticks},
     folders::PairFields,
     jump::jump_choice,
 };
@@ -20,25 +20,6 @@ use crate::{
     components::{Choice, FieldEvent, FieldState, field_state},
     strings,
 };
-
-/// The boxes of the form that are ticked for a server.
-#[derive(Debug, Clone, Copy)]
-pub(super) struct Ticks {
-    /// It is a live server.
-    pub(super) production: bool,
-    /// Earlier versions of replaced files are kept.
-    pub(super) versions: bool,
-}
-
-/// What a new server starts with.
-impl Default for Ticks {
-    fn default() -> Self {
-        Self {
-            production: false,
-            versions: true,
-        }
-    }
-}
 
 /// Fields and choices of the form.
 pub(super) struct Form {
@@ -165,7 +146,7 @@ impl Form {
         Draft {
             name: text(&self.name),
             group: text(&self.group),
-            production: self.ticks.production,
+            ticks: self.ticks,
             icon: self.icon,
             color: self.color,
             protocol: self.protocol,
@@ -185,7 +166,6 @@ impl Form {
             commands: self.commands.iter().map(|one| one.command(cx)).collect(),
             after_upload: self.after.clone(),
             ignore: text(&self.ignore),
-            versions: self.ticks.versions,
         }
     }
 

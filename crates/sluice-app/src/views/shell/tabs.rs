@@ -104,6 +104,7 @@ impl Shell {
                 this.attach_edits(&session, cx);
                 this.hand_over_login(&session, cx);
                 this.remember_tabs(cx);
+                this.watch_folders(cx);
                 this.leave_terminal(id, window, cx);
                 cx.notify();
             }),
@@ -206,6 +207,7 @@ impl Shell {
     pub(super) fn drop_tab(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
         let was_front = index == self.tabs.front;
         self.tabs.list.remove(index).detached.close(cx);
+        self.watch_folders(cx);
         if self.tabs.list.is_empty() {
             let tab = self.new_tab(None, window, cx);
             self.tabs.list.push(tab);

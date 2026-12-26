@@ -7846,6 +7846,7 @@ dependencies = [
  "gpui-kit",
  "jiff 1.1.1",
  "keyring",
+ "notify",
  "secrecy",
  "serde",
  "serde_json",

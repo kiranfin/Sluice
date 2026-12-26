@@ -9,7 +9,7 @@ mod uploads;
 use std::sync::Arc;
 
 use gpui_kit::{Context, Entity, EventEmitter};
-use sluice_core::ServerId;
+use sluice_core::{ServerId, Stamp};
 use sluice_remote::{Job, PlannedFile, RemoteFs};
 
 use batch::Batch;
@@ -27,6 +27,8 @@ pub struct Arrived {
     pub server: ServerId,
     /// What was copied.
     pub job: Job,
+    /// The file on this PC as the copy left or found it.
+    pub local: Stamp,
 }
 
 /// All transfers since the queue was last idle, plus what failed before.
@@ -129,6 +131,19 @@ impl Transfers {
         if planned.is_empty() {
             return;
         }
+        self.open |= !self.dismissed;
+        self.add_quietly(server, files, planned, cx);
+    }
+
+    /// Queues files without bringing the list on screen, for uploads nobody clicked for. A
+    /// failure still shows it.
+    pub fn add_quietly(
+        &mut self,
+        server: &ServerId,
+        files: &Arc<dyn RemoteFs>,
+        planned: Vec<PlannedFile>,
+        cx: &mut Context<Self>,
+    ) {
         if self.active() == 0 {
             self.items.retain(needs_attention);
         }
@@ -145,7 +160,6 @@ impl Transfers {
                 cx,
             );
         }
-        self.open |= !self.dismissed;
         cx.notify();
     }
 

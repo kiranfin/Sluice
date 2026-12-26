@@ -1,12 +1,12 @@
 //! The comparison of the two folders on screen: opening it and doing what it asks for.
 
-use std::collections::HashSet;
+use std::{collections::HashSet, path::PathBuf};
 
 use gpui_kit::{
     AnyElement, AppContext as _, Context, Entity, IntoElement as _, SharedString, Subscription,
     Window,
 };
-use sluice_core::CompareRules;
+use sluice_core::{CompareRules, RemotePath};
 use sluice_remote::Plan;
 
 use super::{Files, Question, side::Side};
@@ -45,8 +45,20 @@ impl Files {
     }
 
     pub(super) fn start_comparison(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let (Some((local, remote)), Some((server, files))) = (self.joined(cx), self.connection(cx))
-        else {
+        if let Some((local, remote)) = self.joined(cx) {
+            self.compare_folders(local, remote, window, cx);
+        }
+    }
+
+    /// Compares two folders that belong together, whether or not they are on screen.
+    pub(crate) fn compare_folders(
+        &mut self,
+        local: PathBuf,
+        remote: RemotePath,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some((server, files)) = self.connection(cx) else {
             return;
         };
         let rules = CompareRules::new(&server, self.catalog.read(cx).synced());

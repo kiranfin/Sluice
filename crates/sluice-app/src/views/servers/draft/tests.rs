@@ -113,7 +113,7 @@ fn a_chosen_look_replaces_the_old_one() {
 #[test]
 fn a_copy_of_a_live_server_is_live_too() {
     let mut draft = filled();
-    draft.production = true;
+    draft.ticks.production = true;
     let saved = draft.profile(None, 0).unwrap();
     let copy = Draft::of(&saved).profile(None, 0).unwrap();
     assert!(copy.production);
@@ -187,4 +187,19 @@ fn a_command_after_upload_is_kept_until_the_command_is_gone() {
 
     draft.commands.clear();
     assert_eq!(draft.profile(None, 0).unwrap().after_upload, None);
+}
+
+#[test]
+fn upload_on_save_is_saved_only_where_it_can_work() {
+    let mut draft = filled();
+    draft.ticks.upload_on_save = true;
+    let saved = |draft: &Draft| draft.profile(None, 0).unwrap().upload_on_save;
+    assert!(!saved(&draft), "no folders are linked");
+
+    draft.local_dir = Some(r"C:\site".into());
+    draft.remote_dir = "/srv".into();
+    assert!(saved(&draft));
+
+    draft.ticks.production = true;
+    assert!(!saved(&draft), "not for a live server");
 }

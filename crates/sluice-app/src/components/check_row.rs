@@ -2,7 +2,8 @@
 
 use gpui_kit::{
     App, ClickEvent, ElementId, InteractiveElement as _, IntoElement, ParentElement as _,
-    RenderOnce, SharedString, Styled as _, Window, base::Button, div, px,
+    RenderOnce, SharedString, Styled as _, Window, base::Button, div, prelude::FluentBuilder as _,
+    px,
 };
 
 use super::tick_box::{Tick, tick_box};
@@ -22,6 +23,7 @@ pub struct CheckRow {
     side: Option<SharedString>,
     checked: bool,
     in_columns: bool,
+    enabled: bool,
     on_click: ClickHandler,
 }
 
@@ -40,8 +42,16 @@ impl CheckRow {
             side: None,
             checked,
             in_columns: false,
+            enabled: true,
             on_click: Box::new(on_click),
         }
+    }
+
+    /// A disabled row is dimmed and ignores clicks.
+    #[must_use]
+    pub fn enabled(mut self, enabled: bool) -> Self {
+        self.enabled = enabled;
+        self
     }
 
     /// A second, quieter line below the title.
@@ -102,7 +112,11 @@ impl RenderOnce for CheckRow {
             .border_color(gpui_kit::transparent_black())
             .focus_visible(move |style| style.border_color(c.accent))
             .text_color(c.text)
-            .hover(move |style| style.bg(c.control))
+            .disabled(!self.enabled)
+            .when(!self.enabled, |this| this.opacity(0.45))
+            .when(self.enabled, |this| {
+                this.hover(move |style| style.bg(c.control))
+            })
             .line_height(px(18.))
             .on_click(self.on_click)
             .child(mark)

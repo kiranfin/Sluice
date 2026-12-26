@@ -28,6 +28,16 @@ Automation.
   many are missing and offers "Trotzdem ausführen". On a live server it never runs by itself, the
   status bar offers it as a button.
 - The status bar says whether it runs, is done or has failed. Only a failure opens the output.
+- "Beim Speichern hochladen": while a server is connected, a file saved in a linked folder goes up
+  by itself, whichever program saved it. Live servers cannot have it, and a copy of a server
+  starts with it off. Files changed while nothing was connected are not sent.
+- Names under "Nicht hochladen" stay here. A renamed file goes up under its new name, and nothing
+  is ever renamed or deleted on the server because of what happened on this PC.
+- A file that is newer on the server, or a new name the server already has, is not replaced. The
+  status bar says so and leads to the differences or to the comparison. More than 50 changed files
+  at once are not sent either.
+- The status bar says "Beim Speichern: an" and a click pauses it. Such uploads do not open the
+  transfer list unless one fails, and earlier versions are kept as usual.
 
 ## 0.11.0
 

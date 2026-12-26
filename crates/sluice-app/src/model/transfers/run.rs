@@ -72,7 +72,8 @@ impl Transfers {
             let next = item.follow_up(receipt);
             let (server, job) = (item.server.clone(), item.job.clone());
             self.record(&server, &job, receipt, cx);
-            cx.emit(Arrived { server, job });
+            let local = receipt.local;
+            cx.emit(Arrived { server, job, local });
             if let Some(next) = next {
                 self.enqueue(next, cx);
             }

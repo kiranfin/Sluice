@@ -57,12 +57,27 @@ impl Synced {
     ) -> Option<Mark> {
         let mark = compare(local, there)?;
         let unchanged = there
-            .is_some_and(|there| self.unchanged(server, path, Stamp::of(local), Stamp::of(there)));
+            .is_some_and(|there| self.paired(server, path, Stamp::of(local), Stamp::of(there)));
         (!unchanged).then_some(mark)
     }
 
+    /// Whether the server file at `path` is still the one the last transfer left there, on a
+    /// server that does not keep file times.
+    #[must_use]
+    pub fn left(&self, server: &ServerId, path: &RemotePath, remote: Stamp) -> bool {
+        let known = self.files.get(&key(server, path));
+        known.is_some_and(|known| known.server == remote)
+    }
+
     /// Whether both files are still as the last transfer left them.
-    fn unchanged(&self, server: &ServerId, path: &RemotePath, local: Stamp, remote: Stamp) -> bool {
+    #[must_use]
+    pub fn paired(
+        &self,
+        server: &ServerId,
+        path: &RemotePath,
+        local: Stamp,
+        remote: Stamp,
+    ) -> bool {
         self.files
             .get(&key(server, path))
             .is_some_and(|known| known.local == local && known.server == remote)
@@ -87,9 +102,9 @@ mod tests {
 
         assert!(synced.record(&server, &path, stamp(100), stamp(900)));
 
-        assert!(synced.unchanged(&server, &path, stamp(100), stamp(900)));
-        assert!(!synced.unchanged(&server, &path, stamp(101), stamp(900)));
-        assert!(!synced.unchanged(&server, &path, stamp(100), stamp(901)));
+        assert!(synced.paired(&server, &path, stamp(100), stamp(900)));
+        assert!(!synced.paired(&server, &path, stamp(101), stamp(900)));
+        assert!(!synced.paired(&server, &path, stamp(100), stamp(901)));
     }
 
     #[test]

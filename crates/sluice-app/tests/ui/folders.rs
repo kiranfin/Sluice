@@ -201,6 +201,8 @@ fn the_form_removes_a_pair_and_refuses_a_wrong_web_address(cx: &mut TestAppConte
     app.click("nav-servers");
 
     app.scroll_form_down();
+    // The field sits above what follows it in the form.
+    app.scroll_form(120.);
     app.fill("web-address", "example.net");
     app.click("save");
     assert_eq!(saved(&world)[0]["web_address"], Value::Null);

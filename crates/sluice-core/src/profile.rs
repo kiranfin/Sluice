@@ -8,7 +8,9 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
-use crate::{AgentKey, Bookmark, CommandId, FolderPair, IgnoreRules, ServerCommand, ServerIcon};
+use crate::{
+    AgentKey, Bookmark, CommandId, FolderPair, IgnoreRules, Links, ServerCommand, ServerIcon,
+};
 
 /// How files travel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -140,6 +142,9 @@ pub struct ServerProfile {
     /// Names that are neither compared nor uploaded with a folder.
     #[serde(default)]
     pub ignore: IgnoreRules,
+    /// Whether a file that is saved in a linked folder of this PC goes up by itself.
+    #[serde(default)]
+    pub upload_on_save: bool,
     /// Whether no earlier versions of its files are kept on this PC, for servers with
     /// secrets.
     #[serde(default)]
@@ -169,6 +174,13 @@ impl ServerProfile {
         } else {
             format!("{user}{}:{}", self.host, self.port)
         }
+    }
+
+    /// Whether saved files go up by themselves right now: the user wants it, there are
+    /// folders that belong together and it is no live server.
+    #[must_use]
+    pub fn uploads_on_save(&self) -> bool {
+        self.upload_on_save && !self.production && !Links::of(self).is_empty()
     }
 
     /// Whether both lead to the same account, whatever they are called.
@@ -213,6 +225,7 @@ pub(crate) mod tests {
             more_pairs: Vec::new(),
             bookmarks: Vec::new(),
             ignore: IgnoreRules::default(),
+            upload_on_save: false,
             no_versions: false,
             icon: ServerIcon::default(),
             color: 0,
@@ -243,6 +256,7 @@ pub(crate) mod tests {
         fields.remove("production");
         fields.remove("commands");
         fields.remove("after_upload");
+        fields.remove("upload_on_save");
         let loaded: ServerProfile = serde_json::from_value(saved).unwrap();
         assert_eq!(loaded, server);
     }
@@ -277,6 +291,21 @@ pub(crate) mod tests {
         assert!(a.same_account(&b));
         b.user = "root".into();
         assert!(!a.same_account(&b));
+    }
+
+    #[test]
+    fn saved_files_go_up_only_with_linked_folders_and_never_to_a_live_server() {
+        let mut server = profile("example.net");
+        server.upload_on_save = true;
+        assert!(!server.uploads_on_save(), "nothing is linked");
+        server.local_dir = Some(r"C:\site".into());
+        server.remote_dir = Some("/var/www".into());
+        assert!(server.uploads_on_save());
+        server.production = true;
+        assert!(!server.uploads_on_save());
+        server.production = false;
+        server.upload_on_save = false;
+        assert!(!server.uploads_on_save());
     }
 
     #[test]

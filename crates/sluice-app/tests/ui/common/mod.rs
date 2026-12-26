@@ -8,6 +8,7 @@ mod rights;
 mod runs;
 pub mod server;
 mod shells;
+mod watch;
 
 use std::{fs, path::PathBuf, sync::Arc, time::Duration};
 
@@ -23,6 +24,7 @@ use gpui_kit::{
 use server::FakeServer;
 use sluice_app::{app, services::Services, views::Shell};
 use sluice_core::{ServerId, Store};
+pub use watch::FakeWatcher;
 
 pub const PASSWORD: &str = "made-up-password";
 pub const FINGERPRINT: &str = "SHA256:fake-server-key";
@@ -51,6 +53,7 @@ pub struct World {
     pub connector: Arc<FakeConnector>,
     pub bin: Arc<FakeBin>,
     pub editor: Arc<FakeEditor>,
+    pub watcher: Arc<FakeWatcher>,
 }
 
 impl World {
@@ -63,6 +66,7 @@ impl World {
             connector: Arc::default(),
             bin: Arc::default(),
             editor: Arc::default(),
+            watcher: Arc::default(),
         }
     }
 
@@ -168,6 +172,7 @@ impl World {
             secrets: self.secrets.clone(),
             bin: self.bin.clone(),
             editor: self.editor.clone(),
+            watcher: self.watcher.clone(),
             store: Store::new(self.folder.0.clone()),
             filezilla: Some(self.folder.0.join("sitemanager.xml")),
             ssh_config: Some(self.folder.0.join("home").join(".ssh").join("config")),

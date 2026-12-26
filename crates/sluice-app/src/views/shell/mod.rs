@@ -18,6 +18,7 @@ mod overlays;
 mod queue;
 mod quitting;
 mod running;
+mod saving;
 mod search;
 mod shortcuts;
 mod sidebar;
@@ -131,7 +132,7 @@ impl Shell {
                 .ok();
         });
         let place = catalog.read(cx).settings().layout.terminal_place;
-        let running = Running::new(cx);
+        let running = Running::new(&services, &catalog, &transfers, cx);
         Self::follow_uploads(&transfers, &running.runs, window, cx);
         let mut this = Self {
             services,
@@ -179,6 +180,7 @@ impl Shell {
             this.follow_settings(cx);
             this.follow_place(window, cx);
             this.forget_removed(window, cx);
+            this.watch_folders(cx);
             cx.notify();
         })
         .detach();

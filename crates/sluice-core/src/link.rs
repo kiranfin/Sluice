@@ -42,6 +42,35 @@ impl Links {
         self.0.iter().all(|link| link.local.is_none())
     }
 
+    /// The folders of this PC that are tied to one of the server.
+    pub fn local_folders(&self) -> impl Iterator<Item = &Path> {
+        self.0.iter().filter_map(|link| link.local.as_deref())
+    }
+
+    /// The pair closest around `local`: its two folders.
+    #[must_use]
+    pub fn pair_around(&self, local: &Path) -> Option<(&Path, &RemotePath)> {
+        let link = self.closest(local)?.0;
+        Some((link.local.as_deref()?, &link.remote))
+    }
+
+    /// Where the closest pair puts `local` on the server, and the names below its folder.
+    #[must_use]
+    pub fn remote_below<'a>(&self, local: &'a Path) -> Option<(RemotePath, Vec<&'a str>)> {
+        let (link, names) = self.closest(local)?;
+        let remote = names
+            .iter()
+            .try_fold(link.remote.clone(), |folder, name| folder.join(name))?;
+        Some((remote, names))
+    }
+
+    /// The pair around `local` that leaves the fewest names to add.
+    fn closest<'a>(&self, local: &'a Path) -> Option<(&Link, Vec<&'a str>)> {
+        let around = self.0.iter();
+        let around = around.filter_map(|link| Some((link, link.below_local(local)?)));
+        around.min_by_key(|(_, names)| names.len())
+    }
+
     /// Whether both folders sit at the same place below a pair.
     #[must_use]
     pub fn joins(&self, local: &Path, remote: &RemotePath) -> bool {

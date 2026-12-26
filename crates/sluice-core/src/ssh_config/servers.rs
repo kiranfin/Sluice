@@ -149,6 +149,7 @@ impl Builder<'_> {
             more_pairs: Vec::new(),
             bookmarks: Vec::new(),
             ignore: IgnoreRules::default(),
+            upload_on_save: false,
             no_versions: false,
             icon: ServerIcon::default(),
             color: 0,

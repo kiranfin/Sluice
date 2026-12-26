@@ -22,6 +22,7 @@ two-face.workspace = true
 alacritty_terminal.workspace = true
 jiff.workspace = true
 keyring.workspace = true
+notify.workspace = true
 secrecy.workspace = true
 serde.workspace = true
 serde_json.workspace = true

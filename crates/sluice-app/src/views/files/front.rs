@@ -101,11 +101,11 @@ impl Files {
             .connection(cx)
             .is_some_and(|(server, _)| server.id == arrived.server);
         if ours && self.front {
-            let side = match arrived.job {
-                Job::Upload { .. } => Side::Remote,
-                Job::Download { .. } => Side::Local,
-            };
-            self.refresh_soon(side, cx);
+            // Upload on save sends what the list of this PC has not seen yet.
+            if matches!(arrived.job, Job::Upload { .. }) {
+                self.refresh_soon(Side::Remote, cx);
+            }
+            self.refresh_soon(Side::Local, cx);
         }
     }
 

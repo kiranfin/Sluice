@@ -11,7 +11,7 @@ use std::{
         atomic::{AtomicBool, AtomicUsize, Ordering},
     },
     task::{Poll, Waker},
-    time::UNIX_EPOCH,
+    time::{Duration, UNIX_EPOCH},
 };
 
 use sluice_core::{Entry, RemotePath, Replaced, Stamp, TerminalSize};
@@ -347,6 +347,11 @@ impl FakeServer {
             Job::Download { from, to } => {
                 let node = self.node(from.as_str()).ok_or(RemoteError::NotFound)?;
                 fs::write(to, self.content(from.as_str())).unwrap();
+                // Like the real transfer, the copy keeps the time of the server.
+                let seconds = u64::try_from(node.modified).unwrap();
+                let file = fs::File::options().write(true).open(to).unwrap();
+                file.set_modified(UNIX_EPOCH + Duration::from_secs(seconds))
+                    .unwrap();
                 Ok(receipt(node.size, node.modified, node.modified))
             }
         }

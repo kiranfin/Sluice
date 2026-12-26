@@ -65,6 +65,7 @@ impl Shell {
         } else {
             Vec::new()
         };
+        let saving = self.save_status(cx);
         let follower = self.follower_status(cx);
         let running = self.transfer_status(cx);
         let waiting = self.login_status(cx);
@@ -80,6 +81,7 @@ impl Shell {
             .children(how)
             .child(part().children(folders))
             .children(edit)
+            .children(saving)
             .child(div().flex_1())
             .children(follower)
             .children(running)

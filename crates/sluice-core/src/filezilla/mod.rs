@@ -74,6 +74,7 @@ fn server(fields: &xml::Fields) -> Option<ImportedServer> {
             .map(PathBuf::from),
         remote_dir: remote_dir::decode(fields.get("RemoteDir")),
         ignore: IgnoreRules::default(),
+        upload_on_save: false,
         no_versions: false,
         jump: None,
         web_address: None,
