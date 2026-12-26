@@ -2,7 +2,7 @@
 
 use std::ops::Range;
 
-use gpui_kit::{AnyElement, App, Entity, IntoElement as _, SharedString, Window};
+use gpui_kit::{AnyElement, App, ElementId, Entity, IntoElement as _, SharedString, Window};
 use sluice_core::FileKind;
 use sluice_remote::{Job, Phase};
 
@@ -17,11 +17,13 @@ use crate::{
 fn state(item: &TransferItem) -> (SharedString, TransferState) {
     let busy = TransferState::Busy;
     match &item.outcome {
+        None if item.awaits_login() => (strings::AWAITING_LOGIN.into(), TransferState::Blocked),
         None => {
             let text = match item.control.phase() {
                 Phase::Waiting => strings::WAITING.into(),
                 Phase::Retrying => strings::RETRYING.into(),
                 Phase::Running => running(item),
+                Phase::AwaitingLogin => strings::AWAITING_LOGIN.into(),
             };
             (text, busy)
         }
@@ -88,6 +90,18 @@ fn action(item: &TransferItem, transfers: &Entity<Transfers>) -> Option<AnyEleme
     Some(button.into_any_element())
 }
 
+/// Asks to log in again, where an entry waits for that.
+fn remedy(item: &TransferItem, transfers: &Entity<Transfers>) -> Option<AnyElement> {
+    if !item.awaits_login() {
+        return None;
+    }
+    let (id, transfers) = (item.id, transfers.clone());
+    let number = usize::try_from(id).unwrap_or(usize::MAX);
+    let button = tool(("log-in-transfer", number), strings::LOG_IN)
+        .on_click(move |_, _, cx| transfers.update(cx, |this, cx| this.want_login(id, cx)));
+    Some(button.into_any_element())
+}
+
 /// The lines in `range`: what still needs attention first, finished ones last.
 fn lines(transfers: &Entity<Transfers>, range: Range<usize>, cx: &App) -> Vec<Transfer> {
     let items = transfers.read(cx).items();
@@ -110,14 +124,15 @@ fn lines(transfers: &Entity<Transfers>, range: Range<usize>, cx: &App) -> Vec<Tr
                 percent: item.percent(),
                 status,
                 state,
+                remedy: remedy(item, transfers),
                 action: action(item, transfers),
             }
         })
         .collect()
 }
 
-/// A small button at the top of the lower area.
-pub(super) fn tool(id: &'static str, label: &'static str) -> ActionButton {
+/// A small button in the lower area or the status bar.
+pub(super) fn tool(id: impl Into<ElementId>, label: &'static str) -> ActionButton {
     ActionButton::new(id, label, ButtonKind::Secondary).small()
 }
 

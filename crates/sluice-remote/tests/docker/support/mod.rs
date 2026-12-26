@@ -157,6 +157,11 @@ pub struct Proxy {
 
 impl Proxy {
     pub async fn cutting_after(limit: usize) -> Self {
+        Self::before(test_server::SSH_PORT, limit).await
+    }
+
+    /// The same before the server on `target`.
+    pub async fn before(target: u16, limit: usize) -> Self {
         let listener = TcpListener::bind((test_server::HOST, 0))
             .await
             .expect("port");
@@ -165,7 +170,7 @@ impl Proxy {
         let flag = Arc::clone(&cut);
         tokio::spawn(async move {
             while let Ok((client, _)) = listener.accept().await {
-                tokio::spawn(forward(client, limit, Arc::clone(&flag)));
+                tokio::spawn(forward(client, target, limit, Arc::clone(&flag)));
             }
         });
         Self { port, cut }
@@ -176,8 +181,8 @@ impl Proxy {
     }
 }
 
-async fn forward(client: TcpStream, limit: usize, cut: Arc<AtomicBool>) {
-    let server = TcpStream::connect((test_server::HOST, test_server::SSH_PORT))
+async fn forward(client: TcpStream, target: u16, limit: usize, cut: Arc<AtomicBool>) {
+    let server = TcpStream::connect((test_server::HOST, target))
         .await
         .expect("test server is running");
     let (mut from_client, mut to_client) = client.into_split();

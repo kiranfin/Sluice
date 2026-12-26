@@ -1,13 +1,14 @@
 //! The connections transfers use, apart from the one for browsing.
 
 use std::sync::{
-    Mutex, PoisonError,
+    Arc, Mutex, PoisonError,
     atomic::{AtomicUsize, Ordering},
 };
 
 use sluice_core::PARALLEL_TRANSFERS;
 use tokio::sync::{Notify, RwLock, Semaphore, SemaphorePermit};
 
+use super::way::Way;
 use crate::{
     RemoteError,
     wire::{Dialer, Wire},
@@ -15,7 +16,7 @@ use crate::{
 
 /// Up to [`PARALLEL_TRANSFERS`] connections, opened when first needed and then kept.
 pub(crate) struct Pool<D: Dialer> {
-    dialer: D,
+    way: Way<D>,
     turns: Semaphore,
     idle: Mutex<Vec<D::Wire>>,
     /// How many connections are on loan.
@@ -49,7 +50,7 @@ impl Drop for Count<'_> {
 impl<D: Dialer> Pool<D> {
     pub(crate) fn new(dialer: D) -> Self {
         Self {
-            dialer,
+            way: Way::new(dialer),
             turns: Semaphore::new(PARALLEL_TRANSFERS),
             idle: Mutex::default(),
             out: AtomicUsize::new(0),
@@ -59,12 +60,35 @@ impl<D: Dialer> Pool<D> {
     }
 
     /// Opens further connections, also for what is not a transfer.
-    pub(crate) fn dialer(&self) -> &D {
-        &self.dialer
+    pub(crate) fn dialer(&self) -> Arc<D> {
+        self.way.dialer()
     }
 
-    /// Waits until a transfer may run. First come, first served.
-    pub(crate) async fn turn(&self) -> Result<SemaphorePermit<'_>, RemoteError> {
+    /// Whether only a new login of the user opens further connections.
+    pub(crate) fn is_lost(&self) -> bool {
+        self.way.is_lost()
+    }
+
+    /// Waits for that login. Fails if the next one leads somewhere else.
+    pub(super) async fn renewed(&self) -> Result<(), RemoteError> {
+        self.way.renewed().await
+    }
+
+    /// Goes on with the login of a newer pool, if that leads to the same account.
+    pub(crate) fn take_over(&self, newer: &Self) {
+        if self.way.take_over(&newer.dialer()) {
+            // What is idle belongs to the login before.
+            self.drop_idle();
+        }
+    }
+
+    /// The newer login is of another kind altogether.
+    pub(crate) fn leave(&self) {
+        self.way.leave();
+    }
+
+    /// Waits until one of the places for a transfer is free. First come, first served.
+    pub(super) async fn place(&self) -> Result<SemaphorePermit<'_>, RemoteError> {
         self.turns
             .acquire()
             .await
@@ -94,7 +118,7 @@ impl<D: Dialer> Pool<D> {
     async fn open(&self) -> Result<Loan<'_, D::Wire>, RemoteError> {
         let _opening = self.opening.read().await;
         // Counted before the lock is let go, see `may_get_one`.
-        self.dialer.dial().await.map(|wire| self.lend(wire))
+        self.dialer().dial().await.map(|wire| self.lend(wire))
     }
 
     /// Whether another transfer holds a connection that it will give back.

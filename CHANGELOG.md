@@ -12,6 +12,11 @@ Login.
   other.
 - A wrong code or password offers "Noch einmal", or another password. A server that stops
   waiting for the answer is reported.
+- Where such a connection is lost, the transfers wait instead of failing. The list and the status
+  bar say "Wartet auf Anmeldung" with "Anmelden", and after the new login they go on where they
+  were. No dialog opens by itself, and Windows tells you when only waiting ones are left.
+- If the server's address, user or key was changed in the meantime, the waiting transfers fail
+  and say so.
 
 ## 0.10.0
 

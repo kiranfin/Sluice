@@ -102,6 +102,17 @@ pub(crate) trait Dialer: Send + Sync + 'static {
 
     fn dial(&self) -> impl Future<Output = Result<Self::Wire, RemoteError>> + Send;
 
+    /// Whether only the user can open further connections now, by logging in again.
+    fn is_lost(&self) -> bool {
+        false
+    }
+
+    /// Whether `other` leads to the same account of the same server, so that it can take
+    /// over from this one.
+    fn same_account(&self, _other: &Self) -> bool {
+        false
+    }
+
     /// Starts a shell over a connection of its own, in `folder` if one is given.
     fn shell(
         &self,

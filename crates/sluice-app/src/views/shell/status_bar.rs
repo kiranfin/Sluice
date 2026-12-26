@@ -6,7 +6,7 @@ use gpui_kit::{
 };
 use sluice_core::{Protocol, TimeLeft};
 
-use super::Shell;
+use super::{Shell, queue};
 use crate::{components::connection_dot, format, model::Phase, strings, theme};
 
 fn part() -> Div {
@@ -23,7 +23,7 @@ impl Shell {
         let colors = &theme::current(cx).colors;
         let (muted, bad) = (colors.muted, colors.bad);
         let session = self.tabs.front().session.read(cx);
-        let live = matches!(session.phase(), Phase::Connected(_));
+        let live = session.is_live();
         let server = session.server(cx).filter(|_| live);
         let text = match (session.phase(), server) {
             (_, Some(server)) => strings::connected_to(&server.host),
@@ -45,6 +45,7 @@ impl Shell {
             Vec::new()
         };
         let running = self.transfer_status(cx);
+        let waiting = self.login_status(cx);
         div()
             .h(px(30.))
             .flex_shrink_0()
@@ -59,13 +60,16 @@ impl Shell {
             .children(edit)
             .child(div().flex_1())
             .children(running)
+            .children(waiting)
             .into_any_element()
     }
 
     /// What is under way, how fast and for how long.
     fn transfer_status(&self, cx: &App) -> Option<AnyElement> {
         let transfers = self.transfers.read(cx);
-        let (active, pace) = (transfers.active(), transfers.pace());
+        // What waits for a login is not under way.
+        let active = transfers.active() - transfers.awaiting_login();
+        let pace = transfers.pace();
         let speed = pace.speed.map(format::speed);
         let left = pace.left.map(TimeLeft::of);
         let text = strings::under_way(active, speed.as_deref(), left);
@@ -78,5 +82,24 @@ impl Shell {
                 .child(text)
                 .into_any_element()
         })
+    }
+
+    /// What waits for the user to log in again, with the button for it.
+    fn login_status(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let transfers = self.transfers.read(cx);
+        let server = transfers.login_needed()?.clone();
+        let text = strings::awaiting_login(transfers.awaiting_login());
+        let color = theme::current(cx).colors.status_changed;
+        let log_in = queue::tool("status-log-in", strings::LOG_IN).on_click(
+            cx.listener(move |this, _, window, cx| this.log_in_again(&server, window, cx)),
+        );
+        let words = div()
+            .id("login-status")
+            .test_support()
+            .role(Role::Status)
+            .aria_label(text.clone())
+            .text_color(color)
+            .child(text);
+        Some(part().child(words).child(log_in).into_any_element())
     }
 }

@@ -1,6 +1,6 @@
 //! The one interface for all protocols.
 
-use std::{future::Future, pin::Pin, sync::Arc};
+use std::{any::Any, future::Future, pin::Pin, sync::Arc};
 
 use sluice_core::{Entry, HostKey, RemotePath, TerminalSize};
 
@@ -13,7 +13,7 @@ use crate::{
 pub type Pending<T> = Pin<Box<dyn Future<Output = Result<T, RemoteError>> + Send>>;
 
 /// The files of a server.
-pub trait RemoteFs: Send + Sync {
+pub trait RemoteFs: Any + Send + Sync {
     /// The folder the account starts in.
     fn home(&self) -> Pending<RemotePath>;
 
@@ -41,6 +41,17 @@ pub trait RemoteFs: Send + Sync {
     /// Copies one file over a session of its own. `control` shows the progress and stops
     /// it.
     fn transfer(&self, job: Job, control: Arc<Control>) -> Pending<Receipt>;
+
+    /// Whether it waits for the user to log in again, because the connection that the login
+    /// opened is gone.
+    fn login_is_lost(&self) -> bool {
+        false
+    }
+
+    /// Takes over the login of `newer`, a later connection for the same saved server, so
+    /// that transfers which wait for one go on. If it leads to another account or another
+    /// key, they fail instead.
+    fn adopt(&self, _newer: &dyn RemoteFs) {}
 
     /// Starts the login shell of the account in a session of its own, in `folder` if one
     /// is given.

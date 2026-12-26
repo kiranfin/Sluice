@@ -102,6 +102,7 @@ impl Shell {
         vec![
             cx.observe_in(&tab.session, window, move |this, session, window, cx| {
                 this.attach_edits(&session, cx);
+                this.hand_over_login(&session, cx);
                 this.remember_tabs(cx);
                 this.leave_terminal(id, window, cx);
                 cx.notify();

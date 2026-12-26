@@ -1,6 +1,6 @@
 //! [`RemoteFs`] for every protocol that offers [`Wire`]s.
 
-use std::{sync::Arc, time::Duration};
+use std::{any::Any, sync::Arc, time::Duration};
 
 use sluice_core::{Entry, RemotePath, TerminalSize};
 use tokio::runtime::Handle;
@@ -89,6 +89,19 @@ impl<D: Dialer> RemoteFs for Files<D> {
             transfer::transfer(&pool, job, &control).await
         })
     }
+
+    fn login_is_lost(&self) -> bool {
+        self.pool.is_lost()
+    }
+
+    fn adopt(&self, newer: &dyn RemoteFs) {
+        let newer: &dyn Any = newer;
+        match newer.downcast_ref::<Self>() {
+            Some(newer) => self.pool.take_over(&newer.pool),
+            None => self.pool.leave(),
+        }
+    }
+
     fn shell(&self, size: TerminalSize, folder: Option<RemotePath>) -> Pending<Shell> {
         let pool = Arc::clone(&self.pool);
         run(

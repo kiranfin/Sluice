@@ -78,7 +78,7 @@ impl TransferItem {
             job: request.planned.job,
             outcome: None,
             unkept: None,
-            control: Arc::default(),
+            control: queued(),
             files: request.files,
             rate: Rate::default(),
             again: None,
@@ -135,6 +135,12 @@ impl TransferItem {
         }
     }
 
+    /// Whether it waits for the user to log in again.
+    #[must_use]
+    pub fn awaits_login(&self) -> bool {
+        self.is_active() && self.control.phase() == Phase::AwaitingLogin
+    }
+
     /// Whether it goes to the server.
     #[must_use]
     pub fn is_upload(&self) -> bool {
@@ -161,8 +167,19 @@ impl TransferItem {
         self.size.saturating_sub(self.control.progress().0)
     }
 
+    /// Ends it with `reason` although nothing went wrong with the copy itself.
+    pub(super) fn give_up(&mut self, reason: &'static str) {
+        self.outcome = Some(Outcome::Failed(reason.into()));
+        self.control.cancel();
+        self.again = None;
+    }
+
     /// Takes in how the current attempt ended.
     pub(super) fn settle(&mut self, result: &Result<Receipt, RemoteError>) {
+        // Given up on before it ended, so the reason is known already.
+        if self.outcome.is_some() {
+            return;
+        }
         self.outcome = Some(match result {
             Ok(_) => Outcome::Done,
             Err(RemoteError::Cancelled) => Outcome::Cancelled,
@@ -195,7 +212,7 @@ impl TransferItem {
     pub(super) fn restart(&mut self) {
         self.outcome = None;
         self.unkept = None;
-        self.control = Arc::default();
+        self.control = queued();
         self.rate = Rate::default();
         // It reads the source anew.
         self.again = None;
@@ -206,6 +223,11 @@ impl TransferItem {
             *direct = true;
         }
     }
+}
+
+/// A transfer of this list waits for a lost login, since the user sees it here.
+fn queued() -> Arc<Control> {
+    Arc::new(Control::patient())
 }
 
 fn same_target((server, job): (&ServerId, &Job), (other, next): (&ServerId, &Job)) -> bool {

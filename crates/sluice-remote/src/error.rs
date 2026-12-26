@@ -70,6 +70,9 @@ pub enum RemoteError {
     /// The connection is gone.
     #[error("the connection was lost")]
     Disconnected,
+    /// The login to renew would go to another account or to a server with another key.
+    #[error("the next login leads somewhere else")]
+    ServerChanged,
     /// Something of that name is already there.
     #[error("something of that name is already there")]
     AlreadyExists,

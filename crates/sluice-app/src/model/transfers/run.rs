@@ -10,7 +10,7 @@ use sluice_core::ServerId;
 use sluice_remote::{Control, Job, Phase, Receipt, RemoteError};
 
 use super::{
-    Arrived, Pace, Transfers,
+    Arrived, Pace, TransferItem, Transfers,
     batch::{Batch, End},
     needs_attention,
 };
@@ -94,7 +94,8 @@ impl Transfers {
             return;
         };
         let (mut bytes_left, mut files_left) = (0_u64, 0_u64);
-        for item in self.items.iter_mut().filter(|item| item.is_active()) {
+        let moving = |item: &&mut TransferItem| item.is_active() && !item.awaits_login();
+        for item in self.items.iter_mut().filter(moving) {
             // Waiting for a turn says nothing about the speed.
             if item.control.phase() != Phase::Waiting {
                 batch.add(item.measure(now));
@@ -127,8 +128,11 @@ impl Transfers {
             loop {
                 cx.background_executor().timer(TICK).await;
                 let running = this.update(cx, |this, cx| {
-                    this.measure(cx.background_executor().now());
-                    cx.notify();
+                    let now = cx.background_executor().now();
+                    this.measure(now);
+                    if this.watch_stall(now, cx) {
+                        cx.notify();
+                    }
                     this.ticking = this.active() > 0;
                     this.ticking
                 });

@@ -2,6 +2,8 @@
 
 use sluice_core::TimeLeft;
 
+use crate::model::Ended;
+
 /// Name of the box in the settings.
 pub const QUEUE_MESSAGE: &str = "Windows-Meldung nach langen Übertragungen";
 
@@ -15,6 +17,15 @@ pub fn under_way(count: usize, speed: Option<&str>, left: Option<TimeLeft>) -> S
     parts.extend(speed.map(str::to_owned));
     parts.extend(left.map(time_left));
     parts.join(", ")
+}
+
+/// How many transfers only wait for the user to log in again.
+#[must_use]
+pub fn awaiting_login(count: usize) -> String {
+    match count {
+        1 => "1 Übertragung wartet auf Anmeldung".into(),
+        _ => format!("{count} Übertragungen warten auf Anmeldung"),
+    }
 }
 
 /// State of a running transfer with its speed.
@@ -44,13 +55,10 @@ pub fn queue_ended_title(failed: usize, waiting: usize) -> &'static str {
 
 /// The message itself. It counts files and names the servers, never a file.
 #[must_use]
-pub fn queue_ended_body(
-    (arrived, failed, waiting): (usize, usize, usize),
-    (uploads, downloads): (bool, bool),
-    servers: &[String],
-) -> String {
-    let names = listed(servers);
-    let place = match (uploads, downloads) {
+pub fn queue_ended_body(ended: &Ended) -> String {
+    let (arrived, failed) = (ended.arrived, ended.failed);
+    let names = listed(&ended.servers);
+    let place = match (ended.uploads, ended.downloads) {
         (true, false) => format!("auf {names}"),
         (false, true) => format!("von {names}"),
         _ => format!("({names})"),
@@ -66,14 +74,19 @@ pub fn queue_ended_body(
             _ => format!("{failed} sind fehlgeschlagen"),
         });
     }
-    if waiting > 0 {
-        let what = match (parts.is_empty(), waiting) {
+    let waits = [
+        (ended.waiting, "deine Antwort"),
+        (ended.logins, "Anmeldung"),
+    ];
+    for (count, what) in waits.into_iter().filter(|&(count, _)| count > 0) {
+        // Only the first part of the message says which server it is about.
+        let who = match (parts.is_empty(), count) {
             (true, 1) => format!("1 Datei für {names} wartet"),
-            (true, _) => format!("{waiting} Dateien für {names} warten"),
+            (true, _) => format!("{count} Dateien für {names} warten"),
             (false, 1) => "1 wartet".to_owned(),
-            (false, _) => format!("{waiting} warten"),
+            (false, _) => format!("{count} warten"),
         };
-        parts.push(format!("{what} auf deine Antwort"));
+        parts.push(format!("{who} auf {what}"));
     }
     format!("{}.", parts.join(", "))
 }
@@ -98,9 +111,22 @@ fn listed(names: &[String]) -> String {
 mod tests {
     use super::*;
 
+    fn run(counts: (usize, usize, usize), ways: (bool, bool), servers: &[&str]) -> Ended {
+        let (arrived, failed, waiting) = counts;
+        let (uploads, downloads) = ways;
+        Ended {
+            arrived,
+            failed,
+            waiting,
+            uploads,
+            downloads,
+            servers: servers.iter().map(|&name| name.to_owned()).collect(),
+            ..Ended::default()
+        }
+    }
+
     fn body(counts: (usize, usize, usize), ways: (bool, bool), servers: &[&str]) -> String {
-        let servers: Vec<String> = servers.iter().map(|&name| name.to_owned()).collect();
-        queue_ended_body(counts, ways, &servers)
+        queue_ended_body(&run(counts, ways, servers))
     }
 
     #[test]
@@ -134,6 +160,29 @@ mod tests {
             body((3, 0, 1), (true, true), &["a", "b", "c"]),
             "3 Dateien sind (a, b und c) angekommen, 1 wartet auf deine Antwort."
         );
+    }
+
+    #[test]
+    fn the_message_says_what_waits_for_a_login() {
+        let mut only = run((0, 0, 0), (true, false), &["web"]);
+        only.logins = 1;
+        assert_eq!(
+            queue_ended_body(&only),
+            "1 Datei für web wartet auf Anmeldung."
+        );
+
+        let mut some = run((2, 0, 0), (true, false), &["web"]);
+        some.logins = 3;
+        assert_eq!(
+            queue_ended_body(&some),
+            "2 Dateien sind auf web angekommen, 3 warten auf Anmeldung."
+        );
+    }
+
+    #[test]
+    fn the_status_bar_counts_what_waits() {
+        assert_eq!(awaiting_login(1), "1 Übertragung wartet auf Anmeldung");
+        assert_eq!(awaiting_login(3), "3 Übertragungen warten auf Anmeldung");
     }
 
     #[test]

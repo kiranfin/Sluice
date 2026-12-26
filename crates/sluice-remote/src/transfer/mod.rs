@@ -5,7 +5,9 @@ mod copy;
 mod download;
 mod pool;
 mod run;
+mod turn;
 mod upload;
+mod way;
 
 use std::path::PathBuf;
 

@@ -40,7 +40,7 @@ fn base32(text: &str) -> Vec<u8> {
 }
 
 /// The code for this half minute, as an authenticator app shows it (RFC 6238).
-fn code() -> String {
+pub fn code() -> String {
     let since = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .expect("a clock");

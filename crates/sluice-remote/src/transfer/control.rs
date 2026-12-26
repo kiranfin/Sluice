@@ -15,6 +15,8 @@ pub enum Phase {
     Running,
     /// The connection was lost and a new attempt comes shortly.
     Retrying,
+    /// The connection was lost and only the user can log in again.
+    AwaitingLogin,
 }
 
 /// Shared between the transfer and the app: progress one way, cancelling the other.
@@ -25,6 +27,8 @@ pub struct Control {
     moved: AtomicU64,
     phase: AtomicU8,
     cancelled: watch::Sender<bool>,
+    /// Whether a lost login is waited for, or ends the transfer.
+    patient: bool,
 }
 
 impl Default for Control {
@@ -35,11 +39,28 @@ impl Default for Control {
             moved: AtomicU64::new(0),
             phase: AtomicU8::new(Phase::Waiting as u8),
             cancelled: watch::Sender::new(false),
+            patient: false,
         }
     }
 }
 
 impl Control {
+    /// For a transfer that stays in a list where the user sees it wait and can stop it.
+    /// Others fail when the login is lost.
+    #[must_use]
+    pub fn patient() -> Self {
+        Self {
+            patient: true,
+            ..Self::default()
+        }
+    }
+
+    /// Whether it was made by [`Self::patient`].
+    #[must_use]
+    pub fn is_patient(&self) -> bool {
+        self.patient
+    }
+
     /// Stops the transfer at its next step.
     pub fn cancel(&self) {
         self.cancelled.send_replace(true);
@@ -73,6 +94,7 @@ impl Control {
         match self.phase.load(Ordering::Relaxed) {
             1 => Phase::Running,
             2 => Phase::Retrying,
+            3 => Phase::AwaitingLogin,
             _ => Phase::Waiting,
         }
     }

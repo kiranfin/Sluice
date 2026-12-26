@@ -1,6 +1,7 @@
 //! An invented server that lives in memory.
 
 use std::{
+    any::Any,
     collections::{BTreeMap, HashSet},
     fs,
     future::poll_fn,
@@ -19,7 +20,7 @@ use sluice_remote::{
     RemoteError, RemoteFs, Replace, Shell, Unkept,
 };
 
-use super::shells::Shells;
+use super::{login::FakeLogin, shells::Shells};
 
 /// When the seeded files were last changed.
 pub const SEEDED: i64 = 1_790_000_000;
@@ -75,6 +76,8 @@ pub struct FakeServer {
     pub forgets_times: AtomicBool,
     /// Transfers fail as if the connection were gone.
     pub lost: AtomicBool,
+    /// How often the logins that were open have been taken away.
+    pub drops: AtomicUsize,
     /// Uploads only work when they write into the file itself.
     pub direct_only: AtomicBool,
     /// Transfers do not end before [`FakeServer::release`].
@@ -104,6 +107,7 @@ impl Default for FakeServer {
             refused: Mutex::default(),
             forgets_times: AtomicBool::new(false),
             lost: AtomicBool::new(false),
+            drops: AtomicUsize::new(0),
             direct_only: AtomicBool::new(false),
             held: AtomicBool::new(false),
             queued: AtomicBool::new(false),
@@ -167,6 +171,11 @@ impl FakeServer {
             let size = self.size(path).unwrap();
             vec![b'x'; usize::try_from(size).unwrap()]
         })
+    }
+
+    /// Takes away every login there is, as a server does that was restarted.
+    pub fn drop_logins(&self) {
+        self.drops.fetch_add(1, Ordering::SeqCst);
     }
 
     /// A file that only this server has.
@@ -355,7 +364,10 @@ fn receipt(size: u64, here: i64, there: i64) -> Receipt {
 }
 
 /// A connection to a [`FakeServer`].
-pub struct FakeFiles(pub Arc<FakeServer>);
+pub struct FakeFiles {
+    pub server: Arc<FakeServer>,
+    pub login: Arc<FakeLogin>,
+}
 
 impl RemoteFs for FakeFiles {
     fn home(&self) -> Pending<RemotePath> {
@@ -363,7 +375,7 @@ impl RemoteFs for FakeFiles {
     }
 
     fn list(&self, folder: RemotePath) -> Pending<Vec<Entry>> {
-        let server = self.0.clone();
+        let server = self.server.clone();
         Box::pin(async move {
             server.wait_if(&server.slow_lists).await;
             if server.lists_fail.load(Ordering::Relaxed) {
@@ -374,7 +386,7 @@ impl RemoteFs for FakeFiles {
     }
 
     fn make_folder(&self, folder: RemotePath) -> Pending<()> {
-        let server = self.0.clone();
+        let server = self.server.clone();
         // Like the real connections, this creates the folders above it, too.
         Box::pin(async move {
             let mut current = Some(folder);
@@ -389,12 +401,12 @@ impl RemoteFs for FakeFiles {
     }
 
     fn rename(&self, from: RemotePath, to: RemotePath) -> Pending<()> {
-        let server = self.0.clone();
+        let server = self.server.clone();
         Box::pin(async move { server.rename(from.as_str(), to.as_str()) })
     }
 
     fn delete(&self, path: RemotePath) -> Pending<()> {
-        let server = self.0.clone();
+        let server = self.server.clone();
         Box::pin(async move {
             server.remove(path.as_str());
             Ok(())
@@ -402,12 +414,24 @@ impl RemoteFs for FakeFiles {
     }
 
     fn set_permissions(&self, job: ModeJob, run: Arc<ModeRun>) -> Pending<ModeReport> {
-        let server = self.0.clone();
+        let server = self.server.clone();
         Box::pin(async move { server.change_modes(&job, &run) })
     }
 
+    fn login_is_lost(&self) -> bool {
+        self.login.is_lost(&self.server)
+    }
+
+    fn adopt(&self, newer: &dyn RemoteFs) {
+        let newer: &dyn Any = newer;
+        if let Some(newer) = newer.downcast_ref::<Self>() {
+            self.login.take_over(&newer.login, &self.server);
+        }
+    }
+
     fn transfer(&self, job: Job, control: Arc<Control>) -> Pending<Receipt> {
-        let server = self.0.clone();
+        let server = self.server.clone();
+        let login = self.login.clone();
         Box::pin(async move {
             server.wait_if(&server.queued).await;
             control.enter(Phase::Running);
@@ -417,12 +441,13 @@ impl RemoteFs for FakeFiles {
                 Job::Download { .. } => 0,
             };
             server.wait_if(&server.held).await;
+            login.wait(&server, &control).await?;
             server.copy(&job, read, &control)
         })
     }
 
     fn shell(&self, size: TerminalSize, folder: Option<RemotePath>) -> Pending<Shell> {
-        let server = self.0.clone();
+        let server = self.server.clone();
         Box::pin(async move { server.shells.open(size, folder) })
     }
 }

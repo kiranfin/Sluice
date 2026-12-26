@@ -38,6 +38,16 @@ impl Line {
         Ok((line, first))
     }
 
+    /// Whether the shared connection is gone, which only a new login replaces.
+    pub(crate) fn is_lost(&self) -> bool {
+        self.held.as_ref().is_some_and(|held| held.is_closed())
+    }
+
+    /// Whether `other` goes to the same account of the same server.
+    pub(crate) fn same_account(&self, other: &Self) -> bool {
+        self.target == other.target && self.trusted == other.trusted
+    }
+
     /// The shared connection, or a new one of its own.
     pub(crate) async fn connection(&self) -> Result<Arc<Connection>, RemoteError> {
         match &self.held {
@@ -46,6 +56,45 @@ impl Line {
             None => Connection::open(&self.target, &self.trusted, &self.credential)
                 .await
                 .map(Arc::new),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use secrecy::SecretString;
+    use sluice_core::Protocol;
+
+    use super::*;
+
+    fn line(host: &str, port: u16, user: &str, fingerprint: &str) -> Line {
+        Line {
+            target: Target {
+                protocol: Protocol::Sftp,
+                host: host.into(),
+                port,
+                user: user.into(),
+            },
+            trusted: HostKey {
+                algorithm: "ssh-ed25519".into(),
+                fingerprint: fingerprint.into(),
+            },
+            credential: Credential::Password(SecretString::from("made up")),
+            held: None,
+        }
+    }
+
+    #[test]
+    fn only_the_same_account_on_the_same_server_takes_over() {
+        let old = line("web.test", 22, "deploy", "one");
+        assert!(old.same_account(&line("web.test", 22, "deploy", "one")));
+        for other in [
+            line("db.test", 22, "deploy", "one"),
+            line("web.test", 2222, "deploy", "one"),
+            line("web.test", 22, "root", "one"),
+            line("web.test", 22, "deploy", "two"),
+        ] {
+            assert!(!old.same_account(&other));
         }
     }
 }

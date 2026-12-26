@@ -2,6 +2,7 @@
 
 mod chmod;
 mod compare;
+mod login;
 mod memory;
 mod ops;
 mod plan;
@@ -72,11 +73,13 @@ fn rules() -> CompareRules {
 
 /// A connected account on `server`.
 fn files(server: &Memory) -> Files<MemoryDialer> {
-    Files::new(
-        Handle::current(),
-        server.wire(),
-        MemoryDialer(server.clone()),
-    )
+    Files::new(Handle::current(), server.wire(), MemoryDialer::own(server))
+}
+
+/// A connected account whose login the user was asked about.
+fn asked_files(server: &Memory, account: &'static str) -> Files<MemoryDialer> {
+    let dialer = MemoryDialer::shared(server, account);
+    Files::new(Handle::current(), server.wire(), dialer)
 }
 
 fn path(text: &str) -> RemotePath {

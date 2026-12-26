@@ -117,6 +117,13 @@ impl Session {
         self.server.as_ref()
     }
 
+    /// Whether the server can be reached. A shared connection that is gone cannot, although
+    /// its folders stay on screen.
+    #[must_use]
+    pub fn is_live(&self) -> bool {
+        matches!(&self.phase, Phase::Connected(files) if !files.login_is_lost())
+    }
+
     /// Whether it is connected or on the way there.
     #[must_use]
     pub fn is_busy(&self) -> bool {

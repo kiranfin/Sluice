@@ -22,6 +22,7 @@ use sluice_remote::{
 
 use super::{
     FINGERPRINT, PASSWORD,
+    login::FakeLogin,
     server::{FakeFiles, FakeServer},
 };
 
@@ -143,13 +144,15 @@ impl Connector for FakeConnector {
         } else {
             self.server.clone()
         };
+        let account = format!("{}@{}:{}", to.user, to.host, to.port);
         Box::pin(async move {
             server.wait_if(&server.slow_login).await;
             if let Some(code) = code {
                 *asked.lock().unwrap() += 1;
                 ask_code(questions, &server, &hangs_up, code).await?;
             }
-            let files = FakeFiles(server);
+            let login = Arc::new(FakeLogin::new(account, &server));
+            let files = FakeFiles { server, login };
             if accepted {
                 Ok(Arc::new(files) as Arc<dyn RemoteFs>)
             } else {

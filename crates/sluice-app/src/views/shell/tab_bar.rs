@@ -26,7 +26,7 @@ impl Shell {
         let session = tab.session.read(cx);
         let server = session.server(cx);
         let running = server.map_or(0, |server| self.transfers.read(cx).active_for(&server.id));
-        let live = matches!(session.phase(), Phase::Connected(_));
+        let live = session.is_live();
         let asking = session.awaits_user() || tab.files.read(cx).has_question();
         let sign = match server {
             _ if asking => TabSign::Question,

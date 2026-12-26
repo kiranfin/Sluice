@@ -22,8 +22,8 @@ pub struct Pace {
     pub left: Option<Duration>,
 }
 
-/// What a run of the queue did, told once nothing runs any more. Cancelled files are not
-/// counted, the user knows about those.
+/// What a run of the queue did, told once nothing runs any more, or once all that is left
+/// waits for a login. Cancelled files are not counted, the user knows about those.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Ended {
     /// How long it ran.
@@ -34,12 +34,22 @@ pub struct Ended {
     pub failed: usize,
     /// Files that only wait for an answer.
     pub waiting: usize,
+    /// Files that only wait for the user to log in again.
+    pub logins: usize,
     /// Whether any of them went to a server.
     pub uploads: bool,
     /// Whether any of them came from a server.
     pub downloads: bool,
     /// Names of their servers, each once, in alphabetical order.
     pub servers: Vec<String>,
+}
+
+impl Ended {
+    fn involve(&mut self, upload: bool, server: &str) {
+        self.uploads |= upload;
+        self.downloads |= !upload;
+        self.servers.push(server.to_owned());
+    }
 }
 
 /// How one file of the run ended.
@@ -68,6 +78,8 @@ pub(super) struct Batch {
     files: Rate,
     moved: u64,
     finished: u64,
+    /// All that is left waits for a login, which the user has been told.
+    stalled: bool,
 }
 
 impl Batch {
@@ -79,6 +91,7 @@ impl Batch {
             files: Rate::default(),
             moved: 0,
             finished: 0,
+            stalled: false,
         };
         batch.sample(now);
         batch
@@ -116,21 +129,37 @@ impl Batch {
         }
     }
 
-    pub(super) fn ended(self, now: Instant) -> Ended {
+    pub(super) fn ended(&self, now: Instant) -> Ended {
+        self.summary(now, std::iter::empty())
+    }
+
+    /// Notes whether all that is left waits for a login, and returns what it was before.
+    pub(super) fn stall(&mut self, stalled: bool) -> bool {
+        std::mem::replace(&mut self.stalled, stalled)
+    }
+
+    /// What the run did so far, with `logins` as what waits for a new login.
+    pub(super) fn summary<'a>(
+        &self,
+        now: Instant,
+        logins: impl Iterator<Item = &'a TransferItem>,
+    ) -> Ended {
         let mut ended = Ended {
             took: now.saturating_duration_since(self.since),
             ..Ended::default()
         };
-        for end in self.ends.into_values() {
+        for end in self.ends.values() {
             match end.outcome {
                 Outcome::Done => ended.arrived += 1,
                 Outcome::Failed(_) => ended.failed += 1,
                 Outcome::AwaitsDirect(_) => ended.waiting += 1,
                 Outcome::Cancelled => continue,
             }
-            ended.uploads |= end.upload;
-            ended.downloads |= !end.upload;
-            ended.servers.push(end.server);
+            ended.involve(end.upload, &end.server);
+        }
+        for item in logins {
+            ended.logins += 1;
+            ended.involve(item.is_upload(), &item.server_name);
         }
         ended.servers.sort();
         ended.servers.dedup();

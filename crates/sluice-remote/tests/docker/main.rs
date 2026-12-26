@@ -12,6 +12,7 @@ mod codes;
 mod compare;
 mod ftp;
 mod permissions;
+mod relogin;
 mod shell;
 mod ssh;
 mod transfer;

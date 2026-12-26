@@ -1,4 +1,5 @@
-//! The message of Windows once a long queue has ended while Sluice was not in front.
+//! The message of Windows once a long queue has ended, or only waits for a login, while
+//! Sluice was not in front.
 
 use std::time::Duration;
 
@@ -34,17 +35,17 @@ impl Shell {
 
     fn tell(&self, ended: &Ended, cx: &Context<Self>) {
         let wanted = !self.catalog.read(cx).settings().no_queue_message;
-        let counts = (ended.arrived, ended.failed, ended.waiting);
+        let nothing = (ended.arrived, ended.failed, ended.waiting, ended.logins) == (0, 0, 0, 0);
         // Terminals in windows of their own count as Sluice being in front, too.
         let away = cx.active_window().is_none();
-        if !wanted || !away || ended.took < LONG || counts == (0, 0, 0) {
+        if !wanted || !away || ended.took < LONG || nothing {
             return;
         }
-        let ways = (ended.uploads, ended.downloads);
+        let waiting = ended.waiting + ended.logins;
         cx.show_system_notification(SystemNotification {
             tag: TAG.into(),
-            title: strings::queue_ended_title(ended.failed, ended.waiting).into(),
-            body: strings::queue_ended_body(counts, ways, &ended.servers).into(),
+            title: strings::queue_ended_title(ended.failed, waiting).into(),
+            body: strings::queue_ended_body(ended).into(),
             actions: Vec::new(),
         });
     }

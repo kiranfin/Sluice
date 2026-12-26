@@ -3,7 +3,7 @@
 use sluice_core::Protocol;
 
 /// A server and the account on it.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Target {
     /// How files travel.
     pub protocol: Protocol,

@@ -99,6 +99,10 @@ pub const RETRYING: &str = "Neuer Versuch …";
 pub const CANCELLED: &str = "Abgebrochen";
 /// State of a transfer.
 pub const NEEDS_ANSWER: &str = "Wartet auf dich";
+/// State of a transfer whose connection only the user can open again.
+pub const AWAITING_LOGIN: &str = "Wartet auf Anmeldung";
+/// Why a transfer that waited for a login cannot go on.
+pub const SERVER_GONE: &str = "Der Server ist nicht mehr gespeichert";
 
 /// State of a transfer.
 pub const UPLOADING: &str = "Wird hochgeladen";
@@ -203,6 +207,7 @@ pub fn name_error(error: NameError) -> &'static str {
 pub fn transfer_error(error: &RemoteError) -> gpui_kit::SharedString {
     match error {
         RemoteError::PermissionDenied => "Keine Berechtigung".into(),
+        RemoteError::ServerChanged => "Der Server wurde inzwischen geändert".into(),
         RemoteError::NotFound => "Gibt es nicht mehr".into(),
         RemoteError::AlreadyExists => "Dort liegt ein Ordner mit diesem Namen".into(),
         other => remote_error(other),

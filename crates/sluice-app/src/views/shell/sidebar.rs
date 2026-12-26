@@ -72,7 +72,10 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> NavEntry {
         let chosen = self.chosen_in_front(&server.id, cx);
-        let live = self.connected(&server.id, cx);
+        let live = self.tabs.list.iter().any(|tab| {
+            let session = tab.session.read(cx);
+            session.chosen() == Some(&server.id) && session.is_live()
+        });
         let mark = server_icon(server.icon, server.color, cx);
         let (id, menu_id) = (server.id.clone(), server.id);
         let open = cx.listener(move |this, _, window, cx| {

@@ -22,6 +22,14 @@ const REWIND: u64 = 8 * 1024 * 1024;
 impl Dialer for Line {
     type Wire = SftpWire;
 
+    fn is_lost(&self) -> bool {
+        Line::is_lost(self)
+    }
+
+    fn same_account(&self, other: &Self) -> bool {
+        Line::same_account(self, other)
+    }
+
     async fn dial(&self) -> Result<SftpWire, RemoteError> {
         SftpWire::over(self.connection().await?).await
     }

@@ -7,6 +7,7 @@ mod dock;
 mod edit_dialog;
 mod editing;
 mod lines;
+mod login;
 mod menus;
 mod notify;
 mod overlays;
@@ -111,6 +112,7 @@ impl Shell {
         Self::guard_closing(window, cx);
         cx.observe(&transfers, |_, _, cx| cx.notify()).detach();
         Self::follow_queue_end(&transfers, window, cx);
+        Self::follow_login_wishes(&transfers, window, cx);
         let edits = cx.new(|_| Edits::new(services.clone(), catalog.clone()));
         let editor = Self::editor_dialog(&edits, &catalog, window, cx);
         let (diff, versions) = Self::version_dialogs(&services, &catalog, &transfers, cx);

@@ -2,6 +2,7 @@
 
 mod desktop;
 pub mod fakes;
+mod login;
 mod queries;
 mod rights;
 pub mod server;

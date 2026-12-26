@@ -2,7 +2,7 @@
 
 use sluice_core::{RemotePath, retry_delay};
 
-use super::{Control, Phase, Pool, Receipt, Task};
+use super::{Control, Phase, Pool, Receipt, Task, turn::Turn};
 use crate::{
     RemoteError,
     wire::{Dialer, Wire},
@@ -13,9 +13,8 @@ pub(super) async fn run<D: Dialer, T: Task<D::Wire>>(
     mut task: T,
     control: &Control,
 ) -> Result<Receipt, RemoteError> {
-    let _turn = control.guard(pool.turn()).await??;
-    control.enter(Phase::Running);
-    let failure = match attempts(pool, &mut task, control).await {
+    let mut turn = Turn::new(pool);
+    let failure = match attempts(pool, &mut turn, &mut task, control).await {
         Ok(receipt) => return Ok(receipt),
         Err(failure) => failure,
     };
@@ -43,13 +42,15 @@ pub(super) async fn run<D: Dialer, T: Task<D::Wire>>(
 }
 
 /// Tries until it works, the failure is final or the patience is used up.
-async fn attempts<D: Dialer, T: Task<D::Wire>>(
-    pool: &Pool<D>,
+async fn attempts<'a, D: Dialer, T: Task<D::Wire>>(
+    pool: &'a Pool<D>,
+    turn: &mut Turn<'a, D>,
     task: &mut T,
     control: &Control,
 ) -> Result<Receipt, RemoteError> {
     let mut retry = 0;
     loop {
+        turn.wait(control).await?;
         let failure = match control.guard(pool.take()).await? {
             Err(error) => error,
             Ok(loan) => match attempt(&loan.wire, task, control).await {
@@ -70,6 +71,10 @@ async fn attempts<D: Dialer, T: Task<D::Wire>>(
         ) {
             return Err(failure);
         }
+        // A login that is gone is no attempt: the next round waits for a new one.
+        if control.is_patient() && pool.is_lost() {
+            continue;
+        }
         retry += 1;
         let Some(pause) = retry_delay(retry) else {
             return Err(failure);
@@ -77,7 +82,6 @@ async fn attempts<D: Dialer, T: Task<D::Wire>>(
         tracing::warn!(error = %failure, retry, "transfer interrupted");
         control.enter(Phase::Retrying);
         control.guard(tokio::time::sleep(pause)).await?;
-        control.enter(Phase::Running);
     }
 }
 

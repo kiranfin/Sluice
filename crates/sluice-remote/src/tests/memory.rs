@@ -175,7 +175,33 @@ impl State {
     }
 }
 
-pub(super) struct MemoryDialer(pub(super) Memory);
+pub(super) struct MemoryDialer {
+    server: Memory,
+    account: &'static str,
+    /// Set for a login that only the user can renew: the connections there had been
+    /// dropped when it was made.
+    shared: Option<usize>,
+}
+
+impl MemoryDialer {
+    /// Logs in again by itself whenever a connection is needed.
+    pub(super) fn own(server: &Memory) -> Self {
+        Self {
+            server: server.clone(),
+            account: "deploy",
+            shared: None,
+        }
+    }
+
+    /// A login to `account` that the user was asked about.
+    pub(super) fn shared(server: &Memory, account: &'static str) -> Self {
+        Self {
+            server: server.clone(),
+            account,
+            shared: Some(server.state().generation),
+        }
+    }
+}
 
 /// How long a session that the server accepts takes to open; a refusal is faster.
 const OPENING_STEPS: usize = 8;
@@ -183,9 +209,21 @@ const OPENING_STEPS: usize = 8;
 impl Dialer for MemoryDialer {
     type Wire = MemoryWire;
 
+    fn is_lost(&self) -> bool {
+        let generation = self.server.state().generation;
+        self.shared.is_some_and(|made| made != generation)
+    }
+
+    fn same_account(&self, other: &Self) -> bool {
+        self.account == other.account
+    }
+
     async fn dial(&self) -> Result<MemoryWire, RemoteError> {
+        if self.is_lost() {
+            return Err(RemoteError::Disconnected);
+        }
         let unreachable = {
-            let mut state = self.0.state();
+            let mut state = self.server.state();
             state.dials += 1;
             let away = state.away > 0;
             state.away = state.away.saturating_sub(1);
@@ -195,7 +233,7 @@ impl Dialer for MemoryDialer {
             return Err(RemoteError::Unreachable("off".into()));
         }
         let limited = {
-            let mut state = self.0.state();
+            let mut state = self.server.state();
             if state.sessions == Some(0) {
                 return Err(RemoteError::NoChannel);
             }
@@ -205,7 +243,7 @@ impl Dialer for MemoryDialer {
         for _ in 0..if limited { OPENING_STEPS } else { 0 } {
             tokio::task::yield_now().await;
         }
-        Ok(self.0.wire())
+        Ok(self.server.wire())
     }
 
     #[expect(clippy::unused_async_trait_impl, reason = "the fake answers at once")]
