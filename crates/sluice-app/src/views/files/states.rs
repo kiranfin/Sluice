@@ -1,6 +1,7 @@
 //! What fills a column: the list, or why there is none.
 
 use gpui_kit::{AnyElement, Context, IntoElement as _, ParentElement as _, Styled as _, div, px};
+use sluice_core::ServerId;
 
 use super::{
     column::ColumnView,
@@ -34,8 +35,8 @@ impl ColumnView {
                     Phase::Setback(setback) if self.side == Side::Remote => {
                         self.after_setback(*setback, cx)
                     }
-                    Phase::AgentTrouble { edit, .. } if self.side == Side::Remote => {
-                        self.after_agent_trouble(*edit, cx)
+                    Phase::Trouble { edit, again, .. } if self.side == Side::Remote => {
+                        Self::after_trouble(edit.clone(), *again, cx)
                     }
                     _ => self.retry(cx),
                 };
@@ -64,16 +65,17 @@ impl ColumnView {
             .into_any_element()
     }
 
-    /// Another try with the agent, or another key for the server first.
-    fn after_agent_trouble(&self, edit: bool, cx: &mut Context<Self>) -> AnyElement {
-        let id = self.session.read(cx).chosen().cloned();
-        let again = ActionButton::new("login-again", strings::TRY_AGAIN, ButtonKind::Secondary)
-            .on_click(cx.listener(|this, _, _, cx| this.reconnect(cx)));
-        let change = id.filter(|_| edit).map(|id| {
+    /// Another try, or the settings of the server `edit` first.
+    fn after_trouble(edit: Option<ServerId>, again: bool, cx: &mut Context<Self>) -> AnyElement {
+        let again = again.then(|| {
+            ActionButton::new("login-again", strings::TRY_AGAIN, ButtonKind::Secondary)
+                .on_click(cx.listener(|this, _, _, cx| this.reconnect(cx)))
+        });
+        let change = edit.map(|id| {
             ActionButton::new("edit-server", strings::EDIT_SERVER, ButtonKind::Secondary)
                 .on_click(cx.listener(move |_, _, _, cx| cx.emit(Request::Manage(id.clone()))))
         });
-        ways([Some(again), change])
+        ways([again, change])
     }
 
     /// Another try at a login the user was asked about, or another password first.
@@ -81,7 +83,7 @@ impl ColumnView {
         let session = self.session.clone();
         let again = ActionButton::new("login-again", strings::TRY_AGAIN, ButtonKind::Secondary)
             .on_click(move |_, _, cx| session.update(cx, Session::retry));
-        let refused = setback == Setback::Rejected && self.session.read(cx).takes_password(cx);
+        let refused = setback == Setback::Rejected && self.session.read(cx).takes_password();
         let session = self.session.clone();
         let other = refused.then(|| {
             ActionButton::new(

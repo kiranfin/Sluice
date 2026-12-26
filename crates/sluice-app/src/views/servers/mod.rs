@@ -11,6 +11,7 @@ mod form;
 mod form_view;
 mod group;
 mod import;
+mod jump;
 mod list;
 mod look;
 mod store;
@@ -137,6 +138,7 @@ impl Servers {
             }
             None => self.form.reset(window, cx),
         }
+        self.refresh_jump_choice(window, cx);
         self.refresh_agent_keys(window, cx);
         cx.notify();
     }

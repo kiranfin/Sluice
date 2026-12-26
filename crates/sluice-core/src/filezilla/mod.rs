@@ -86,6 +86,7 @@ fn server(fields: &xml::Fields) -> Option<ImportedServer> {
         remote_dir: remote_dir::decode(fields.get("RemoteDir")),
         ignore: IgnoreRules::default(),
         no_versions: false,
+        jump: None,
         web_address: None,
         more_pairs: Vec::new(),
         bookmarks: Vec::new(),

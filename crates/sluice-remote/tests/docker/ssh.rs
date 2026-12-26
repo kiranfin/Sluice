@@ -20,6 +20,7 @@ fn target() -> Target {
         host: test_server::HOST.into(),
         port: test_server::SSH_PORT,
         user: test_server::USER.into(),
+        via: None,
     }
 }
 

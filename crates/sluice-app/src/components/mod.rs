@@ -72,7 +72,7 @@ pub use icon_button::IconButton;
 pub use key_row::{KeyState, key_row};
 pub use logo::logo;
 pub use menu::{MenuItem, MenuLine, MenuTitle, OpenMenu};
-pub use message::{MessageKind, message};
+pub use message::{MessageKind, message, way_note};
 pub use nav_entry::{NavEntry, connection_dot};
 pub use notice::notice;
 pub use panel::{PanelHeading, panel};

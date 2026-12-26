@@ -1,9 +1,10 @@
 //! The questions on top of the dialog.
 
 use gpui_kit::{
-    AnyElement, Context, IntoElement as _, ParentElement as _, Styled as _, Window, div,
+    AnyElement, Context, IntoElement as _, ParentElement as _, SharedString, Styled as _, Window,
+    div,
 };
-use sluice_core::ServerId;
+use sluice_core::{ServerId, reached_through};
 
 use super::Servers;
 use crate::{
@@ -54,13 +55,19 @@ impl Servers {
     }
 
     /// The dialog that says `title` and `text` over the list of servers.
-    fn asking(&self, title: String, text: &'static str, cx: &mut Context<Self>) -> Dialog {
+    fn asking(
+        &self,
+        title: String,
+        text: impl Into<SharedString>,
+        cx: &mut Context<Self>,
+    ) -> Dialog {
         let muted = theme::current(cx).colors.muted;
         let view = cx.entity();
         let cancel = move |window: &mut Window, cx: &mut gpui_kit::App| {
             view.update(cx, |this, cx| this.close_question(window, cx));
         };
-        Dialog::new(title, &self.ask_focus, cancel).child(div().text_color(muted).child(text))
+        let text = div().text_color(muted).child(text.into());
+        Dialog::new(title, &self.ask_focus, cancel).child(text)
     }
 
     pub(super) fn question(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -77,13 +84,25 @@ impl Servers {
 
     fn remove_question(&self, cx: &mut Context<Self>) -> Option<Dialog> {
         let id = self.form.editing.as_ref()?;
-        let name = self.catalog.read(cx).server(id)?.name.clone();
+        let catalog = self.catalog.read(cx);
+        let name = catalog.server(id)?.name.clone();
+        let behind = reached_through(catalog.servers(), id);
+        let behind: Vec<&str> = behind.iter().map(|server| server.name.as_str()).collect();
+        let used = (!behind.is_empty()).then(|| strings::used_as_jump_host(&behind));
         let confirm = ActionButton::new("dialog-confirm", strings::REMOVE, ButtonKind::Danger)
             .on_click(cx.listener(|this, _, window, cx| {
                 this.close_question(window, cx);
                 this.remove(window, cx);
             }));
-        let dialog = self.asking(strings::remove_title(&name), strings::REMOVE_BODY, cx);
+        let title = strings::remove_title(&name);
+        let dialog = match used {
+            Some(used) => {
+                let muted = theme::current(cx).colors.muted;
+                let rest = div().text_color(muted).child(strings::REMOVE_BODY);
+                self.asking(title, used, cx).child(rest)
+            }
+            None => self.asking(title, strings::REMOVE_BODY, cx),
+        };
         Some(dialog.buttons([confirm, Self::cancel_button(cx)]))
     }
 

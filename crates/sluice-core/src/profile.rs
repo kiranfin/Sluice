@@ -109,6 +109,9 @@ pub struct ServerProfile {
     /// How to log in.
     #[serde(default)]
     pub login: Login,
+    /// The saved server this one is reached through. It never connects directly then.
+    #[serde(default)]
+    pub jump: Option<ServerId>,
     /// Folder of this PC that opens with the server.
     #[serde(default)]
     pub local_dir: Option<PathBuf>,
@@ -165,6 +168,8 @@ impl ServerProfile {
             && self.host.eq_ignore_ascii_case(&other.host)
             && self.port == other.port
             && self.user == other.user
+            // The same address by another way may be another machine.
+            && self.jump == other.jump
     }
 }
 
@@ -188,6 +193,7 @@ pub(crate) mod tests {
             port: 22,
             user: "deploy".into(),
             login: Login::Password,
+            jump: None,
             local_dir: None,
             remote_dir: None,
             web_address: None,
@@ -246,5 +252,21 @@ pub(crate) mod tests {
         assert!(a.same_account(&b));
         b.user = "root".into();
         assert!(!a.same_account(&b));
+    }
+
+    #[test]
+    fn another_way_is_another_account() {
+        let direct = profile("localhost");
+        let mut behind = direct.clone();
+        behind.jump = Some(ServerId::new());
+        assert!(!direct.same_account(&behind));
+    }
+
+    #[test]
+    fn a_server_saved_without_a_jump_host_connects_directly() {
+        let mut saved = serde_json::to_value(profile("example.net")).unwrap();
+        saved.as_object_mut().unwrap().remove("jump");
+        let loaded: ServerProfile = serde_json::from_value(saved).unwrap();
+        assert_eq!(loaded.jump, None);
     }
 }

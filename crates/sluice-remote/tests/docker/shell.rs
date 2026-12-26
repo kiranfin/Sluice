@@ -21,6 +21,7 @@ async fn shell_in(folder: Option<&str>, make: bool) -> (Shell, NetworkConnector)
         host: test_server::HOST.into(),
         port: test_server::SSH_PORT,
         user: test_server::USER.into(),
+        via: None,
     };
     let key = connector
         .identify(target.clone(), None)

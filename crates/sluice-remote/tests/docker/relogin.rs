@@ -24,6 +24,7 @@ async fn log_in(connector: &NetworkConnector, port: u16) -> Arc<dyn RemoteFs> {
         host: test_server::HOST.into(),
         port,
         user: test_server::USER.into(),
+        via: None,
     };
     let key = connector.identify(target.clone(), None).await;
     let key = key.expect("test server is running");

@@ -25,6 +25,12 @@ pub enum RemoteError {
         /// Fingerprint the server presented now.
         actual: String,
     },
+    /// The jump host allows no connection to go through it.
+    #[error("the jump host allows no forwarding")]
+    NoForwarding,
+    /// The jump host cannot open a connection to the server behind it.
+    #[error("the jump host cannot reach the server")]
+    JumpUnreachable,
     /// The server presented no host key.
     #[error("the server sent no host key")]
     NoHostKey,

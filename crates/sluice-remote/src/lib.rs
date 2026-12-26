@@ -9,6 +9,7 @@ mod error;
 mod files;
 mod fs;
 mod ftp;
+mod gate;
 mod network;
 mod ops;
 mod plan;
@@ -26,6 +27,7 @@ mod tests;
 pub use chmod::{Inside, Miss, Missed, ModeJob, ModeReport, ModeRun};
 pub use error::{DirectWrite, RemoteError};
 pub use fs::{Connector, Identity, Pending, RemoteFs};
+pub use gate::{Gate, Passage, Stream};
 pub use network::NetworkConnector;
 pub use plan::{
     Comparison, Folder, Plan, PlannedFile, Scan, Skip, compare_tree, plan_download, plan_upload,

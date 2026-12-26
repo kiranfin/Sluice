@@ -18,6 +18,7 @@ mod editor_safety;
 mod folders;
 mod groups;
 mod helpers;
+mod jump;
 mod layout;
 mod login;
 mod manage;

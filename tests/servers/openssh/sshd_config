@@ -10,3 +10,6 @@ MaxStartups 100
 PrintMotd no
 AcceptEnv LANG LC_*
 Subsystem sftp internal-sftp
+
+Match User sluice-closed
+    AllowTcpForwarding no

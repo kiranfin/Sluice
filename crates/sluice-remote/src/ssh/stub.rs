@@ -7,9 +7,10 @@ use std::{
 };
 
 use russh::keys::{HashAlg, PrivateKey};
-use russh::server::{self, Auth, PublicKeyOffer, Response, VerifiedPublicKey};
-use russh::{MethodKind, MethodSet};
-use tokio::net::TcpListener;
+use russh::server::{self, Auth, Msg, PublicKeyOffer, Response, Session, VerifiedPublicKey};
+use russh::{Channel, ChannelOpenFailure, MethodKind, MethodSet};
+use tokio::io::copy_bidirectional;
+use tokio::net::{TcpListener, TcpStream};
 
 /// The password of the account.
 pub(super) const PASSWORD: &str = "made up";
@@ -21,6 +22,8 @@ pub(super) struct Server {
     pub(super) password_only: bool,
     pub(super) takes: Vec<String>,
     pub(super) then_code: bool,
+    /// Lets connections go through it, as a jump host does.
+    pub(super) forwards: bool,
     pub(super) offered: Arc<Mutex<Vec<String>>>,
 }
 
@@ -60,6 +63,37 @@ impl server::Handler for Server {
             proceed_with_methods: Some(next),
             partial_success: true,
         })
+    }
+
+    async fn channel_open_direct_tcpip(
+        &mut self,
+        channel: Channel<Msg>,
+        host: &str,
+        port: u32,
+        _: &str,
+        _: u32,
+        reply: server::ChannelOpenHandle,
+        _: &mut Session,
+    ) -> Result<(), Self::Error> {
+        if !self.forwards {
+            reply
+                .reject(ChannelOpenFailure::AdministrativelyProhibited)
+                .await;
+            return Ok(());
+        }
+        let port = u16::try_from(port).unwrap_or_default();
+        let Ok(mut onward) = TcpStream::connect((host, port)).await else {
+            reply.reject(ChannelOpenFailure::ConnectFailed).await;
+            return Ok(());
+        };
+        reply.accept().await;
+        tokio::spawn(async move {
+            // How the connection ends does not matter here.
+            copy_bidirectional(&mut channel.into_stream(), &mut onward)
+                .await
+                .ok();
+        });
+        Ok(())
     }
 
     async fn auth_keyboard_interactive<'a>(

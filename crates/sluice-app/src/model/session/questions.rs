@@ -3,7 +3,7 @@
 use gpui_kit::Context;
 use secrecy::SecretString;
 use sluice_core::Login;
-use sluice_remote::{Asked, Question, Reply};
+use sluice_remote::{Asked, Gate, Question, Reply};
 
 use super::{Phase, SecretKind, Session};
 
@@ -61,14 +61,20 @@ impl Session {
 
     /// Logs in once more, with what was typed last or saved.
     pub fn retry(&mut self, cx: &mut Context<Self>) {
+        // A jump host that is gone has to be logged in to again first.
+        if self.gate.as_ref().is_some_and(Gate::is_lost)
+            && let Some(id) = self.server.clone()
+        {
+            return self.connect(id, cx);
+        }
         self.attempt += 1;
         self.log_in(cx);
     }
 
     /// Whether another password could make a difference.
     #[must_use]
-    pub fn takes_password(&self, cx: &gpui_kit::App) -> bool {
-        self.server(cx)
+    pub fn takes_password(&self) -> bool {
+        self.asking()
             .is_some_and(|server| server.login == Login::Password)
     }
 

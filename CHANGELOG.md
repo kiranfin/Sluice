@@ -26,6 +26,14 @@ Login.
   that connection is lost, it is opened again by itself.
 - Where the login with the agent fails, the message says why: no agent runs, it has no key, the chosen
   one is missing, the request was declined or the server took none.
+- "Verbinden über" in the server form reaches an SFTP server through another saved one, also
+  through several in a row. Files, transfers and the terminal all go that way.
+- Every server on the way is checked and logged in to on its own, with its own key, password or
+  code. The dialogs name it, and the status bar says "Verbunden mit … über …".
+- Removing a jump host asks first and names the servers that use it. They do not connect until
+  another way is chosen, and are never connected to directly instead.
+- A jump host that allows no forwarding and one that cannot reach the server are told apart.
+- "scp-Befehl kopieren" adds `-J` for such a server.
 
 ## 0.10.0
 

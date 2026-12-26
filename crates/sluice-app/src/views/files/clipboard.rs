@@ -1,7 +1,7 @@
 //! Paths and commands that go to the clipboard.
 
 use gpui_kit::{App, ClipboardItem, Context};
-use sluice_core::{EntryKind, Links, Protocol, path_lines, scp_command};
+use sluice_core::{EntryKind, Links, Protocol, path_lines, route, scp_command};
 
 use super::{Files, side::Side};
 use crate::{model::Place, strings};
@@ -57,7 +57,9 @@ impl Files {
             return None;
         };
         let path = folder.join(&entry.name)?;
-        scp_command(&server, &path, entry.kind == EntryKind::Folder)
+        let saved = self.catalog.read(cx).servers();
+        let way = route(saved, &server).ok()?;
+        scp_command(&way, &path, entry.kind == EntryKind::Folder)
     }
 
     /// The web address of the first picked entry of the active column, or of its folder,

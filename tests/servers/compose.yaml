@@ -9,11 +9,23 @@ x-credentials: &credentials
 services:
   openssh:
     build: ./openssh
-    environment: *credentials
+    environment:
+      <<: *credentials
+      # An account the server does not forward connections for.
+      SLUICE_TEST_CLOSED_USER: sluice-closed
     volumes:
       - ./generated:/generated
     ports:
       - "127.0.0.1:2222:22"
+    networks: [default, behind]
+
+  # No port on this computer: it is only reached through openssh.
+  inner:
+    build: ./openssh
+    environment: *credentials
+    volumes:
+      - ./generated:/generated
+    networks: [behind]
 
   # Asks for a one-time code, after the password or after a key.
   codes:
@@ -55,3 +67,8 @@ services:
     ports:
       - "127.0.0.1:2123:21"
       - "127.0.0.1:21300-21310:21300-21310"
+
+networks:
+  # Nothing gets in from outside Docker.
+  behind:
+    internal: true

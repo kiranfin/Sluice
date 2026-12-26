@@ -9,12 +9,13 @@ use russh::keys::{
     ssh_key::private::Ed25519Keypair,
 };
 use secrecy::SecretString;
+use sluice_core::Protocol;
 use tokio::io::DuplexStream;
 
 use super::super::{Login, Proof};
 use super::*;
 use crate::{
-    Questions,
+    Questions, Target,
     ssh::{
         handshake,
         host_key::Seen,
@@ -95,7 +96,14 @@ async fn log_in(
 ) -> Result<bool, RemoteError> {
     let port = serve(server.clone(), key(200)).await;
     let seen = Seen::default();
-    let (mut handle, watch) = handshake(("127.0.0.1", port), None, None, &seen).await?;
+    let target = Target {
+        protocol: Protocol::Sftp,
+        host: "127.0.0.1".into(),
+        port,
+        user: "deploy".into(),
+        via: None,
+    };
+    let (mut handle, watch) = handshake(&target, None, None, &seen).await?;
     let mut login = Login {
         handle: &mut handle,
         watch: &watch,

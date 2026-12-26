@@ -12,6 +12,7 @@ use super::prompt::Cancelled;
 use crate::{
     components::{
         ActionButton, ButtonKind, Dialog, FieldEvent, FieldState, TextField, field_state, quoted,
+        way_note,
     },
     model::{Phase, Session, Setback},
     strings, theme,
@@ -148,7 +149,8 @@ impl LoginQuestion {
 
     fn questions(&self, question: &Question, cx: &mut Context<Self>) -> Dialog {
         let session = self.session.read(cx);
-        let server = session.server(cx);
+        let server = session.asking();
+        let note = session.way_note();
         let title = strings::login_title(server.map_or("", |server| &server.name));
         let by_key = server.is_some_and(|server| {
             matches!(server.login, Login::KeyFile { .. } | Login::Agent { .. })
@@ -163,8 +165,11 @@ impl LoginQuestion {
         let mut dialog = Dialog::new(title, &self.focus, move |_, cx| {
             view.update(cx, |_, cx| cx.emit(Cancelled));
         })
-        .width(WIDTH)
-        .child(div().child(lead));
+        .width(WIDTH);
+        if let Some(note) = note {
+            dialog = dialog.child(way_note(note, cx));
+        }
+        dialog = dialog.child(div().child(lead));
         if let Question::Server { message, .. } = question
             && !message.is_empty()
         {

@@ -41,12 +41,45 @@ fn literal(path: &str) -> String {
     pattern
 }
 
-/// The command for `PowerShell` that copies `path` from `server` into the folder it runs in.
-/// `None` if the server does not speak SFTP, or if the name cannot be written safely: a
-/// control character, a double quote, which `PowerShell` hands on wrongly, or a backslash,
-/// which scp on Windows takes for a slash.
+/// Whether a shell takes `text` for what it is. scp hands the names of a way through jump
+/// hosts to one.
+fn plain(text: &str) -> bool {
+    let harmless = |c: char| c.is_alphanumeric() || ".-_:".contains(c);
+    !text.starts_with('-') && text.chars().all(harmless)
+}
+
+/// An IPv6 address in the brackets that keep its colons apart from the port.
+fn bracketed(host: &str) -> String {
+    if host.contains(':') && !host.starts_with('[') {
+        format!("[{host}]")
+    } else {
+        host.to_owned()
+    }
+}
+
+/// `user@host:port` of one server, if each part is [`plain`].
+fn hop(server: &ServerProfile) -> Option<String> {
+    let host = server.host.trim_start_matches('[').trim_end_matches(']');
+    if host.is_empty() || !plain(host) || !plain(&server.user) {
+        return None;
+    }
+    let at = if server.user.is_empty() { "" } else { "@" };
+    let port = if server.port == Protocol::Sftp.default_port() {
+        String::new()
+    } else {
+        format!(":{}", server.port)
+    };
+    Some(format!("{}{at}{}{port}", server.user, bracketed(host)))
+}
+
+/// The command for `PowerShell` that copies `path` from the end of `way`, which starts at the
+/// first jump host, into the folder it runs in. `None` if that server does not speak SFTP,
+/// or if a name cannot be written safely: a control character, a double quote, which
+/// `PowerShell` hands on wrongly, a backslash in the path, which scp on Windows takes for a
+/// slash, and behind jump hosts anything a shell would read into a host or user.
 #[must_use]
-pub fn scp_command(server: &ServerProfile, path: &RemotePath, folder: bool) -> Option<String> {
+pub fn scp_command(way: &[&ServerProfile], path: &RemotePath, folder: bool) -> Option<String> {
+    let (server, jumps) = way.split_last()?;
     let unwritable = |text: &str| text.contains(|c: char| c.is_control() || c == '"');
     let target = [server.host.as_str(), server.user.as_str(), path.as_str()];
     if server.protocol != Protocol::Sftp
@@ -63,16 +96,15 @@ pub fn scp_command(server: &ServerProfile, path: &RemotePath, folder: bool) -> O
     if let Login::KeyFile { path } = &server.login {
         words.extend(["-i".to_owned(), quoted(&path.display().to_string())]);
     }
+    if !jumps.is_empty() {
+        hop(server)?;
+        let through: Option<Vec<String>> = jumps.iter().map(|jump| hop(jump)).collect();
+        words.extend(["-J".to_owned(), quoted(&through?.join(","))]);
+    }
     if folder {
         words.push("-r".to_owned());
     }
-    let host = &server.host;
-    let bare_ipv6 = host.contains(':') && !host.starts_with('[');
-    let host = if bare_ipv6 {
-        format!("[{host}]")
-    } else {
-        host.clone()
-    };
+    let host = bracketed(&server.host);
     let at = if server.user.is_empty() { "" } else { "@" };
     let source = format!("{}{at}{host}:{}", server.user, literal(path.as_str()));
     words.extend(["--".to_owned(), quoted(&source), ".".to_owned()]);

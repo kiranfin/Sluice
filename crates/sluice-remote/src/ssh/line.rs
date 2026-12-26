@@ -7,7 +7,7 @@ use sluice_core::HostKey;
 use tokio::sync::Mutex;
 
 use super::{Connection, Credential};
-use crate::{Questions, RemoteError, Target};
+use crate::{Gate, Questions, RemoteError, Target};
 
 /// How the first login went decides how its connection is used.
 enum Use {
@@ -55,9 +55,24 @@ impl Line {
         Ok((line, first))
     }
 
-    /// Whether the shared connection is gone, which only a new login replaces.
+    /// The same line on one connection for all, as what goes through a jump host needs it.
+    pub(super) fn sharing(mut self, first: Arc<Connection>) -> Self {
+        if matches!(self.connections, Use::Fresh) {
+            self.connections = Use::Shared(Mutex::new(first));
+        }
+        self
+    }
+
+    /// The account and the key the server has to show.
+    pub(super) fn account(&self) -> (&Target, &HostKey) {
+        (&self.target, &self.trusted)
+    }
+
+    /// Whether the shared connection is gone, here or at a jump host on the way, so that only
+    /// a new login replaces it.
     pub(crate) fn is_lost(&self) -> bool {
-        matches!(&self.connections, Use::Held(held) if held.is_closed())
+        let held = matches!(&self.connections, Use::Held(held) if held.is_closed());
+        held || self.target.via.as_ref().is_some_and(Gate::is_lost)
     }
 
     /// Whether `other` goes to the same account of the same server.
@@ -108,6 +123,7 @@ mod tests {
                 host: host.into(),
                 port,
                 user: user.into(),
+                via: None,
             },
             trusted: HostKey {
                 algorithm: "ssh-ed25519".into(),

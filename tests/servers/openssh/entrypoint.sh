@@ -13,6 +13,12 @@ if [ -f /generated/id_ed25519.pub ]; then
     chmod 600 "$home/.ssh/authorized_keys"
 fi
 
+closed="${SLUICE_TEST_CLOSED_USER:-}"
+if [ -n "$closed" ]; then
+    id "$closed" >/dev/null 2>&1 || useradd --create-home --shell /bin/bash "$closed"
+    echo "$closed:$SLUICE_TEST_PASSWORD" | chpasswd
+fi
+
 ssh-keygen -A
 mkdir -p /run/sshd
 exec /usr/sbin/sshd -D -e

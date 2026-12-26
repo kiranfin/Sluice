@@ -5,7 +5,8 @@ use std::{any::Any, future::Future, pin::Pin, sync::Arc};
 use sluice_core::{Entry, HostKey, RemotePath, TerminalSize};
 
 use crate::{
-    Control, Job, ModeJob, ModeReport, ModeRun, Questions, Receipt, RemoteError, Shell, Target,
+    Control, Gate, Job, ModeJob, ModeReport, ModeRun, Questions, Receipt, RemoteError, Shell,
+    Target,
     ssh::{Credential, HeldKey},
 };
 
@@ -74,6 +75,16 @@ pub trait Connector: Send + Sync {
     /// What the server identifies itself with, read without logging in. `known` is the
     /// trusted key, so that a server with several keys shows the same one again.
     fn identify(&self, target: Target, known: Option<HostKey>) -> Pending<Identity>;
+
+    /// Logs in to a jump host, only one that proves to have the key `trusted`, and returns
+    /// the way through it. SFTP only.
+    fn enter(
+        &self,
+        target: Target,
+        trusted: HostKey,
+        credential: Credential,
+        questions: Questions,
+    ) -> Pending<Gate>;
 
     /// The keys of the SSH agents that run on this PC.
     fn agent_keys(&self) -> Pending<Vec<HeldKey>>;

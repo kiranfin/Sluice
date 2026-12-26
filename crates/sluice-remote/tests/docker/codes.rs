@@ -62,6 +62,7 @@ fn target(user: &str) -> Target {
         host: test_server::HOST.into(),
         port: test_server::CODES_PORT,
         user: user.into(),
+        via: None,
     }
 }
 

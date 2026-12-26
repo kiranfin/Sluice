@@ -1,11 +1,12 @@
 # Test servers
 
-Five throwaway servers, reachable from this computer only.
+Six throwaway servers, reachable from this computer only.
 
 | Service | Address | Purpose |
 |---|---|---|
 | openssh | 127.0.0.1:2222 | SFTP and terminal |
 | codes | 127.0.0.1:2223 | SFTP with one-time codes |
+| inner | `inner:22`, only through openssh | A server behind a jump host |
 | vsftpd | 127.0.0.1:2121 | FTPS that requires TLS session reuse, and plain FTP |
 | proftpd | 127.0.0.1:2122 | FTPS with MLSD |
 | pureftpd | 127.0.0.1:2123 | Plain FTP that shows linked folders as folders (`-b`) |
@@ -22,6 +23,12 @@ Start:
     docker compose -f tests/servers/compose.yaml up -d --build
 
 The FTPS certificate is written to `tests/servers/generated` on the first start.
+
+## Jump host
+
+`inner` has no port on this computer. In Sluice, save `openssh` (127.0.0.1:2222) and a second
+server with address `inner`, port 22, and choose the first under "Verbinden über". The account
+`sluice-closed` on `openssh`, with the same password, may not forward connections.
 
 ## One-time codes
 

@@ -10,6 +10,7 @@ use super::{
     agent::AgentKeys,
     draft::{Draft, LoginChoice},
     folders::PairFields,
+    jump::jump_choice,
 };
 use crate::{
     components::{Choice, FieldEvent, FieldState, field_state},
@@ -43,6 +44,9 @@ pub(super) struct Form {
     pub(super) agent_key: Option<AgentKey>,
     /// What the SSH agents hold, and the choice of one of it.
     pub(super) agent: AgentKeys,
+    pub(super) jump: Option<ServerId>,
+    /// The choice of the jump host among the saved servers.
+    pub(super) jumps: Choice<Option<ServerId>>,
     pub(super) local_dir: Option<PathBuf>,
     /// Whether earlier versions of replaced files are kept.
     pub(super) versions: bool,
@@ -107,6 +111,8 @@ impl Form {
             key: None,
             agent_key: None,
             agent: AgentKeys::new(window, cx),
+            jump: None,
+            jumps: jump_choice(&[(None, strings::DIRECT.to_owned())], None, window, cx),
             local_dir: None,
             versions: true,
             editing: None,
@@ -141,6 +147,7 @@ impl Form {
             ask: self.ask,
             key: self.key.clone(),
             agent_key: self.agent_key.clone(),
+            jump: self.jump.clone(),
             local_dir: self.local_dir.clone(),
             remote_dir: text(&self.remote_dir),
             web_address: text(&self.web_address),
@@ -178,6 +185,7 @@ impl Form {
         self.ask = draft.ask;
         self.key = draft.key;
         self.agent_key = draft.agent_key;
+        self.jump = draft.jump;
         self.local_dir = draft.local_dir;
         let pairs = draft.more_pairs.iter();
         self.pairs = pairs
@@ -204,6 +212,7 @@ impl Form {
                 .update(cx, |state, cx| state.set_value(port, window, cx));
         }
         self.login = draft.login;
+        self.jump = draft.jump;
         self.hint_port(protocol, window, cx);
     }
 
@@ -285,6 +294,7 @@ fn protocol_choice(
 ) -> Choice<Protocol> {
     let pick = |this: &mut Servers, protocol, window: &mut Window, cx: &mut Context<Servers>| {
         this.form.pick_protocol(protocol, window, cx);
+        this.refresh_jump_choice(window, cx);
         cx.notify();
     };
     Choice::new(&strings::PROTOCOLS, &chosen, pick, window, cx)

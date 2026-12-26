@@ -93,5 +93,7 @@ impl Servers {
 pub(super) fn goes_elsewhere(old: &ServerProfile, new: &ServerProfile) -> bool {
     !old.host.eq_ignore_ascii_case(&new.host)
         || old.user != new.user
+        // The same address by another way may be another machine.
+        || old.jump != new.jump
         || (old.protocol != new.protocol && new.protocol == Protocol::Ftp)
 }

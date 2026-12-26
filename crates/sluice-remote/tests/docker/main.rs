@@ -11,6 +11,7 @@ mod support;
 mod codes;
 mod compare;
 mod ftp;
+mod jump;
 mod permissions;
 mod relogin;
 mod shell;

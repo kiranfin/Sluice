@@ -214,6 +214,7 @@ impl Servers {
             .child(TextField::new("user", strings::FIELD_USER, &form.user).in_row())
             .child(self.login_row(cx))
             .children(self.secret_row(cx))
+            .children(self.jump_rows(cx))
             .children(self.folder_rows(cx))
             .children(web_error)
             .children(self.saved_folder_rows(cx))

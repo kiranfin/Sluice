@@ -26,7 +26,10 @@ impl Shell {
         let live = session.is_live();
         let server = session.server(cx).filter(|_| live);
         let text = match (session.phase(), server) {
-            (_, Some(server)) => strings::connected_to(&server.host),
+            (_, Some(server)) => session.jump_host().map_or_else(
+                || strings::connected_to(&server.host),
+                |jump| strings::connected_via(&server.host, jump),
+            ),
             (Phase::Connecting, _) => strings::CONNECTING.to_owned(),
             _ => strings::NOT_CONNECTED.to_owned(),
         };
@@ -35,7 +38,13 @@ impl Shell {
             Protocol::Ftps => part().child(strings::SAFE_FTPS),
             Protocol::Ftp => part().text_color(bad).child(strings::HOW_FTP),
         });
-        let connection = part().child(connection_dot(live, cx)).child(text);
+        let words = div()
+            .id("connection-status")
+            .test_support()
+            .role(Role::Status)
+            .aria_label(text.clone())
+            .child(text);
+        let connection = part().child(connection_dot(live, cx)).child(words);
         let edit = self.edit_status(cx);
         // What the editor has matters more than how the folders stand.
         let folders = if self.shows_files(cx) && edit.is_none() {

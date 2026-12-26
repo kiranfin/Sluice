@@ -132,6 +132,8 @@ pub fn remote_error(error: &RemoteError) -> gpui_kit::SharedString {
         | RemoteError::AgentKeysRejected { .. } => super::agent_error(error).into(),
         RemoteError::HungUp => super::LOGIN_EXPIRED.into(),
         RemoteError::NoChannel => super::NO_SESSION.into(),
+        RemoteError::NoForwarding => "Der Zwischenserver erlaubt keine Weiterleitung.".into(),
+        RemoteError::JumpUnreachable => "Der Zwischenserver erreicht den Server nicht.".into(),
         RemoteError::ServerChanged => "Der Server wurde inzwischen geändert.".into(),
         RemoteError::PassphraseRequired | RemoteError::PassphraseRejected => {
             "Die Passphrase passt nicht zur Schlüsseldatei.".into()

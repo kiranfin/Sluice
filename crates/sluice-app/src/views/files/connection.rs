@@ -83,7 +83,7 @@ impl Files {
     fn wait(&self, phase: &Phase, cx: &mut Context<Self>) {
         let listing = match phase {
             Phase::Connecting | Phase::Asks(_) => Listing::Loading,
-            Phase::Failed(message) | Phase::AgentTrouble { message, .. } => {
+            Phase::Failed(message) | Phase::Trouble { message, .. } => {
                 Listing::Failed(message.clone())
             }
             Phase::Setback(Setback::Rejected) => Listing::Failed(strings::ANSWER_REJECTED.into()),

@@ -67,11 +67,16 @@ jobs:
           compose="docker compose -f tests/servers/compose.yaml"
           # Both FTP servers create the shared certificate if it is missing, so
           # proftpd only starts once vsftpd has written it.
-          $compose up -d --build openssh codes vsftpd pureftpd
+          $compose up -d --build openssh inner codes vsftpd pureftpd
           wait_for 2222
           wait_for 2223
           wait_for 2121
           wait_for 2123
+          # `inner` has no port here, so it is asked from the server in front of it.
+          for _ in $(seq 60); do
+            $compose exec -T openssh timeout 2 bash -c 'exec 3<>/dev/tcp/inner/22' && break
+            sleep 1
+          done
           $compose up -d --build proftpd
           wait_for 2122
       - run: cargo nextest run -p sluice-remote --locked --run-ignored only

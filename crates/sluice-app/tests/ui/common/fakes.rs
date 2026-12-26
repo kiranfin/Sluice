@@ -16,7 +16,8 @@ use secrecy::{ExposeSecret as _, SecretString};
 use sluice_app::secrets::{SecretError, SecretStore};
 use sluice_core::{AgentKey, HostKey, Protocol, ServerId};
 use sluice_remote::{
-    Connector, Identity, Pending, Prompt, Question, Questions, RemoteError, RemoteFs, Target,
+    Connector, Gate, Identity, Passage, Pending, Prompt, Question, Questions, RemoteError,
+    RemoteFs, Stream, Target,
     ssh::{Credential, HeldKey},
 };
 
@@ -62,6 +63,12 @@ pub const ACCEPTED_KEY: &str = "SHA256:made-up-laptop";
 pub struct FakeConnector {
     pub logins: Mutex<usize>,
     pub server: Arc<FakeServer>,
+    /// The jump hosts that were logged in to, as `user@host`.
+    pub entered: Mutex<Vec<String>>,
+    /// The one-time code a jump host asks for, if it asks.
+    pub jump_code: Mutex<Option<&'static str>>,
+    /// Jump hosts open no connections.
+    pub no_forwarding: AtomicBool,
     /// The files behind the host `db.test`.
     pub db: Arc<FakeServer>,
     /// The one-time code the server asks for after the password, if it asks.
@@ -72,6 +79,26 @@ pub struct FakeConnector {
     pub hangs_up: Arc<AtomicBool>,
     /// The keys the SSH agent holds; `None` while none runs.
     pub agent: Mutex<Option<Vec<AgentKey>>>,
+}
+
+/// A jump host that has been logged in to. The fake never opens anything through it.
+struct FakeGate {
+    account: Target,
+    key: HostKey,
+}
+
+impl Passage for FakeGate {
+    fn account(&self) -> (&Target, &HostKey) {
+        (&self.account, &self.key)
+    }
+
+    fn is_lost(&self) -> bool {
+        false
+    }
+
+    fn open(&self, _: String, _: u16) -> Pending<Box<dyn Stream>> {
+        Box::pin(async { Err(RemoteError::Disconnected) })
+    }
 }
 
 /// Why the keys of the agent do not get us in, if they do not.
@@ -135,8 +162,21 @@ async fn ask_code(
     }
 }
 
+impl FakeConnector {
+    fn prove(&self, credential: &Credential) -> Result<(), RemoteError> {
+        match credential {
+            Credential::Password(password) if password.expose_secret() == PASSWORD => Ok(()),
+            Credential::Agent { key } => offer(self.agent.lock().unwrap().clone(), key.as_ref()),
+            _ => Err(RemoteError::AuthRejected),
+        }
+    }
+}
+
 impl Connector for FakeConnector {
     fn identify(&self, target: Target, _: Option<HostKey>) -> Pending<Identity> {
+        if target.via.is_some() && self.no_forwarding.load(Ordering::Relaxed) {
+            return Box::pin(async { Err(RemoteError::NoForwarding) });
+        }
         let key = |algorithm: &str| {
             Identity::Key(HostKey {
                 algorithm: algorithm.into(),
@@ -150,6 +190,26 @@ impl Connector for FakeConnector {
             Protocol::Ftp => Identity::Unprotected,
         };
         Box::pin(async { Ok(identity) })
+    }
+
+    fn enter(
+        &self,
+        to: Target,
+        key: HostKey,
+        credential: Credential,
+        questions: Questions,
+    ) -> Pending<Gate> {
+        let account = format!("{}@{}", to.user, to.host);
+        self.entered.lock().unwrap().push(account);
+        let code = *self.jump_code.lock().unwrap();
+        let (server, hangs_up) = (self.server.clone(), self.hangs_up.clone());
+        let proven = self.prove(&credential);
+        Box::pin(async move {
+            if let Some(code) = code {
+                ask_code(questions, &server, &hangs_up, code).await?;
+            }
+            proven.map(|()| Gate::new(FakeGate { account: to, key }))
+        })
     }
 
     fn agent_keys(&self) -> Pending<Vec<HeldKey>> {
@@ -174,17 +234,14 @@ impl Connector for FakeConnector {
         *self.logins.lock().unwrap() += 1;
         let code = *self.code.lock().unwrap();
         let (asked, hangs_up) = (self.asked.clone(), self.hangs_up.clone());
-        let proven = match credential {
-            Credential::Password(password) if password.expose_secret() == PASSWORD => Ok(()),
-            Credential::Agent { key } => offer(self.agent.lock().unwrap().clone(), key.as_ref()),
-            _ => Err(RemoteError::AuthRejected),
-        };
+        let proven = self.prove(&credential);
         let server = if to.host == "db.test" {
             self.db.clone()
         } else {
             self.server.clone()
         };
-        let account = format!("{}@{}:{}", to.user, to.host, to.port);
+        // With the way, so that another one is another account.
+        let account = format!("{to:?}");
         Box::pin(async move {
             server.wait_if(&server.slow_login).await;
             if let Some(code) = code {

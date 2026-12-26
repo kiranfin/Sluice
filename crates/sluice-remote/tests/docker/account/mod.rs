@@ -53,6 +53,7 @@ impl Server {
             host: test_server::HOST.into(),
             port: self.port,
             user: test_server::USER.into(),
+            via: None,
         }
     }
 }
