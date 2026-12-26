@@ -30,6 +30,10 @@ pub struct Services {
     pub store: Store,
     /// Where `FileZilla` keeps its server list.
     pub filezilla: Option<PathBuf>,
+    /// The user's SSH configuration, to take servers over from it.
+    pub ssh_config: Option<PathBuf>,
+    /// The name of the Windows account, which `ssh` uses where no other is named.
+    pub user: String,
     /// The folder of this PC that opens when a server has none.
     pub home: PathBuf,
 }
@@ -120,6 +124,8 @@ impl Services {
             store: Store::new(data_folder()),
             filezilla: folder("APPDATA")
                 .map(|roaming| roaming.join("FileZilla").join("sitemanager.xml")),
+            ssh_config: folder("USERPROFILE").map(|home| home.join(".ssh").join("config")),
+            user: std::env::var("USERNAME").unwrap_or_default(),
             home: folder("USERPROFILE").unwrap_or_else(|| PathBuf::from(r"C:\")),
         })
     }

@@ -30,7 +30,7 @@ pub(super) enum Ask {
     Remove,
     /// What happens to changes that are not saved.
     Unsaved(Next),
-    /// Why there is nothing to take from `FileZilla`.
+    /// Why there is nothing to take over.
     NothingToImport,
 }
 
@@ -44,7 +44,7 @@ impl Servers {
     /// Closes whatever lies on top of the dialog and gives it the keyboard back.
     pub(super) fn close_question(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.ask = None;
-        self.picking = None;
+        self.found.picking = None;
         self.focus.focus(window, cx);
         cx.notify();
     }
@@ -136,13 +136,7 @@ impl Servers {
     }
 
     fn nothing_to_import(&self, cx: &mut Context<Self>) -> Dialog {
-        let why = if self.filezilla_failed {
-            strings::IMPORT_FAILED
-        } else if self.filezilla.is_empty() {
-            strings::NONE_IN_FILEZILLA
-        } else {
-            strings::ALL_IMPORTED
-        };
+        let why = self.why_nothing_to_import();
         let fine = ActionButton::new("dialog-confirm", strings::OK, ButtonKind::Primary)
             .on_click(cx.listener(|this, _, window, cx| this.close_question(window, cx)));
         self.asking(strings::NOTHING_TO_IMPORT.to_owned(), why, cx)

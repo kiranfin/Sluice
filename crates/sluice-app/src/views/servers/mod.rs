@@ -16,13 +16,11 @@ mod list;
 mod look;
 mod store;
 
-use std::collections::HashSet;
-
 use gpui_kit::{
     Context, Entity, EventEmitter, FocusHandle, InteractiveElement as _, IntoElement,
     ParentElement as _, Render, Styled as _, Window, div, px,
 };
-use sluice_core::{ImportedServer, ServerId};
+use sluice_core::ServerId;
 
 use crate::{
     components::{Dialog, OpenMenu},
@@ -32,6 +30,7 @@ use crate::{
 };
 use ask::{Ask, Next};
 use form::Form;
+use import::Found;
 
 /// Width of the dialog.
 const WIDTH: f32 = 840.;
@@ -57,14 +56,8 @@ pub(crate) struct Servers {
     /// Holds the keyboard while a question is on top of it.
     ask_focus: FocusHandle,
     ask: Option<Ask>,
-    /// Everything `FileZilla` knows.
-    filezilla: Vec<ImportedServer>,
-    filezilla_skipped: usize,
-    filezilla_failed: bool,
-    /// Ticked entries while the import dialog is open.
-    picking: Option<HashSet<ServerId>>,
-    /// The import was asked for before the list was read.
-    wants_import: bool,
+    /// What could be taken over from other programs.
+    found: Found,
 }
 
 impl EventEmitter<ServersEvent> for Servers {}
@@ -86,11 +79,7 @@ impl Servers {
             group_menu: None,
             ask_focus: cx.focus_handle(),
             ask: None,
-            filezilla: Vec::new(),
-            filezilla_skipped: 0,
-            filezilla_failed: false,
-            picking: None,
-            wants_import: false,
+            found: Found::default(),
         }
     }
 
@@ -103,9 +92,9 @@ impl Servers {
     ) {
         self.ask = None;
         self.group_menu = None;
-        self.picking = None;
-        self.wants_import = false;
-        self.read_filezilla(window, cx);
+        self.found.picking = None;
+        self.found.wanted = false;
+        self.read_sources(window, cx);
         self.show(server, window, cx);
         let focus = self.focus.clone();
         // After this frame, so that a closing menu does not take the keyboard back.
@@ -118,14 +107,10 @@ impl Servers {
         self.show_copy(id, window, cx);
     }
 
-    /// Prepares the dialog with the import from `FileZilla` on top, once its list is read.
+    /// Prepares the dialog with the import on top, once its sources are read.
     pub(crate) fn open_with_import(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.open(None, window, cx);
-        if self.services.filezilla.is_some() {
-            self.wants_import = true;
-        } else {
-            self.open_import(window, cx);
-        }
+        self.found.wanted = true;
     }
 
     /// Puts a saved server into the form, or empties it.

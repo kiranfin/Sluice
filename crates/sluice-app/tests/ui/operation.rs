@@ -147,7 +147,7 @@ fn the_file_menu_leads_to_the_filezilla_import(cx: &mut TestAppContext) {
     let mut app = connected(&world, cx);
 
     app.click("menu-file");
-    app.choose("Aus FileZilla übernehmen …");
+    app.choose("Server übernehmen …");
     app.wait();
 
     assert!(app.has("close-manager"));

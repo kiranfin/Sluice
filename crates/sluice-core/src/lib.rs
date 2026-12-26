@@ -13,6 +13,7 @@ mod filezilla;
 mod folders;
 mod groups;
 mod ignore;
+mod import;
 mod jump;
 mod known_hosts;
 mod language;
@@ -32,6 +33,7 @@ mod server_icon;
 mod settings;
 mod shell_quote;
 mod shortcut;
+mod ssh_config;
 mod store;
 mod synced;
 mod terminal;
@@ -49,10 +51,11 @@ pub use copied::{path_lines, scp_command};
 pub use edit::{FileState, Launch, SaveWatch, name_beside};
 pub use entry::{Entry, EntryKind, SortKey, SortOrder, visible};
 pub use file_kind::FileKind;
-pub use filezilla::{Import, ImportError, ImportedServer, parse_sitemanager};
+pub use filezilla::{Import, ImportError, parse_sitemanager};
 pub use folders::{Bookmark, FolderPair};
 pub use groups::{ServerGroup, grouped};
 pub use ignore::IgnoreRules;
+pub use import::{ImportedServer, not_yet_saved, toggle_pick};
 pub use jump::TypeAhead;
 pub use known_hosts::{HostAddress, HostKey, KnownHost, KnownHosts, Previous, Trust};
 pub use language::Language;
@@ -72,6 +75,9 @@ pub use server_icon::ServerIcon;
 pub use settings::{EditWith, EditorFontSize, Settings};
 pub use shell_quote::shell_quote;
 pub use shortcut::{Binding, Chord, Reach, Shortcuts, Unusable};
+pub use ssh_config::{
+    DiskFiles, LeftOut, LeftOutReason, LocalAccount, SshFiles, SshImport, read_ssh_config,
+};
 pub use store::{Store, StoreError};
 pub use synced::Synced;
 pub use terminal::{

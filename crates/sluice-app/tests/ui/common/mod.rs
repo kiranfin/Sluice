@@ -101,6 +101,13 @@ impl World {
         fs::write(self.folder.0.join(file), content).unwrap();
     }
 
+    /// Writes a file of the `.ssh` folder before the app starts.
+    pub fn seed_ssh(&self, file: &str, content: &str) {
+        let folder = self.folder.0.join("home").join(".ssh");
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(folder.join(file), content).unwrap();
+    }
+
     pub fn saved(&self, file: &str) -> String {
         fs::read_to_string(self.folder.0.join(file)).unwrap_or_default()
     }
@@ -162,6 +169,8 @@ impl World {
             editor: self.editor.clone(),
             store: Store::new(self.folder.0.clone()),
             filezilla: Some(self.folder.0.join("sitemanager.xml")),
+            ssh_config: Some(self.folder.0.join("home").join(".ssh").join("config")),
+            user: "kiran".into(),
             home: self.folder.0.join("home"),
         };
         cx.update(app::init);

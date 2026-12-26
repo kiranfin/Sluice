@@ -34,6 +34,10 @@ Login.
   another way is chosen, and are never connected to directly instead.
 - A jump host that allows no forwarding and one that cannot reach the server are told apart.
 - "scp-Befehl kopieren" adds `-J` for such a server.
+- "Server übernehmen …" replaces the import from FileZilla and also offers the servers of
+  `~/.ssh/config`, with their key files and jump hosts. Ticking a server ticks its jump host.
+- Entries that need `ProxyCommand` or depend on a `Match` block are named with the reason. Both
+  sources are only read, and one that cannot be read does not hide the other.
 
 ## 0.10.0
 

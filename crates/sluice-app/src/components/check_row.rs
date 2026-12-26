@@ -8,6 +8,9 @@ use gpui_kit::{
 use super::tick_box::{Tick, tick_box};
 use crate::theme;
 
+/// Width of the titles of rows in columns.
+const TITLE_COLUMN: f32 = 130.;
+
 type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
 /// A box with a title and an optional second line.
@@ -18,6 +21,7 @@ pub struct CheckRow {
     detail: Option<SharedString>,
     side: Option<SharedString>,
     checked: bool,
+    in_columns: bool,
     on_click: ClickHandler,
 }
 
@@ -35,6 +39,7 @@ impl CheckRow {
             detail: None,
             side: None,
             checked,
+            in_columns: false,
             on_click: Box::new(on_click),
         }
     }
@@ -43,6 +48,14 @@ impl CheckRow {
     #[must_use]
     pub fn detail(mut self, detail: impl Into<SharedString>) -> Self {
         self.detail = Some(detail.into());
+        self
+    }
+
+    /// Puts the detail beside the title instead of below it, so that a long list stays
+    /// short and its columns line up.
+    #[must_use]
+    pub fn in_columns(mut self) -> Self {
+        self.in_columns = true;
         self
     }
 
@@ -58,14 +71,23 @@ impl RenderOnce for CheckRow {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let c = theme::current(cx).colors.clone();
         let mark = tick_box(Tick::of(self.checked), cx);
-        let text = div()
-            .flex_1()
-            .min_w_0()
-            .child(div().truncate().child(self.title.clone()))
-            .children(
-                self.detail
-                    .map(|detail| div().truncate().text_color(c.muted).child(detail)),
-            );
+        let title = div().truncate().child(self.title.clone());
+        let title = if self.in_columns {
+            title.w(px(TITLE_COLUMN)).flex_shrink_0()
+        } else {
+            title
+        };
+        let detail = self.detail.map(|detail| {
+            let detail = div().truncate().text_color(c.muted).child(detail);
+            detail.min_w_0()
+        });
+        let text = div().flex_1().min_w_0().flex().gap(px(8.));
+        let text = if self.in_columns {
+            text
+        } else {
+            text.flex_col().gap_0()
+        };
+        let text = text.child(title).children(detail);
         Button::new(self.id)
             .accessibility_label(self.title)
             .selected(self.checked)

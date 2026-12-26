@@ -1,4 +1,4 @@
-//! Texts of the server management, the import and dates.
+//! Texts of the server management and dates.
 
 use sluice_core::Protocol;
 
@@ -11,8 +11,6 @@ pub const MANAGE_TITLE: &str = "Server verwalten";
 pub const NEW_SERVER: &str = "Neuer Server";
 /// Empties the form for a new server.
 pub const NEW: &str = "Neu";
-/// Opens the import.
-pub const IMPORT: &str = "Aus FileZilla übernehmen …";
 /// Field label.
 pub const FIELD_NAME: &str = "Name";
 /// Field hint.
@@ -191,40 +189,6 @@ pub const NEED_PORT: &str = "Der Port ist eine Zahl von 1 bis 65535.";
 pub const NEED_USER: &str = "Gib den Benutzernamen ein.";
 /// Form validation.
 pub const NEED_KEY: &str = "Wähle eine Schlüsseldatei aus.";
-
-/// Import dialog heading.
-pub const IMPORT_TITLE: &str = "Server aus FileZilla übernehmen";
-/// Import dialog explanation.
-pub const IMPORT_INTRO: &str =
-    "Wähle aus, welche Server Sluice übernimmt. FileZilla bleibt unverändert.";
-/// Heading when the import has nothing to offer.
-pub const NOTHING_TO_IMPORT: &str = "Nichts zu übernehmen";
-/// Every entry of `FileZilla` is already saved.
-pub const ALL_IMPORTED: &str = "Alle Server aus FileZilla sind schon in Sluice.";
-/// `FileZilla` is not installed or has no servers.
-pub const NONE_IN_FILEZILLA: &str = "Auf diesem PC sind keine Server von FileZilla gespeichert.";
-/// Closes a note.
-pub const OK: &str = "OK";
-/// Import dialog button.
-#[must_use]
-pub fn import_count(count: usize) -> String {
-    format!("{count} Server übernehmen")
-}
-/// Import entry whose password cannot be read.
-pub const LOCKED: &str = "Ohne Passwort";
-/// Import dialog note.
-pub const LOCKED_WHY: &str = "Passwörter hinter einem Masterpasswort kann Sluice nicht übernehmen.";
-/// Import dialog note.
-#[must_use]
-pub fn skipped(count: usize) -> String {
-    if count == 1 {
-        "1 Eintrag nutzt ein Protokoll, das Sluice nicht kann.".to_owned()
-    } else {
-        format!("{count} Einträge nutzen ein Protokoll, das Sluice nicht kann.")
-    }
-}
-/// `FileZilla`'s file could not be understood.
-pub const IMPORT_FAILED: &str = "Die Serverliste von FileZilla konnte nicht gelesen werden.";
 
 /// Date of today.
 pub const TODAY: &str = "Heute";

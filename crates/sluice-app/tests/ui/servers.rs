@@ -3,33 +3,9 @@
 use crate::common::{self, World};
 use gpui_kit::TestAppContext;
 
-const SITEMANAGER: &str = r#"<FileZilla3><Servers>
-  <Server><Host>a.test</Host><Protocol>1</Protocol><User>a</User><Logontype>1</Logontype>
-    <Pass encoding="base64">b25l</Pass><Name>A</Name></Server>
-  <Server><Host>b.test</Host><Protocol>1</Protocol><User>b</User><Logontype>1</Logontype>
-    <Pass encoding="base64">dHdv</Pass><Name>B</Name></Server>
-</Servers></FileZilla3>"#;
-
-#[gpui_kit::test]
-fn only_the_ticked_servers_are_taken_from_filezilla(cx: &mut TestAppContext) {
-    let world = World::new();
-    world.seed("sitemanager.xml", SITEMANAGER);
-    let mut app = world.start(cx);
-
-    app.click("pick-import");
-    app.click(("import", 1_usize));
-    app.click("dialog-confirm");
-
-    let saved = world.saved("servers.json");
-    assert!(saved.contains("a.test") && !saved.contains("b.test"));
-    assert_eq!(world.secrets.values(), ["one"]);
-    assert_eq!(world.saved("sitemanager.xml"), SITEMANAGER);
-    app.click("pick-import");
-    assert!(
-        app.has(("import", 0_usize)),
-        "the other one is still offered"
-    );
-}
+const SITEMANAGER: &str = r"<FileZilla3><Servers>
+  <Server><Host>a.test</Host><Protocol>1</Protocol><User>a</User></Server>
+</Servers></FileZilla3>";
 
 #[gpui_kit::test]
 fn removing_a_server_also_forgets_its_password(cx: &mut TestAppContext) {

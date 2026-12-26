@@ -8,18 +8,7 @@ use std::path::PathBuf;
 use base64::Engine as _;
 use secrecy::SecretString;
 
-use crate::{IgnoreRules, Login, Protocol, ServerIcon, ServerId, ServerProfile};
-
-/// A server found in `FileZilla`.
-#[derive(Debug)]
-pub struct ImportedServer {
-    /// What Sluice would save.
-    pub profile: ServerProfile,
-    /// The saved password, for the Credential Manager.
-    pub password: Option<SecretString>,
-    /// The password is protected by a `FileZilla` master password and stays behind.
-    pub locked: bool,
-}
+use crate::{IgnoreRules, ImportedServer, Login, Protocol, ServerIcon, ServerId, ServerProfile};
 
 /// Everything found in one file.
 #[derive(Debug, Default)]

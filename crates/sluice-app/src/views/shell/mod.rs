@@ -225,7 +225,7 @@ impl Shell {
         cx.notify();
     }
 
-    /// Opens the server management with the import from `FileZilla`.
+    /// Opens the server management with the import.
     fn import(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.managing = true;
         self.servers
