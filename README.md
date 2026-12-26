@@ -43,6 +43,15 @@ A fast, calm SFTP, FTPS and FTP client for Windows 11, written in Rust with
   text survives a crash. An editor of your own works too.
 - **SSH terminal** for SFTP servers, below the files, beside them or in a window of its own.
   "Terminal hier öffnen" starts it in the folder you are looking at.
+- **Server commands.** An SFTP server keeps commands of your own, such as a build or emptying a
+  cache. They start from the menu "Server" or the search (Strg+K), show their output below the
+  files and can be stopped. One of them can follow uploads, once all of them have arrived.
+- **Upload on save.** While a server is connected, a file saved in a linked folder goes up by
+  itself, whichever program saved it. It never replaces a file that is newer on the server, sends
+  nothing when more than 50 files change at once, and deletes nothing there.
+- **Live servers stand out.** Mark a server as "Live-Server" and it gets a red edge. Sluice then
+  asks before "Alle hochladen", uploads from a comparison, deleting and every command. Such a
+  server has no upload on save, and a command after uploads only runs when you click it.
 - **Safe by default.** Passwords stay in the Windows Credential Manager, unknown or changed server
   keys and certificates have to be confirmed, and files deleted on this PC go to the recycle bin.
 - **Made to fit.** Nine color schemes plus your own, any accent color, changeable shortcuts and a
@@ -67,6 +76,10 @@ A fast, calm SFTP, FTPS and FTP client for Windows 11, written in Rust with
 ### SSH terminal
 
 ![The SSH terminal below the two file lists](.github/screenshots/terminal.png)
+
+### Server commands, here on a live server
+
+![The output of a build command below the file lists of a server marked as live](.github/screenshots/commands.png)
 
 ### Search, here in the light color scheme
 
@@ -101,6 +114,9 @@ tabs, a record of past transfers, your color schemes, copies of the files being 
 `%APPDATA%\Sluice`. Passwords are in the Windows Credential Manager under "Sluice". Set
 `SLUICE_DATA_DIR` to use another folder. One-time codes are never saved, and for a login with the
 SSH agent Sluice keeps neither a key nor a password.
+
+Server commands are saved readable in the server list, so put no passwords into them. What they
+write is kept in memory only, never in a file or the log.
 
 Before an upload replaces a file on a server, Sluice copies the old content to `versions` in that
 folder and lists it in `versions.json`. These are plain, unencrypted copies. Switch this off for a

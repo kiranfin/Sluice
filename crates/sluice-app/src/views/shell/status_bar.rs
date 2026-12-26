@@ -24,6 +24,11 @@ pub(super) fn part() -> Div {
         .px(px(10.))
 }
 
+/// A piece that gives its room away before any other when the window is narrow.
+fn yielding() -> Div {
+    part().flex_shrink(100.).min_w_0().overflow_hidden()
+}
+
 impl Shell {
     pub(super) fn status_bar(&self, cx: &mut Context<Self>) -> AnyElement {
         let colors = &theme::current(cx).colors;
@@ -79,7 +84,7 @@ impl Shell {
             .text_color(muted)
             .child(connection)
             .children(how)
-            .child(part().children(folders))
+            .child(yielding().children(folders))
             .children(edit)
             .children(saving)
             .child(div().flex_1())

@@ -105,6 +105,7 @@ impl Shell {
         let line = div()
             .flex()
             .min_w_0()
+            .overflow_hidden()
             .items_center()
             .gap(px(8.))
             .px(px(10.));

@@ -1,7 +1,7 @@
 //! What the file view says about itself: a line in the status bar, and problems above the
 //! columns.
 
-use gpui_kit::{AnyElement, App, Context, IntoElement as _, ParentElement as _, div};
+use gpui_kit::{AnyElement, App, Context, IntoElement as _, ParentElement as _, Styled as _, div};
 
 use super::{Files, command::Command};
 use crate::{
@@ -24,7 +24,7 @@ impl Files {
             .on_click(cx.listener(|this, _, window, cx| {
                 this.run(Command::LinkFolders, window, cx);
             }));
-            let offer = div().child(strings::LINK_OFFER);
+            let offer = div().min_w_0().truncate().child(strings::LINK_OFFER);
             return vec![offer.into_any_element(), link.into_any_element()];
         }
         let text = self.busy.map(str::to_owned).or_else(|| self.difference(cx));
@@ -39,7 +39,7 @@ impl Files {
                 }))
                 .into_any_element()
         });
-        let text = text.map(|text| div().child(text).into_any_element());
+        let text = text.map(|text| div().min_w_0().truncate().child(text).into_any_element());
         text.into_iter().chain(look).collect()
     }
 

@@ -377,6 +377,25 @@ fn a_file_that_stayed_keeps_the_command_back(cx: &mut TestAppContext) {
     );
 }
 
+#[gpui_kit::test]
+fn the_status_bar_of_a_narrow_window_keeps_its_buttons_apart(cx: &mut TestAppContext) {
+    let world = building();
+    world.server().add_file("/srv/taken.txt");
+    let mut app = connected(&world, cx);
+    app.resize(1100., 760.);
+    world.write_local("taken.txt", "x");
+    world.watcher.saved(&world.site().join("taken.txt"));
+    save(&world, &mut app, "index.html", "new");
+    app.wait();
+
+    let (button, next) = app.cx.update(|window, _| {
+        let button = window.find("save-differences").bounds();
+        (button.right(), window.find("after-upload").bounds().left())
+    });
+
+    assert!(button <= next, "{button:?} reaches into {next:?}");
+}
+
 fn saved_tick(world: &World) -> Value {
     let servers: Value = serde_json::from_str(&world.saved("servers.json")).unwrap();
     servers[0]["upload_on_save"].clone()

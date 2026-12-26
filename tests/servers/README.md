@@ -35,6 +35,17 @@ server with address `inner`, port 22, and choose the first under "Verbinden übe
 `sluice-files` on `openssh`, with the same password, may only transfer files. A command there
 answers nothing, which Sluice has to tell from a command that did nothing.
 
+## Server commands and upload on save
+
+Commands run in the login shell of the account, so any line works on `openssh`, such as
+`for i in 1 2 3; do echo $i; sleep 1; done` to watch output arrive and to stop it.
+
+For upload on save, save `openssh` with a folder of this computer and `/home/sluice` as its pair
+and tick "Beim Speichern hochladen". To see a file stay because it is newer on the server, change
+it there and then save it here:
+
+    docker compose -f tests/servers/compose.yaml exec -u sluice openssh sh -c 'echo other > /home/sluice/index.html'
+
 ## One-time codes
 
 The `codes` server has two accounts, both with the password above where one is asked:

@@ -2,7 +2,7 @@
 
 ## 0.12.0
 
-Automation.
+Automation. Everything here is off until you turn it on.
 
 - A server can be marked as "Live-Server" in the server form. Its tab and its entry in the lists
   get a red edge, the status bar says "Live", and tooltips and screen readers say it too. A copy
