@@ -29,9 +29,15 @@ A fast, calm SFTP, FTPS and FTP client for Windows 11, written in Rust with
 - **Rights on the server.** "Zugriffsrechte …" sets who may read, write and run, for one entry or
   many, and after an extra tick for everything inside folders. Links are left alone.
 - **SFTP, FTPS and FTP,** several connections at once in tabs.
+- **Logins the way your server wants them.** A password, a key file or a key held by the Windows
+  OpenSSH agent or Pageant, also followed by a one-time code. After a code, files, transfers and
+  the terminal share that connection, so it is asked only once.
+- **Servers behind a server.** "Verbinden über" reaches an SFTP server through another saved one,
+  also through several in a row. Each one on the way is checked and logged in to on its own.
 - **Reliable transfers.** Files and folders in both directions, by button or drag and drop, with a
-  queue, retry and resume. An upload replaces its target only once it is complete. Sluice shows
-  speed and time left, and Windows tells you when a long queue ends while you do something else.
+  queue, retry and resume. An upload replaces its target only once it is complete. Where getting
+  the connection back takes a new login, the transfers wait for it. Sluice shows speed and time
+  left, and Windows tells you when a long queue ends while you do something else.
 - **Edit server files** inside Sluice, with syntax colors, search and replace, and Strg+S to
   upload. Sluice asks first if the file on the server has changed in the meantime, and unsaved
   text survives a crash. An editor of your own works too.
@@ -43,7 +49,8 @@ A fast, calm SFTP, FTPS and FTP client for Windows 11, written in Rust with
   search for files, servers and commands (Strg+K).
 - **Servers in order.** Put them into groups that fold away, or duplicate one that is almost
   the same.
-- **Import from FileZilla.** Your saved servers come with you.
+- **Your servers come with you.** "Server übernehmen …" offers the saved servers of FileZilla and
+  the hosts of `~/.ssh/config`, with their key files and jump hosts. Both are only read.
 
 ### Comparing whole folders
 
@@ -92,7 +99,8 @@ Tests against servers need Docker, see [tests/servers/README.md](tests/servers/R
 Sluice keeps its server list, the trusted server keys and certificates, the settings, the open
 tabs, a record of past transfers, your color schemes, copies of the files being edited and a log in
 `%APPDATA%\Sluice`. Passwords are in the Windows Credential Manager under "Sluice". Set
-`SLUICE_DATA_DIR` to use another folder.
+`SLUICE_DATA_DIR` to use another folder. One-time codes are never saved, and for a login with the
+SSH agent Sluice keeps neither a key nor a password.
 
 Before an upload replaces a file on a server, Sluice copies the old content to `versions` in that
 folder and lists it in `versions.json`. These are plain, unencrypted copies. Switch this off for a
