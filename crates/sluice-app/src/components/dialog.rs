@@ -10,6 +10,7 @@ use gpui_kit::{
     div, px,
 };
 
+use super::Scrolled;
 use super::{ActionButton, IconButton, floating, live_chip};
 use crate::{strings, theme};
 
@@ -141,11 +142,8 @@ impl RenderOnce for Dialog {
     fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let held = self.keyboard(window, cx);
         let veil = theme::current(cx).colors.veil;
-        let body = div()
-            .id("dialog-body")
+        let column = div()
             .track_focus(&held)
-            .min_h_0()
-            .overflow_y_scroll()
             .px(px(20.))
             .pt(px(4.))
             .pb(px(10.))
@@ -153,6 +151,7 @@ impl RenderOnce for Dialog {
             .flex_col()
             .gap(px(12.))
             .children(self.body);
+        let body = Scrolled::column("dialog-body", column).min_h_0();
         let footer = div()
             .flex_shrink_0()
             .flex()

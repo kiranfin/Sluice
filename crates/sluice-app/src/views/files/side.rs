@@ -1,6 +1,6 @@
 //! The two columns: which is which, and what passes between them.
 
-use std::path::PathBuf;
+use std::{path::PathBuf, rc::Rc};
 
 use gpui_kit::{Pixels, Point, SharedString};
 use sluice_core::{Entry, RemotePath, ServerId};
@@ -57,7 +57,8 @@ impl Side {
 #[derive(Debug, Clone)]
 pub(super) struct Dragged {
     pub(super) from: Place,
-    pub(super) entries: Vec<Entry>,
+    /// Shared, as every selected row carries all of them.
+    pub(super) entries: Rc<Vec<Entry>>,
 }
 
 /// Something the user asks for in a column that concerns the whole view.

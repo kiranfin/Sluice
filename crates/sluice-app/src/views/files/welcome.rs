@@ -2,8 +2,7 @@
 
 use gpui_kit::{
     AnyElement, App, Context, ElementId, InteractiveElement as _, IntoElement as _,
-    ParentElement as _, StatefulInteractiveElement as _, Styled as _, base::TestSupportExt as _,
-    div, px,
+    ParentElement as _, Styled as _, base::TestSupportExt as _, div, px,
 };
 use sluice_core::ServerId;
 
@@ -11,6 +10,7 @@ use super::{
     column::ColumnView,
     side::{Request, Side},
 };
+use crate::components::Scrolled;
 use crate::{
     components::{ActionButton, ButtonKind, logo, notice},
     model::Phase,
@@ -103,10 +103,7 @@ fn centered(parts: impl IntoIterator<Item = AnyElement>) -> AnyElement {
         .gap(px(10.))
         .py(px(20.))
         .children(parts);
-    div()
-        .id("welcome")
+    Scrolled::column("welcome", div().child(middle))
         .size_full()
-        .overflow_y_scroll()
-        .child(middle)
         .into_any_element()
 }

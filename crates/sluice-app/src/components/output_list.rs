@@ -10,6 +10,7 @@ use gpui_kit::{
 };
 use sluice_core::LogLevel;
 
+use super::{GUTTER, Scrolled};
 use super::{code_editor::without_ligatures, file_name::marked_name, surfaces::MONO};
 use crate::{strings, theme};
 
@@ -61,12 +62,15 @@ pub fn output_list(
     cx: &App,
 ) -> AnyElement {
     let background = theme::current(cx).colors.code_surface();
+    let barred = state.clone();
     let rows = list(state, move |index, _: &mut Window, cx: &mut App| {
         row(index, cx).map_or_else(
             || div().into_any_element(),
             |row| output_row(index, row, cx),
         )
     });
+    let held = div().size_full().pr(px(GUTTER)).child(rows.size_full());
+    let rows = Scrolled::around("output-rows", held, &barred).size_full();
     div()
         .id("output")
         .size_full()
@@ -78,7 +82,7 @@ pub fn output_list(
                 .py(px(6.))
                 .rounded(px(8.))
                 .bg(background)
-                .child(rows.size_full()),
+                .child(rows),
         )
         .test_support()
         .into_any_element()

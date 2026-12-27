@@ -2,6 +2,12 @@
 
 use std::ops::Range;
 
+use super::{
+    FieldState,
+    column_header::{CELL_PADDING, NAME_MIN},
+    text_menu::field_menu,
+};
+use crate::theme;
 use gpui_kit::{
     App, Div, Entity, HighlightStyle, InteractiveElement as _, IntoElement, MouseButton,
     ParentElement as _, Rgba, SharedString, Styled as _, StyledText, Window,
@@ -9,15 +15,6 @@ use gpui_kit::{
     component::{Sizable as _, input::Input},
     div, px,
 };
-use sluice_core::FileKind;
-
-use super::{
-    FieldState,
-    column_header::{CELL_PADDING, NAME_MIN},
-    file_icon,
-    text_menu::field_menu,
-};
-use crate::theme;
 
 /// How strong the color behind what a filter found is.
 const MARK_ALPHA: f32 = 0.34;
@@ -41,8 +38,8 @@ pub(super) fn marked_name(name: SharedString, marked: Vec<Range<usize>>, cx: &Ap
     StyledText::new(name).with_highlights(marked.into_iter().map(|range| (range, mark)))
 }
 
-/// The first cell with the icon, which the name or its field follows.
-pub(super) fn name_cell(kind: FileKind, cx: &App) -> Div {
+/// The first cell, for the icon and the name or its field.
+pub(super) fn name_cell(cx: &App) -> Div {
     let text = theme::current(cx).colors.text;
     div()
         .flex_1()
@@ -52,7 +49,6 @@ pub(super) fn name_cell(kind: FileKind, cx: &App) -> Div {
         .gap(px(8.))
         .px(px(CELL_PADDING - 1.))
         .text_color(text)
-        .child(file_icon(kind, cx))
 }
 
 /// The field for a name. It keeps clicks and keys to itself, so that the list around it

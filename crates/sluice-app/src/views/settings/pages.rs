@@ -4,8 +4,8 @@ use gpui_kit::{
     AnyElement, Context, Entity, IntoElement as _, ParentElement as _, Styled as _, Window, div, px,
 };
 use sluice_core::{
-    Accent, ColorScheme, Density, EditWith, EditorFontSize, LanguageChoice, Panes, TerminalPlace,
-    Typeface,
+    Accent, ColorScheme, Density, EditWith, EditorFontSize, LanguageChoice, Motion, Panes,
+    TerminalPlace, Typeface,
 };
 
 use super::{
@@ -138,7 +138,7 @@ impl SettingsDialog {
         })
         .vertical();
         let content = match page {
-            SettingsPage::Look => Self::look(choices, cx),
+            SettingsPage::Look => Self::look(choices, self.calm(cx), cx),
             SettingsPage::Layout => self.layout(choices, cx),
             SettingsPage::Editor => self.editor(choices, cx),
             SettingsPage::Versions => self.versions(choices, cx),
@@ -153,7 +153,29 @@ impl SettingsDialog {
             .into_any_element()
     }
 
-    fn look(choices: &Choices, cx: &mut Context<Self>) -> AnyElement {
+    /// Whether things stay still that could move.
+    fn calm(&self, cx: &mut Context<Self>) -> AnyElement {
+        CheckRow::new(
+            "reduce-motion",
+            strings::REDUCE_MOTION,
+            self.catalog.read(cx).settings().motion == Motion::Reduced,
+            cx.listener(|this, _, _, cx| {
+                this.change(
+                    |s| {
+                        s.motion = match s.motion {
+                            Motion::Full => Motion::Reduced,
+                            Motion::Reduced => Motion::Full,
+                        };
+                    },
+                    cx,
+                );
+            }),
+        )
+        .detail(strings::REDUCE_MOTION_DETAIL)
+        .into_any_element()
+    }
+
+    fn look(choices: &Choices, calm: AnyElement, cx: &mut Context<Self>) -> AnyElement {
         let wheel = choices.wheel.as_ref().map(OwnAccent::row);
         let rows = [
             Some(form_row(
@@ -177,6 +199,7 @@ impl SettingsDialog {
                 strings::DENSITY,
                 choices.density.element("choice-density"),
             )),
+            Some(calm),
             Some(Self::own_schemes(cx)),
         ];
         column(rows.into_iter().flatten())

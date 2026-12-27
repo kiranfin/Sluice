@@ -1,15 +1,13 @@
 //! All saved servers on the left of the dialog, and what adds to them and takes from them.
 
-use gpui_kit::{
-    AnyElement, Context, InteractiveElement as _, IntoElement as _, ParentElement as _,
-    StatefulInteractiveElement as _, Styled as _, div, px,
-};
+use gpui_kit::{AnyElement, Context, IntoElement as _, ParentElement as _, Styled as _, div, px};
 use sluice_core::ServerProfile;
 
 use super::{
     Servers,
     ask::{Ask, Next},
 };
+use crate::components::{GUTTER, Scrolled};
 use crate::{
     components::{ActionButton, ButtonKind, NavEntry, server_icon},
     strings, theme,
@@ -72,18 +70,16 @@ impl Servers {
 
     pub(super) fn list(&self, cx: &mut Context<Self>) -> AnyElement {
         let background = theme::current(cx).colors.bg;
-        let entries = div()
-            .id("manage-list")
-            .flex_1()
-            .min_h_0()
-            .overflow_y_scroll()
+        let column = div()
             .p(px(5.))
+            .pr(px(GUTTER))
             .rounded(px(10.))
             .bg(background)
             .flex()
             .flex_col()
             .gap(px(1.))
             .children(self.entries(cx));
+        let entries = Scrolled::column("manage-list", column).flex_1().min_h_0();
         div()
             .w(px(WIDTH))
             .flex_shrink_0()

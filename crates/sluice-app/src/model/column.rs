@@ -128,6 +128,21 @@ impl Column {
             .collect()
     }
 
+    /// The selection as it is now, to build on or to come back to.
+    #[must_use]
+    pub fn held_selection(&self) -> Selection {
+        self.selected.clone()
+    }
+
+    /// Puts another selection in place, such as what a frame makes of one.
+    pub fn set_selection(&mut self, selected: Selection, cx: &mut Context<Self>) {
+        if self.selected != selected {
+            self.selected = selected;
+            cx.emit(ColumnEvent::Selected);
+            cx.notify();
+        }
+    }
+
     /// How an entry differs from the server.
     #[must_use]
     pub fn mark(&self, name: &str) -> Option<Mark> {

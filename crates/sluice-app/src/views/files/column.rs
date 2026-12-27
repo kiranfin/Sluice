@@ -15,7 +15,7 @@ use super::{
 };
 use crate::{
     components::{drop_zone, panel},
-    model::{Catalog, Column, Edits, Session},
+    model::{Catalog, Column, Edits, Frame, Selection, Session},
     views::areas,
 };
 
@@ -35,6 +35,8 @@ pub(super) struct ColumnView {
     pub(super) filter: Option<FilterField>,
     /// What has been typed into the list to jump to a name.
     pub(super) ahead: TypeAhead,
+    /// While a frame is pulled: what was selected before it, and what it does with that.
+    pub(super) marking: Option<(Selection, Frame)>,
 }
 
 impl EventEmitter<Request> for ColumnView {}
@@ -78,6 +80,7 @@ impl ColumnView {
             editor: None,
             filter: None,
             ahead: TypeAhead::default(),
+            marking: None,
         }
     }
 

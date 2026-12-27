@@ -16,6 +16,16 @@ pub enum EditWith {
     External,
 }
 
+/// Whether the app moves things that do not have to move.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Motion {
+    /// Lists glide with the wheel.
+    #[default]
+    Full,
+    /// Lists jump, and nothing else moves that does not have to.
+    Reduced,
+}
+
 /// How large the letters of the built-in editor are.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum EditorFontSize {
@@ -74,6 +84,8 @@ pub struct Settings {
     pub shortcuts: Shortcuts,
     /// What of replaced server files is kept on this PC.
     pub versions: VersionRules,
+    /// Whether lists glide with the wheel.
+    pub motion: Motion,
     /// Whether Windows is not told when a long queue has ended. On by default, so the
     /// field says the opposite.
     pub no_queue_message: bool,

@@ -17,6 +17,8 @@ A fast, calm SFTP, FTPS and FTP client for Windows 11, written in Rust with
   newer file on the server.
 - **Folders at hand.** A server links as many folder pairs as you need, the star in the path bar
   keeps folders, and "Copy web address" gives you the address of a file on your website.
+- **Mark like in the Explorer.** Pull a frame over the rows, with Ctrl or Shift on top of what
+  is selected. The icon and the name carry a file, everything else marks.
 - **Find and copy.** Ctrl+F filters a list, typing jumps to a name, and the right click menu copies
   the path of a file or, under "Advanced", the `scp` command that fetches it.
 - **Compare whole folders.** "Compare" (F6) looks through both folders with everything inside

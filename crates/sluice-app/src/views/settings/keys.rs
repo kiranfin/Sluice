@@ -1,13 +1,13 @@
 //! The page of the shortcuts: click on keys, press others.
 
 use gpui_kit::{
-    AnyElement, App, Context, InteractiveElement as _, IntoElement as _, Keystroke,
-    ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _, div,
-    prelude::FluentBuilder as _, px,
+    AnyElement, App, Context, IntoElement as _, Keystroke, ParentElement as _, SharedString,
+    Styled as _, div, prelude::FluentBuilder as _, px,
 };
 use sluice_core::{Binding, Chord, Shortcuts, Unusable};
 
 use super::SettingsDialog;
+use crate::components::{GUTTER, Scrolled};
 use crate::{
     components::{ActionButton, ButtonKind, KeyState, key_heading, key_row},
     strings, theme,
@@ -180,15 +180,12 @@ impl SettingsDialog {
     }
 
     pub(super) fn keys(&self, cx: &mut Context<Self>) -> AnyElement {
-        let list = div()
-            .id("key-list")
-            .flex_1()
-            .min_h_0()
-            .overflow_y_scroll()
-            .pr(px(10.))
+        let column = div()
+            .pr(px(GUTTER))
             .flex()
             .flex_col()
             .children(self.key_lines(cx));
+        let list = Scrolled::column("key-list", column).flex_1().min_h_0();
         let theme = theme::current(cx);
         let (muted, bad) = (theme.colors.muted, theme.colors.bad);
         let refused = self.listening.to.is_some() && self.listening.note.is_some();

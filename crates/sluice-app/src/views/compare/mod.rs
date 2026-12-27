@@ -4,11 +4,12 @@
 mod actions;
 mod footer;
 mod keys;
+mod marking;
 mod queue;
 mod results;
 mod states;
 
-use std::{path::PathBuf, sync::Arc, time::Duration};
+use std::{collections::HashSet, path::PathBuf, sync::Arc, time::Duration};
 
 use gpui_kit::{
     Context, Entity, EventEmitter, FocusHandle, InteractiveElement as _, IntoElement,
@@ -81,6 +82,8 @@ pub(crate) struct CompareView {
     scroll: UniformListScrollHandle,
     /// The shown line the keys apply to.
     current: usize,
+    /// The ticks from before the pointer began to pull down their column.
+    marking: Option<HashSet<String>>,
     /// Whether ticked lines are being deleted, which the buttons wait for.
     deleting: bool,
     /// What went wrong with deleting.
@@ -113,6 +116,7 @@ impl CompareView {
             list_focus: cx.focus_handle(),
             scroll: UniformListScrollHandle::new(),
             current: 0,
+            marking: None,
             deleting: false,
             trouble: None,
             work: None,

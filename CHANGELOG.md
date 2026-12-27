@@ -22,6 +22,15 @@
   and Shift+F10 open the context menu.
 - A dialog starts in its first field or on the safe button, Tab stays inside it, and afterwards
   the keyboard is back where it was.
+- A frame pulled over a list marks its rows, as in the Explorer: on the size, date or status, in
+  the free space beside a name or below the last row. Ctrl flips the touched rows, Shift adds
+  them, Escape brings the old selection back, and at the edge the list scrolls on. A file is
+  dragged by its icon or name, a selected one anywhere.
+- In the comparison, pulling down the ticks sets every line like the first one.
+- A click below the last row lets go of the selection.
+- The wheel moves lists, forms and the editor over a few frames instead of at once. "Animationen
+  reduzieren" under Einstellungen, Aussehen turns that off.
+- Everything that scrolls has a thin bar that shows while it moves and under the pointer.
 
 ## 0.14.1
 

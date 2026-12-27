@@ -11,6 +11,7 @@ use gpui_kit::{
 
 use sluice_core::FileKind;
 
+use super::Scrolled;
 use super::{
     code_editor::without_ligatures, file_icon, file_name::marked_name, icon, surfaces::MONO,
 };
@@ -73,8 +74,9 @@ pub fn search_hits(
     });
     div()
         .size_full()
-        .p(px(6.))
-        .child(rows.track_scroll(scroll).size_full())
+        .pl(px(6.))
+        .py(px(6.))
+        .child(Scrolled::rows("search-hits", rows, scroll).size_full())
         .into_any_element()
 }
 

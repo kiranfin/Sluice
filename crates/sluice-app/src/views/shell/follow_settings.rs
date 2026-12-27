@@ -1,15 +1,18 @@
 //! Putting in force what the settings say, at once and without a restart.
 
 use gpui_kit::{Context, Window};
+use sluice_core::Motion;
 
 use super::{super::keys, Shell};
 use crate::{strings, theme};
 
 impl Shell {
-    /// Puts changed keys, a changed language, color scheme, row height or font in force.
+    /// Puts changed keys, a changed language, color scheme, row height, font or motion in force.
     pub(super) fn follow_settings(&self, window: &mut Window, cx: &mut Context<Self>) {
         self.follow_language(window, cx);
         keys::follow(self.catalog.read(cx).settings().shortcuts.clone(), cx);
+        let calm = self.catalog.read(cx).settings().motion == Motion::Reduced;
+        cx.set_reduce_motion(calm);
         let catalog = self.catalog.read(cx);
         let look = catalog.settings().appearance.clone();
         // The colors also change when the file of an own scheme is read again.

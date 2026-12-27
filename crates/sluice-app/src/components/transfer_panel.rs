@@ -9,6 +9,7 @@ use gpui_kit::{
 use sluice_core::FileKind;
 
 use super::file_icon;
+use super::{GUTTER, Scrolled};
 use crate::{strings, theme};
 
 /// How one transfer stands.
@@ -72,14 +73,14 @@ pub fn transfer_table(
             .into_iter()
             .map(|transfer| row(transfer, cx))
             .collect()
-    })
-    .size_full();
+    });
+    let list = Scrolled::own_rows("transfers", list).size_full();
     div()
         .size_full()
         .flex()
         .flex_col()
         .child(headings(cx))
-        .child(div().flex_1().min_h_0().px(px(6.)).pb(px(6.)).child(list))
+        .child(div().flex_1().min_h_0().pl(px(6.)).pb(px(6.)).child(list))
         .into_any_element()
 }
 
@@ -114,7 +115,8 @@ fn headings(cx: &App) -> Div {
     line(cells.map(|label| div().child(label).into_any_element()))
         .h(px(24.))
         .flex_shrink_0()
-        .px(px(6.))
+        .pl(px(6.))
+        .pr(px(GUTTER))
         .text_size(px(12.))
         .text_color(theme::current(cx).colors.muted)
 }

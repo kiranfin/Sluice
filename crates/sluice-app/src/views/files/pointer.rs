@@ -23,7 +23,7 @@ impl ColumnView {
             move |drag, _, cx| {
                 let request = Request::Copy {
                     from: drag.from.clone(),
-                    entries: drag.entries.clone(),
+                    entries: drag.entries.to_vec(),
                     into: folder.clone(),
                 };
                 view.update(cx, |_, cx| cx.emit(request));
@@ -94,6 +94,8 @@ impl ColumnView {
 
     /// The column takes the keyboard and becomes the one menus apply to.
     pub(super) fn press(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // A list that was drawn anew in the middle of a pull never says that it ended.
+        self.marking = None;
         // A click into the field being typed must not take the keyboard from it. A click
         // anywhere else moves the focus by itself.
         if !self.is_typing(window, cx) {

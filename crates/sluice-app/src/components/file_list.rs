@@ -6,14 +6,15 @@ use std::ops::Range;
 use gpui_kit::{
     AnyElement, App, AppContext as _, ClickEvent, Div, ElementId, Entity, InteractiveElement as _,
     IntoElement, MouseButton, ParentElement as _, Pixels, Point, RenderOnce, SharedString,
-    StatefulInteractiveElement as _, Styled as _, UniformListScrollHandle, Window, base::Button,
-    div, prelude::FluentBuilder as _, px, uniform_list,
+    Stateful, StatefulInteractiveElement as _, Styled as _, Svg, UniformListScrollHandle, Window,
+    base::Button, base::TestSupportExt as _, div, prelude::FluentBuilder as _, px, uniform_list,
 };
 use sluice_core::{ColumnWidths, FileKind, SortKey};
 
 use super::{
-    DragChip, DropTarget, FieldState, Status,
+    DragChip, DropTarget, FieldState, Scrolled, Status,
     column_header::{CELL_PADDING, column_box},
+    file_icon,
     file_name::{CancelHandler, marked_name, name_cell, name_field},
     status_text,
 };
@@ -40,6 +41,16 @@ pub struct FileEntry {
     pub hidden: bool,
 }
 
+/// What makes the icon and name of a row something to drag.
+type Handle = Box<dyn FnOnce(Stateful<Div>) -> Stateful<Div>>;
+
+/// The label that follows the pointer, saying `chip`.
+fn chip_of<T>(
+    chip: SharedString,
+) -> impl Fn(&T, Point<Pixels>, &mut Window, &mut App) -> Entity<DragChip> + 'static {
+    move |_, grab, _, cx| cx.new(|_| DragChip::new(chip.clone(), grab))
+}
+
 type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 /// Adds dragging or dropping to the button of a row.
 type Extra = Box<dyn FnOnce(Button, &App) -> Button>;
@@ -58,6 +69,7 @@ pub struct FileRow {
     extras: Vec<Extra>,
     /// The field that takes the place of the name, and what Escape does.
     editing: Option<(Entity<FieldState>, CancelHandler)>,
+    handle: Option<Handle>,
 }
 
 impl FileRow {
@@ -78,6 +90,7 @@ impl FileRow {
             on_click: Box::new(on_click),
             extras: Vec::new(),
             editing: None,
+            handle: None,
         }
     }
 
@@ -129,14 +142,22 @@ impl FileRow {
         self
     }
 
-    /// The row can be dragged; `value` arrives where it is let go.
+    /// The row can be dragged; `value` arrives where it is let go. It is taken `anywhere`,
+    /// as a selected row is, or only by its icon and name, so that the rest of it marks.
     #[must_use]
-    pub fn draggable<T: Clone + 'static>(mut self, value: T, chip: SharedString) -> Self {
-        self.extras.push(Box::new(move |row: Button, _: &App| {
-            row.on_drag(value, move |_, grab, _, cx| {
-                cx.new(|_| DragChip::new(chip.clone(), grab))
-            })
-        }));
+    pub fn draggable<T: Clone + 'static>(
+        mut self,
+        value: T,
+        chip: SharedString,
+        anywhere: bool,
+    ) -> Self {
+        if anywhere {
+            self.extras.push(Box::new(move |row: Button, _: &App| {
+                row.on_drag(value, chip_of(chip))
+            }));
+        } else {
+            self.handle = Some(Box::new(move |handle| handle.on_drag(value, chip_of(chip))));
+        }
         self
     }
 
@@ -154,18 +175,15 @@ impl RenderOnce for FileRow {
         let theme = theme::current(cx);
         let c = theme.colors.clone();
         let height = f32::from(theme.appearance.density.row_height());
-        let name = name_cell(self.entry.kind, cx);
+        let name = name_cell(cx);
+        let icon = file_icon(self.entry.kind, cx);
         let cells = self.cells(cx);
         if let Some((field, on_cancel)) = self.editing {
-            let name = name.child(name_field(&field, on_cancel, cx));
+            let name = name.child(icon).child(name_field(&field, on_cancel, cx));
             return editing_row(self.id, height, name, cells, cx);
         }
-        let note = self.entry.note.clone();
-        let text = marked_name(self.entry.name.clone(), self.entry.marked, cx);
-        let name = name
-            .child(div().min_w_0().truncate().child(text))
-            .children(note.map(|note| div().flex_shrink_0().text_color(c.ok).child(note)));
-
+        let handle = handle(&self.id, &self.entry, self.handle, icon, cx);
+        let name = name.h_full().child(handle);
         let button = Button::new(self.id);
         let button = self
             .extras
@@ -204,6 +222,35 @@ impl RenderOnce for FileRow {
             .children(cells)
             .into_any_element()
     }
+}
+
+/// The icon and name of a row, which a row that is not selected is carried by. It is only
+/// as wide as what it says: the room beside it belongs to the row.
+fn handle(
+    row: &ElementId,
+    entry: &FileEntry,
+    carried: Option<Handle>,
+    icon: Svg,
+    cx: &App,
+) -> impl IntoElement + use<> {
+    let ok = theme::current(cx).colors.ok;
+    let text = marked_name(entry.name.clone(), entry.marked.clone(), cx);
+    let note = entry.note.clone();
+    let handle = div()
+        .id(ElementId::from((row.clone(), "name")))
+        .h_full()
+        .min_w_0()
+        .flex()
+        .items_center()
+        .gap(px(8.))
+        .child(icon)
+        .child(div().min_w_0().truncate().child(text))
+        .children(note.map(|note| div().flex_shrink_0().text_color(ok).child(note)));
+    match carried {
+        Some(carried) => carried(handle),
+        None => handle,
+    }
+    .test_support()
 }
 
 /// A row whose name is being typed, which is no button.
@@ -247,6 +294,9 @@ impl FileRow {
     }
 }
 
+/// How far the bar of a file list reaches into the padding around it.
+pub(super) const BAR_OUTSET: f32 = 4.;
+
 /// A scrolling list of `count` rows. `rows` is asked for the visible range only.
 pub fn file_list(
     id: &'static str,
@@ -254,8 +304,9 @@ pub fn file_list(
     scroll: &UniformListScrollHandle,
     rows: impl Fn(Range<usize>, &mut Window, &mut App) -> Vec<FileRow> + 'static,
 ) -> AnyElement {
-    uniform_list(id, count, rows)
-        .track_scroll(scroll)
+    Scrolled::rows(id, uniform_list(id, count, rows), scroll)
         .size_full()
+        // The bar sits in the padding of the panel, so that the rows stay wide.
+        .mr(px(-BAR_OUTSET))
         .into_any_element()
 }

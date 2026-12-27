@@ -107,7 +107,7 @@ pub use server_search::{
     HitCount, LookIn, MOST_FILE_BYTES, MOST_HITS, MOST_HITS_IN_FILE, MOST_LINE_LETTERS, SearchHit,
     SearchQuestion,
 };
-pub use settings::{EditWith, EditorFontSize, Settings};
+pub use settings::{EditWith, EditorFontSize, Motion, Settings};
 pub use shell_quote::shell_quote;
 pub use shortcut::{Binding, Chord, Reach, Shortcuts, Unusable};
 pub use ssh_config::{

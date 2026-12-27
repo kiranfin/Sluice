@@ -9,6 +9,7 @@ use gpui_kit::{
 use sluice_core::{PictureKind, fit_scale};
 
 use super::{PreviewView, Ready};
+use crate::components::Scrolled;
 use crate::theme;
 
 /// Room left free around a fitted picture.
@@ -79,13 +80,8 @@ fn scrolled(ready: &Ready, room: Size<Pixels>, cx: &Context<PreviewView>) -> Any
         .on_mouse_move(cx.listener(pull))
         .on_mouse_up(MouseButton::Left, cx.listener(release))
         .child(picture(ready, shown));
-    div()
-        .id("preview-stage")
-        .test_support()
+    Scrolled::both("preview-stage", div().child(area), &ready.scroll)
         .size_full()
-        .overflow_scroll()
-        .track_scroll(&ready.scroll)
-        .child(area)
         .into_any_element()
 }
 

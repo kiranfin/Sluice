@@ -30,7 +30,7 @@ fn names(app: &mut App<'_>, list: &'static str) -> Vec<String> {
 
 /// The names of what is selected on this PC. Rows do not tell that to a test, so this asks
 /// for their paths, which name the folder itself while nothing is selected.
-fn chosen(world: &World, app: &mut App<'_>) -> Vec<String> {
+pub(crate) fn chosen(world: &World, app: &mut App<'_>) -> Vec<String> {
     app.press("ctrl-k");
     write(app, "pfad kopieren");
     app.press("enter");

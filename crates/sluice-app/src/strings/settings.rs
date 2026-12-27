@@ -112,6 +112,13 @@ pub const DENSITY_AIRY: Text = Text::new("Luftig", "Spacious");
 pub const PANES_BOTH: Text = Text::new("PC und Server", "PC and server");
 /// Setting value.
 pub const PANES_SERVER: Text = Text::new("Nur Server", "Server only");
+/// Box on the look page.
+pub const REDUCE_MOTION: Text = Text::new("Animationen reduzieren", "Reduce motion");
+/// Below it.
+pub const REDUCE_MOTION_DETAIL: Text = Text::new(
+    "Listen springen dann wie bisher, ohne weiches Scrollen.",
+    "Lists then jump as before, without smooth scrolling.",
+);
 /// Box on the layout page.
 pub const SHOW_SIDEBAR: Text = Text::new("Serverliste anzeigen", "Show the server list");
 /// Box on the layout page.

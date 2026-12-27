@@ -195,3 +195,30 @@ fn only_files_with_two_versions_can_be_compared() {
     let comparable = review.shown().filter(|line| review.can_differ(line));
     assert_eq!(paths(comparable), ["newer.txt"]);
 }
+
+#[test]
+fn pulling_down_the_ticks_gives_every_line_what_the_first_one_becomes() {
+    // Shown in this order: two ticked lines, then two without a tick.
+    let mut review = review();
+    let before = review.ticks();
+
+    review.sweep_ticks(&before, Some((2, 3)));
+    assert_eq!(review.ticked(), (4, 0));
+    // Pulled back up, the line left behind is as it was.
+    review.sweep_ticks(&before, Some((2, 2)));
+    assert_eq!(review.ticked(), (3, 0));
+    // Started on a ticked line, the pull takes ticks away, upwards too.
+    review.sweep_ticks(&before, Some((1, 0)));
+    assert_eq!(review.ticked(), (0, 0));
+    review.sweep_ticks(&before, None);
+    assert_eq!(review.ticks(), before);
+}
+
+#[test]
+fn a_pull_starting_below_the_last_line_ticks_nothing() {
+    let mut review = review();
+    let before = review.ticks();
+
+    review.sweep_ticks(&before, Some((9, 0)));
+    assert_eq!(review.ticks(), before);
+}

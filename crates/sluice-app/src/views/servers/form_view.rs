@@ -4,12 +4,12 @@ use std::path::PathBuf;
 
 use gpui_kit::{
     AnyElement, Context, InteractiveElement as _, IntoElement as _, ParentElement as _,
-    PathPromptOptions, StatefulInteractiveElement as _, Styled as _, base::TestSupportExt as _,
-    div, px,
+    PathPromptOptions, Styled as _, base::TestSupportExt as _, div, px,
 };
 use sluice_core::Protocol;
 
 use super::{Servers, draft::LoginChoice, form::Form};
+use crate::components::{GUTTER, Scrolled};
 use crate::{
     components::{ActionButton, ButtonKind, CheckRow, Segmented, TextField, form_row, path_box},
     strings, theme,
@@ -219,19 +219,17 @@ impl Servers {
         let (advanced, error) = self.advanced_rows(cx);
         rows.extend(advanced);
         self.advanced.scroll_to(heading, error);
-        div()
-            .id("server-form")
-            .flex_1()
-            .min_w_0()
-            .min_h_0()
-            .overflow_y_scroll()
-            .track_scroll(&self.advanced.scroll)
+        let column = div()
             .flex()
             .flex_col()
             .gap(px(9.))
             .py(px(1.))
-            .children(rows)
-            .test_support()
+            .pr(px(GUTTER))
+            .children(rows);
+        Scrolled::tracked("server-form", column, &self.advanced.scroll)
+            .flex_1()
+            .min_w_0()
+            .min_h_0()
             .into_any_element()
     }
 }

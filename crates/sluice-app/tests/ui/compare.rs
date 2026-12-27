@@ -3,7 +3,7 @@
 use std::{fs, sync::atomic::Ordering};
 
 use crate::common::{self, App, World};
-use gpui_kit::{TestAppContext, test::TestWindowExt as _};
+use gpui_kit::{Modifiers, MouseButton, TestAppContext, point, px, test::TestWindowExt as _};
 
 /// The lines of the comparison of [`world`], by path.
 const LOGO: usize = 0;
@@ -352,4 +352,43 @@ fn escape_still_closes_once_the_last_line_is_gone(cx: &mut TestAppContext) {
     app.press("escape");
 
     assert!(!app.has("compare-equal"));
+}
+
+#[gpui_kit::test]
+fn pulling_down_the_ticks_gives_every_line_what_the_first_one_becomes(cx: &mut TestAppContext) {
+    let world = world();
+    let mut app = compared(&world, cx);
+    let tick = |app: &mut App<'_>, line: usize| {
+        let row = app
+            .cx
+            .update(|window, _| window.find(("compare-row", line)).bounds());
+        point(row.left() + px(18.), row.center().y)
+    };
+    let ticks = |app: &mut App<'_>| [LOGO, STYLE, INDEX, NEW, OLD].map(|line| ticked(app, line));
+    let pull = |app: &mut App<'_>, from: usize, to: usize| {
+        let (from, to) = (tick(app, from), tick(app, to));
+        app.cx
+            .simulate_mouse_down(from, MouseButton::Left, Modifiers::none());
+        app.settle();
+        app.cx
+            .simulate_mouse_move(to, MouseButton::Left, Modifiers::none());
+        app.settle();
+        to
+    };
+
+    // Started on a ticked line, the pull takes the ticks away.
+    let end = pull(&mut app, STYLE, OLD);
+    app.cx
+        .simulate_mouse_up(end, MouseButton::Left, Modifiers::none());
+    app.settle();
+    assert_eq!(ticks(&mut app), [false; 5]);
+
+    let end = pull(&mut app, LOGO, INDEX);
+    assert_eq!(ticks(&mut app), [true, true, true, false, false]);
+    app.press("escape");
+    app.cx
+        .simulate_mouse_up(end, MouseButton::Left, Modifiers::none());
+    app.settle();
+    assert_eq!(ticks(&mut app), [false; 5]);
+    assert!(app.has("compare-again"), "Escape only ended the pull");
 }

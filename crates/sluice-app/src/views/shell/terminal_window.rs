@@ -9,7 +9,7 @@ use gpui_kit::{
 
 use super::{Shell, frame::surface};
 use crate::{
-    components::{ActionButton, ButtonKind, window_bar},
+    components::{ActionButton, ButtonKind, SmoothScroll, window_bar},
     model::Session,
     strings,
     views::terminal::{TerminalEvent, TerminalView},
@@ -84,11 +84,12 @@ impl Render for TerminalWindow {
                 terminal.update(cx, |_, cx| cx.emit(TerminalEvent::Dock));
             });
         let question = self.terminal.update(cx, |t, cx| t.dialog(cx));
-        surface(cx)
+        let window_content = surface(cx)
             .relative()
             .child(window_bar(name, dock.into_any_element(), cx))
             .child(div().flex_1().min_h_0().child(self.terminal.clone()))
-            .children(question)
+            .children(question);
+        SmoothScroll::new(window_content)
     }
 }
 

@@ -15,11 +15,36 @@ pub enum Pick {
     Range,
 }
 
+/// What a frame pulled over the rows does with what was selected before it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Frame {
+    /// Only the rows it touches are selected.
+    Replace,
+    /// The rows it touches come on top (Shift).
+    Add,
+    /// The rows it touches change sides (Ctrl).
+    Flip,
+}
+
+impl Frame {
+    /// By the keys held when the pointer went down; Ctrl counts over Shift.
+    #[must_use]
+    pub fn held(control: bool, shift: bool) -> Self {
+        if control {
+            Self::Flip
+        } else if shift {
+            Self::Add
+        } else {
+            Self::Replace
+        }
+    }
+}
+
 /// How far the keys move through a list; more than it has goes to its end.
 pub const TO_THE_END: isize = isize::MAX;
 
 /// The selected names, plus where a range starts and where the arrow keys are.
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Selection {
     names: BTreeSet<String>,
     anchor: Option<String>,
@@ -80,6 +105,34 @@ impl Selection {
         }
     }
 
+    /// What a frame selects that reaches from row `from` of `shown` to row `to`, on top of
+    /// what was selected `before`. Either row can lie past the last one, below the list.
+    #[must_use]
+    pub fn framed(before: &Self, (from, to): (usize, usize), how: Frame, shown: &[Entry]) -> Self {
+        let mut framed = before.clone();
+        if how == Frame::Replace {
+            framed.names.clear();
+        }
+        let first = from.min(to);
+        let touched = shown
+            .iter()
+            .take(from.max(to).saturating_add(1))
+            .skip(first);
+        for entry in touched {
+            if how == Frame::Flip && before.names.contains(&entry.name) {
+                framed.names.remove(&entry.name);
+            } else {
+                framed.names.insert(entry.name.clone());
+            }
+        }
+        // The keys go on from the row under the pointer.
+        if let Some(last) = shown.len().checked_sub(1).filter(|&last| first <= last) {
+            framed.anchor = Some(shown[from.min(last)].name.clone());
+            framed.cursor = Some(shown[to.min(last)].name.clone());
+        }
+        framed
+    }
+
     /// Applies a click on `name` in the list `shown`.
     pub fn pick(&mut self, name: &str, how: Pick, shown: &[Entry]) {
         let start = position(shown, self.anchor.as_ref());
@@ -128,89 +181,4 @@ impl Selection {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn shown() -> Vec<Entry> {
-        ["a", "b", "c", "d"]
-            .map(|name| Entry::file(name, 1, None))
-            .into()
-    }
-
-    fn names(selection: &Selection) -> String {
-        selection.names.iter().map(String::as_str).collect()
-    }
-
-    #[test]
-    fn a_plain_click_replaces_and_ctrl_adds_or_removes() {
-        let (shown, mut selection) = (shown(), Selection::default());
-        selection.pick("a", Pick::Only, &shown);
-        selection.pick("c", Pick::Only, &shown);
-        assert_eq!(names(&selection), "c");
-        selection.pick("a", Pick::Toggle, &shown);
-        assert_eq!(names(&selection), "ac");
-        selection.pick("c", Pick::Toggle, &shown);
-        assert_eq!(names(&selection), "a");
-    }
-
-    #[test]
-    fn shift_selects_from_the_last_plain_click() {
-        let (shown, mut selection) = (shown(), Selection::default());
-        selection.pick("c", Pick::Only, &shown);
-        selection.pick("a", Pick::Range, &shown);
-        assert_eq!(names(&selection), "abc");
-        selection.pick("d", Pick::Range, &shown);
-        assert_eq!(names(&selection), "cd");
-    }
-
-    #[test]
-    fn a_renamed_entry_stays_selected() {
-        let (shown, mut selection) = (shown(), Selection::default());
-        selection.pick("b", Pick::Only, &shown);
-        selection.renamed("b", "z");
-        assert_eq!(names(&selection), "z");
-        selection.renamed("a", "y");
-        assert_eq!(names(&selection), "z");
-    }
-
-    #[test]
-    fn arrow_keys_stop_at_the_ends_and_extend_with_shift() {
-        let (shown, mut selection) = (shown(), Selection::default());
-        assert_eq!(selection.step(1, Some(Pick::Only), &shown), Some(0));
-        assert_eq!(selection.step(-1, Some(Pick::Only), &shown), Some(0));
-        assert_eq!(selection.step(1, Some(Pick::Range), &shown), Some(1));
-        assert_eq!(names(&selection), "ab");
-        assert_eq!(Selection::default().step(1, Some(Pick::Only), &[]), None);
-    }
-
-    #[test]
-    fn home_and_end_go_to_the_ends_and_a_page_does_not_pass_them() {
-        let (shown, mut selection) = (shown(), Selection::default());
-        assert_eq!(
-            selection.step(TO_THE_END, Some(Pick::Only), &shown),
-            Some(3)
-        );
-        assert_eq!(selection.step(-2, Some(Pick::Range), &shown), Some(1));
-        assert_eq!(names(&selection), "bcd");
-        assert_eq!(
-            selection.step(-TO_THE_END, Some(Pick::Only), &shown),
-            Some(0)
-        );
-        assert_eq!(selection.step(10, Some(Pick::Only), &shown), Some(3));
-        assert_eq!(
-            Selection::default().step(-1, Some(Pick::Only), &shown),
-            Some(3)
-        );
-    }
-
-    #[test]
-    fn the_keys_can_move_without_selecting_and_then_add_to_the_selection() {
-        let (shown, mut selection) = (shown(), Selection::default());
-        selection.pick("a", Pick::Only, &shown);
-        selection.step(2, None, &shown);
-        assert_eq!(names(&selection), "a");
-        assert_eq!(selection.cursor(), Some("c"));
-        selection.pick("c", Pick::Toggle, &shown);
-        assert_eq!(names(&selection), "ac");
-    }
-}
+mod tests;

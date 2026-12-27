@@ -10,6 +10,7 @@ use gpui_kit::{
 use sluice_core::{ColumnWidths, SortKey, SortOrder};
 
 use super::icon::icon;
+use super::{GUTTER, file_list::BAR_OUTSET};
 use crate::{strings, theme};
 
 /// Space at both sides of every column.
@@ -176,6 +177,8 @@ impl RenderOnce for ColumnHeader {
             .h(px(26.))
             .flex_shrink_0()
             .flex()
+            // The columns end where those of the rows do, beside the bar.
+            .pr(px(GUTTER - BAR_OUTSET))
             .overflow_hidden()
             .text_size(px(12.))
             .text_color(muted)

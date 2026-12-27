@@ -2,12 +2,13 @@
 
 use gpui_kit::{
     AnyElement, Context, InteractiveElement as _, IntoElement as _, ParentElement as _,
-    StatefulInteractiveElement as _, Styled as _, base::TestSupportExt as _, div, px,
+    Styled as _, base::TestSupportExt as _, div, px,
 };
 use jiff::tz::TimeZone;
 use sluice_core::KeptVersion;
 
 use super::{Open, VersionsView};
+use crate::components::{GUTTER, Scrolled};
 use crate::{
     components::{ActionButton, ButtonKind, icon},
     format,
@@ -70,6 +71,7 @@ impl VersionsView {
         let muted = theme::current(cx).colors.muted;
         let heads = line()
             .h(px(HEADS_HEIGHT))
+            .pr(px(GUTTER))
             .text_size(px(12.))
             .text_color(muted)
             .child(date_cell().child(strings::VERSION_FROM))
@@ -81,13 +83,8 @@ impl VersionsView {
             .enumerate()
             .map(|(index, version)| Self::row(index, version, busy, cx))
             .collect();
-        let rows = div()
-            .id("versions-list")
-            .max_h(px(LIST_HEIGHT))
-            .overflow_y_scroll()
-            .flex()
-            .flex_col()
-            .children(rows);
+        let column = div().pr(px(GUTTER)).flex().flex_col().children(rows);
+        let rows = Scrolled::column("versions-list", column).max_h(px(LIST_HEIGHT));
         div()
             .flex()
             .flex_col()

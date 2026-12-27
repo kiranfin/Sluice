@@ -2,12 +2,12 @@
 
 use gpui_kit::{
     AnyElement, App, Context, Div, FocusHandle, InteractiveElement as _, IntoElement as _,
-    ParentElement as _, ScrollHandle, StatefulInteractiveElement as _, Styled as _, Window,
-    base::TestSupportExt as _, div, px,
+    ParentElement as _, ScrollHandle, Styled as _, Window, base::TestSupportExt as _, div, px,
 };
 use sluice_core::{ServerId, ServerProfile};
 
 use super::Shell;
+use crate::components::{GUTTER, Scrolled};
 use crate::{
     components::{IconButton, NavEntry, group_divider, server_icon},
     model::Phase,
@@ -170,19 +170,18 @@ impl Shell {
 
     pub(super) fn sidebar(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let narrow = self.catalog.read(cx).settings().layout.sidebar_narrow;
-        let servers = div()
-            .id("nav")
+        let column = div()
             .track_focus(&self.sidebar.focus)
             .on_key_down(cx.listener(Self::sidebar_key))
-            .track_scroll(&self.sidebar.scroll)
-            .flex_1()
-            .min_h_0()
-            .overflow_y_scroll()
             .flex()
             .flex_col()
             .gap(px(1.))
-            .px(px(8.))
+            .pl(px(8.))
+            .pr(px(GUTTER))
             .children(self.server_entries(narrow, window, cx));
+        let servers = Scrolled::tracked("nav", column, &self.sidebar.scroll)
+            .flex_1()
+            .min_h_0();
         div()
             .id("sidebar")
             .test_support()

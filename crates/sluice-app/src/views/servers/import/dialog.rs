@@ -9,6 +9,7 @@ use gpui_kit::{
 use sluice_core::{ImportedServer, Login, ServerId};
 
 use super::{Offered, Servers};
+use crate::components::{GUTTER, Scrolled};
 use crate::{
     components::{ActionButton, ButtonKind, CheckRow, Dialog},
     strings, theme,
@@ -88,14 +89,14 @@ impl Servers {
                 index += 1;
             }
         }
-        div()
-            .id("import-rows")
-            .max_h(px(320.))
-            .overflow_y_scroll()
+        let column = div()
             .p(px(5.))
+            .pr(px(GUTTER))
             .rounded(px(10.))
             .bg(background)
-            .children(rows)
+            .children(rows);
+        Scrolled::column("import-rows", column)
+            .max_h(px(320.))
             .into_any_element()
     }
 
@@ -162,15 +163,14 @@ impl Servers {
                     .child(div().child(entry.name.clone()))
                     .child(div().text_color(colors.muted).child(why))
             });
-        div()
-            .id("left-out")
-            .max_h(px(96.))
-            .overflow_y_scroll()
+        let column = div()
             .px(px(12.))
             .py(px(8.))
             .rounded(px(8.))
             .bg(colors.bg)
-            .children(rows)
+            .children(rows);
+        Scrolled::column("left-out", column)
+            .max_h(px(96.))
             .into_any_element()
     }
 }

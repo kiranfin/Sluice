@@ -2,6 +2,7 @@
 //! keyboard gets its first place.
 
 use gpui_kit::{AppContext as _, Context, Entity, Window};
+use sluice_core::Motion;
 
 use super::Shell;
 use crate::{model::Catalog, services::Services, strings, theme, views::keys};
@@ -16,6 +17,8 @@ impl Shell {
         strings::speak(choice.language(services.system_language));
         let look = loaded.settings().appearance.clone();
         theme::apply(look.clone(), loaded.schemes().palette(&look), cx);
+        let calm = catalog.read(cx).settings().motion == Motion::Reduced;
+        cx.set_reduce_motion(calm);
         keys::follow(catalog.read(cx).settings().shortcuts.clone(), cx);
         catalog
     }

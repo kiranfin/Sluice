@@ -4,11 +4,11 @@
 mod rows;
 
 use gpui_kit::{
-    AnyElement, Context, Entity, EventEmitter, FocusHandle, InteractiveElement as _, IntoElement,
-    ParentElement as _, Render, StatefulInteractiveElement as _, Styled as _, Subscription, Window,
-    div, px,
+    AnyElement, Context, Entity, EventEmitter, FocusHandle, IntoElement, ParentElement as _,
+    Render, Styled as _, Subscription, Window, div, px,
 };
 
+use crate::components::{GUTTER, Scrolled};
 use crate::{
     components::{
         ActionButton, ButtonKind, Dialog, FieldEvent, FieldState, KeyState, TextField, field_state,
@@ -98,14 +98,9 @@ impl Overview {
             let empty = div().text_color(muted).child(strings::OVERVIEW_EMPTY);
             lines.push(empty.into_any_element());
         }
-        div()
-            .id("overview-list")
+        let column = div().pr(px(GUTTER)).flex().flex_col().children(lines);
+        Scrolled::column("overview-list", column)
             .h(px(HEIGHT))
-            .overflow_y_scroll()
-            .pr(px(10.))
-            .flex()
-            .flex_col()
-            .children(lines)
             .into_any_element()
     }
 

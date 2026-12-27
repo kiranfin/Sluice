@@ -200,6 +200,11 @@ impl World {
     }
 }
 
+/// Where the icon and name of row `row` of a list are, which carry it.
+pub fn name_of(list: &'static str, row: usize) -> gpui_kit::ElementId {
+    gpui_kit::ElementId::from((gpui_kit::ElementId::from((list, row)), "name"))
+}
+
 /// The running app of a test.
 pub struct App<'a> {
     pub cx: &'a mut VisualTestContext,

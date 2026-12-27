@@ -1,12 +1,10 @@
 //! The files the question about closing all of them is about.
 
-use gpui_kit::{
-    AnyElement, Context, InteractiveElement as _, IntoElement as _, ParentElement as _,
-    StatefulInteractiveElement as _, Styled as _, base::TestSupportExt as _, div, px,
-};
+use gpui_kit::{AnyElement, Context, IntoElement as _, ParentElement as _, Styled as _, div, px};
 use sluice_core::FileKind;
 
 use super::super::EditorView;
+use crate::components::{GUTTER, Scrolled};
 use crate::{
     components::{file_icon, live_chip},
     theme,
@@ -45,14 +43,9 @@ impl EditorView {
                     .children(chip);
                 Some(row)
             });
-        div()
-            .id("closing-files")
-            .test_support()
+        let column = div().pr(px(GUTTER)).flex().flex_col().children(rows);
+        Scrolled::column("closing-files", column)
             .max_h(px(HEIGHT))
-            .overflow_y_scroll()
-            .flex()
-            .flex_col()
-            .children(rows)
             .into_any_element()
     }
 }

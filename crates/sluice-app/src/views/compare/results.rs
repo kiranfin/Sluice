@@ -69,8 +69,20 @@ impl CompareView {
             .then(|| warning_strip(strings::left_out(&done.left_out), None, cx))
     }
 
+    /// The differences themselves, on whose ticks the pointer can be pulled down.
+    fn list(&self, count: usize, cx: &mut Context<Self>) -> AnyElement {
+        let (rows, swept) = (cx.entity(), cx.entity());
+        compare_list(
+            "compare-list",
+            count,
+            &self.scroll,
+            move |range, _, cx| rows.update(cx, |this, cx| this.rows(range, cx)),
+            move |pull, _, cx| swept.update(cx, |this, cx| this.swept(pull, cx)),
+        )
+    }
+
     pub(super) fn results(&self, done: &Done, cx: &mut Context<Self>) -> AnyElement {
-        let (view, rows) = (cx.entity(), cx.entity());
+        let view = cx.entity();
         let review = &done.review;
         let chips = FILTERS.map(|(state, label)| FilterChip {
             label: label.get(),
@@ -101,12 +113,7 @@ impl CompareView {
             toggle_all,
             cx,
         );
-        let list = compare_list(
-            "compare-list",
-            review.len(),
-            &self.scroll,
-            move |range, _, cx| rows.update(cx, |this, cx| this.rows(range, cx)),
-        );
+        let list = self.list(review.len(), cx);
         let trouble = self.trouble.clone().map(|text| strip(text, None, cx));
         div()
             .flex_1()
