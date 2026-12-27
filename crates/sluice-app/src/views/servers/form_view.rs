@@ -9,7 +9,7 @@ use gpui_kit::{
 };
 use sluice_core::Protocol;
 
-use super::{Servers, advanced::about_advanced, draft::LoginChoice, form::Form};
+use super::{Servers, draft::LoginChoice, form::Form};
 use crate::{
     components::{ActionButton, ButtonKind, CheckRow, Segmented, TextField, form_row, path_box},
     strings, theme,
@@ -202,8 +202,8 @@ impl Servers {
         }
         rows.extend(self.live_rows(cx));
         rows.push(self.address_row());
-        let error = form.error.filter(|error| !about_advanced(error));
-        rows.extend(error.map(|error| form_row("", div().text_color(bad).child(error))));
+        let error = form.error.filter(|error| !error.about_advanced());
+        rows.extend(error.map(|error| form_row("", div().text_color(bad).child(error.text()))));
         let user = TextField::new("user", strings::FIELD_USER, &form.user);
         rows.push(user.in_row().into_any_element());
         rows.push(self.login_row(cx));

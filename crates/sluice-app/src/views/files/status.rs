@@ -27,9 +27,10 @@ impl Files {
             let offer = div().min_w_0().truncate().child(strings::LINK_OFFER);
             return vec![offer.into_any_element(), link.into_any_element()];
         }
-        let text = self.busy.map(str::to_owned).or_else(|| self.difference(cx));
+        let busy = self.busy.map(|busy| (busy.to_owned(), false));
+        let line = busy.or_else(|| self.difference(cx));
         // Only the files on screen were looked at, so the folders can be checked, too.
-        let unchecked = text.as_deref() == Some(strings::FILES_UP_TO_DATE);
+        let unchecked = line.as_ref().is_some_and(|(_, unchecked)| *unchecked);
         let look = (unchecked && self.can(Command::Compare, cx)).then(|| {
             let id = "check-subfolders";
             ActionButton::new(id, strings::CHECK_SUBFOLDERS, ButtonKind::Secondary)
@@ -39,28 +40,30 @@ impl Files {
                 }))
                 .into_any_element()
         });
-        let text = text.map(|text| div().min_w_0().truncate().child(text).into_any_element());
+        let text = line.map(|(text, _)| div().min_w_0().truncate().child(text).into_any_element());
         text.into_iter().chain(look).collect()
     }
 
-    fn difference(&self, cx: &App) -> Option<String> {
+    /// How the folders differ, and whether that only speaks for the files on screen.
+    fn difference(&self, cx: &App) -> Option<(String, bool)> {
+        let said = |text: &str| (text.to_owned(), false);
         if self.joined(cx).is_none() {
-            return self.apart(cx).then(|| strings::NOT_LINKED.to_owned());
+            return self.apart(cx).then(|| said(strings::NOT_LINKED));
         }
         let count = self.pending_count(cx);
         if count > 0 {
-            return Some(strings::changes(count, self.only_files_pending(cx)));
+            let changes = strings::changes(count, self.only_files_pending(cx));
+            return Some((changes, false));
         }
         // Files under way are not there yet; the transfers say how far they are.
         if self.transfers.read(cx).active() > 0 {
             return None;
         }
-        let text = if self.has_unchecked_folders(cx) {
-            strings::FILES_UP_TO_DATE
+        Some(if self.has_unchecked_folders(cx) {
+            (strings::FILES_UP_TO_DATE.to_owned(), true)
         } else {
-            strings::UP_TO_DATE
-        };
-        Some(text.to_owned())
+            said(strings::UP_TO_DATE)
+        })
     }
 
     /// What went wrong, until the user closes it.

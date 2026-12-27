@@ -101,7 +101,7 @@ impl Column {
                     }
                     Err(listing) => {
                         let reason = match listing {
-                            Listing::Failed(reason) => Some(reason),
+                            Listing::Failed(reason) | Listing::Lost(reason) => Some(reason),
                             _ => None,
                         };
                         cx.emit(ColumnEvent::Unopened { place, reason });

@@ -4,8 +4,7 @@ use std::path::PathBuf;
 
 use sluice_core::{AgentKey, Login, Protocol};
 
-use super::Draft;
-use crate::strings;
+use super::{Draft, FormError};
 
 /// How the form says to log in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -32,10 +31,10 @@ pub(super) fn choice(
 
 impl Draft {
     /// The login to save, or why the form is not complete.
-    pub(super) fn login(&self) -> Result<Login, &'static str> {
+    pub(super) fn login(&self) -> Result<Login, FormError> {
         Ok(match (self.login, &self.key) {
             (LoginChoice::KeyFile, Some(path)) => Login::KeyFile { path: path.clone() },
-            (LoginChoice::KeyFile, None) => return Err(strings::NEED_KEY),
+            (LoginChoice::KeyFile, None) => return Err(FormError::KeyFile),
             (LoginChoice::Agent, _) => Login::Agent {
                 key: self.agent_key.clone(),
             },

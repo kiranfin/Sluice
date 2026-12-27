@@ -76,11 +76,6 @@ impl CommandFields {
     }
 }
 
-/// Whether what is wrong with the form is told among the commands.
-pub(super) fn about_commands(error: &str) -> bool {
-    error == strings::NEED_COMMAND || error == strings::BAD_COMMAND
-}
-
 impl Servers {
     /// The section of the commands, or nothing for a protocol that cannot run any.
     pub(super) fn command_rows(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
@@ -114,8 +109,8 @@ impl Servers {
             form_block("", list),
             form_row("", note),
         ];
-        let error = self.form.error.filter(|error| about_commands(error));
-        rows.extend(error.map(|error| form_row("", div().text_color(c.bad).child(error))));
+        let error = self.form.error.filter(|error| error.about_commands());
+        rows.extend(error.map(|error| form_row("", div().text_color(c.bad).child(error.text()))));
         rows.extend(self.after_rows(cx));
         rows
     }

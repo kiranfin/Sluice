@@ -41,19 +41,22 @@ fn refusal(side: Side, name: &str, entries: &[Entry]) -> Option<&'static str> {
     if let Err(error) = check_name(name) {
         return Some(strings::name_error(error));
     }
-    let taken = entries.iter().any(|entry| match side {
+    taken(side, name, entries).then_some(strings::NAME_TAKEN)
+}
+
+fn taken(side: Side, name: &str, entries: &[Entry]) -> bool {
+    entries.iter().any(|entry| match side {
         // Windows does not tell upper from lower case.
         Side::Local => entry.name.to_lowercase() == name.to_lowercase(),
         Side::Remote => entry.name == name,
-    });
-    taken.then_some(strings::NAME_TAKEN)
+    })
 }
 
 /// The name of a new folder that no entry has yet.
 fn free_name(side: Side, entries: &[Entry]) -> String {
     let mut name = strings::NEW_FOLDER.to_owned();
     let mut number = 2;
-    while refusal(side, &name, entries) == Some(strings::NAME_TAKEN) {
+    while taken(side, &name, entries) {
         name = format!("{} ({number})", strings::NEW_FOLDER);
         number += 1;
     }

@@ -68,6 +68,8 @@ pub enum Listing {
     Missing,
     /// The folder could not be read; the text is for the user.
     Failed(SharedString),
+    /// It could not be read because the connection is gone.
+    Lost(SharedString),
 }
 
 /// What reading a folder gave: its entries, or the state the list is in instead.
@@ -85,6 +87,7 @@ pub(super) async fn read(source: Source, place: Place) -> Found {
         (Source::Remote(files), Place::Remote(folder)) => {
             files.list(folder).await.map_err(|error| match error {
                 RemoteError::NotFound => Listing::Missing,
+                gone @ RemoteError::Disconnected => Listing::Lost(strings::remote_error(&gone)),
                 other => Listing::Failed(strings::remote_error(&other)),
             })
         }

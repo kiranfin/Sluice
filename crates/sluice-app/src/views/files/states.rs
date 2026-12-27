@@ -30,7 +30,7 @@ impl ColumnView {
                 };
                 notice(text, false, None, cx)
             }
-            Listing::Failed(message) => {
+            Listing::Failed(message) | Listing::Lost(message) => {
                 let ways = match self.session.read(cx).phase() {
                     Phase::Setback(setback) if self.side == Side::Remote => {
                         self.after_setback(*setback, cx)
@@ -126,12 +126,7 @@ impl ColumnView {
     fn lost_connection(&self, cx: &Context<Self>) -> bool {
         match self.session.read(cx).phase() {
             Phase::Failed(_) | Phase::Setback(_) => true,
-            Phase::Connected(_) => matches!(
-                self.model.read(cx).listing(),
-                Listing::Failed(message) if *message == strings::remote_error(
-                    &sluice_remote::RemoteError::Disconnected
-                )
-            ),
+            Phase::Connected(_) => matches!(self.model.read(cx).listing(), Listing::Lost(_)),
             _ => false,
         }
     }

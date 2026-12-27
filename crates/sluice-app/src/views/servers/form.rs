@@ -12,7 +12,7 @@ use super::{
     after::after_choice,
     agent::AgentKeys,
     commands::CommandFields,
-    draft::{Draft, LoginChoice, Ticks},
+    draft::{Draft, FormError, LoginChoice, Ticks},
     folders::PairFields,
     jump::jump_choice,
 };
@@ -64,7 +64,7 @@ pub(super) struct Form {
     pub(super) shown: Option<ServerProfile>,
     /// The server a new one was duplicated from, whose password it may take over.
     pub(super) copy_of: Option<ServerProfile>,
-    pub(super) error: Option<&'static str>,
+    pub(super) error: Option<FormError>,
     /// The form as it was filled, to tell whether something would be lost.
     base: Draft,
     _typing: Vec<Subscription>,
