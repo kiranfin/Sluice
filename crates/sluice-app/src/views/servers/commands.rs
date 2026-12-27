@@ -11,7 +11,7 @@ use super::{Servers, form::listen};
 use crate::{
     components::{
         ActionButton, ButtonKind, FieldEvent, FieldState, TextField, field_state, form_block,
-        form_row,
+        form_row, said,
     },
     strings, theme,
 };
@@ -103,7 +103,7 @@ impl Servers {
             .border_color(c.line)
             .font_weight(FontWeight::SEMIBOLD)
             .child(strings::COMMANDS_TITLE);
-        let note = div().text_color(c.muted).child(strings::COMMANDS_NOTE);
+        let note = said(strings::COMMANDS_NOTE).text_color(c.muted);
         let mut rows = vec![
             heading.into_any_element(),
             form_block("", list),

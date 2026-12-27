@@ -11,7 +11,7 @@ use sluice_core::{Protocol, ServerCommand};
 
 use super::{Shell, after_upload::AfterUpload, dock::Lower, output::Shown};
 use crate::{
-    components::{ActionButton, ButtonKind, Dialog, mono_box},
+    components::{ActionButton, ButtonKind, Dialog, mono_box, said},
     model::{Catalog, Phase, Request, Runs, Saves, Session, Transfers},
     services::Services,
     strings, theme,
@@ -160,7 +160,7 @@ impl Shell {
             .flex()
             .flex_col()
             .gap(px(8.))
-            .child(div().text_color(muted).child(strings::live_body(&server)))
+            .child(said(strings::live_body(&server)).text_color(muted))
             .child(fact(strings::COMMAND_LINE.get(), &request.command.line, cx))
             .child(fact(strings::COMMAND_FOLDER.get(), folder, cx));
         let dialog = dialog.width(QUESTION_WIDTH).live(true).child(body);
@@ -175,7 +175,7 @@ fn fact(name: &'static str, value: &str, cx: &App) -> AnyElement {
         .flex()
         .flex_col()
         .gap(px(3.))
-        .child(div().text_size(px(12.)).text_color(muted).child(name))
+        .child(said(name).text_size(px(12.)).text_color(muted))
         .child(mono_box(value.to_owned(), cx))
         .into_any_element()
 }

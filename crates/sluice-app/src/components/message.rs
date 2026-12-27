@@ -6,7 +6,7 @@ use gpui_kit::{
     div, px,
 };
 
-use super::icon::icon;
+use super::{icon::icon, said::told};
 use crate::theme;
 
 /// What the icon says about the question.
@@ -22,11 +22,7 @@ pub enum MessageKind {
 pub fn way_note(text: impl Into<SharedString>, cx: &App) -> AnyElement {
     let muted = theme::current(cx).colors.muted;
     let text = text.into();
-    div()
-        .id("way-note")
-        .test_support()
-        .role(Role::Label)
-        .aria_label(text.clone())
+    told(div().id("way-note"), text.clone())
         .flex()
         .flex_shrink_0()
         .items_center()
@@ -35,6 +31,7 @@ pub fn way_note(text: impl Into<SharedString>, cx: &App) -> AnyElement {
         .text_color(muted)
         .child(icon("server", muted))
         .child(text)
+        .test_support()
         .into_any_element()
 }
 

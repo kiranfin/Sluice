@@ -23,7 +23,9 @@ pub(crate) fn names(app: &mut App<'_>, list: &'static str) -> Vec<String> {
     let count = app.count(list);
     app.cx.update(|window, _| {
         (0..count)
+            // A row says its name first, then what stands behind it.
             .filter_map(|index| window.find((list, index)).label().map(str::to_owned))
+            .map(|said| said.split(", ").next().unwrap_or_default().to_owned())
             .collect()
     })
 }

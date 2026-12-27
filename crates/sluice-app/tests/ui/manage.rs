@@ -16,6 +16,11 @@ fn without_a_server_the_form_opens_by_itself(cx: &mut TestAppContext) {
     let world = World::new();
     let mut app = world.start(cx);
     assert!(app.has("submit"));
+    app.listen();
+    assert!(
+        app.heard()
+            .says_part("übernimm unten deine Server aus FileZilla")
+    );
 
     app.click("close-manager");
     assert!(!app.has("submit"));

@@ -14,7 +14,7 @@ use crate::{
     components::{
         ActionButton, ButtonKind, FieldState, IconButton, TextField, field_state, form_block, icon,
     },
-    format::short_path,
+    format::{local_path, short_path},
     strings, theme,
 };
 
@@ -104,7 +104,7 @@ impl Servers {
             .px(px(4.))
             .text_size(px(12.))
             .text_color(c.muted)
-            .child(folder_line("pc", &pair.local.display().to_string(), cx))
+            .child(folder_line("pc", &local_path(&pair.local), cx))
             .child(folder_line("server", &pair.remote, cx));
         div()
             .id(("pair", index))
@@ -131,7 +131,7 @@ impl Servers {
 
     fn mark_row(&self, index: usize, cx: &mut Context<Self>) -> AnyElement {
         let (kind, path) = match &self.form.marks[index] {
-            Bookmark::Local(path) => ("pc", path.display().to_string()),
+            Bookmark::Local(path) => ("pc", local_path(path)),
             Bookmark::Remote(path) => ("server", path.clone()),
         };
         let remove = IconButton::new(

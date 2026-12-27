@@ -5,7 +5,7 @@ use gpui_kit::{
     StatefulInteractiveElement as _, Styled as _, base::TestSupportExt as _, div, px,
 };
 
-use super::icon::hint;
+use super::{icon::hint, said::told};
 use crate::{strings, theme};
 
 /// The edge at the left of the tab or the list entry of a live server, `inset` from its side.
@@ -23,9 +23,7 @@ pub(super) fn live_edge(inset: f32, cx: &App) -> Div {
 /// The word "Live" in red, for the status bar and the header of a question.
 pub fn live_chip(id: &'static str, cx: &App) -> impl IntoElement + use<> {
     let bad = theme::current(cx).colors.bad;
-    div()
-        .id(id)
-        .aria_label(strings::LIVE_SERVER)
+    told(div().id(id), strings::LIVE_SERVER)
         .flex_shrink_0()
         .flex()
         .items_center()

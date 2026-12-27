@@ -81,6 +81,47 @@ pub fn unread(kind: std::io::ErrorKind) -> Text {
     }
 }
 
+/// Why Windows refused something, in words. Its own message ends in a number and belongs
+/// into the log.
+#[must_use]
+pub fn local_reason(error: &std::io::Error) -> Text {
+    use std::io::ErrorKind;
+    // Another program holds the file, or a part of it.
+    if let Some(32 | 33) = error.raw_os_error() {
+        return Text::new(
+            "Ein anderes Programm hält die Datei offen.",
+            "Another program has the file open.",
+        );
+    }
+    match error.kind() {
+        ErrorKind::NotFound => Text::new("Gibt es nicht mehr.", "No longer exists."),
+        ErrorKind::PermissionDenied => Text::new("Keine Berechtigung.", "No permission."),
+        ErrorKind::AlreadyExists => Text::new(
+            "Unter diesem Namen gibt es schon etwas.",
+            "Something with this name is there already.",
+        ),
+        ErrorKind::StorageFull | ErrorKind::QuotaExceeded => Text::new(
+            "Auf dem Laufwerk ist kein Platz mehr.",
+            "The drive is full.",
+        ),
+        ErrorKind::ReadOnlyFilesystem => Text::new(
+            "Das Laufwerk ist schreibgeschützt.",
+            "The drive is read-only.",
+        ),
+        ErrorKind::DirectoryNotEmpty => {
+            Text::new("Der Ordner ist nicht leer.", "The folder isn't empty.")
+        }
+        ErrorKind::InvalidFilename => Text::new(
+            "Windows nimmt diesen Namen nicht an.",
+            "Windows doesn't accept this name.",
+        ),
+        _ => Text::new(
+            "Windows hat das abgelehnt. Näheres steht im Protokoll.",
+            "Windows refused this. The log has the details.",
+        ),
+    }
+}
+
 /// Why a file of this PC was not saved, for the footer.
 #[must_use]
 pub fn unwritten(why: &sluice_core::Unwritten) -> Text {
@@ -180,5 +221,22 @@ pub fn gone_here(name: &str) -> String {
     match language() {
         German => format!("{name} gibt es nicht mehr"),
         English => format!("{name} no longer exists"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::Error;
+
+    use super::*;
+
+    #[test]
+    fn a_refusal_of_windows_is_said_without_its_number() {
+        for code in [5, 32, 112, 1234] {
+            let said = local_reason(&Error::from_raw_os_error(code)).get();
+            assert!(!said.contains("os error"), "{said}");
+        }
+        let held = local_reason(&Error::from_raw_os_error(32)).get();
+        assert!(held.contains("offen") || held.contains("open"), "{held}");
     }
 }

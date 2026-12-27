@@ -1,15 +1,12 @@
 //! Closing and disconnecting a tab, and the question before something would be lost with it
 //! or with the whole window.
 
-use gpui_kit::{
-    AnyElement, Context, IntoElement as _, ParentElement as _, SharedString, Styled as _, Window,
-    div,
-};
+use gpui_kit::{AnyElement, Context, IntoElement as _, SharedString, Styled as _, Window};
 use sluice_core::ServerId;
 
 use super::Shell;
 use crate::{
-    components::{ActionButton, ButtonKind, Dialog},
+    components::{ActionButton, ButtonKind, Dialog, said},
     model::{ArchiveRun, ArchiveWork, Edit, Phase, Session, Transfers},
     strings, theme,
     views::editor::EditorView,
@@ -258,9 +255,7 @@ impl Shell {
     pub(super) fn closing_dialog(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let closing = self.closing.as_ref()?;
         let (title, label) = self.closing_wording(closing.about, cx)?;
-        let body = div()
-            .text_color(theme::current(cx).colors.muted)
-            .child(closing.body.clone());
+        let body = said(closing.body.clone()).text_color(theme::current(cx).colors.muted);
         let (label, keep) = match (closing.job, closing.about) {
             (None, _) => (label, strings::CANCEL.get()),
             (Some(_), About::Quit) => (strings::STOP_AND_QUIT.get(), strings::KEEP_OPEN.get()),

@@ -1,13 +1,11 @@
 //! The row of the form that says which saved server to go through.
 
-use gpui_kit::{
-    AnyElement, Context, IntoElement as _, ParentElement as _, Styled as _, Window, div,
-};
+use gpui_kit::{AnyElement, Context, IntoElement as _, Styled as _, Window};
 use sluice_core::{Protocol, ServerId, may_jump_through};
 
 use super::{Servers, advanced::Reveal};
 use crate::{
-    components::{Choice, form_row},
+    components::{Choice, form_row, said},
     strings, theme,
 };
 
@@ -67,14 +65,13 @@ impl Servers {
         }
         let mut rows = vec![form_row(
             strings::FIELD_VIA,
-            self.form.jumps.element("jump"),
+            self.form.jumps.element("jump", strings::FIELD_VIA),
         )];
         let chosen = self.form.jump.as_ref();
         if let Some(jump) = chosen.and_then(|id| self.catalog.read(cx).server(id)) {
             let muted = theme::current(cx).colors.muted;
-            let note = div()
+            let note = said(strings::via_note(&jump.name))
                 .text_color(muted)
-                .child(strings::via_note(&jump.name))
                 .into_any_element();
             rows.push(form_row("", note));
         }

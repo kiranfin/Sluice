@@ -17,10 +17,14 @@ use crate::{
 impl SettingsDialog {
     pub(super) fn editor(&self, choices: &Choices, cx: &mut Context<Self>) -> AnyElement {
         let with = self.catalog.read(cx).settings().edit_with;
-        let size = choices.editor_size.element("choice-editor-size");
+        let size = choices
+            .editor_size
+            .element("choice-editor-size", strings::EDITOR_SIZE);
         let page = div().flex().flex_col().gap(px(10.)).child(form_row(
             strings::EDIT_WITH,
-            choices.edit_with.element("choice-edit-with"),
+            choices
+                .edit_with
+                .element("choice-edit-with", strings::EDIT_WITH),
         ));
         match with {
             EditWith::BuiltIn => page

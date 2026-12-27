@@ -8,7 +8,7 @@ use gpui_kit::{
 
 use super::{Servers, commands::ERROR_ROW, draft::FormError};
 use crate::{
-    components::{CheckRow, GroupHeading, TextField, form_row},
+    components::{CheckRow, GroupHeading, TextField, form_row, said},
     strings, theme,
 };
 
@@ -125,7 +125,7 @@ impl Servers {
         let checked = possible && draft.ticks.upload_on_save;
         let row = CheckRow::new("upload-on-save", strings::UPLOAD_ON_SAVE, checked, flip);
         let muted = theme::current(cx).colors.muted;
-        let note = div().text_color(muted).child(note);
+        let note = said(note).text_color(muted);
         [form_row("", row.enabled(possible)), form_row("", note)]
     }
 

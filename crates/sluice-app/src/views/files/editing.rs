@@ -85,8 +85,9 @@ impl Files {
     /// The menu entry that leaves the editor in Sluice out. Where "Bearbeiten" already
     /// opens another program, it would say the same twice.
     pub(super) fn outside_line(&self, cx: &Context<Self>) -> Option<MenuLine> {
-        let built_in = self.catalog.read(cx).settings().edit_with == EditWith::BuiltIn;
-        self.editable_one(cx).filter(|_| built_in)?;
+        if !self.can_edit_outside(cx) {
+            return None;
+        }
         let view = cx.entity();
         let item = MenuItem::new(strings::EDIT_OUTSIDE_ENTRY, move |_, cx| {
             view.update(cx, Self::edit_outside);
@@ -94,7 +95,14 @@ impl Files {
         Some(MenuLine::Item(item))
     }
 
-    fn edit_outside(&mut self, cx: &mut Context<Self>) {
+    /// Whether the selection is one file that another program could be asked to open.
+    pub(crate) fn can_edit_outside(&self, cx: &App) -> bool {
+        let built_in = self.catalog.read(cx).settings().edit_with == EditWith::BuiltIn;
+        built_in && self.editable_one(cx).is_some()
+    }
+
+    /// Opens the selected file in the program Windows has for it.
+    pub(crate) fn edit_outside(&mut self, cx: &mut Context<Self>) {
         match self.editable_one(cx) {
             Some(Editable::Server(chosen)) => {
                 if let (Some(&(ref path, size)), Some((server, files))) =

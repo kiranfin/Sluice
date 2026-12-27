@@ -8,14 +8,14 @@ use gpui_kit::{
 
 use super::{SettingsDialog, pages::Choices};
 use crate::{
-    components::{ActionButton, ButtonKind, CheckRow, Dialog, GroupHeading, form_row},
+    components::{ActionButton, ButtonKind, CheckRow, Dialog, GroupHeading, form_row, said},
     format, strings, theme,
 };
 
 /// A line that explains what is above it.
 fn note(text: &'static str, cx: &App) -> AnyElement {
     let muted = theme::current(cx).colors.muted;
-    div().text_color(muted).child(text).into_any_element()
+    said(text).text_color(muted).into_any_element()
 }
 
 /// What the page knows about the versions that are kept.
@@ -73,15 +73,21 @@ impl SettingsDialog {
         let limits = [
             (
                 strings::VERSIONS_PER_FILE,
-                choices.per_file.element_enabled("choice-per-file", on),
+                choices
+                    .per_file
+                    .element_enabled("choice-per-file", strings::VERSIONS_PER_FILE, on),
             ),
             (
                 strings::VERSIONS_LARGEST,
-                choices.largest.element_enabled("choice-largest", on),
+                choices
+                    .largest
+                    .element_enabled("choice-largest", strings::VERSIONS_LARGEST, on),
             ),
             (
                 strings::VERSIONS_TOTAL,
-                choices.total.element_enabled("choice-total", on),
+                choices
+                    .total
+                    .element_enabled("choice-total", strings::VERSIONS_TOTAL, on),
             ),
         ];
         rows.extend(limits.map(|(label, field)| form_row(label, field).into_any_element()));
@@ -144,7 +150,7 @@ impl SettingsDialog {
                 view.update(cx, |this, cx| this.answer_delete(false, window, cx));
             },
         )
-        .child(div().text_color(muted).child(strings::DELETE_VERSIONS_BODY))
+        .child(said(strings::DELETE_VERSIONS_BODY).text_color(muted))
         .buttons([delete, cancel])
         .into_any_element()
     }

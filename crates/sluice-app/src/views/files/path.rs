@@ -113,7 +113,7 @@ impl ColumnView {
                 move |index: usize| targets.get(index).cloned().flatten(),
             ),
             move |_, window, cx| edit.update(cx, |this, cx| this.edit_path(window, cx)),
-            self.star(cx),
+            (self.star(cx), self.path_width.clone()),
             cx,
         )
     }

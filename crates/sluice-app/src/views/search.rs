@@ -33,6 +33,8 @@ pub(crate) enum Target {
     Command(Command),
     ServerCommand(ServerCommand),
     Action(Action),
+    /// Opening the selected file in another program, which has no command of its own.
+    EditOutside,
 }
 
 /// The picture in front of a hit.

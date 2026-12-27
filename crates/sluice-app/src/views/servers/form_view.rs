@@ -11,7 +11,9 @@ use sluice_core::Protocol;
 use super::{Servers, draft::LoginChoice, form::Form};
 use crate::components::{GUTTER, Scrolled};
 use crate::{
-    components::{ActionButton, ButtonKind, CheckRow, Segmented, TextField, form_row, path_box},
+    components::{
+        ActionButton, ButtonKind, CheckRow, Segmented, TextField, form_row, path_box, told,
+    },
     strings, theme,
 };
 
@@ -193,11 +195,14 @@ impl Servers {
         let name = TextField::new("name", strings::FIELD_NAME, &form.name).in_row();
         let mut rows = vec![name.into_any_element(), self.group_row(cx)];
         rows.extend(self.look_rows(cx));
-        let protocols = form.protocols.element("protocol");
+        let protocols = form.protocols.element("protocol", strings::FIELD_PROTOCOL);
         rows.push(form_row(strings::FIELD_PROTOCOL, protocols));
         if form.protocol == Protocol::Ftp {
-            let warning = div().id("ftp-warning").test_support();
-            let warning = warning.text_color(bad).child(strings::FTP_WARNING);
+            let warning = told(div().id("ftp-warning"), strings::FTP_WARNING);
+            let warning = warning
+                .text_color(bad)
+                .child(strings::FTP_WARNING)
+                .test_support();
             rows.push(warning.into_any_element());
         }
         rows.extend(self.live_rows(cx));

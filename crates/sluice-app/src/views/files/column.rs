@@ -1,9 +1,11 @@
 //! One side of the file view: heading, path, sort headings and what fills the list.
 
+use std::{cell::Cell, rc::Rc};
+
 use gpui_kit::{
-    AnyElement, Context, Entity, EntityId, EventEmitter, FocusHandle, InteractiveElement as _,
+    AnyElement, App, Context, Entity, EntityId, EventEmitter, FocusHandle, InteractiveElement as _,
     IntoElement, MouseButton, MouseDownEvent, NavigationDirection, ParentElement as _, Render,
-    Styled as _, Window, div,
+    Role, StatefulInteractiveElement as _, Styled as _, Window, div, prelude::FluentBuilder as _,
 };
 use sluice_core::{TypeAhead, Way};
 
@@ -15,7 +17,7 @@ use super::{
 };
 use crate::{
     components::{drop_zone, panel},
-    model::{Catalog, Column, Edits, Frame, Selection, Session},
+    model::{Catalog, Column, Edits, Frame, Listing, Selection, Session},
     views::areas,
 };
 
@@ -31,6 +33,8 @@ pub(super) struct ColumnView {
     pub(super) active: bool,
     /// The path while it is typed.
     pub(super) address: Option<Address>,
+    /// How wide the path bar was drawn last.
+    pub(super) path_width: Rc<Cell<f32>>,
     /// The name that is typed into a row.
     pub(super) editor: Option<Editor>,
     /// The field of the filter while it is open.
@@ -80,6 +84,7 @@ impl ColumnView {
             focus,
             active: side == Side::Local,
             address: None,
+            path_width: Rc::default(),
             editor: None,
             filter: None,
             ahead: TypeAhead::default(),
@@ -110,6 +115,12 @@ impl ColumnView {
         self.model.update(cx, |column, cx| column.travel(way, cx));
     }
 
+    /// Whether there are rows to see, and not a text about why there are none.
+    fn lists_rows(&self, cx: &App) -> bool {
+        let column = self.model.read(cx);
+        *column.listing() == Listing::Ready && !column.shown().is_empty()
+    }
+
     /// The list and, while a name cannot be used, why.
     fn content(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let mut content = self.body(window, cx);
@@ -127,16 +138,29 @@ impl Render for ColumnView {
         let content = self.content(window, cx);
         // Without a connection the server side has nothing to sort.
         let header = (!self.offers_connections(cx)).then(|| self.header(cx));
+        let heading = self.heading(cx);
+        let whose = heading.title.clone();
+        // To a screen reader the rows are a list, and the side they are on is named.
+        let rows = div()
+            .id(self.side.id("local-list", "remote-list"))
+            .when(self.lists_rows(cx), |rows| {
+                rows.role(Role::ListBox).aria_label(whose.clone())
+            })
+            .flex_1()
+            .min_h_0()
+            .child(content);
         let body = div()
             .size_full()
             .flex()
             .flex_col()
             .children(self.filter_row(window, cx))
             .children(header)
-            .child(div().flex_1().min_h_0().child(content))
+            .child(rows)
             .children(self.refusal(cx));
-        let heading = self.heading(cx);
         div()
+            .id(self.side.id("local-side", "remote-side"))
+            .role(Role::Group)
+            .aria_label(whose)
             .size_full()
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::key))

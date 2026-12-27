@@ -121,14 +121,21 @@ impl NavEntry {
     }
 }
 
-/// The dot that stands for a connection.
+/// The dot that stands for a connection: filled while it is there, hollow once it is not,
+/// so that the two differ by more than their color.
 pub fn connection_dot(live: bool, cx: &App) -> impl IntoElement + use<> {
     let c = &theme::current(cx).colors;
     div()
         .flex_shrink_0()
         .size(px(7.))
         .rounded(px(7.))
-        .bg(if live { c.ok } else { c.line_strong })
+        .map(|this| {
+            if live {
+                this.bg(c.ok)
+            } else {
+                this.border_1().border_color(c.muted)
+            }
+        })
 }
 
 fn on_right_click(entry: Button, on_menu: MenuHandler) -> Button {
@@ -162,6 +169,9 @@ impl RenderOnce for NavEntry {
         Button::new(self.id)
             .focusable(self.listed.is_none())
             .accessibility_label(named)
+            .when(self.listed == Some(true), |this| {
+                this.aria_active_descendant()
+            })
             .selected(self.current)
             .relative()
             .w_full()

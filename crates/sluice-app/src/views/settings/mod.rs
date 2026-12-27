@@ -18,7 +18,7 @@ use gpui_kit::{
 use sluice_core::Settings;
 
 use crate::{
-    components::{ActionButton, ButtonKind, Dialog, logo},
+    components::{ActionButton, ButtonKind, Dialog, logo, said},
     model::{Catalog, Transfers},
     services::Editor,
     strings, theme,
@@ -183,8 +183,8 @@ impl SettingsDialog {
         let button = ("about-ok", strings::OK.get(), ButtonKind::Primary);
         self.frame(strings::ABOUT.get(), ABOUT_WIDTH, button, cx)
             .child(logo(ABOUT_LOGO, cx).id("about-logo").test_support())
-            .child(div().child(strings::version(env!("CARGO_PKG_VERSION"))))
-            .child(div().text_color(muted).child(strings::ABOUT_TEXT))
+            .child(said(strings::version(env!("CARGO_PKG_VERSION"))))
+            .child(said(strings::ABOUT_TEXT).text_color(muted))
             .into_any_element()
     }
 }

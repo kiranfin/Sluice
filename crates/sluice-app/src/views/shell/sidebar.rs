@@ -2,7 +2,8 @@
 
 use gpui_kit::{
     AnyElement, App, Context, Div, FocusHandle, InteractiveElement as _, IntoElement as _,
-    ParentElement as _, ScrollHandle, Styled as _, Window, base::TestSupportExt as _, div, px,
+    ParentElement as _, Role, ScrollHandle, StatefulInteractiveElement as _, Styled as _, Window,
+    base::TestSupportExt as _, div, px,
 };
 use sluice_core::{ServerId, ServerProfile};
 
@@ -171,17 +172,27 @@ impl Shell {
     pub(super) fn sidebar(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let narrow = self.catalog.read(cx).settings().layout.sidebar_narrow;
         let column = div()
-            .track_focus(&self.sidebar.focus)
-            .on_key_down(cx.listener(Self::sidebar_key))
             .flex()
             .flex_col()
             .gap(px(1.))
             .pl(px(8.))
             .pr(px(GUTTER))
             .children(self.server_entries(narrow, window, cx));
-        let servers = Scrolled::tracked("nav", column, &self.sidebar.scroll)
+        let entries = Scrolled::tracked("nav", column, &self.sidebar.scroll)
             .flex_1()
             .min_h_0();
+        // One stop of the keyboard, which a screen reader knows by the name of the list.
+        let servers = div()
+            .id("server-list")
+            .role(Role::Group)
+            .aria_label(strings::SERVERS.get())
+            .track_focus(&self.sidebar.focus)
+            .on_key_down(cx.listener(Self::sidebar_key))
+            .flex_1()
+            .min_h_0()
+            .flex()
+            .flex_col()
+            .child(entries);
         div()
             .id("sidebar")
             .test_support()

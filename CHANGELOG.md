@@ -44,6 +44,23 @@
   Ctrl+Shift+Page up and Page down.
 - A double click on the divider between two areas brings back its size, and Ctrl with the wheel
   changes the letters of the editor.
+- A screen reader reads a file row as a whole (name, size, date, status, hidden, selected), and
+  rows of the comparison, the transfers and the search the same way. The text of a question, the
+  notes at the foot of the lists and the status bar are read too, and every button, field and
+  list has a name. It still cannot announce anything by itself, which the UI toolkit cannot do.
+- In all nine themes the edges of tick boxes, the scrollbar and focus rings are at least 3:1
+  against what is behind them, and hidden files, which are only a little paler now, stay
+  readable. The orange accent of the three light themes is a little darker. A server without a
+  connection shows a ring instead of a grey dot.
+- A grey button of the toolbar says in its tooltip what it is waiting for.
+- The path bar leaves out folders where it has no room, instead of cutting every name, and
+  "im Editor offen" gives way before the name of the file does.
+- Errors of Windows are said in words instead of as "(os error 5)", what a server reports is
+  followed by what to do, and the two short errors of the transfer list say more.
+- On the first start the empty server list says what to do.
+- The search (Ctrl+K) also finds "Mit externem Programm bearbeiten".
+- Folders of this PC are written with backslashes everywhere, and "Schließen" in the editor is
+  as wide as its word.
 
 ## 0.14.1
 

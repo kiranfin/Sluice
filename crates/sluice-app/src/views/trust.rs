@@ -10,7 +10,7 @@ use sluice_core::{HostKey, Previous};
 use super::prompt::Cancelled;
 use crate::{
     components::{
-        ActionButton, ButtonKind, CheckRow, Dialog, MessageKind, message, mono_box, way_note,
+        ActionButton, ButtonKind, CheckRow, Dialog, MessageKind, message, mono_box, said, way_note,
     },
     format,
     model::{Phase, Session},
@@ -66,13 +66,13 @@ fn fingerprint(label: String, value: &str, cx: &App) -> AnyElement {
         .flex()
         .flex_col()
         .gap(px(6.))
-        .child(div().text_color(muted).child(label))
+        .child(said(label).text_color(muted))
         .child(mono_box(in_lines(value), cx))
         .into_any_element()
 }
 
 fn text(text: &'static str) -> AnyElement {
-    div().child(text).into_any_element()
+    said(text).into_any_element()
 }
 
 impl KeyQuestion {
@@ -215,9 +215,9 @@ fn shown_before(previous: &Previous, cx: &App) -> AnyElement {
             let label = strings::known_since(&day(known.since));
             fingerprint(label, &known.key.fingerprint, cx)
         }
-        Previous::Certificate { since } => div()
-            .child(strings::certified_since(&day(*since)))
-            .into_any_element(),
+        Previous::Certificate { since } => {
+            said(strings::certified_since(&day(*since))).into_any_element()
+        }
     }
 }
 

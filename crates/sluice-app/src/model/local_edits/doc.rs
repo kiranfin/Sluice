@@ -8,7 +8,7 @@ use super::{
     super::edits::{Edit, EditState, Edits, Page},
     LocalEdit, Outside,
 };
-use crate::strings;
+use crate::{format, strings};
 
 /// What the tabs, pages and questions of the editor read about one of its files.
 #[derive(Clone, Copy)]
@@ -46,7 +46,7 @@ impl<'a> Doc<'a> {
                 let folder = edit.remote.parent();
                 folder.map_or_else(|| "/".to_owned(), |folder| folder.as_str().to_owned())
             }
-            Self::Local(edit) => edit.folder().display().to_string(),
+            Self::Local(edit) => format::local_path(edit.folder()),
         }
     }
 

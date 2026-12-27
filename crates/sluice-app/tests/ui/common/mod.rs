@@ -11,6 +11,7 @@ mod runs;
 mod searches;
 pub mod server;
 mod shells;
+mod spoken;
 pub mod sudo;
 mod watch;
 

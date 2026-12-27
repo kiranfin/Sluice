@@ -13,7 +13,13 @@ fn rename_local(from: &Path, to: &Path, only_case: bool) -> Result<(), String> {
     if !only_case && to.exists() {
         return Err(strings::NAME_TAKEN.into());
     }
-    fs::rename(from, to).map_err(|error| strings::local_change_error(&error))
+    fs::rename(from, to).map_err(|error| local_refused(&error))
+}
+
+/// What to say when something on this PC could not be changed.
+pub(super) fn local_refused(error: &std::io::Error) -> String {
+    tracing::warn!(%error, "a change on this PC failed");
+    strings::local_reason(error).into()
 }
 
 impl Files {
@@ -135,9 +141,8 @@ impl Files {
             Place::Local(folder) => {
                 let new = folder.join(&name);
                 let work = async move {
-                    fs::create_dir_all(new).map_err(|error| {
-                        strings::change_failed(&name, &strings::local_change_error(&error))
-                    })
+                    fs::create_dir_all(new)
+                        .map_err(|error| strings::change_failed(&name, &local_refused(&error)))
                 };
                 self.change(None, side, work, |_, _| {}, cx);
             }

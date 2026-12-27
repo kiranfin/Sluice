@@ -21,6 +21,7 @@ use sluice_remote::{Comparison, Plan, RemoteError, RemoteFs, Scan, Skip, compare
 
 use crate::{
     components::{EditorFrame, IconButton, icon},
+    format,
     model::{Review, Transfers, Versions},
     strings, theme,
 };
@@ -233,7 +234,7 @@ impl CompareView {
     }
 
     fn place(&self) -> String {
-        let local = self.compared.local.display().to_string();
+        let local = format::local_path(&self.compared.local);
         strings::compare_place(&local, &self.compared.server, self.compared.remote.as_str())
     }
 }

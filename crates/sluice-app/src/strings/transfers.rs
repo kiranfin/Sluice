@@ -65,13 +65,21 @@ pub fn percent(percent: u8) -> String {
 #[must_use]
 pub fn transfer_error(error: &RemoteError) -> gpui_kit::SharedString {
     match error {
-        RemoteError::PermissionDenied => Text::new("Keine Berechtigung", "No permission").into(),
+        RemoteError::PermissionDenied => Text::new(
+            "Keine Berechtigung, Rechte prüfen",
+            "No permission, check the rights",
+        )
+        .into(),
         RemoteError::ServerChanged => Text::new(
             "Der Server wurde inzwischen geändert",
             "The server has been edited in the meantime",
         )
         .into(),
-        RemoteError::NotFound => Text::new("Gibt es nicht mehr", "No longer exists").into(),
+        RemoteError::NotFound => Text::new(
+            "Datei oder Ordner fehlt, neu laden",
+            "File or folder is gone, reload",
+        )
+        .into(),
         RemoteError::AlreadyExists => Text::new(
             "Dort liegt ein Ordner mit diesem Namen",
             "A folder with this name is there",

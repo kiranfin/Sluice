@@ -8,7 +8,7 @@ use sluice_remote::NoRoot;
 
 use super::SudoDialog;
 use crate::{
-    components::{ActionButton, ButtonKind, Dialog, TextField},
+    components::{ActionButton, ButtonKind, Dialog, TextField, said, told},
     model::{SudoAsk, SudoProblem},
     strings, theme,
 };
@@ -50,20 +50,20 @@ impl SudoDialog {
         let cancel = ActionButton::new("dialog-cancel", strings::CANCEL, ButtonKind::Secondary)
             .on_click(cx.listener(|this, _, window, cx| this.cancel(window, cx)));
         let dialog = dialog
-            .child(strings::sudo_lead(server, user))
+            .child(said(strings::sudo_lead(server, user)))
             .child(TextField::new(
                 "sudo-secret",
                 strings::PASSWORD,
                 &self.field,
             ));
         let dialog = if rejected {
-            let wrong = div().id("sudo-wrong").text_color(colors.bad);
+            let wrong = told(div().id("sudo-wrong"), strings::SUDO_WRONG).text_color(colors.bad);
             dialog.child(wrong.child(strings::SUDO_WRONG).test_support())
         } else {
             dialog
         };
         dialog
-            .child(div().text_color(colors.muted).child(strings::SUDO_KEPT))
+            .child(said(strings::SUDO_KEPT).text_color(colors.muted))
             .buttons([confirm, cancel])
     }
 
@@ -91,8 +91,8 @@ impl SudoDialog {
             .on_click(cx.listener(|this, _, window, cx| this.give_way_to_terminal(window, cx)))
         });
         dialog
-            .child(strings::no_root_lead(reason, server, user))
-            .child(div().text_color(muted).child(strings::no_root_hint(reason)))
+            .child(said(strings::no_root_lead(reason, server, user)))
+            .child(said(strings::no_root_hint(reason)).text_color(muted))
             .buttons(terminal.into_iter().chain([close]))
     }
 }

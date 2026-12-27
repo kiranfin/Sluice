@@ -12,7 +12,7 @@ use super::prompt::Cancelled;
 use crate::{
     components::{
         ActionButton, ButtonKind, Dialog, FieldEvent, FieldState, TextField, field_state, quoted,
-        way_note,
+        said, way_note,
     },
     model::{Phase, Session, Setback},
     strings, theme,
@@ -169,7 +169,7 @@ impl LoginQuestion {
         if let Some(note) = note {
             dialog = dialog.child(way_note(note, cx));
         }
-        dialog = dialog.child(div().child(lead));
+        dialog = dialog.child(said(lead));
         if let Question::Server { message, .. } = question
             && !message.is_empty()
         {
@@ -181,7 +181,7 @@ impl LoginQuestion {
         {
             dialog = dialog.child(TextField::new(id, label, field));
         }
-        let note = div().text_color(muted).child(strings::ANSWERS_NOT_SAVED);
+        let note = said(strings::ANSWERS_NOT_SAVED).text_color(muted);
         let cancel = ActionButton::new("dialog-cancel", strings::CANCEL, ButtonKind::Secondary)
             .on_click(cx.listener(|_, _, _, cx| cx.emit(Cancelled)));
         let confirm = ActionButton::new("dialog-confirm", strings::LOG_IN, ButtonKind::Primary)
@@ -201,7 +201,7 @@ impl LoginQuestion {
         let leave = ActionButton::new("dialog-cancel", strings::CLOSE, ButtonKind::Secondary)
             .on_click(move |_, window, cx| leave(window, cx));
         Dialog::new(strings::LOGIN_ABORTED, &self.focus, close)
-            .child(div().child(strings::HUNG_UP_BODY))
+            .child(said(strings::HUNG_UP_BODY))
             .buttons([again, leave])
     }
 

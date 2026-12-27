@@ -161,7 +161,13 @@ impl RenderOnce for Dialog {
             .pt(px(12.))
             .pb(px(18.))
             .children(self.buttons);
+        // To a screen reader the card is a dialog of this name, which holds the rest back.
+        let key = ElementId::NamedChild(Arc::new(ElementId::from(&self.focus)), "card".into());
         let card = floating(cx)
+            .id(key)
+            .role(Role::Dialog)
+            .aria_label(spoken_title(&self.title, self.live))
+            .a11y_synthetic_children(|card| card.parent_node().set_modal())
             .w(self.width)
             .max_h_full()
             .flex()
@@ -219,12 +225,17 @@ fn heading(title: SharedString, live: bool, on_close: CancelHandler, cx: &App) -
         .into_any_element()
 }
 
-fn named(title: SharedString, live: bool, cx: &App) -> Div {
-    let read = if live {
-        strings::live_name(&title).into()
+/// The title as it is read, which says when the server is a live one.
+fn spoken_title(title: &SharedString, live: bool) -> SharedString {
+    if live {
+        strings::live_name(title).into()
     } else {
         title.clone()
-    };
+    }
+}
+
+fn named(title: SharedString, live: bool, cx: &App) -> Div {
+    let read = spoken_title(&title, live);
     let title = div()
         .id("dialog-title")
         .test_support()

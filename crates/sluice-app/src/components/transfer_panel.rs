@@ -3,13 +3,14 @@
 use std::ops::Range;
 
 use gpui_kit::{
-    AnyElement, App, Div, IntoElement as _, ParentElement as _, SharedString, Styled as _, Window,
-    div, px, relative, uniform_list,
+    AnyElement, App, Div, InteractiveElement as _, IntoElement as _, ParentElement as _, Rgba,
+    Role, SharedString, StatefulInteractiveElement as _, Styled as _, Window,
+    base::TestSupportExt as _, div, px, relative, uniform_list,
 };
 use sluice_core::FileKind;
 
-use super::file_icon;
 use super::{GUTTER, Scrolled};
+use super::{file_icon, spoken::spoken};
 use crate::{strings, theme};
 
 /// How one transfer stands.
@@ -69,9 +70,11 @@ pub fn transfer_table(
         return empty.child(strings::NO_TRANSFERS).into_any_element();
     }
     let list = uniform_list("transfers", count, move |range, window, cx| {
+        let first = range.start;
         rows(range, window, cx)
             .into_iter()
-            .map(|transfer| row(transfer, cx))
+            .zip(first..)
+            .map(|(transfer, index)| row(index, transfer, cx))
             .collect()
     });
     let list = Scrolled::own_rows("transfers", list).size_full();
@@ -80,7 +83,17 @@ pub fn transfer_table(
         .flex()
         .flex_col()
         .child(headings(cx))
-        .child(div().flex_1().min_h_0().pl(px(6.)).pb(px(6.)).child(list))
+        .child(
+            div()
+                .id("transfer-list")
+                .role(Role::List)
+                .aria_label(strings::TRANSFERS.get())
+                .flex_1()
+                .min_h_0()
+                .pl(px(6.))
+                .pb(px(6.))
+                .child(list),
+        )
         .into_any_element()
 }
 
@@ -121,7 +134,42 @@ fn headings(cx: &App) -> Div {
         .text_color(theme::current(cx).colors.muted)
 }
 
-fn row(transfer: Transfer, cx: &App) -> AnyElement {
+/// The bar of a transfer with the number behind it.
+fn progress_cell(percent: u8, fill: Rgba, cx: &App) -> Div {
+    let bar = div()
+        .flex_1()
+        .h(px(4.))
+        .rounded(px(4.))
+        .bg(theme::current(cx).colors.control_hover)
+        .child(
+            div()
+                .h_full()
+                .rounded(px(4.))
+                .w(relative(f32::from(percent) / 100.))
+                .bg(fill),
+        );
+    div().flex().items_center().gap(px(8.)).child(bar).child(
+        div()
+            .w(px(38.))
+            .flex()
+            .justify_end()
+            .child(strings::percent(percent)),
+    )
+}
+
+/// What a screen reader says for a line. The progress is left out, as it would be read
+/// again with every step.
+fn said(transfer: &Transfer) -> SharedString {
+    spoken([
+        transfer.name.as_ref(),
+        &transfer.server,
+        &transfer.target,
+        &transfer.size,
+        &transfer.status,
+    ])
+}
+
+fn row(index: usize, transfer: Transfer, cx: &App) -> AnyElement {
     let c = &theme::current(cx).colors;
     let (fill, ink) = match transfer.state {
         TransferState::Busy => (c.accent, c.muted),
@@ -130,19 +178,7 @@ fn row(transfer: Transfer, cx: &App) -> AnyElement {
         TransferState::Failed => (c.bad, c.bad),
         TransferState::Stopped => (c.muted, c.muted),
     };
-    let percent = transfer.percent.min(100);
-    let bar = div()
-        .flex_1()
-        .h(px(4.))
-        .rounded(px(4.))
-        .bg(c.control_hover)
-        .child(
-            div()
-                .h_full()
-                .rounded(px(4.))
-                .w(relative(f32::from(percent) / 100.))
-                .bg(fill),
-        );
+    let said = said(&transfer);
     let name = div()
         .flex()
         .items_center()
@@ -150,13 +186,7 @@ fn row(transfer: Transfer, cx: &App) -> AnyElement {
         .text_color(c.text)
         .child(file_icon(transfer.kind, cx))
         .child(div().min_w_0().truncate().child(transfer.name));
-    let progress = div().flex().items_center().gap(px(8.)).child(bar).child(
-        div()
-            .w(px(38.))
-            .flex()
-            .justify_end()
-            .child(strings::percent(percent)),
-    );
+    let progress = progress_cell(transfer.percent.min(100), fill, cx);
     let words = div()
         .min_w_0()
         .truncate()
@@ -179,5 +209,9 @@ fn row(transfer: Transfer, cx: &App) -> AnyElement {
     ])
     .h(px(ROW_HEIGHT))
     .text_color(c.muted)
+    .id(("transfer", index))
+    .test_support()
+    .role(Role::ListItem)
+    .aria_label(said)
     .into_any_element()
 }

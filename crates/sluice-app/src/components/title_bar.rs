@@ -2,7 +2,7 @@
 
 use gpui_kit::{
     AnyElement, App, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _, Rgba,
-    SharedString, StatefulInteractiveElement as _, Styled as _, WindowControlArea, div, px,
+    Role, SharedString, StatefulInteractiveElement as _, Styled as _, WindowControlArea, div, px,
 };
 
 use super::{icon::icon, logo::logo};
@@ -107,6 +107,7 @@ fn control(
     div()
         .id(name)
         .group(name)
+        .role(Role::Button)
         .aria_label(label)
         .w(px(46.))
         .h_full()

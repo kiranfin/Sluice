@@ -2,7 +2,8 @@
 
 use gpui_kit::{
     AnyElement, ClickEvent, Context, InteractiveElement as _, IntoElement as _, ParentElement as _,
-    SharedString, Styled as _, base::TestSupportExt as _, div,
+    Role, SharedString, StatefulInteractiveElement as _, Styled as _, base::TestSupportExt as _,
+    div,
 };
 use jiff::tz::TimeZone;
 use sluice_core::{Difference, EntryKind, FileKind, Stamp, State};
@@ -128,6 +129,8 @@ impl CompareView {
                 div()
                     .id("compare-table")
                     .test_support()
+                    .role(Role::Group)
+                    .aria_label(strings::COMPARE.get())
                     .track_focus(&self.list_focus)
                     .flex_1()
                     .min_h_0()

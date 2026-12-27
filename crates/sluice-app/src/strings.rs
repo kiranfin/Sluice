@@ -43,6 +43,7 @@ mod terminal;
 mod text;
 mod transfer;
 mod transfers;
+mod unavailable;
 mod versions;
 
 pub use agent::*;
@@ -82,6 +83,7 @@ pub use terminal::*;
 pub use text::*;
 pub use transfer::*;
 pub use transfers::*;
+pub use unavailable::*;
 pub use versions::*;
 
 /// Name of the app.

@@ -12,7 +12,7 @@ use crate::components::{GUTTER, Scrolled};
 use crate::{
     components::{
         ActionButton, ButtonKind, Dialog, FieldEvent, FieldState, KeyState, TextField, field_state,
-        key_heading, key_row,
+        key_heading, key_row, said,
     },
     strings, theme,
 };
@@ -95,7 +95,7 @@ impl Overview {
         }
         if lines.is_empty() {
             let muted = theme::current(cx).colors.muted;
-            let empty = div().text_color(muted).child(strings::OVERVIEW_EMPTY);
+            let empty = said(strings::OVERVIEW_EMPTY).text_color(muted);
             lines.push(empty.into_any_element());
         }
         let column = div().pr(px(GUTTER)).flex().flex_col().children(lines);

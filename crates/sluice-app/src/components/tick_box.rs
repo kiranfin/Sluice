@@ -45,9 +45,11 @@ impl Tick {
     }
 }
 
-/// The box itself; whoever holds it takes the clicks.
-pub fn tick_box(tick: Tick, cx: &App) -> AnyElement {
+/// The box itself; whoever holds it takes the clicks. On a selected line an empty one
+/// takes a stronger edge, without which it could not be made out there.
+pub fn tick_box(tick: Tick, on_selection: bool, cx: &App) -> AnyElement {
     let c = &theme::current(cx).colors;
+    let edge = if on_selection { c.muted } else { c.line_strong };
     let mark = div()
         .size(px(17.))
         .flex_shrink_0()
@@ -57,7 +59,7 @@ pub fn tick_box(tick: Tick, cx: &App) -> AnyElement {
         .rounded(px(5.))
         .border_1();
     match tick {
-        Tick::Off => mark.border_color(c.line_strong),
+        Tick::Off => mark.border_color(edge),
         Tick::On => mark.border_color(c.primary).bg(c.primary).child(
             svg()
                 .path("icons/check.svg")

@@ -177,7 +177,7 @@ impl Servers {
             .gap(px(4.))
             .child(form_row(
                 strings::FIELD_AGENT_KEY,
-                agent.choice.element("agent-key"),
+                agent.choice.element("agent-key", strings::FIELD_AGENT_KEY),
             ))
             .child(form_row("", note))
             .into_any_element()

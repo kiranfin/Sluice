@@ -15,7 +15,7 @@ use super::AskEvent;
 use crate::{
     components::{
         ActionButton, ButtonKind, CheckRow, Dialog, FieldEvent, FieldState, Segmented, TextField,
-        field_state,
+        field_state, said,
     },
     strings, theme,
 };
@@ -252,8 +252,8 @@ impl PackView {
             .flex()
             .flex_col()
             .gap(px(12.))
-            .child(div().font_weight(FontWeight::MEDIUM).child(lead))
-            .child(div().text_color(muted).child(rest))
+            .child(said(lead).font_weight(FontWeight::MEDIUM))
+            .child(said(rest).text_color(muted))
             .into_any_element()
     }
 

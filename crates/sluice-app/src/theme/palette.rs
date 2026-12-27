@@ -113,6 +113,9 @@ struct AccentColors {
     accent: Rgba,
 }
 
+/// What is left of the name, size and date of a hidden file, so that it still can be read.
+pub const HIDDEN_OPACITY: f32 = 0.85;
+
 impl Palette {
     /// Background of a tool that is switched on.
     #[must_use]
@@ -216,69 +219,4 @@ fn opaque(color: Rgba) -> AccentColor {
 }
 
 #[cfg(test)]
-mod tests {
-    use sluice_core::READABLE;
-
-    use super::*;
-
-    const LIGHT: [ColorScheme; 3] = [ColorScheme::Hell, ColorScheme::Sand, ColorScheme::Nebel];
-
-    fn schemes() -> impl Iterator<Item = ColorScheme> {
-        BUILT_IN.iter().map(|(_, scheme, _)| scheme.clone())
-    }
-
-    #[test]
-    fn every_scheme_file_provides_every_token() {
-        for scheme in schemes() {
-            let palette = Palette::load(&scheme, Accent::Neutral);
-            assert_eq!(palette.is_light(), LIGHT.contains(&scheme), "{scheme:?}");
-        }
-    }
-
-    #[test]
-    fn texts_can_be_read_on_every_surface_they_stand_on() {
-        for scheme in schemes() {
-            let c = Palette::load(&scheme, Accent::Neutral);
-            for (ink, surface) in [c.text, c.muted]
-                .into_iter()
-                .flat_map(|ink| [(ink, c.bg), (ink, c.panel)])
-            {
-                let ratio = opaque(ink).contrast(opaque(surface));
-                assert!(ratio >= READABLE, "{scheme:?}: {ratio}");
-            }
-        }
-    }
-
-    #[test]
-    fn an_accent_replaces_the_main_button_colors() {
-        for scheme in schemes() {
-            let neutral = Palette::load(&scheme, Accent::Neutral);
-            let peach = Palette::load(&scheme, Accent::Peach);
-            assert_ne!(neutral.primary, peach.primary, "{scheme:?}");
-            assert_eq!(neutral.bg, peach.bg, "{scheme:?}");
-        }
-    }
-
-    #[test]
-    fn a_color_of_ones_own_can_be_seen_in_every_scheme() {
-        let colors = [
-            "#000000", "#000080", "#FFFF00", "#FFFFFF", "#7F7F7F", "#FF0044",
-        ];
-        for (scheme, color) in schemes().flat_map(|s| colors.map(|color| (s.clone(), color))) {
-            let color = AccentColor::parse(color).unwrap_or(AccentColor::WHITE);
-            let c = Palette::load(&scheme, Accent::Custom(color));
-            let told = |ink, surface| opaque(ink).contrast(opaque(surface));
-            assert_eq!(opaque(c.primary), color, "buttons keep it");
-            assert!(
-                told(c.primary_ink, c.primary) >= READABLE,
-                "{scheme:?} {}",
-                color.text()
-            );
-            assert!(
-                told(c.accent, c.panel) >= READABLE,
-                "{scheme:?} {}",
-                color.text()
-            );
-        }
-    }
-}
+mod tests;

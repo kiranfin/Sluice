@@ -3,8 +3,9 @@
 use std::rc::Rc;
 
 use gpui_kit::{
-    AnyElement, App, InteractiveElement as _, IntoElement, ParentElement as _, ScrollHandle,
-    SharedString, Styled as _, Svg, Window, base::Button, div, prelude::FluentBuilder as _, px,
+    AnyElement, App, InteractiveElement as _, IntoElement, ParentElement as _, Role, ScrollHandle,
+    SharedString, StatefulInteractiveElement as _, Styled as _, Svg, Window, base::Button, div,
+    prelude::FluentBuilder as _, px,
 };
 
 use super::{GUTTER, Scrolled};
@@ -45,6 +46,8 @@ pub fn hit_list(
         let (selection, control) = (c.selection, c.control);
         Button::new(("hit", index))
             .accessibility_label(format!("{}, {}", hit.label, hit.place))
+            .role(Role::ListBoxOption)
+            .aria_selected(current)
             .selected(current)
             .focusable(false)
             .w_full()

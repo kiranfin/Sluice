@@ -3,6 +3,7 @@
 //! what each command does in `run`.
 
 mod run;
+mod why;
 
 use gpui_kit::{App, Entity, Keystroke, SharedString, Window};
 use sluice_core::{Binding, Chord, Reach};

@@ -10,7 +10,7 @@ use super::PermissionsView;
 use crate::{
     components::{
         ActionButton, ButtonKind, CheckRow, Dialog, FieldState, TextField, TickGrid, fixed_letters,
-        form_row,
+        form_row, said,
     },
     strings, theme,
 };
@@ -96,7 +96,7 @@ impl PermissionsView {
             .rounded(px(10.))
             .bg(c.bg)
             .children(rows)
-            .child(div().text_color(c.muted).child(strings::LINKS_NOTE))
+            .child(said(strings::LINKS_NOTE).text_color(c.muted))
             .into_any_element()
     }
 
@@ -132,7 +132,7 @@ impl Render for PermissionsView {
         .child(self.grid(cx))
         .child(number);
         if self.common.changed(self.change).mode().is_none() {
-            dialog = dialog.child(div().text_color(muted).child(strings::MIXED_NOTE));
+            dialog = dialog.child(said(strings::MIXED_NOTE).text_color(muted));
         }
         let folders = self.folders();
         if folders > 0 {
@@ -140,7 +140,7 @@ impl Render for PermissionsView {
         }
         if let Some(run) = &self.run {
             let progress = strings::rights_so_far(run.changed());
-            dialog = dialog.child(div().text_color(muted).child(progress));
+            dialog = dialog.child(said(progress).text_color(muted));
         }
         dialog.buttons(self.buttons(cx))
     }

@@ -98,7 +98,7 @@ impl CheckRow {
 impl RenderOnce for CheckRow {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let c = theme::current(cx).colors.clone();
-        let mark = tick_box(Tick::of(self.checked), cx);
+        let mark = tick_box(Tick::of(self.checked), false, cx);
         let title = div().truncate().child(self.title.clone());
         let columns = self.shape == Shape::Columns;
         let title = if columns {

@@ -4,9 +4,9 @@
 use std::{ops::Range, rc::Rc};
 
 use gpui_kit::{
-    AnyElement, App, InteractiveElement as _, IntoElement as _, ParentElement as _, SharedString,
-    Styled as _, UniformListScrollHandle, Window, base::Button, div, prelude::FluentBuilder as _,
-    px, uniform_list,
+    AnyElement, App, InteractiveElement as _, IntoElement as _, ParentElement as _, Role,
+    SharedString, StatefulInteractiveElement as _, Styled as _, UniformListScrollHandle, Window,
+    base::Button, div, prelude::FluentBuilder as _, px, uniform_list,
 };
 
 use sluice_core::FileKind;
@@ -115,6 +115,12 @@ fn line(index: usize, row: SearchRow, current: bool, on_pick: PickHandler, cx: &
     let (selection, control) = (c.selection, c.control);
     Button::new(("search-hit", index))
         .accessibility_label(said)
+        .role(Role::ListBoxOption)
+        .aria_selected(current)
+        .when(
+            current,
+            gpui_kit::StatefulInteractiveElement::aria_active_descendant,
+        )
         .selected(current)
         // The list keeps the keyboard, so that the arrows go on from the clicked row.
         .focusable(false)

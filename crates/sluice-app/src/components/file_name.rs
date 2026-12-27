@@ -3,17 +3,19 @@
 use std::ops::Range;
 
 use super::{
-    FieldState,
+    FieldState, FileEntry,
     column_header::{CELL_PADDING, NAME_MIN},
     text_menu::field_menu,
 };
-use crate::theme;
+use crate::theme::{self, HIDDEN_OPACITY};
 use gpui_kit::{
-    App, Div, Entity, HighlightStyle, InteractiveElement as _, IntoElement, MouseButton,
-    ParentElement as _, Rgba, SharedString, Styled as _, StyledText, Window,
+    App, Div, ElementId, Entity, HighlightStyle, InteractiveElement as _, IntoElement, MouseButton,
+    ParentElement as _, Rgba, SharedString, Stateful, Styled as _, StyledText, Svg, Window,
     base::TestSupportExt as _,
     component::{Sizable as _, input::Input},
-    div, px,
+    div,
+    prelude::FluentBuilder as _,
+    px,
 };
 
 /// How strong the color behind what a filter found is.
@@ -87,4 +89,55 @@ pub(super) fn name_field(
                 .xsmall()
                 .text_size(px(13.)),
         )
+}
+
+/// What stays of a note behind a name when the column is narrow.
+const NOTE_MIN: f32 = 24.;
+
+/// What makes the icon and name of a row something to drag.
+pub(super) type Handle = Box<dyn FnOnce(Stateful<Div>) -> Stateful<Div>>;
+
+/// The icon and name of a row, which a row that is not selected is carried by. It is only
+/// as wide as what it says: the room beside it belongs to the row.
+pub(super) fn handle(
+    row: &ElementId,
+    entry: &FileEntry,
+    carried: Option<Handle>,
+    icon: Svg,
+    cx: &App,
+) -> impl IntoElement + use<> {
+    let ok = theme::current(cx).colors.ok;
+    let text = marked_name(entry.name.clone(), entry.marked.clone(), cx);
+    let note = entry.note.clone().map(|note| {
+        div()
+            .id(ElementId::from((row.clone(), "note")))
+            // It gives way before the name does, down to a sign that there is more.
+            .min_w(px(NOTE_MIN))
+            .flex_shrink(1000.)
+            .truncate()
+            .text_color(ok)
+            .child(note)
+            .test_support()
+    });
+    let handle = div()
+        .id(ElementId::from((row.clone(), "name")))
+        .h_full()
+        .min_w_0()
+        .flex()
+        .items_center()
+        .gap(px(8.))
+        .child(icon)
+        .child(
+            div()
+                .min_w_0()
+                .truncate()
+                .when(entry.hidden, |this| this.opacity(HIDDEN_OPACITY))
+                .child(text),
+        )
+        .children(note);
+    match carried {
+        Some(carried) => carried(handle),
+        None => handle,
+    }
+    .test_support()
 }

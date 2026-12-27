@@ -233,23 +233,6 @@ pub fn name_error(error: NameError) -> Text {
     }
 }
 
-/// Why something on this PC could not be renamed or created.
-#[must_use]
-pub fn local_change_error(error: &std::io::Error) -> String {
-    match error.kind() {
-        std::io::ErrorKind::NotFound => {
-            Text::new("Gibt es nicht mehr.", "No longer exists.").into()
-        }
-        std::io::ErrorKind::PermissionDenied => {
-            Text::new("Keine Berechtigung.", "No permission.").into()
-        }
-        _ => match language() {
-            German => format!("Das hat nicht geklappt: {error}"),
-            English => format!("That didn't work: {error}"),
-        },
-    }
-}
-
 /// Why a change to a folder did not work, naming the entry.
 #[must_use]
 pub fn change_failed(name: &str, reason: &str) -> String {

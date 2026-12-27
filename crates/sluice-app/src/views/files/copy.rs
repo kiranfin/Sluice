@@ -195,8 +195,7 @@ impl Files {
             for folder in folders {
                 match folder {
                     Folder::Server(path) => remote.make_folder(path).await?,
-                    Folder::Local(path) => fs::create_dir_all(path)
-                        .map_err(|error| RemoteError::Local(error.to_string()))?,
+                    Folder::Local(path) => fs::create_dir_all(path).map_err(RemoteError::Local)?,
                 }
             }
             Ok::<_, RemoteError>(())

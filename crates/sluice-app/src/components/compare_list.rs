@@ -155,7 +155,7 @@ impl RenderOnce for CompareRow {
         let theme = theme::current(cx);
         let c = theme.colors.clone();
         let height = f32::from(theme.appearance.density.row_height());
-        let label = format!("{}{}", self.folders, self.name);
+        let label = self.said();
         let text = div()
             .flex()
             .min_w_0()
@@ -173,12 +173,16 @@ impl RenderOnce for CompareRow {
             .justify_center()
             // Under way, there is nothing to pick.
             .when(self.status == Status::UnderWay, |this| this.opacity(0.4))
-            .child(tick_box(Tick::of(self.ticked), cx));
+            .child(tick_box(Tick::of(self.ticked), self.current, cx));
         let differences = differences_cell(self.id.clone(), self.on_differences);
         Button::new(self.id)
             .accessibility_label(label)
             .role(Role::CheckBox)
             .aria_toggled(Tick::of(self.ticked).toggled())
+            .when(
+                self.current,
+                gpui_kit::StatefulInteractiveElement::aria_active_descendant,
+            )
             // The list keeps the keyboard, so that the arrows go on from the clicked row.
             .focusable(false)
             .w_full()
@@ -224,7 +228,7 @@ fn tick_all(
         .border_color(gpui_kit::transparent_black())
         .focus_visible(move |style| style.border_color(accent))
         .on_click(on_click)
-        .child(tick_box(all, cx))
+        .child(tick_box(all, false, cx))
 }
 
 /// The two lines above the rows: whose columns are whose, and what they hold. The box ticks

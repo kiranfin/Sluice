@@ -5,7 +5,7 @@ use std::io;
 use sluice_core::UiLanguage::{English, German};
 use sluice_remote::{DirectWrite, RemoteError};
 
-use super::{FOLDER_FAILED, NO_SUCH_FOLDER, Text, language};
+use super::{FOLDER_FAILED, NO_SUCH_FOLDER, Text, language, local_reason};
 
 const UNREACHABLE: Text = Text::new(
     "Der Server ist nicht erreichbar. Prüfe Adresse, Port und Netzwerk.",
@@ -94,18 +94,21 @@ fn set_aside(path: &impl std::fmt::Display) -> String {
 }
 
 /// What went wrong with the file on this PC.
-fn local_trouble(message: &impl std::fmt::Display) -> String {
+fn local_trouble(error: &io::Error) -> String {
+    let reason = local_reason(error).get();
     match language() {
-        German => format!("Die Datei auf diesem PC macht Probleme: {message}"),
-        English => format!("There is a problem with the file on this PC: {message}"),
+        German => format!("Die Datei auf diesem PC macht Probleme: {reason}"),
+        English => format!("There is a problem with the file on this PC: {reason}"),
     }
 }
 
-/// The words of the server, as they came.
+/// The words of the server as they came, and what can be done about them.
 fn server_says(message: &impl std::fmt::Display) -> String {
+    let message = message.to_string();
+    let words = message.trim().trim_end_matches('.');
     match language() {
-        German => format!("Der Server meldet: {message}"),
-        English => format!("The server says: {message}"),
+        German => format!("Der Server meldet: {words}. Versuch es noch einmal."),
+        English => format!("The server says: {words}. Please try again."),
     }
 }
 
@@ -119,7 +122,7 @@ pub fn local_error(error: &io::Error) -> gpui_kit::SharedString {
     match error.kind() {
         io::ErrorKind::NotFound => NO_SUCH_FOLDER.into(),
         io::ErrorKind::PermissionDenied => denied.into(),
-        _ => format!("{FOLDER_FAILED} {error}").into(),
+        _ => format!("{FOLDER_FAILED} {}", local_reason(error).get()).into(),
     }
 }
 
@@ -176,7 +179,19 @@ pub fn remote_error(error: &RemoteError) -> gpui_kit::SharedString {
         RemoteError::Cancelled => STOPPED.into(),
         RemoteError::Incomplete { .. } => INCOMPLETE.into(),
         RemoteError::NoVersion(_) => NO_VERSION_KEPT.into(),
-        RemoteError::Local(message) => local_trouble(message).into(),
+        RemoteError::Local(error) => local_trouble(error).into(),
         RemoteError::Protocol(message) => server_says(message).into(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_a_server_says_is_followed_by_what_to_do() {
+        let said = server_says(&"550 Failed to open file.");
+        assert!(said.contains("550 Failed to open file. "), "{said}");
+        assert!(!said.contains(".."), "{said}");
     }
 }

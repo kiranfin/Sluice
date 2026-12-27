@@ -10,7 +10,7 @@ use gpui_kit::{
     px,
 };
 
-use super::surfaces::MONO;
+use super::{said::said, surfaces::MONO};
 use crate::{
     strings::{Spoken, Text},
     theme,
@@ -183,6 +183,7 @@ impl RenderOnce for TextField {
             .when(self.mono, |this| this.font_family(MONO))
             .child(
                 Input::new(&self.state)
+                    .aria_label(self.label.clone())
                     .context_menu(field_menu(&self.state))
                     .appearance(false),
             );
@@ -210,7 +211,7 @@ impl RenderOnce for TextField {
 
 fn quiet(note: SharedString, cx: &App) -> impl IntoElement + use<> {
     let muted = theme::current(cx).colors.muted;
-    div().text_size(px(12.)).text_color(muted).child(note)
+    said(note).text_size(px(12.)).text_color(muted)
 }
 
 /// One line of a form: `label` on the left, `content` in the column of the fields.

@@ -7,7 +7,7 @@ use gpui_kit::{
 
 use super::EditorView;
 use crate::{
-    components::{ActionButton, ButtonKind, Dialog, icon, progress_bar},
+    components::{ActionButton, ButtonKind, Dialog, icon, progress_bar, said},
     format,
     model::{Doc, Edits, TooLargeFile},
     strings, theme,
@@ -52,7 +52,7 @@ impl EditorView {
         let cancel = ActionButton::new("editor-cancel", strings::CANCEL, ButtonKind::Secondary)
             .on_click(cx.listener(move |this, _, _, cx| this.end(id, cx)));
         middle("editor-loading", cx)
-            .child(strings::loading(doc.name()))
+            .child(said(strings::loading(doc.name())))
             .child(progress_bar(share, cx))
             .child(cancel)
             .into_any_element()
@@ -144,7 +144,7 @@ impl EditorView {
         });
         let dialog = dialog
             .width(REFUSAL_WIDTH)
-            .child(div().text_color(muted).child(body))
+            .child(said(body).text_color(muted))
             .buttons(download.into_iter().chain([outside, cancel]));
         Some(dialog.into_any_element())
     }
@@ -171,19 +171,17 @@ fn middle(id: &'static str, cx: &Context<EditorView>) -> impl ParentElement + In
 }
 
 fn heading(text: String, cx: &Context<EditorView>) -> AnyElement {
-    div()
+    said(text)
         .text_color(theme::current(cx).colors.text)
         .text_size(px(15.))
         .font_weight(FontWeight::SEMIBOLD)
-        .child(text)
         .into_any_element()
 }
 
 fn sentence(text: SharedString) -> AnyElement {
-    div()
+    said(text)
         .max_w(relative(0.6))
         .text_center()
-        .child(text)
         .into_any_element()
 }
 

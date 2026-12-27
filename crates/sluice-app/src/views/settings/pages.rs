@@ -180,24 +180,28 @@ impl SettingsDialog {
         let rows = [
             Some(form_row(
                 strings::LANGUAGE,
-                choices.language.element("choice-language"),
+                choices
+                    .language
+                    .element("choice-language", strings::LANGUAGE),
             )),
             Some(form_row(
                 strings::SCHEME,
-                choices.scheme.element("choice-scheme"),
+                choices.scheme.element("choice-scheme", strings::SCHEME),
             )),
             Some(form_row(
                 strings::ACCENT,
-                choices.accent.element("choice-accent"),
+                choices.accent.element("choice-accent", strings::ACCENT),
             )),
             wheel,
             Some(form_row(
                 strings::TYPEFACE,
-                choices.typeface.element("choice-typeface"),
+                choices
+                    .typeface
+                    .element("choice-typeface", strings::TYPEFACE),
             )),
             Some(form_row(
                 strings::DENSITY,
-                choices.density.element("choice-density"),
+                choices.density.element("choice-density", strings::DENSITY),
             )),
             Some(calm),
             Some(Self::own_schemes(cx)),
@@ -244,8 +248,14 @@ impl SettingsDialog {
             }),
         );
         column([
-            form_row(strings::PANES, choices.panes.element("choice-panes")),
-            form_row(strings::TERMINAL, choices.place.element("choice-terminal")),
+            form_row(
+                strings::PANES,
+                choices.panes.element("choice-panes", strings::PANES),
+            ),
+            form_row(
+                strings::TERMINAL,
+                choices.place.element("choice-terminal", strings::TERMINAL),
+            ),
             sidebar.into_any_element(),
             bottom.into_any_element(),
             hidden.into_any_element(),

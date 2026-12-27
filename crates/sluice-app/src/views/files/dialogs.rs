@@ -15,7 +15,7 @@ use wording::Wording;
 
 use super::{Files, moving::Move, moving::Purpose, side::Side};
 use crate::{
-    components::{ActionButton, ButtonKind, Dialog, FieldState, TextField},
+    components::{ActionButton, ButtonKind, Dialog, FieldState, TextField, said},
     model::Place,
     strings, theme,
     views::compare::Deletion,
@@ -154,7 +154,7 @@ impl Files {
 
     fn draw(&self, wording: Wording, cx: &mut Context<Self>) -> AnyElement {
         let color = theme::current(cx).colors.muted;
-        let body = div().text_color(color).child(wording.body);
+        let body = said(wording.body).text_color(color);
         let cancel = wording.cancel.then(|| {
             ActionButton::new("dialog-cancel", strings::CANCEL, ButtonKind::Secondary)
                 .on_click(cx.listener(|this, _, _, cx| this.cancel(cx)))
@@ -172,10 +172,7 @@ impl Files {
         }
         dialog = dialog.child(body);
         if !wording.names.is_empty() {
-            let lines = wording
-                .names
-                .into_iter()
-                .map(|name| div().truncate().child(name));
+            let lines = wording.names.into_iter().map(|name| said(name).truncate());
             dialog = dialog.child(div().flex().flex_col().children(lines));
         }
         dialog

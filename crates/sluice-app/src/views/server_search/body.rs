@@ -1,8 +1,8 @@
 //! Below the search bar: the hits, or what there is to say instead.
 
 use gpui_kit::{
-    AnyElement, App, Context, InteractiveElement as _, IntoElement as _, ParentElement as _,
-    SharedString, Styled as _, div, px,
+    AnyElement, App, Context, InteractiveElement as _, IntoElement as _, ParentElement as _, Role,
+    SharedString, StatefulInteractiveElement as _, Styled as _, div, px,
 };
 use sluice_core::{EntryKind, FileKind, LookIn, SearchHit, SearchQuestion};
 
@@ -51,6 +51,9 @@ impl ServerSearchView {
             .min_h_0()
             .flex()
             .flex_col()
+            .id("search-results")
+            .role(Role::Group)
+            .aria_label(strings::SEARCH_SERVER.get())
             .track_focus(&self.list_focus)
             .child(content)
             .into_any_element()

@@ -6,7 +6,7 @@ use gpui_kit::SharedString;
 use sluice_core::{Entry, EntryKind};
 use sluice_remote::{RemoteError, RemoteFs};
 
-use super::super::dialogs::NAMED;
+use super::super::{change::local_refused, dialogs::NAMED};
 use crate::{model::Place, strings};
 
 /// Entries on their way from one folder into another of the same side.
@@ -100,10 +100,7 @@ impl Mover {
                 if to.symlink_metadata().is_ok() {
                     return Err(Refused::Taken);
                 }
-                fs::rename(from, to).map_err(|error| {
-                    tracing::warn!(%error, "moving failed");
-                    Refused::Failed(strings::local_change_error(&error).into())
-                })
+                fs::rename(from, to).map_err(|error| Refused::Failed(local_refused(&error).into()))
             }
             (Self::Remote(files), Place::Remote(from), Place::Remote(to)) => files
                 .rename(from.clone(), to.clone())

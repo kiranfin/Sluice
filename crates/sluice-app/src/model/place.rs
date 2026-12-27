@@ -6,7 +6,7 @@ use gpui_kit::SharedString;
 use sluice_core::{Entry, RemotePath, list_folder};
 use sluice_remote::{RemoteError, RemoteFs};
 
-use crate::strings;
+use crate::{format, strings};
 
 /// A folder of this PC or of the server.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -31,7 +31,7 @@ impl Place {
     #[must_use]
     pub fn text(&self) -> String {
         match self {
-            Self::Local(path) => path.display().to_string(),
+            Self::Local(path) => format::local_path(path),
             Self::Remote(path) => path.as_str().to_owned(),
         }
     }
@@ -104,12 +104,13 @@ pub(super) type Found = Result<Vec<Entry>, Listing>;
 /// Reads `place` from `source`. Blocks for local folders, so it belongs in the background.
 pub(super) async fn read(source: Source, place: Place) -> Found {
     match (source, place) {
-        (Source::Local, Place::Local(folder)) => {
-            list_folder(&folder).map_err(|error| match error.kind() {
-                io::ErrorKind::NotFound => Listing::Missing,
-                _ => Listing::Failed(strings::local_error(&error)),
-            })
-        }
+        (Source::Local, Place::Local(folder)) => list_folder(&folder).map_err(|error| {
+            if error.kind() == io::ErrorKind::NotFound {
+                return Listing::Missing;
+            }
+            tracing::warn!(%error, "a folder of this PC cannot be read");
+            Listing::Failed(strings::local_error(&error))
+        }),
         (Source::Remote(files), Place::Remote(folder)) => {
             files.list(folder).await.map_err(|error| match error {
                 RemoteError::NotFound => Listing::Missing,

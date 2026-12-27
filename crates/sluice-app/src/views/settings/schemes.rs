@@ -7,7 +7,7 @@ use sluice_core::Launch;
 
 use super::{SettingsDialog, SettingsPage};
 use crate::{
-    components::{ActionButton, ButtonKind, form_row},
+    components::{ActionButton, ButtonKind, form_row, said},
     model::Catalog,
     strings, theme,
 };
@@ -24,10 +24,9 @@ impl SettingsDialog {
         // Opening the page again reads the files.
         .on_click(cx.listener(|this, _, window, cx| this.show(SettingsPage::Look, window, cx)));
         let buttons = div().flex().gap(px(6.)).child(new).child(reload);
-        let note = div()
+        let note = said(strings::SCHEME_NOTE)
             .text_size(px(12.))
-            .text_color(theme::current(cx).colors.muted)
-            .child(strings::SCHEME_NOTE);
+            .text_color(theme::current(cx).colors.muted);
         div()
             .flex()
             .flex_col()

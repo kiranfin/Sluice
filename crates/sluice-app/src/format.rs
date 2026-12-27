@@ -1,9 +1,17 @@
 //! Sizes and times as the user reads them, written as the spoken language writes them.
 
+use std::path::{Path, PathBuf};
+
 use jiff::{Timestamp, ZonedDateTime, tz::TimeZone};
 use sluice_core::UiLanguage;
 
 use crate::strings::{self, Text};
+
+/// A folder or file of this PC as Windows writes it, whatever separators it was saved with.
+#[must_use]
+pub fn local_path(path: &Path) -> String {
+    path.components().collect::<PathBuf>().display().to_string()
+}
 
 /// The end of a path, for places where a long one has no room. The end names the folder.
 #[must_use]
@@ -211,5 +219,12 @@ mod tests {
         assert_eq!(date(NOW - 2 * DAY), "20 Dec");
         assert_eq!(date(NOW - 400 * DAY), "17 Nov 2025");
         assert_eq!(day_in(english, NOW - 38 * DAY, NOW, &utc), "14 November");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_folder_of_this_pc_is_written_with_backslashes() {
+        let saved = Path::new("C:/Users/du/site/");
+        assert_eq!(local_path(saved), r"C:\Users\du\site");
     }
 }

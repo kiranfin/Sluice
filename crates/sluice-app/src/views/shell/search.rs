@@ -7,7 +7,7 @@ use super::Shell;
 use crate::{
     strings,
     views::{
-        files::{Command, mark_text},
+        files::{Command, Files, mark_text},
         keys::Action,
         search::{Candidate, Picture, Target},
     },
@@ -145,7 +145,10 @@ impl Shell {
                 _ => true,
             })
             .map(|(one, icon)| command(one.label(), icon, Target::Action(one)));
-        commands.chain(actions).collect()
+        let files = self.tabs.front().files.read(cx);
+        let outside = (self.shows_files(cx) && files.can_edit_outside(cx))
+            .then(|| command(strings::EDIT_OUTSIDE_ENTRY, "pop-out", Target::EditOutside));
+        commands.chain(outside).chain(actions).collect()
     }
 
     /// Does what the chosen hit stands for.
@@ -166,6 +169,10 @@ impl Shell {
             }
             Target::ServerCommand(command) => self.run_command(command.clone(), window, cx),
             Target::Action(action) => self.act(*action, false, window, cx),
+            Target::EditOutside => {
+                let files = self.tabs.front().files.clone();
+                files.update(cx, Files::edit_outside);
+            }
         }
         cx.notify();
     }

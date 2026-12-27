@@ -48,6 +48,7 @@ mod scrolling;
 mod search;
 mod server_search;
 mod servers;
+mod spoken;
 mod sudo;
 mod tab_strip;
 mod tabs;

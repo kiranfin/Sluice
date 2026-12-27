@@ -11,7 +11,7 @@ use sluice_core::{ImportedServer, Login, ServerId};
 use super::{Offered, Servers};
 use crate::components::{GUTTER, Scrolled};
 use crate::{
-    components::{ActionButton, ButtonKind, CheckRow, Dialog},
+    components::{ActionButton, ButtonKind, CheckRow, Dialog, said},
     strings, theme,
 };
 
@@ -24,7 +24,7 @@ impl Servers {
         let offered = self.offered(cx);
         let count = picking.len();
         let muted = theme::current(cx).colors.muted;
-        let quiet = |text: String| div().text_color(muted).child(text);
+        let quiet = |text: String| said(text).text_color(muted);
         let confirm = ActionButton::new(
             "dialog-confirm",
             strings::import_count(count),
@@ -38,7 +38,7 @@ impl Servers {
         };
         let mut dialog = Dialog::new(strings::IMPORT_TITLE, &self.ask_focus, cancel)
             .width(WIDTH)
-            .child(div().child(strings::IMPORT_INTRO))
+            .child(said(strings::IMPORT_INTRO))
             .child(self.source_list(&offered, picking, cx));
         if offered.filezilla.iter().any(|found| found.locked) {
             dialog = dialog.child(quiet(strings::LOCKED_WHY.into()));
@@ -154,9 +154,10 @@ impl Servers {
                 let why = strings::left_out_reason(&entry.reason);
                 div()
                     .id(("left-out", index))
-                    .test_support()
                     .role(Role::Label)
                     .aria_label(format!("{}: {why}", entry.name))
+                    .aria_value(format!("{}: {why}", entry.name))
+                    .test_support()
                     .flex()
                     .gap(px(8.))
                     .py(px(2.))
@@ -187,9 +188,10 @@ fn failure_line(source: usize, failure: &'static str, cx: &App) -> AnyElement {
     let bad = theme::current(cx).colors.bad;
     div()
         .id(("source-failed", source))
-        .test_support()
         .role(Role::Label)
         .aria_label(failure)
+        .aria_value(failure)
+        .test_support()
         .px(px(8.))
         .pb(px(6.))
         .text_color(bad)

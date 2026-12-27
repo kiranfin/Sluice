@@ -12,7 +12,7 @@ use super::{
     side::{Dragged, Side},
 };
 use crate::{
-    components::{FileEntry, FileRow, Status, file_list},
+    components::{Cursor, FileEntry, FileRow, Status, file_list},
     format,
     model::Column,
     strings,
@@ -47,11 +47,15 @@ impl ColumnView {
                         if this.is_edited(&entry.name, cx) {
                             row.note = Some(strings::OPEN_IN_EDITOR.into());
                         }
-                        let on_it = ringed.as_ref() == Some(&entry.name);
-                        Some(
-                            this.row((id, index), (entry, row), &selection, cx)
-                                .cursor(on_it),
-                        )
+                        let cursor = if ringed.as_ref() == Some(&entry.name) {
+                            Cursor::Ringed
+                        } else if column.cursor() == Some(entry.name.as_str()) {
+                            Cursor::Here
+                        } else {
+                            Cursor::Away
+                        };
+                        let row = this.row((id, index), (entry, row), &selection, cx);
+                        Some(row.cursor(cursor))
                     })
                     .collect()
             },

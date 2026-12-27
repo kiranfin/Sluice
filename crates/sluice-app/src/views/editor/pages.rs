@@ -8,7 +8,9 @@ use sluice_core::Opening;
 
 use super::{EditorView, files::Open};
 use crate::{
-    components::{ActionButton, ButtonKind, CodeEditor, EditorFrame, icon, strip, warning_strip},
+    components::{
+        ActionButton, ButtonKind, CodeEditor, EditorFrame, icon, said, strip, warning_strip,
+    },
     model::{Doc, Edit, EditState, Outside, Page},
     strings, theme,
 };
@@ -138,7 +140,7 @@ impl EditorView {
                 .py(px(8.))
                 .bg(c.control)
                 .child(icon("warn", c.status_changed))
-                .child(strings::NO_COLORS_NOTE)
+                .child(said(strings::NO_COLORS_NOTE))
         });
         let size = self.catalog.read(cx).settings().editor_font_size;
         let size = px(f32::from(size.pixels()));

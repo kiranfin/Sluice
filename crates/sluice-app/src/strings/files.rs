@@ -14,6 +14,11 @@ pub const CHOOSE_CONNECTION: Text = Text::new(
 );
 /// Server side before the first server.
 pub const NO_SERVERS: Text = Text::new("Noch kein Server.", "No server yet.");
+/// What to do on the first start, in the empty list of the server management.
+pub const FIRST_SERVER: Text = Text::new(
+    "Füll rechts das Formular aus oder übernimm unten deine Server aus FileZilla.",
+    "Fill in the form on the right, or import your servers from FileZilla below.",
+);
 /// Connects again to the server that was left.
 #[must_use]
 pub fn connect_to(name: &str) -> String {
@@ -127,3 +132,7 @@ pub const FOLDER_FAILED: Text = Text::new(
     "Der Ordner konnte nicht gelesen werden.",
     "The folder couldn't be read.",
 );
+/// Said by a screen reader for a row that is a folder.
+pub const SPOKEN_FOLDER: Text = Text::new("Ordner", "Folder");
+/// Said by a screen reader for a file that is normally hidden.
+pub const SPOKEN_HIDDEN: Text = Text::new("versteckt", "hidden");

@@ -5,7 +5,7 @@ use gpui_kit::{AnyElement, App, Context, IntoElement as _, ParentElement as _, S
 
 use super::{Files, command::Command};
 use crate::{
-    components::{ActionButton, ButtonKind, IconButton, strip},
+    components::{ActionButton, ButtonKind, IconButton, said, strip},
     strings,
 };
 
@@ -24,7 +24,7 @@ impl Files {
             .on_click(cx.listener(|this, _, window, cx| {
                 this.run(Command::LinkFolders, window, cx);
             }));
-            let offer = div().min_w_0().truncate().child(strings::LINK_OFFER);
+            let offer = said(strings::LINK_OFFER).min_w_0().truncate();
             return vec![offer.into_any_element(), link.into_any_element()];
         }
         let busy = self.busy.map(|busy| (busy.to_owned(), false));
