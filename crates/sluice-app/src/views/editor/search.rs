@@ -54,7 +54,7 @@ impl Search {
 
 impl EditorView {
     fn text_state(&self) -> Option<Entity<CodeState>> {
-        let code = self.open.as_ref()?.code.as_ref()?;
+        let code = self.front()?.code.as_ref()?;
         Some(code.state.clone())
     }
 
@@ -66,7 +66,7 @@ impl EditorView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let (Some(state), Some(open)) = (self.text_state(), &mut self.open) else {
+        let (Some(state), Some(open)) = (self.text_state(), self.front_mut()) else {
             return;
         };
         let search = open.search.get_or_insert_with(|| Search::new(window, cx));
@@ -93,7 +93,7 @@ impl EditorView {
     }
 
     pub(super) fn close_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(open) = &mut self.open {
+        if let Some(open) = self.front_mut() {
             open.search = None;
         }
         if let Some(state) = self.text_state() {
@@ -135,7 +135,7 @@ impl EditorView {
 
     /// Replaces the marked hit, or all of them as one step that can be undone.
     fn replace(&self, every: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let search = self.open.as_ref().and_then(|open| open.search.as_ref());
+        let search = self.front().and_then(|open| open.search.as_ref());
         let (Some(search), Some(state)) = (search, self.text_state()) else {
             return;
         };
@@ -160,7 +160,7 @@ impl EditorView {
 
     /// The bar, while the search is open.
     pub(super) fn search_bar(&self, cx: &Context<Self>) -> Option<AnyElement> {
-        let search = self.open.as_ref()?.search.as_ref()?;
+        let search = self.front()?.search.as_ref()?;
         let state = self.text_state()?;
         let session = state.read(cx).search_session();
         let hits = session.matcher.len();

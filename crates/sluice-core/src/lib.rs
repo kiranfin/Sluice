@@ -45,6 +45,7 @@ mod shortcut;
 mod ssh_config;
 mod store;
 mod synced;
+mod tab_names;
 mod tail_note;
 mod terminal;
 mod text_file;
@@ -105,6 +106,7 @@ pub use ssh_config::{
 };
 pub use store::{Store, StoreError};
 pub use synced::Synced;
+pub use tab_names::{TabFile, tab_names};
 pub use tail_note::{FOLLOW_DENIED, FOLLOW_MISSING, TailNote, tail_note};
 pub use terminal::{
     Cell, CellColor, Cursor, CursorKind, KeyPress, Screenful, Style, TerminalSize, key_bytes,

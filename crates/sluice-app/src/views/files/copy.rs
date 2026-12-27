@@ -57,6 +57,27 @@ impl Files {
         self.prepare(Some(sending), plan, cx);
     }
 
+    /// Downloads one server file into the folder of this PC, for the editor which does not
+    /// take it.
+    pub(crate) fn download_file(
+        &mut self,
+        remote: &RemotePath,
+        known: &Entry,
+        cx: &mut Context<Self>,
+    ) {
+        let local = self.place(Side::Local, cx);
+        let (Some(Place::Local(into)), Some(from)) = (local, remote.parent()) else {
+            return;
+        };
+        // The list on screen knows more about it than the editor does.
+        let column = self.column(Side::Remote, cx).read(cx);
+        let here = matches!(column.place(), Some(Place::Remote(folder)) if *folder == from);
+        let listed = column.listed();
+        let found = listed.iter().find(|entry| here && entry.name == known.name);
+        let entry = found.unwrap_or(known).clone();
+        self.download(from, vec![entry], into, cx);
+    }
+
     fn download(
         &mut self,
         from: RemotePath,

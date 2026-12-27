@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.14.0
+
+Editor and pictures.
+
+- The editor keeps several files open as tabs, each with its own text, undo history, search and
+  position. Tabs of equal names say the folder or the server, a tab shows unsaved changes,
+  trouble and loading, and files of a live server have the red edge.
+- Ctrl+Tab and Ctrl+Shift+Tab change the file, Ctrl+W closes it. Several selected files open
+  together with F4 or Enter, at most ten at once.
+- The editor can be put away with Escape or its button, also while a file is still being sent.
+  The status bar says how many files are in it and how many are not saved, and names a file that
+  did not arrive. Clicking there, Ctrl+E, the search (Ctrl+K) or opening a file brings it back.
+- Closing all files asks once and lists those with changes. "Alle speichern und schließen"
+  closes what has arrived on the server and keeps open what did not.
+- Escape no longer closes a file. It closes the search first and then puts the editor away.
+
 ## 0.13.0
 
 Work on the server.

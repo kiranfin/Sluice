@@ -93,7 +93,10 @@ impl ColumnView {
             if open {
                 column.enter(name, cx);
             } else if edit {
-                column.pick(name, Pick::Only, cx);
+                // Enter on one of several selected files opens them all.
+                if !(entered && column.is_selected(name)) {
+                    column.pick(name, Pick::Only, cx);
+                }
             } else if event.click_count() <= 1 {
                 column.pick(name, how, cx);
             }
@@ -132,7 +135,8 @@ impl ColumnView {
         let here = self.focus.is_focused(window);
         if event.keystroke.key == "enter" && here && self.side == Side::Remote {
             let selection = self.model.read(cx).selection();
-            if matches!(selection.as_slice(), [one] if one.kind == EntryKind::File) {
+            let files = selection.iter().all(|one| one.kind == EntryKind::File);
+            if files && !selection.is_empty() {
                 return cx.emit(Request::Edit);
             }
         }

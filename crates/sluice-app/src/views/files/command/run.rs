@@ -30,7 +30,7 @@ impl Files {
             Command::TerminalHere => self.terminal_folder(cx).is_some(),
             Command::SelectAll => !column.shown().is_empty(),
             Command::Deselect => selected > 0,
-            Command::Edit => self.editable(cx).is_some(),
+            Command::Edit => !self.editable(cx).is_empty(),
             Command::FollowLog => self.followable(cx).is_some(),
             // It only reads, so it need not wait for a change to end.
             Command::SearchServer => self.search_folder(cx).is_some(),

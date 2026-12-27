@@ -38,7 +38,8 @@ const COMMANDS: [Command; 20] = [
 ];
 
 /// The window actions the search offers, with their icon.
-const ACTIONS: [(Action, &str); 7] = [
+const ACTIONS: [(Action, &str); 8] = [
+    (Action::Editor, "edit"),
     (Action::NewTab, "plus"),
     (Action::Servers, "server"),
     (Action::NewServer, "plus"),
@@ -131,7 +132,11 @@ impl Shell {
             .map(|one| command(plain(one.label()), one.icon(), Target::Command(one)));
         let actions = ACTIONS
             .into_iter()
-            .filter(|&(one, _)| one != Action::Terminal || self.can_terminal(cx))
+            .filter(|&(one, _)| match one {
+                Action::Terminal => self.can_terminal(cx),
+                Action::Editor => self.edits.read(cx).in_editor().is_some(),
+                _ => true,
+            })
             .map(|(one, icon)| command(plain(one.label()), icon, Target::Action(one)));
         commands.chain(actions).collect()
     }

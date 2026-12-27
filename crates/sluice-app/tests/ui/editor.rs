@@ -71,7 +71,7 @@ fn a_file_is_changed_and_saved_without_another_program(cx: &mut TestAppContext) 
     assert!(!app.has("editor-unsaved"));
     assert!(!app.has("submit"), "not the list of servers");
     assert_eq!(launches(&world), 0);
-    app.press("escape");
+    app.press("ctrl-w");
     assert!(!app.has("editor-save"));
     assert_eq!(copies(&world), 0, "nothing is left on this PC");
 }

@@ -226,7 +226,7 @@ impl Shell {
     }
 
     pub(super) fn give_back_keyboard(&self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.edits.read(cx).has_editor() {
+        if self.editor.read(cx).on_screen(cx) {
             return self
                 .editor
                 .update(cx, |editor, cx| editor.take_keyboard(window, cx));

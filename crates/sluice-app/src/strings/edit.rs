@@ -11,6 +11,17 @@ pub const DONE: &str = "Fertig";
 /// Button of a question and of the status bar.
 pub const UPLOAD_NOW: &str = "Jetzt hochladen";
 
+/// Said after more files were chosen than open at once.
+#[must_use]
+pub fn opened_only(most: usize, left: usize) -> String {
+    let rest = if left == 1 {
+        "Eine blieb zu.".to_owned()
+    } else {
+        format!("{left} blieben zu.")
+    };
+    format!("Sluice öffnet höchstens {most} Dateien auf einmal. {rest}")
+}
+
 /// Why a copy could not be made.
 pub const NO_COPY: &str = "Die Kopie auf diesem PC ließ sich nicht anlegen";
 /// Why a save could not be sent.

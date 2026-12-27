@@ -7,7 +7,7 @@ use gpui_kit::{
 };
 use jiff::tz::TimeZone;
 
-use super::{EditorView, Open};
+use super::{EditorView, files::Open};
 use crate::{
     components::{ActionButton, ButtonKind, TextButton, root_mark},
     format,
@@ -114,12 +114,13 @@ impl EditorView {
     }
 
     fn buttons(open: &Open, edit: &Edit, cx: &Context<Self>) -> [AnyElement; 2] {
+        let id = open.id;
         let dirty = open.code.as_ref().is_some_and(|code| code.dirty);
         let stuck = matches!(edit.state, EditState::Failed(_) | EditState::Held);
         let can_save = dirty || stuck;
         let save = ActionButton::new("editor-save", strings::SAVE, ButtonKind::Primary)
             .enabled(can_save)
-            .on_click(cx.listener(|this, _, window, cx| this.save(window, cx)));
+            .on_click(cx.listener(move |this, _, window, cx| this.save(id, window, cx)));
         let label = if dirty {
             strings::SAVE_AND_CLOSE
         } else {
@@ -128,9 +129,9 @@ impl EditorView {
         let end = ActionButton::new("editor-end", label, ButtonKind::Secondary).on_click(
             cx.listener(move |this, _, window, cx| {
                 if dirty {
-                    this.save_and_close(window, cx);
+                    this.save_and_close(id, window, cx);
                 } else {
-                    this.close(window, cx);
+                    this.close(id, window, cx);
                 }
             }),
         );

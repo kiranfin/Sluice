@@ -7,7 +7,7 @@ use gpui_kit::{Context, SharedString};
 use sluice_core::{Encoding, RemotePath, SaveWatch, ServerId, TextFile};
 use sluice_remote::RemoteFs;
 
-use super::{Edit, EditState, Edits};
+use super::{Edit, EditState, EditorWish, Edits};
 use crate::strings;
 
 /// What the built-in editor has to show for an edit.
@@ -42,7 +42,8 @@ pub struct TooLarge {
     pub remote: RemotePath,
     /// Its size in bytes.
     pub size: u64,
-    server: ServerId,
+    /// The server it is on.
+    pub server: ServerId,
     files: Arc<dyn RemoteFs>,
 }
 
@@ -64,7 +65,7 @@ impl TooLarge {
 }
 
 impl Edits {
-    /// The edit the built-in editor shows, the oldest first.
+    /// The oldest of the edits the built-in editor has.
     #[must_use]
     pub fn in_editor(&self) -> Option<&Edit> {
         self.list.iter().find(|edit| edit.is_shown())
@@ -87,13 +88,7 @@ impl Edits {
     /// The file that was just refused because of its size.
     #[must_use]
     pub fn too_large(&self) -> Option<&TooLarge> {
-        self.too_large.as_ref()
-    }
-
-    /// Whether the built-in editor or its refusal is on screen.
-    #[must_use]
-    pub fn has_editor(&self) -> bool {
-        self.too_large.is_some() || self.in_editor().is_some()
+        self.too_large.first()
     }
 
     /// Writes `text` into the copy, in the encoding the file had, and sends it. While a save
@@ -166,6 +161,7 @@ impl Edits {
             EditState::Open
         };
         self.show_copy(id, cx);
+        cx.emit(EditorWish::Show(id));
         if unsent && !draft {
             self.upload(id, cx);
         }
@@ -192,13 +188,17 @@ impl Edits {
 
     /// The user has read that the file is too large.
     pub fn dismiss_too_large(&mut self, cx: &mut Context<Self>) {
-        self.too_large = None;
+        self.take_too_large();
         cx.notify();
+    }
+
+    fn take_too_large(&mut self) -> Option<TooLarge> {
+        (!self.too_large.is_empty()).then(|| self.too_large.remove(0))
     }
 
     /// Opens the refused file with the other program instead.
     pub fn open_too_large_outside(&mut self, cx: &mut Context<Self>) {
-        if let Some(file) = self.too_large.take() {
+        if let Some(file) = self.take_too_large() {
             let owner = (file.server, file.server_name);
             self.start(owner, file.files, file.remote, false, cx);
         }

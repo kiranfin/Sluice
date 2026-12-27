@@ -1,20 +1,26 @@
-//! The questions the editor asks itself: about unsaved text when it is closed, and about
-//! characters the encoding of the file cannot hold.
+//! The questions the editor asks itself: about unsaved text when a file or all of them are
+//! closed, and about characters the encoding of a file cannot hold.
+
+mod list;
+mod wording;
 
 use gpui_kit::{
     AnyElement, Context, IntoElement as _, ParentElement as _, Styled as _, Window, div,
 };
 
+use self::wording::{Answer, Wording, several, unmappable, unsaved};
 use super::EditorView;
 use crate::{
-    components::{ActionButton, ButtonKind, Dialog},
-    strings, theme,
+    components::{ActionButton, Dialog},
+    theme,
 };
 
 /// Wide enough for three buttons.
 const WIDTH: f32 = 500.;
+/// The list of several files needs a little more.
+const WIDE: f32 = 560.;
 
-/// What the editor waits to hear.
+/// What one file waits to hear.
 pub(super) enum Ask {
     /// It is to be closed although something is not saved.
     Close,
@@ -22,19 +28,16 @@ pub(super) enum Ask {
     Utf8(Vec<char>),
 }
 
-#[derive(Debug, Clone, Copy)]
-enum Answer {
-    SaveAndClose,
-    Discard,
-    Utf8,
-    Back,
-}
-
 impl EditorView {
-    pub(super) fn ask(&mut self, ask: Ask, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(open) = &mut self.open {
+    /// Asks about the file `id`, which comes to the front for it.
+    pub(super) fn ask(&mut self, id: u64, ask: Ask, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(open) = self.file_mut(id) {
             open.ask = Some(ask);
         }
+        self.focus_question(window, cx);
+    }
+
+    pub(super) fn focus_question(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let focus = self.ask_focus.clone();
         // After this frame, so that the dialog is there to take the keyboard.
         window.defer(cx, move |window, cx| focus.focus(window, cx));
@@ -42,35 +45,52 @@ impl EditorView {
     }
 
     fn answer(&mut self, answer: Answer, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(open) = &mut self.open else {
+        self.closing_all = false;
+        let Some(id) = self.front else {
             return;
         };
-        open.ask = None;
-        // At once: what follows may open a question that remembers where the keyboard was.
-        if let Some(code) = &open.code {
-            code.state.update(cx, |state, cx| state.focus(window, cx));
+        if let Some(open) = self.file_mut(id) {
+            open.ask = None;
+            // At once: what follows may open a question that remembers where the keyboard
+            // was.
+            if let Some(code) = &open.code {
+                code.state.update(cx, |state, cx| state.focus(window, cx));
+            }
         }
         match answer {
-            Answer::SaveAndClose => self.save_and_close(window, cx),
-            Answer::Discard => self.discard(window, cx),
+            Answer::SaveAndClose => self.save_and_close(id, window, cx),
+            Answer::SaveAll => self.save_all_and_close(window, cx),
+            Answer::Discard => self.discard(id, window, cx),
+            Answer::DiscardAll => self.discard_all(window, cx),
             Answer::Utf8 => {
-                let id = open.id;
                 self.edits.update(cx, |edits, cx| edits.use_utf8(id, cx));
-                self.save(window, cx);
+                self.save(id, window, cx);
                 self.close_when_sent(cx);
             }
-            Answer::Back => open.closing = false,
+            Answer::Back => {
+                if let Some(open) = self.file_mut(id) {
+                    open.closing = false;
+                }
+            }
         }
         cx.notify();
     }
 
+    fn wording(&self, cx: &Context<Self>) -> Option<Wording> {
+        if self.closing_all {
+            return Some(several(self.needing_word(cx).len()));
+        }
+        let open = self.front()?;
+        let edit = self.edits.read(cx).item(open.id)?;
+        Some(match open.ask.as_ref()? {
+            Ask::Close => unsaved(edit.name(), self.is_live(edit, cx)),
+            Ask::Utf8(missing) => unmappable(missing),
+        })
+    }
+
     /// The dialog over the editor, while a question waits.
     pub(super) fn question(&self, cx: &Context<Self>) -> Option<AnyElement> {
-        let open = self.open.as_ref()?;
-        let wording = match open.ask.as_ref()? {
-            Ask::Close => unsaved(self.edits.read(cx).item(open.id)?.name()),
-            Ask::Utf8(missing) => unmappable(missing),
-        };
+        let wording = self.wording(cx)?;
         let buttons: Vec<ActionButton> = wording
             .buttons
             .into_iter()
@@ -85,50 +105,16 @@ impl EditorView {
         let dialog = Dialog::new(wording.title, &self.ask_focus, move |window, cx| {
             view.update(cx, |this, cx| this.answer(Answer::Back, window, cx));
         });
-        let dialog = wording
-            .body
-            .into_iter()
-            .fold(dialog.width(WIDTH), |dialog, text| {
-                dialog.child(div().text_color(muted).child(text))
-            });
+        let width = if self.closing_all { WIDE } else { WIDTH };
+        let dialog = dialog.width(width).live(wording.live);
+        let dialog = if self.closing_all {
+            dialog.child(self.unsaved_list(cx))
+        } else {
+            dialog
+        };
+        let dialog = wording.body.into_iter().fold(dialog, |dialog, text| {
+            dialog.child(div().text_color(muted).child(text))
+        });
         Some(dialog.buttons(buttons).into_any_element())
-    }
-}
-
-type Button = (&'static str, &'static str, ButtonKind, Answer);
-
-/// The words of one question. Escape and the cross lead back to the text.
-struct Wording {
-    title: String,
-    body: Vec<String>,
-    /// The main one first.
-    buttons: Vec<Button>,
-}
-
-fn unsaved(name: &str) -> Wording {
-    let (main, label) = (ButtonKind::Primary, strings::SAVE_AND_CLOSE);
-    let discard = ButtonKind::SecondaryDanger;
-    let back = ButtonKind::Secondary;
-    Wording {
-        title: strings::unsaved_text_title(name),
-        body: vec![strings::UNSAVED_TEXT_BODY.to_owned()],
-        buttons: vec![
-            ("dialog-confirm", label, main, Answer::SaveAndClose),
-            ("dialog-discard", strings::DISCARD, discard, Answer::Discard),
-            ("dialog-cancel", strings::RESUME, back, Answer::Back),
-        ],
-    }
-}
-
-fn unmappable(missing: &[char]) -> Wording {
-    let (main, label) = (ButtonKind::Primary, strings::USE_UTF8);
-    let back = ButtonKind::Secondary;
-    Wording {
-        title: strings::UNMAPPABLE_TITLE.to_owned(),
-        body: vec![strings::unmappable(missing), strings::UTF8_MEANS.to_owned()],
-        buttons: vec![
-            ("dialog-confirm", label, main, Answer::Utf8),
-            ("dialog-cancel", strings::BACK, back, Answer::Back),
-        ],
     }
 }

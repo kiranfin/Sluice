@@ -18,6 +18,7 @@ mod edit;
 mod editor;
 mod editor_comfort;
 mod editor_safety;
+mod editor_tabs;
 mod folders;
 mod groups;
 mod helpers;

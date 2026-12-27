@@ -40,7 +40,8 @@ A fast, calm SFTP, FTPS and FTP client for Windows 11, written in Rust with
   left, and Windows tells you when a long queue ends while you do something else.
 - **Edit server files** inside Sluice, with syntax colors, search and replace, and Strg+S to
   upload. Sluice asks first if the file on the server has changed in the meantime, and unsaved
-  text survives a crash. An editor of your own works too.
+  text survives a crash. Several files open as tabs, and the editor can be put away while you go
+  on working. An editor of your own works too.
 - **SSH terminal** for SFTP servers, below the files, beside them or in a window of its own.
   "Terminal hier öffnen" starts it in the folder you are looking at.
 - **Server commands.** An SFTP server keeps commands of your own, such as a build or emptying a

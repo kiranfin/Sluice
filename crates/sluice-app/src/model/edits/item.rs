@@ -180,6 +180,12 @@ impl Edit {
         self.uploaded.is_some()
     }
 
+    /// The server file as it was last seen.
+    #[must_use]
+    pub fn stamp(&self) -> Option<Stamp> {
+        self.expected
+    }
+
     /// The name of the server file.
     #[must_use]
     pub fn name(&self) -> &str {

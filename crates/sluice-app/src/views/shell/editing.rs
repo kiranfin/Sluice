@@ -2,15 +2,18 @@
 //! problems above the columns.
 
 use gpui_kit::{
-    AnyElement, Context, Entity, IntoElement as _, ParentElement as _, Styled as _, div, px,
+    AnyElement, Context, Entity, InteractiveElement as _, IntoElement as _, ParentElement as _,
+    Role, StatefulInteractiveElement as _, Styled as _, Window, base::TestSupportExt as _, div, px,
 };
+use sluice_core::{Entry, RemotePath, ServerId};
 
 use super::Shell;
 use crate::{
-    components::{ActionButton, ButtonKind, IconButton, strip},
+    components::{ActionButton, ButtonKind, IconButton, TextButton, strip},
     format,
     model::{Edit, EditState, Phase, Session, now},
-    strings,
+    strings, theme,
+    views::{editor::EditorView, keys::Action},
 };
 use jiff::tz::TimeZone;
 
@@ -152,5 +155,137 @@ impl Shell {
             }),
         );
         Some(strip(notice, Some(close.into_any_element()), cx))
+    }
+}
+
+impl Shell {
+    /// The part of the status bar about the editor that is put away: how much is in it, and
+    /// what happens there that nobody sees.
+    pub(super) fn editor_status(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let editor = self.editor.read(cx);
+        if editor.on_screen(cx) {
+            return None;
+        }
+        let unsaved = editor.unsaved(cx);
+        let edits = self.edits.read(cx);
+        let shown: Vec<&Edit> = edits
+            .items()
+            .iter()
+            .filter(|edit| edit.is_shown())
+            .collect();
+        let names: Vec<&str> = shown.iter().map(|edit| edit.name()).collect();
+        if names.is_empty() {
+            return None;
+        }
+        let label = strings::files_in_editor(&names);
+        let trouble = shown.iter().find(|edit| rank(&edit.state) == 0);
+        let busy = shown.iter().find(|edit| edit.state == EditState::Uploading);
+        let told = match (trouble, busy) {
+            (Some(edit), _) => Some((trouble_line(edit), Some(edit.id))),
+            (None, Some(edit)) => Some((strings::edit_uploading(edit.name()), None)),
+            (None, None) => None,
+        };
+        let keys = Action::Editor.written(cx);
+        let tip = keys.map_or_else(
+            || strings::SHOW_EDITOR.to_owned(),
+            |keys| format!("{} ({keys})", strings::SHOW_EDITOR),
+        );
+        let back = cx.listener(|this, _, window, cx| this.bring_editor(window, cx));
+        let mut back = TextButton::new("editor-back", label, tip, back).icon("edit");
+        if unsaved > 0 {
+            let warn = theme::current(cx).colors.status_changed;
+            back = back.followed_by(strings::unsaved_in_editor(unsaved), warn);
+        }
+        let part = div()
+            .min_w_0()
+            .flex()
+            .items_center()
+            .gap(px(8.))
+            .px(px(10.));
+        let part = part.child(div().flex_shrink_0().child(back));
+        let part = match told {
+            Some((text, id)) => Self::told(part, text, id, cx),
+            None => part,
+        };
+        Some(part.into_any_element())
+    }
+
+    /// What happens to one of those files, with the way to it if it is in trouble.
+    fn told(
+        part: gpui_kit::Div,
+        text: String,
+        id: Option<u64>,
+        cx: &mut Context<Self>,
+    ) -> gpui_kit::Div {
+        let color = theme::current(cx).colors.bad;
+        let words = div()
+            .id("editor-told")
+            .test_support()
+            .role(Role::Status)
+            .aria_label(text.clone())
+            .min_w_0()
+            .truncate()
+            .child(text);
+        let Some(id) = id else {
+            return part.child(words);
+        };
+        let show = ActionButton::new("editor-show", strings::SHOW_FILE, ButtonKind::Secondary)
+            .small()
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.bring_editor(window, cx);
+                this.editor
+                    .update(cx, |editor, cx| editor.show_file(id, cx));
+            }));
+        part.child(words.text_color(color)).child(show)
+    }
+
+    /// Brings back the editor that was put away, if it holds anything.
+    pub(super) fn bring_editor(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.edits.read(cx).in_editor().is_none() {
+            return;
+        }
+        // Where the keyboard goes back to once it is put away again.
+        let files = self.tabs.front().files.clone();
+        files.update(cx, |files, cx| files.take_keyboard(window, cx));
+        self.editor.update(cx, EditorView::bring_back);
+    }
+
+    /// Downloads a file the editor does not take, in a tab that is connected to its server.
+    pub(super) fn download_from_editor(
+        &mut self,
+        server: &ServerId,
+        remote: &RemotePath,
+        file: &Entry,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let connected = |index: &usize| {
+            let session = self.tabs.list[*index].session.read(cx);
+            session.chosen() == Some(server) && matches!(session.phase(), Phase::Connected(_))
+        };
+        let front = self.tabs.front;
+        let mut order = std::iter::once(front).chain(0..self.tabs.list.len());
+        let Some(index) = order.find(connected) else {
+            return;
+        };
+        if index != front {
+            self.show_tab(index, window, cx);
+        }
+        let files = self.tabs.list[index].files.clone();
+        files.update(cx, |files, cx| files.download_file(remote, file, cx));
+    }
+}
+
+/// What is wrong with a file of the editor that nobody sees.
+fn trouble_line(edit: &Edit) -> String {
+    match edit.state {
+        EditState::Failed(_) | EditState::Held => {
+            strings::not_arrived(edit.name(), &edit.server_name)
+        }
+        // A save that waits for sudo has not arrived either, which matters more.
+        EditState::AwaitsRoot if edit.has_unsent() => {
+            strings::not_arrived(edit.name(), &edit.server_name)
+        }
+        _ => strings::edit_asks(edit.name()),
     }
 }

@@ -9,13 +9,13 @@ use crate::{
 use gpui_kit::TestAppContext;
 
 /// Lets the delay pass after which typed text is kept on this PC.
-fn pause(app: &mut App) {
+pub fn pause(app: &mut App) {
     app.cx.executor().advance_clock(Duration::from_secs(2));
     app.settle();
 }
 
 /// The drafts Sluice keeps.
-fn drafts(world: &World) -> Vec<String> {
+pub fn drafts(world: &World) -> Vec<String> {
     let folders = fs::read_dir(world.folder.0.join("edits"))
         .into_iter()
         .flatten();
@@ -43,7 +43,7 @@ fn closing_with_changes_asks_and_can_go_on(cx: &mut TestAppContext) {
     edit(&mut app, CONF);
     retype_all(&mut app, "new");
 
-    app.press("escape");
+    app.press("ctrl-w");
     assert!(app.has("dialog-discard"));
     app.press("escape");
 
@@ -76,7 +76,7 @@ fn changes_can_be_saved_on_closing(cx: &mut TestAppContext) {
     edit(&mut app, CONF);
     retype_all(&mut app, "new");
 
-    app.press("escape");
+    app.press("ctrl-w");
     app.click("dialog-confirm");
 
     assert_eq!(world.server().content(REMOTE), b"new");
@@ -170,7 +170,7 @@ fn discarding_after_a_failed_upload_still_asks_about_the_save(cx: &mut TestAppCo
     app.press("ctrl-s");
     input(&mut app, " and typed");
 
-    app.press("escape");
+    app.press("ctrl-w");
     app.click("dialog-discard");
     assert!(app.has("dialog-confirm"), "the save is not on the server");
     app.click("dialog-confirm");
@@ -283,7 +283,7 @@ fn a_draft_of_an_earlier_run_can_be_thrown_away_in_the_editor(cx: &mut TestAppCo
     let mut app = world.start(cx);
     app.click("dialog-confirm");
 
-    app.press("escape");
+    app.press("ctrl-w");
     app.click("dialog-discard");
 
     assert!(!folder.exists());

@@ -78,7 +78,7 @@ fn opening_and_saving_with_sudo_ask_once(cx: &mut TestAppContext) {
     retype_all(&mut app, "new");
     app.press("ctrl-s");
     assert_eq!(world.server().content(HIDDEN), b"new");
-    app.press("escape");
+    app.press("ctrl-w");
 
     edit(&mut app, NGINX);
     app.click("editor-open-root");
@@ -94,7 +94,7 @@ fn disconnecting_forgets_the_password(cx: &mut TestAppContext) {
     edit(&mut app, SECRET);
     app.click("editor-open-root");
     give(&mut app, WORD);
-    app.press("escape");
+    app.press("ctrl-w");
 
     app.click("menu-server");
     app.choose("Verbindung trennen");

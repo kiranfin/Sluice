@@ -69,8 +69,9 @@ impl Shell {
             .children(chip);
         let known = self.root_status(cx);
         let edit = self.edit_status(cx);
+        let editor = self.editor_status(cx);
         // What the editor has matters more than how the folders stand.
-        let folders = if self.shows_files(cx) && edit.is_none() {
+        let folders = if self.shows_files(cx) && edit.is_none() && editor.is_none() {
             let files = &self.tabs.front().files;
             files.update(cx, |files, cx| files.status(cx))
         } else {
@@ -95,6 +96,7 @@ impl Shell {
             .children(edit)
             .children(saving)
             .child(div().flex_1())
+            .children(editor)
             .children(follower)
             .children(running)
             .children(waiting)

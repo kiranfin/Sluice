@@ -18,6 +18,7 @@ use sluice_remote::RemoteFs;
 
 use built_in::TooLarge;
 pub use built_in::{NotSaved, Page};
+pub use download::MOST_AT_ONCE;
 pub use item::{Edit, EditState};
 
 pub(super) use self::workspace::Workspace;
@@ -29,6 +30,15 @@ use crate::{services::Services, strings};
 pub struct Uploaded {
     /// The server it is on.
     pub server: ServerId,
+}
+
+/// What the user asked the built-in editor for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EditorWish {
+    /// Put this edit in front.
+    Show(u64),
+    /// This many of the chosen files stayed closed, being too many at once.
+    LeftClosed(usize),
 }
 
 /// What the edits wait for the user to decide, by the id of the edit.
@@ -53,14 +63,15 @@ pub struct Edits {
     list: Vec<Edit>,
     next_id: u64,
     watching: bool,
-    /// The edit the user wants to end although it holds changes.
-    finishing: Option<u64>,
+    /// The edits the user wants to end although they hold changes, the next one first.
+    finishing: Vec<u64>,
     /// Something that went wrong, until the user closes it.
     notice: Option<SharedString>,
-    /// A file the built-in editor has just refused.
-    too_large: Option<TooLarge>,
+    /// The files the built-in editor has just refused, the next one first.
+    too_large: Vec<TooLarge>,
 }
 
+impl EventEmitter<EditorWish> for Edits {}
 impl EventEmitter<Uploaded> for Edits {}
 impl EventEmitter<SudoAsk> for Edits {}
 
@@ -79,9 +90,9 @@ impl Edits {
             catalog,
             list,
             watching: false,
-            finishing: None,
+            finishing: Vec::new(),
             notice: None,
-            too_large: None,
+            too_large: Vec::new(),
         }
     }
 

@@ -11,7 +11,7 @@ impl Edits {
     /// What has to be decided now.
     #[must_use]
     pub fn question(&self) -> Option<EditQuestion> {
-        if let Some(id) = self.finishing {
+        if let Some(&id) = self.finishing.first() {
             return Some(EditQuestion::Finish(id));
         }
         let of_state = |edit: &Edit| match edit.state {
@@ -36,7 +36,9 @@ impl Edits {
         // A save that still waits is sent; one that could not be sent needs a word.
         let stuck = !matches!(edit.state, EditState::Open | EditState::Uploading);
         if stuck && edit.has_unsent() {
-            self.finishing = Some(id);
+            if !self.finishing.contains(&id) {
+                self.finishing.push(id);
+            }
             cx.notify();
         } else {
             self.end(id, cx);
@@ -45,10 +47,11 @@ impl Edits {
 
     /// The answer to the question of [`Self::finish`].
     pub fn answer_finish(&mut self, end: bool, cx: &mut Context<Self>) {
-        if let Some(id) = self.finishing.take()
-            && end
-        {
-            self.end(id, cx);
+        if let Some(&id) = self.finishing.first() {
+            self.finishing.remove(0);
+            if end {
+                self.end(id, cx);
+            }
         }
         cx.notify();
     }
@@ -92,7 +95,7 @@ impl Edits {
 
     /// Ends an edit, after sending a save that is still waiting.
     fn end(&mut self, id: u64, cx: &mut Context<Self>) {
-        self.finishing = self.finishing.filter(|asked| *asked != id);
+        self.finishing.retain(|&asked| asked != id);
         let Some(edit) = self.item_mut(id) else {
             return;
         };

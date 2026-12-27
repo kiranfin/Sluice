@@ -9,7 +9,6 @@ use crate::{
     views::{
         diff::{DiffView, Opener, RestoreShown},
         editor::{EditorEvent, EditorView},
-        files::Command,
         search::{Picked, SearchDialog},
         settings::SettingsDialog,
         sudo::{SudoDialog, TerminalWanted},
@@ -63,10 +62,11 @@ impl Shell {
         cx.observe(edits, |_, _, cx| cx.notify()).detach();
         let editor = cx.new(|cx| EditorView::new(edits.clone(), catalog.clone(), cx));
         cx.subscribe_in(&editor, window, |this, _, event, window, cx| match event {
-            EditorEvent::Download => {
-                let files = this.tabs.front().files.clone();
-                files.update(cx, |files, cx| files.run(Command::Download, window, cx));
-            }
+            EditorEvent::Download {
+                server,
+                remote,
+                file,
+            } => this.download_from_editor(server, remote, file, window, cx),
         })
         .detach();
         editor

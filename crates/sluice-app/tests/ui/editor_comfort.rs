@@ -228,7 +228,7 @@ fn a_file_still_being_sent_can_move_to_another_program(cx: &mut TestAppContext) 
     world.server().held.store(true, Ordering::Relaxed);
     retype_all(&mut app, "new");
     app.press("ctrl-s");
-    app.press("escape");
+    app.press("ctrl-w");
     assert!(!app.has("editor-save"));
 
     app.right_click(("remote-files", CONF));

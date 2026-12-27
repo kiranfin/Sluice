@@ -25,7 +25,9 @@ pub use catalog::Catalog;
 pub use column::{Column, ColumnEvent};
 pub use comparison::Review;
 pub use difference::{Difference, Origin, Patches, Unread, Version, Versions};
-pub use edits::{Edit, EditQuestion, EditState, Edits, NotSaved, Page, Uploaded};
+pub use edits::{
+    Edit, EditQuestion, EditState, EditorWish, Edits, MOST_AT_ONCE, NotSaved, Page, Uploaded,
+};
 #[cfg(test)]
 pub(crate) use highlight::COLOR_NAMES;
 pub(crate) use highlight::{highlighter_factory, spans_of};

@@ -24,6 +24,53 @@ pub const NOT_SENT: &str = "Noch nicht hochgeladen";
 /// Why a save did not reach the copy.
 pub const COPY_NOT_WRITTEN: &str = "Die Datei auf diesem PC ließ sich nicht schreiben.";
 
+/// The cross of a tab of the editor.
+pub const CLOSE_FILE_TIP: &str = "Datei schließen (Strg+W)";
+/// The cross of the editor itself.
+pub const CLOSE_ALL_TIP: &str = "Alle Dateien schließen";
+/// The button that puts the editor away.
+pub const PUT_AWAY_TIP: &str = "Editor weglegen (Esc)";
+
+/// What a tab says about its file: it has arrived.
+pub const TAB_SAVED: &str = "gespeichert";
+/// See [`TAB_SAVED`].
+pub const TAB_UNSAVED: &str = "nicht gespeichert";
+/// See [`TAB_SAVED`].
+pub const TAB_SENDING: &str = "wird hochgeladen";
+/// See [`TAB_SAVED`].
+pub const TAB_LOADING: &str = "wird geladen";
+/// See [`TAB_SAVED`].
+pub const TAB_FAILED: &str = "nicht angekommen";
+/// See [`TAB_SAVED`].
+pub const TAB_HELD: &str = "noch nicht hochgeladen";
+/// See [`TAB_SAVED`].
+pub const TAB_ASKS: &str = "wartet auf deine Antwort";
+
+/// Status bar of the editor that is put away.
+#[must_use]
+pub fn files_in_editor(names: &[&str]) -> String {
+    match names {
+        [name] => format!("{name} im Editor"),
+        _ => format!("{} Dateien im Editor", names.len()),
+    }
+}
+
+/// Right after [`files_in_editor`], if any of them has changes.
+#[must_use]
+pub fn unsaved_in_editor(unsaved: usize) -> String {
+    format!(", {unsaved} nicht gespeichert")
+}
+/// What brings it back, in the settings, the search and as a tooltip.
+pub const SHOW_EDITOR: &str = "Editor zeigen";
+/// Beside a file in trouble that nobody sees.
+pub const SHOW_FILE: &str = "Zeigen";
+
+/// A file in trouble while the editor is put away.
+#[must_use]
+pub fn not_arrived(name: &str, server: &str) -> String {
+    format!("{name} ist nicht auf {server} angekommen")
+}
+
 /// Buttons above the text, each with its keys.
 pub const UNDO_TIP: &str = "Rückgängig (Strg+Z)";
 /// See [`UNDO_TIP`].
@@ -122,6 +169,19 @@ pub fn unsaved_text_title(name: &str) -> String {
 }
 /// What that question is about.
 pub const UNSAVED_TEXT_BODY: &str = "Die Änderungen sind noch nicht gespeichert.";
+
+/// Heading of the question before several files with changes are closed.
+#[must_use]
+pub fn unsaved_files_title(count: usize) -> String {
+    match count {
+        1 => "Änderungen in einer Datei speichern?".to_owned(),
+        _ => format!("Änderungen in {count} Dateien speichern?"),
+    }
+}
+/// What discarding means there.
+pub const UNSAVED_FILES_BODY: &str = "Was noch nicht gespeichert ist, ist beim Verwerfen weg.";
+/// Button of that question.
+pub const SAVE_ALL_AND_CLOSE: &str = "Alle speichern und schließen";
 
 /// Heading of the question about characters the file cannot hold.
 pub const UNMAPPABLE_TITLE: &str = "Zeichen fehlen in Windows-1252";

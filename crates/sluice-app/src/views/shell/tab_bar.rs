@@ -7,7 +7,8 @@ use sluice_core::ServerId;
 use super::{Shell, closing::Leave};
 use crate::{
     components::{
-        IconButton, MenuItem, MenuLine, OpenMenu, TabActions, TabItem, TabSign, tab_strip,
+        CONNECTION_TABS, IconButton, MenuItem, MenuLine, OpenMenu, TabActions, TabItem, TabSign,
+        tab_strip,
     },
     model::Phase,
     strings,
@@ -93,7 +94,7 @@ impl Shell {
             ),
             cx.listener(|this, _, window, cx| this.add_tab(None, window, cx)),
         );
-        let strip = tab_strip(tabs, &self.tabs.scroll, actions, cx);
+        let strip = tab_strip(&CONNECTION_TABS, tabs, &self.tabs.scroll, actions, cx);
         (strip, add.into_any_element())
     }
 
