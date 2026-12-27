@@ -122,7 +122,7 @@ impl Files {
         });
         let id = server.id.clone();
         let manage = entry(strings::MANAGE_FOLDERS, &view, move |_, _, cx| {
-            cx.emit(FilesEvent::Manage(id.clone()));
+            cx.emit(FilesEvent::ManageFolders(id.clone()));
         });
         lines.extend([
             MenuLine::Separator,

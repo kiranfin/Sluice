@@ -22,6 +22,27 @@ impl App<'_> {
         })
     }
 
+    /// Whether the middle of the element is inside what the server form shows of itself.
+    pub fn in_form_view(&mut self, id: impl Into<ElementId>) -> bool {
+        self.cx.update(|window, _| {
+            let form = window.find("server-form").bounds();
+            window
+                .try_find(id)
+                .is_some_and(|element| form.contains(&element.bounds().center()))
+        })
+    }
+
+    /// The same for a field, which is only known by what is typed into.
+    pub fn field_in_form_view(&mut self, field: &'static str) -> bool {
+        self.cx.update(|window, _| {
+            let form = window.find("server-form").bounds();
+            window
+                .within(field)
+                .try_find("input-state")
+                .is_some_and(|input| form.contains(&input.bounds().center()))
+        })
+    }
+
     /// How many numbered elements of a kind there are, counted from the first.
     pub fn count(&mut self, id: &'static str) -> usize {
         (0_usize..100)

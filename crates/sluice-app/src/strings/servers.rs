@@ -214,6 +214,18 @@ pub const MONTHS: [&str; 12] = [
     "Dezember",
 ];
 
+/// Heading of what most people do not need, in the server form and the right click menu.
+pub const ADVANCED: &str = "Erweitert";
+
+/// That heading in the server form, saying how much below it is in use.
+#[must_use]
+pub fn advanced(count: usize) -> String {
+    match count {
+        0 => ADVANCED.to_owned(),
+        count => format!("{ADVANCED} ({count} aktiv)"),
+    }
+}
+
 /// Server form field.
 pub const FIELD_IGNORE: &str = "Nicht hochladen";
 /// Server form note.

@@ -1,9 +1,10 @@
-//! The heading of a group of servers, which folds it away, and the line that parts groups
-//! where there is no room for a heading.
+//! The heading that folds what is below it, such as a group of servers or the advanced part
+//! of a form, and the line that parts groups where there is no room for a heading.
 
 use gpui_kit::{
     App, ClickEvent, ElementId, InteractiveElement as _, IntoElement, ParentElement as _,
-    RenderOnce, SharedString, Styled as _, Window, base::Button, div, px,
+    RenderOnce, SharedString, StatefulInteractiveElement as _, Styled as _, Window, base::Button,
+    div, px,
 };
 
 use super::icon::icon;
@@ -11,7 +12,7 @@ use crate::theme;
 
 type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
-/// A chevron and the name of the group.
+/// A chevron and the name of what it folds.
 #[derive(IntoElement)]
 pub struct GroupHeading {
     id: ElementId,
@@ -43,6 +44,7 @@ impl RenderOnce for GroupHeading {
         let chevron = if self.folded { "fold" } else { "down" };
         Button::new(self.id)
             .accessibility_label(self.label.clone())
+            .aria_expanded(!self.folded)
             .w_full()
             .h(px(28.))
             .flex_shrink_0()

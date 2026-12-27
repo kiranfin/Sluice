@@ -249,6 +249,15 @@ impl Shell {
         cx.notify();
     }
 
+    /// Opens the server management where the pairs and bookmarks of `server` are.
+    fn manage_folders(&mut self, server: &ServerId, window: &mut Window, cx: &mut Context<Self>) {
+        self.managing = true;
+        self.servers.update(cx, |servers, cx| {
+            servers.open_at_folders(server, window, cx);
+        });
+        cx.notify();
+    }
+
     /// Opens the server management on the server of the front tab, or else on the first.
     fn manage_chosen(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let first = self.catalog.read(cx).servers().first();

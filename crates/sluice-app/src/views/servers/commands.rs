@@ -16,6 +16,9 @@ use crate::{
     strings, theme,
 };
 
+/// Where the error is among the rows of the section: below the heading, list and note.
+pub(super) const ERROR_ROW: usize = 3;
+
 /// Width of the labels inside a card.
 const LABEL: f32 = 64.;
 

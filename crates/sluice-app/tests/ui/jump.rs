@@ -162,10 +162,24 @@ fn removing_a_jump_host_leaves_no_direct_way(cx: &mut TestAppContext) {
     assert!(world.saved("servers.json").contains(r#""jump": "door""#));
 }
 
-/// The choice of the way is in the middle of the form.
-fn scroll_to_jump(app: &mut App<'_>) {
+#[gpui_kit::test]
+fn a_removed_jump_host_opens_the_part_that_names_it(cx: &mut TestAppContext) {
+    let world = trusted();
+    let mut app = world.start(cx);
+    app.click("nav-servers");
+    assert!(!app.has("jump"), "folded");
+    app.click(("manage-server", 0_usize));
+    app.click("remove");
+    app.click("dialog-confirm");
+
+    assert!(app.in_form_view("jump"));
+}
+
+/// The choice of the way is the first row under "Erweitert", which unfolding leaves at the
+/// top of the form.
+fn unfold_jump(app: &mut App<'_>) {
     app.scroll_form_down();
-    app.scroll_form(220.);
+    app.click("advanced");
 }
 
 #[gpui_kit::test]
@@ -176,14 +190,13 @@ fn the_form_offers_a_way_that_makes_no_circle(cx: &mut TestAppContext) {
 
     // The only other server goes through this one, so direct is all there is.
     app.click(("manage-server", 0_usize));
-    scroll_to_jump(&mut app);
+    unfold_jump(&mut app);
     app.click("jump");
     app.press("down");
     app.press("enter");
     assert!(!app.has("save"), "nothing has changed");
 
     app.click(("manage-server", 1_usize));
-    scroll_to_jump(&mut app);
     app.click("jump");
     app.press("up");
     app.press("enter");

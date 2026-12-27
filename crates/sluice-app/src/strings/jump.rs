@@ -63,15 +63,15 @@ pub fn route_error(error: RouteError) -> &'static str {
     match error {
         RouteError::Missing => {
             "Dieser Server ist nur über einen Zwischenserver erreichbar, den es nicht mehr gibt. \
-             Wähle beim Server unter „Verbinden über“ einen anderen Weg."
+             Wähle beim Server unter „Erweitert“ bei „Verbinden über“ einen anderen Weg."
         }
         RouteError::Circle => {
             "Die Zwischenserver dieses Servers führen im Kreis. Wähle beim Server unter \
-             „Verbinden über“ einen anderen Weg."
+             „Erweitert“ bei „Verbinden über“ einen anderen Weg."
         }
         RouteError::NotSftp => {
             "Über einen Zwischenserver geht nur SFTP, auch für jeden Server auf dem Weg. Wähle \
-             beim Server unter „Verbinden über“ einen anderen Weg."
+             beim Server unter „Erweitert“ bei „Verbinden über“ einen anderen Weg."
         }
     }
 }

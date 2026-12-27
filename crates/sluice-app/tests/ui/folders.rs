@@ -183,7 +183,7 @@ fn saving_the_form_keeps_folders_added_meanwhile(cx: &mut TestAppContext) {
             { "name": "blog", "local": r"C:\blog", "remote": "/srv/blog" }
         ]),
     );
-    app.scroll_form_down();
+    app.unfold_advanced();
     app.click(("mark-remove", 1_usize));
     app.click("save");
 
@@ -200,9 +200,9 @@ fn the_form_removes_a_pair_and_refuses_a_wrong_web_address(cx: &mut TestAppConte
     let mut app = connected(&world, &json!({ "more_pairs": pair }), cx);
     app.click("nav-servers");
 
+    // Unfolding leaves the heading at the top, with the web address right below.
     app.scroll_form_down();
-    // The field sits above what follows it in the form.
-    app.scroll_form(120.);
+    app.click("advanced");
     app.fill("web-address", "example.net");
     app.click("save");
     assert_eq!(saved(&world)[0]["web_address"], Value::Null);
@@ -224,6 +224,7 @@ fn the_note_about_missing_pairs_wraps_inside_the_form(cx: &mut TestAppContext) {
     world.seed_server();
     let mut app = world.start(cx);
     app.click("nav-servers");
+    app.unfold_advanced();
 
     let form = app.room_right_of("server-form");
     assert!(app.room_right_of("no-pairs") >= form);

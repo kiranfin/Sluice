@@ -2,6 +2,7 @@
 //! right. Nothing is saved without the user saying so.
 
 mod actions;
+mod advanced;
 mod after;
 mod agent;
 mod ask;
@@ -30,6 +31,7 @@ use crate::{
     services::Services,
     strings, theme,
 };
+use advanced::{Advanced, Reveal};
 use ask::{Ask, Next};
 use form::Form;
 use import::Found;
@@ -51,6 +53,8 @@ pub(crate) struct Servers {
     services: Services,
     catalog: Entity<Catalog>,
     form: Form,
+    /// The part of the form that is folded away until it is asked for.
+    advanced: Advanced,
     /// Holds the keyboard while the dialog is open.
     focus: FocusHandle,
     /// The open list of known groups.
@@ -77,6 +81,7 @@ impl Servers {
             services,
             catalog,
             form,
+            advanced: Advanced::default(),
             focus: cx.focus_handle(),
             group_menu: None,
             ask_focus: cx.focus_handle(),
@@ -96,11 +101,23 @@ impl Servers {
         self.group_menu = None;
         self.found.picking = None;
         self.found.wanted = false;
+        self.advanced = Advanced::default();
         self.read_sources(window, cx);
         self.show(server, window, cx);
         let focus = self.focus.clone();
         // After this frame, so that a closing menu does not take the keyboard back.
         window.defer(cx, move |window, cx| focus.focus(window, cx));
+    }
+
+    /// Prepares the dialog on `server` with its pairs and bookmarks in reach.
+    pub(crate) fn open_at_folders(
+        &mut self,
+        server: &ServerId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.open(Some(server), window, cx);
+        self.advanced.open(Reveal::Heading);
     }
 
     /// Prepares the dialog with a duplicate of the server `id` in the form.
@@ -126,6 +143,7 @@ impl Servers {
             None => self.form.reset(window, cx),
         }
         self.refresh_jump_choice(window, cx);
+        self.point_out_missing_jump(cx);
         self.refresh_agent_keys(window, cx);
         cx.notify();
     }

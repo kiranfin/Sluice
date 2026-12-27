@@ -344,7 +344,7 @@ fn the_form_saves_commands_and_keeps_them_for_another_protocol(cx: &mut TestAppC
     world.seed_two_servers();
     let mut app = world.start(cx);
     app.click("nav-servers");
-    app.scroll_form_down();
+    app.unfold_advanced();
 
     app.click("command-add");
     app.scroll_form_down();

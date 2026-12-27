@@ -1,5 +1,6 @@
 //! What is typed into the server form, and the profile it becomes.
 
+mod advanced;
 mod login;
 
 use std::path::PathBuf;
@@ -165,11 +166,9 @@ impl Draft {
         let mut saved = Vec::new();
         for typed in &self.commands {
             let command = trimmed(typed);
-            let blank =
-                command.name.is_empty() && command.line.is_empty() && command.folder.is_none();
             match command.check() {
                 Ok(()) => saved.push(command),
-                Err(_) if blank || hidden => {}
+                Err(_) if hidden || blank(&command) => {}
                 Err(CommandError::Incomplete) => return Err(strings::NEED_COMMAND),
                 Err(CommandError::Control) => return Err(strings::BAD_COMMAND),
             }
@@ -243,9 +242,7 @@ impl Draft {
             commands,
             after_upload,
             ignore: IgnoreRules::parse(&self.ignore),
-            upload_on_save: self.ticks.upload_on_save
-                && !self.ticks.production
-                && self.links_folders(),
+            upload_on_save: self.ticks.upload_on_save && self.may_upload_on_save(),
             no_versions: !self.ticks.versions,
             icon: self.icon,
             color: self.color.unwrap_or(next_color),
@@ -265,6 +262,11 @@ fn trimmed(command: &ServerCommand) -> ServerCommand {
             .filter(|folder| !folder.is_empty())
             .map(str::to_owned),
     }
+}
+
+/// Whether nothing was typed into the card of a command, which is then not saved.
+fn blank(command: &ServerCommand) -> bool {
+    command.name.is_empty() && command.line.is_empty() && command.folder.is_none()
 }
 
 /// What is typed as a web address: nothing, or one that can be used.

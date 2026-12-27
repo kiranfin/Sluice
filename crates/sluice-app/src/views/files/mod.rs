@@ -82,6 +82,8 @@ pub(crate) enum FilesEvent {
     FollowLog(RemotePath),
     /// Open the form of this server.
     Manage(ServerId),
+    /// Open the form of this server where its pairs and bookmarks are.
+    ManageFolders(ServerId),
 }
 
 /// The file view of one tab. It points both columns at the folders of its server.

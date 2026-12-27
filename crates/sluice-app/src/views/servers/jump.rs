@@ -5,7 +5,7 @@ use gpui_kit::{
 };
 use sluice_core::{Protocol, ServerId, may_jump_through};
 
-use super::Servers;
+use super::{Servers, advanced::Reveal};
 use crate::{
     components::{Choice, form_row},
     strings, theme,
@@ -49,6 +49,15 @@ impl Servers {
             options.push((chosen.clone(), name));
         }
         self.form.jumps = jump_choice(&options, chosen.as_ref(), window, cx);
+    }
+
+    /// Opens "Erweitert" if the way of the server leads over one that was removed, as
+    /// nothing else in the form would say why it cannot be reached.
+    pub(super) fn point_out_missing_jump(&mut self, cx: &mut Context<Self>) {
+        let jump = self.form.jump.as_ref();
+        if jump.is_some_and(|id| self.catalog.read(cx).server(id).is_none()) {
+            self.advanced.open(Reveal::Heading);
+        }
     }
 
     /// The choice of the way, and what a jump host means for the address above.

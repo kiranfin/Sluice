@@ -311,6 +311,13 @@ impl App<'_> {
         self.settle();
     }
 
+    /// Unfolds "Erweitert" in the server form and brings the end of it into sight.
+    pub fn unfold_advanced(&mut self) {
+        self.scroll_form_down();
+        self.click("advanced");
+        self.scroll_form_down();
+    }
+
     /// Brings the end of the server form into sight.
     pub fn scroll_form_down(&mut self) {
         self.scroll_form(-2000.);

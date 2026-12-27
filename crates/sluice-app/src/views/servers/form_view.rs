@@ -9,7 +9,7 @@ use gpui_kit::{
 };
 use sluice_core::Protocol;
 
-use super::{Servers, commands::about_commands, draft::LoginChoice, form::Form};
+use super::{Servers, advanced::about_advanced, draft::LoginChoice, form::Form};
 use crate::{
     components::{ActionButton, ButtonKind, CheckRow, Segmented, TextField, form_row, path_box},
     strings, theme,
@@ -138,7 +138,7 @@ impl Servers {
         }
     }
 
-    fn folder_rows(&self, cx: &mut Context<Self>) -> [AnyElement; 3] {
+    fn folder_rows(&self, cx: &mut Context<Self>) -> [AnyElement; 2] {
         let local = chosen_path(
             "choose-local-dir",
             strings::FIELD_LOCAL_DIR,
@@ -151,16 +151,11 @@ impl Servers {
             strings::FIELD_REMOTE_DIR,
             &self.form.remote_dir,
         );
-        let web = TextField::new("web-address", strings::FIELD_WEB, &self.form.web_address);
-        [
-            local,
-            remote.in_row().into_any_element(),
-            web.in_row().into_any_element(),
-        ]
+        [local, remote.in_row().into_any_element()]
     }
 
     /// A box that is ticked for this server, with what that means below it.
-    fn ticked_rows(
+    pub(super) fn ticked_rows(
         (id, title, note): (&'static str, &'static str, &'static str),
         checked: bool,
         value: fn(&mut Form) -> &mut bool,
@@ -191,89 +186,51 @@ impl Servers {
         )
     }
 
-    /// The tick for upload on save, which stays out of reach where it cannot work.
-    fn save_rows(&self, cx: &mut Context<Self>) -> [AnyElement; 2] {
-        let draft = self.form.draft(cx);
-        let note = if draft.ticks.production {
-            strings::SAVE_NOT_LIVE
-        } else if draft.links_folders() {
-            strings::SAVE_NOTE
-        } else {
-            strings::SAVE_NEEDS_PAIR
-        };
-        let possible = !draft.ticks.production && draft.links_folders();
-        let flip = cx.listener(|this, _, _, cx| {
-            this.form.ticks.upload_on_save = !this.form.ticks.upload_on_save;
-            cx.notify();
-        });
-        let checked = possible && draft.ticks.upload_on_save;
-        let row = CheckRow::new("upload-on-save", strings::UPLOAD_ON_SAVE, checked, flip);
-        let muted = theme::current(cx).colors.muted;
-        let note = div().text_color(muted).child(note);
-        [form_row("", row.enabled(possible)), form_row("", note)]
-    }
-
-    fn versions_rows(&self, cx: &mut Context<Self>) -> [AnyElement; 2] {
-        Self::ticked_rows(
-            (
-                "keep-versions",
-                strings::SERVER_KEEPS_VERSIONS,
-                strings::SERVER_VERSIONS_NOTE,
-            ),
-            self.form.ticks.versions,
-            |form| &mut form.ticks.versions,
-            cx,
-        )
+    /// What every server needs, in the order it is filled in.
+    fn standard_rows(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let form = &self.form;
+        let bad = theme::current(cx).colors.bad;
+        let name = TextField::new("name", strings::FIELD_NAME, &form.name).in_row();
+        let mut rows = vec![name.into_any_element(), self.group_row(cx)];
+        rows.extend(self.look_rows(cx));
+        let protocols = form.protocols.element("protocol");
+        rows.push(form_row(strings::FIELD_PROTOCOL, protocols));
+        if form.protocol == Protocol::Ftp {
+            let warning = div().id("ftp-warning").test_support();
+            let warning = warning.text_color(bad).child(strings::FTP_WARNING);
+            rows.push(warning.into_any_element());
+        }
+        rows.extend(self.live_rows(cx));
+        rows.push(self.address_row());
+        let error = form.error.filter(|error| !about_advanced(error));
+        rows.extend(error.map(|error| form_row("", div().text_color(bad).child(error))));
+        let user = TextField::new("user", strings::FIELD_USER, &form.user);
+        rows.push(user.in_row().into_any_element());
+        rows.push(self.login_row(cx));
+        rows.extend(self.secret_row(cx));
+        rows.extend(self.folder_rows(cx));
+        rows
     }
 
     pub(super) fn form_view(&self, cx: &mut Context<Self>) -> AnyElement {
-        let bad = theme::current(cx).colors.bad;
-        let form = &self.form;
-        let said = |error: &'static str| form_row("", div().text_color(bad).child(error));
-        // A wrong web address or command is told where those are typed, further down.
-        let web = |error: &&str| *error == strings::BAD_WEB_ADDRESS;
-        let elsewhere = |error: &&str| web(error) || about_commands(error);
-        let error = form.error.filter(|error| !elsewhere(error)).map(said);
-        let web_error = form.error.filter(web).map(said);
-        let plain = (form.protocol == Protocol::Ftp).then(|| {
-            let warning = div().id("ftp-warning").test_support();
-            warning.text_color(bad).child(strings::FTP_WARNING)
-        });
-        let ignore = TextField::new("ignore", strings::FIELD_IGNORE, &form.ignore)
-            .in_row()
-            .note(strings::IGNORE_NOTE);
+        let mut rows = self.standard_rows(cx);
+        let heading = rows.len();
+        rows.push(self.advanced_heading(cx));
+        let (advanced, error) = self.advanced_rows(cx);
+        rows.extend(advanced);
+        self.advanced.scroll_to(heading, error);
         div()
             .id("server-form")
             .flex_1()
             .min_w_0()
             .min_h_0()
             .overflow_y_scroll()
+            .track_scroll(&self.advanced.scroll)
             .flex()
             .flex_col()
             .gap(px(9.))
             .py(px(1.))
-            .child(TextField::new("name", strings::FIELD_NAME, &form.name).in_row())
-            .child(self.group_row(cx))
-            .children(self.look_rows(cx))
-            .child(form_row(
-                strings::FIELD_PROTOCOL,
-                form.protocols.element("protocol"),
-            ))
-            .children(plain)
-            .children(self.live_rows(cx))
-            .child(self.address_row())
-            .children(error)
-            .child(TextField::new("user", strings::FIELD_USER, &form.user).in_row())
-            .child(self.login_row(cx))
-            .children(self.secret_row(cx))
-            .children(self.jump_rows(cx))
-            .children(self.folder_rows(cx))
-            .children(web_error)
-            .children(self.saved_folder_rows(cx))
-            .child(ignore)
-            .children(self.save_rows(cx))
-            .children(self.versions_rows(cx))
-            .children(self.command_rows(cx))
+            .children(rows)
             .test_support()
             .into_any_element()
     }

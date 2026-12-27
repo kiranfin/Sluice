@@ -409,7 +409,7 @@ fn the_form_turns_it_on_and_a_live_server_ends_it_at_once(cx: &mut TestAppContex
     assert_eq!(world.watcher.watching().len(), 0);
 
     app.click("nav-servers");
-    app.scroll_form_down();
+    app.unfold_advanced();
     app.click("upload-on-save");
     app.click("save");
     assert_eq!(saved_tick(&world), true);
@@ -418,7 +418,7 @@ fn the_form_turns_it_on_and_a_live_server_ends_it_at_once(cx: &mut TestAppContex
     app.click("nav-servers");
     app.scroll_form(2000.);
     app.click("live-server");
-    app.scroll_form_down();
+    app.unfold_advanced();
     assert!(!app.offers("upload-on-save"));
     app.click("save");
 

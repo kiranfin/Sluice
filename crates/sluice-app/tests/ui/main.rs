@@ -4,6 +4,7 @@
 
 mod common;
 
+mod advanced;
 mod after_upload;
 mod agent;
 mod archives;

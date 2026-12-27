@@ -279,7 +279,7 @@ fn the_form_chooses_the_command_and_forgets_a_removed_one(cx: &mut TestAppContex
     };
     let mut app = world.start(cx);
     app.click("nav-servers");
-    app.scroll_form_down();
+    app.unfold_advanced();
 
     app.click("after-choice");
     app.press("down");

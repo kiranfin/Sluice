@@ -3,9 +3,8 @@
 /// The tick in the server form, also what the mark is called.
 pub const LIVE_SERVER: &str = "Live-Server";
 /// Below that tick.
-pub const LIVE_SERVER_NOTE: &str = "Sluice fragt vor „Alle hochladen“, vor Uploads aus dem \
-    Vergleich, vor dem Löschen und vor jedem Server-Befehl. Tab und Liste bekommen eine rote \
-    Kante.";
+pub const LIVE_SERVER_NOTE: &str =
+    "Sluice markiert ihn rot und fragt vor riskanten Schritten nach.";
 /// The chip in the status bar and in the header of a question.
 pub const LIVE_CHIP: &str = "Live";
 /// Tooltip of the chip in the status bar.
