@@ -85,7 +85,11 @@ A fast, calm SFTP, FTPS and FTP client for Windows 11, written in Rust with
 
 ### Built-in editor
 
-![A server configuration file open in the built-in editor](.github/screenshots/editor.png)
+![Several server files open as tabs in the built-in editor](.github/screenshots/editor.png)
+
+### A look at pictures
+
+![A picture on the server in the preview, without downloading it by hand](.github/screenshots/preview.png)
 
 ### SSH terminal
 
