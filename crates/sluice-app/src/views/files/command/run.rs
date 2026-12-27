@@ -134,11 +134,10 @@ impl Files {
         };
         let view = cx.entity();
         let line = |command: Command| command.line(&view, self.can(command, cx), cx);
-        let mut lines = vec![line(send)];
+        let mut lines = vec![line(send), line(Command::Edit)];
+        lines.extend(self.outside_line(cx));
+        lines.extend(self.finish_line(cx));
         if self.active == Side::Remote {
-            lines.push(line(Command::Edit));
-            lines.extend(self.outside_line(cx));
-            lines.extend(self.finish_line(cx));
             if self.followable(cx).is_some() {
                 lines.push(line(Command::FollowLog));
             }

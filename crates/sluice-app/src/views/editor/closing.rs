@@ -4,7 +4,7 @@
 use gpui_kit::{Context, Window};
 
 use super::{EditorView, ask::Ask};
-use crate::model::EditState;
+use crate::model::{EditState, Outside};
 
 impl EditorView {
     /// What the cross of a tab, Ctrl+W and the button do: ends, after asking about unsaved
@@ -89,7 +89,23 @@ impl EditorView {
                 open.closing = false;
                 continue;
             }
-            let Some(edit) = self.edits.read(cx).item(id) else {
+            let edits = self.edits.read(cx);
+            if let Some(edit) = edits.local(id) {
+                if edit.is_writing() {
+                    continue;
+                }
+                // It stays open and says why.
+                let changed = matches!(edit.outside(), Some(Outside::Changed(..)));
+                let stays = changed || edit.failed().is_some();
+                if let Some(open) = self.file_mut(id) {
+                    open.closing = false;
+                }
+                if !stays {
+                    self.end(id, cx);
+                }
+                continue;
+            }
+            let Some(edit) = edits.item(id) else {
                 continue;
             };
             let end = match edit.state {

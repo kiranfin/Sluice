@@ -9,6 +9,8 @@ pub(super) enum Answer {
     Discard,
     DiscardAll,
     Utf8,
+    KeepBoth,
+    Overwrite,
     Back,
 }
 
@@ -71,6 +73,26 @@ pub(super) fn unmappable(missing: &[char]) -> Wording {
         buttons: vec![
             ("dialog-confirm", label, main, Answer::Utf8),
             ("dialog-cancel", strings::BACK, back, Answer::Back),
+        ],
+        live: false,
+    }
+}
+
+pub(super) fn changed(name: &str) -> Wording {
+    let (main, danger) = (ButtonKind::Primary, ButtonKind::SecondaryDanger);
+    let back = ButtonKind::Secondary;
+    Wording {
+        title: strings::outside_title(name),
+        body: vec![strings::OUTSIDE_BODY.to_owned()],
+        buttons: vec![
+            ("dialog-confirm", strings::KEEP_BOTH, main, Answer::KeepBoth),
+            (
+                "dialog-discard",
+                strings::OVERWRITE,
+                danger,
+                Answer::Overwrite,
+            ),
+            ("dialog-cancel", strings::CANCEL, back, Answer::Back),
         ],
         live: false,
     }

@@ -78,6 +78,10 @@ impl Shell {
         if !unsent.is_empty() {
             reasons.push(strings::quit_while_unsent(&unsent));
         }
+        let unsaved = self.edits.read(cx).unsaved_local();
+        if !unsaved.is_empty() {
+            reasons.push(strings::quit_while_unsaved(&unsaved));
+        }
         let commands = self.running.runs.read(cx).running();
         if commands > 0 {
             reasons.push(strings::leave_while_running(commands));

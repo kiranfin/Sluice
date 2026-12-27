@@ -15,6 +15,16 @@ Editor and pictures.
 - Closing all files asks once and lists those with changes. "Alle speichern und schließen"
   closes what has arrived on the server and keeps open what did not.
 - Escape no longer closes a file. It closes the search first and then puts the editor away.
+- Files of this PC open in the editor too, with a double click, Enter, F4 or "Bearbeiten".
+  Ctrl+S writes into the file itself, so rights, links and attributes stay, in the encoding and
+  with the line ends it had. "Mit externem Programm bearbeiten" opens the file without a copy.
+- What another program changes is noticed. Without unsaved text the file is read again, with
+  unsaved text a bar offers to compare or reload, and saving asks: keep both, overwrite or
+  cancel. A removed file is made again by saving.
+- A read-only file or one that another program holds keeps its content, and the footer says why.
+  Unsaved text is offered again after a crash.
+- "Speichern und hochladen" sends a file of a linked folder to its connected server, asking
+  first if the file there is newer.
 
 ## 0.13.0
 

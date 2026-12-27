@@ -16,7 +16,7 @@ use sluice_remote::RemoteFs;
 use self::{disk::Rules, watched::Watched};
 pub use self::{
     report::{Conflict, Off},
-    status::SaveStatus,
+    status::{SaveStatus, UploadTarget},
 };
 use super::{Arrived, Catalog, Transfers, UploadEnded};
 use crate::services::{Changes, FolderWatcher, Noticed};
@@ -30,6 +30,8 @@ pub struct Saves {
     catalog: Entity<Catalog>,
     transfers: Entity<Transfers>,
     watched: HashMap<ServerId, Watched>,
+    /// Every server that is connected, the one in front first.
+    connected: Vec<ServerId>,
 }
 
 impl Saves {
@@ -54,6 +56,7 @@ impl Saves {
             catalog,
             transfers,
             watched: HashMap::new(),
+            connected: Vec::new(),
         }
     }
 
@@ -63,6 +66,9 @@ impl Saves {
         connected: Vec<(ServerId, Arc<dyn RemoteFs>)>,
         cx: &mut Context<Self>,
     ) {
+        let ids: Vec<ServerId> = connected.iter().map(|(id, _)| id.clone()).collect();
+        let others = ids != self.connected;
+        self.connected = ids;
         let catalog = self.catalog.read(cx);
         let mut wanted = HashMap::new();
         for (id, files) in connected {
@@ -76,7 +82,7 @@ impl Saves {
             let kept = wanted.get(id);
             kept.is_some_and(|(_, rules)| *rules == watched.rules)
         });
-        let mut changed = before != self.watched.len();
+        let mut changed = others || before != self.watched.len();
         for (id, (files, rules)) in wanted {
             if let Some(watched) = self.watched.get_mut(&id) {
                 watched.files = files;

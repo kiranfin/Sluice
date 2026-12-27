@@ -10,6 +10,7 @@ mod files;
 mod follow;
 mod footer;
 mod keys;
+mod local;
 mod pages;
 mod popup;
 mod search;
@@ -18,7 +19,7 @@ mod tools;
 
 use crate::{
     components::toast,
-    model::{Catalog, EditorWish, Edits, MOST_AT_ONCE},
+    model::{Catalog, EditorWish, Edits, MOST_AT_ONCE, Saves, Versions},
     strings,
 };
 use files::Open;
@@ -43,12 +44,16 @@ pub(crate) enum EditorEvent {
         /// What is known about it.
         file: Entry,
     },
+    /// Show a file of this PC against the text in the editor.
+    Differences(Versions),
 }
 
 /// The editor dialog of the window.
 pub(crate) struct EditorView {
     edits: Entity<Edits>,
     catalog: Entity<Catalog>,
+    /// Knows which connected server a file of this PC belongs to.
+    saves: Entity<Saves>,
     /// One for each file in the editor, in the order of the tabs.
     open: Vec<Open>,
     /// The file whose tab is chosen.
@@ -67,6 +72,8 @@ pub(crate) struct EditorView {
     /// Where the keyboard goes back to; set while anything is on screen.
     back: Option<FocusHandle>,
     ticking: Option<Task<()>>,
+    /// A question came up that the keyboard has not reached yet.
+    ask_waiting: bool,
 }
 
 impl EventEmitter<EditorEvent> for EditorView {}
@@ -75,11 +82,15 @@ impl EditorView {
     pub(crate) fn new(
         edits: Entity<Edits>,
         catalog: Entity<Catalog>,
+        saves: Entity<Saves>,
         cx: &mut Context<Self>,
     ) -> Self {
         // The settings say how the text looks.
         cx.observe(&catalog, |_, _, cx| cx.notify()).detach();
+        cx.observe(&saves, |_, _, cx| cx.notify()).detach();
         cx.observe(&edits, |this, _, cx| {
+            this.settle_local(cx);
+            this.reload_untouched(cx);
             this.close_when_sent(cx);
             cx.notify();
         })
@@ -91,6 +102,7 @@ impl EditorView {
         Self {
             edits,
             catalog,
+            saves,
             open: Vec::new(),
             front: None,
             drawn: None,
@@ -102,6 +114,7 @@ impl EditorView {
             ask_focus: cx.focus_handle(),
             back: None,
             ticking: None,
+            ask_waiting: false,
         }
     }
 
@@ -109,6 +122,7 @@ impl EditorView {
     fn wished(&mut self, wish: EditorWish, cx: &mut Context<Self>) {
         match wish {
             EditorWish::Show(id) => self.show_file(id, cx),
+            EditorWish::Changed(id) => self.ask_changed(id, None, cx),
             EditorWish::LeftClosed(left) => {
                 let leave = cx.spawn(async move |this, cx| {
                     cx.background_executor().timer(SAID).await;

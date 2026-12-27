@@ -1,6 +1,6 @@
 //! Upload on save in the window: which servers are watched, and what the status bar says.
 
-use std::{path::PathBuf, sync::Arc};
+use std::{collections::HashSet, path::PathBuf, sync::Arc};
 
 use gpui_kit::{
     AnyElement, App, Context, InteractiveElement as _, IntoElement as _, ParentElement as _, Rgba,
@@ -76,7 +76,9 @@ fn off_words(off: &Off) -> String {
 impl Shell {
     /// Tells upload on save which servers are connected now.
     pub(super) fn watch_folders(&mut self, cx: &mut Context<Self>) {
-        let tabs = self.tabs.list.iter();
+        // The tab in front first: it decides between servers that link the same folder.
+        let front = self.tabs.list.get(self.tabs.front);
+        let tabs = front.into_iter().chain(&self.tabs.list);
         let connected = tabs.filter_map(|tab| {
             let session = tab.session.read(cx);
             match (session.phase(), session.chosen()) {
@@ -86,7 +88,9 @@ impl Shell {
                 _ => None,
             }
         });
-        let connected = connected.collect();
+        let mut connected: Vec<_> = connected.collect();
+        let mut seen = HashSet::new();
+        connected.retain(|(server, _)| seen.insert(server.clone()));
         let saves = &self.running.saves;
         saves.update(cx, |saves, cx| saves.follow(connected, cx));
     }

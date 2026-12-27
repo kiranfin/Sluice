@@ -75,7 +75,7 @@ impl ColumnView {
             .any(|entry| entry.name == name && entry.kind == EntryKind::Folder);
         let open = is_folder && (entered || event.click_count() > 1);
         // A server file opens in the editor the same way a folder opens.
-        let edit = !is_folder && self.side == Side::Remote && (entered || event.click_count() == 2);
+        let edit = !is_folder && (entered || event.click_count() == 2);
         // A mouse click hands the keyboard to the column, so that its keys work; so does
         // opening a folder, because the focused row goes away.
         if open || !event.is_keyboard() {
@@ -133,7 +133,7 @@ impl ColumnView {
         let extend = event.keystroke.modifiers.shift;
         // A focused button reacts to Enter by itself.
         let here = self.focus.is_focused(window);
-        if event.keystroke.key == "enter" && here && self.side == Side::Remote {
+        if event.keystroke.key == "enter" && here {
             let selection = self.model.read(cx).selection();
             let files = selection.iter().all(|one| one.kind == EntryKind::File);
             if files && !selection.is_empty() {

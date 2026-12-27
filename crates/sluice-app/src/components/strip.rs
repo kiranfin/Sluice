@@ -27,8 +27,12 @@ pub fn strip(text: impl Into<SharedString>, action: Option<AnyElement>, cx: &App
         .into_any_element()
 }
 
-/// `text` as something to know, not as an error.
-pub fn warning_strip(text: impl Into<SharedString>, cx: &App) -> AnyElement {
+/// `text` as something to know, not as an error, with what can be done about it.
+pub fn warning_strip(
+    text: impl Into<SharedString>,
+    action: Option<AnyElement>,
+    cx: &App,
+) -> AnyElement {
     let c = &theme::current(cx).colors;
     div()
         .min_h(px(36.))
@@ -43,5 +47,6 @@ pub fn warning_strip(text: impl Into<SharedString>, cx: &App) -> AnyElement {
         .bg(c.control)
         .child(icon("warn", c.status_changed))
         .child(div().flex_1().min_w_0().child(text.into()))
+        .children(action)
         .into_any_element()
 }

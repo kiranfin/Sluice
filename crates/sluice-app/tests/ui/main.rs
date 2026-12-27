@@ -26,6 +26,7 @@ mod import;
 mod jump;
 mod layout;
 mod live;
+mod local_edit;
 mod login;
 mod logs;
 mod manage;

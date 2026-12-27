@@ -10,6 +10,7 @@ mod dock;
 mod edit_dialog;
 mod editing;
 mod frame;
+mod from_editor;
 mod lines;
 mod log;
 mod login;
@@ -133,17 +134,14 @@ impl Shell {
         Self::follow_login_wishes(&transfers, window, cx);
         let edits = cx.new(|_| Edits::new(services.clone(), catalog.clone()));
         let following = Following::new(window, cx);
-        let (editor, sudo) = Self::editor_dialogs(&edits, &catalog, &following.logs, window, cx);
+        let running = Running::new(&services, &catalog, &transfers, cx);
+        let logs = &following.logs;
+        let (editor, sudo) =
+            Self::editor_dialogs(&edits, &catalog, &running.saves, logs, window, cx);
         let (diff, versions) = Self::version_dialogs(&services, &catalog, &transfers, cx);
         Self::follow_servers(&catalog, &servers, window, cx);
-        let view = cx.entity().downgrade();
-        let keys = cx.intercept_keystrokes(move |event, window, cx| {
-            // The shell is gone when the window closes; then there is nothing to switch.
-            view.update(cx, |this, cx| this.shortcut(&event.keystroke, window, cx))
-                .ok();
-        });
+        let keys = Self::follow_keys(cx);
         let place = catalog.read(cx).settings().layout.terminal_place;
-        let running = Running::new(&services, &catalog, &transfers, cx);
         Self::follow_uploads(&transfers, &running.runs, window, cx);
         let archives = Self::follow_archives(window, cx);
         let mut this = Self {
@@ -187,6 +185,16 @@ impl Shell {
         if self.catalog.read(cx).servers().is_empty() {
             self.manage(None, window, cx);
         }
+    }
+
+    /// Hears every key first, for the shortcuts that work anywhere.
+    fn follow_keys(cx: &mut Context<Self>) -> Subscription {
+        let view = cx.entity().downgrade();
+        cx.intercept_keystrokes(move |event, window, cx| {
+            // The shell is gone when the window closes; then there is nothing to switch.
+            view.update(cx, |this, cx| this.shortcut(&event.keystroke, window, cx))
+                .ok();
+        })
     }
 
     /// Follows what is saved about servers and settings, and the form that changes it.

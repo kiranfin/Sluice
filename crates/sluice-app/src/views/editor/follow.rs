@@ -3,10 +3,14 @@
 
 use std::time::Duration;
 
-use gpui_kit::{Context, Window, base::input::RopeExt as _, component::input::Position};
+use gpui_kit::{
+    Context, Window,
+    base::input::{Rope, RopeExt as _},
+    component::input::Position,
+};
 
 use super::{EditorView, code::Code};
-use crate::model::{Edit, Page};
+use crate::model::{Doc, Page};
 
 /// How often the progress of a download is drawn.
 const TICK: Duration = Duration::from_millis(200);
@@ -45,7 +49,8 @@ impl EditorView {
         }
         // A question of the window lies above and keeps the keyboard.
         let turned = turned && self.edits.read(cx).question().is_none();
-        if opened || turned || (loaded && self.focus.contains_focused(window, cx)) {
+        let asked = std::mem::take(&mut self.ask_waiting);
+        if opened || turned || asked || (loaded && self.focus.contains_focused(window, cx)) {
             self.take_keyboard(window, cx);
         }
     }
@@ -62,17 +67,18 @@ impl EditorView {
     }
 
     fn load_file(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        let Some(edit) = self.edits.read(cx).item(id) else {
+        let Some(doc) = self.edits.read(cx).doc(id) else {
             return false;
         };
         let has_code = self.file(id).is_some_and(|open| open.code.is_some());
         // Taken out of the edit, which making the text area must not borrow.
-        let (name, page) = (edit.name().to_owned(), edit.page().cloned());
+        let (name, page) = (doc.name().to_owned(), doc.page().cloned());
+        let version = doc.version();
         match page {
             Some(Page::Text(file)) if !has_code => {
                 // Read once, when the text area is made. A draft that says what the file
                 // says is none.
-                let draft = self.edits.read(cx).item(id).and_then(Edit::draft);
+                let draft = self.edits.read(cx).doc(id).and_then(Doc::draft);
                 let same = draft.as_ref() == Some(&file.text);
                 if same {
                     self.edits.read(cx).drop_draft(id);
@@ -82,10 +88,14 @@ impl EditorView {
                 let code = Code::new(id, &file, &name, draft, wrap, window, cx);
                 if let Some(open) = self.file_mut(id) {
                     open.code = Some(code);
+                    open.version = version;
                 }
                 true
             }
-            Some(Page::Text(_)) => false,
+            Some(Page::Text(file)) => {
+                self.take_version(id, version, &file.text, window, cx);
+                false
+            }
             page => {
                 if matches!(page, Some(Page::Loading)) {
                     self.tick(cx);
@@ -96,6 +106,34 @@ impl EditorView {
                 false
             }
         }
+    }
+
+    /// Puts a text that was read again into its text area, with the cursor in its line.
+    fn take_version(
+        &mut self,
+        id: u64,
+        version: u32,
+        text: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(open) = self.file_mut(id).filter(|open| open.version != version) else {
+            return;
+        };
+        open.version = version;
+        let Some(code) = &mut open.code else {
+            return;
+        };
+        code.saved = Rope::from(text);
+        code.dirty = false;
+        let text = text.to_owned();
+        code.state.update(cx, |state, cx| {
+            let line = state.cursor_position().line;
+            state.set_value(text, window, cx);
+            let last = state.text().lines_len().saturating_sub(1);
+            let last = u32::try_from(last).unwrap_or(u32::MAX);
+            state.set_cursor_position(Position::new(line.min(last), 0), window, cx);
+        });
     }
 
     /// Goes to the line a search asked for, once there is a text.
@@ -160,9 +198,9 @@ impl EditorView {
             loop {
                 cx.background_executor().timer(TICK).await;
                 let loading = this.update(cx, |this, cx| {
-                    let mut items = this.edits.read(cx).items().iter();
-                    let loading = items
-                        .any(|edit| edit.is_shown() && matches!(edit.page(), Some(Page::Loading)));
+                    let shown = this.edits.read(cx).shown();
+                    let mut shown = shown.into_iter();
+                    let loading = shown.any(|doc| matches!(doc.page(), Some(Page::Loading)));
                     if !loading {
                         this.ticking = None;
                     }

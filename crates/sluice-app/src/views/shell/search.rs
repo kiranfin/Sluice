@@ -134,7 +134,7 @@ impl Shell {
             .into_iter()
             .filter(|&(one, _)| match one {
                 Action::Terminal => self.can_terminal(cx),
-                Action::Editor => self.edits.read(cx).in_editor().is_some(),
+                Action::Editor => self.edits.read(cx).editor_holds(),
                 _ => true,
             })
             .map(|(one, icon)| command(plain(one.label()), icon, Target::Action(one)));

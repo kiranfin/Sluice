@@ -7,7 +7,7 @@ use sluice_remote::DirectWrite;
 use crate::{
     components::ButtonKind,
     format,
-    model::{Edit, EditState, now},
+    model::{Edit, EditState, LocalEdit, now},
     strings,
 };
 
@@ -169,21 +169,40 @@ pub(super) fn finish(edit: &Edit) -> Wording {
     }
 }
 
-pub(super) fn leftover(edit: &Edit, server_known: bool) -> Wording {
-    let (id, server) = (edit.id, edit.server_name.as_str());
-    let discard = (
+fn discard(id: u64) -> Button {
+    (
         "dialog-discard",
         strings::DISCARD,
         ButtonKind::SecondaryDanger,
         Answer::Discard(id),
-    );
+    )
+}
+
+/// Unsaved text of a file of this PC.
+pub(super) fn leftover_local(edit: &LocalEdit) -> Wording {
+    let id = edit.id;
+    let resume = main(strings::RESUME, ButtonKind::Primary, Answer::Resume(id));
+    let path = edit.path.display().to_string();
+    Wording {
+        title: strings::leftover_local_title(edit.name()),
+        body: vec![strings::leftover_local_body(&path).into()],
+        buttons: vec![resume, discard(id)],
+        dismiss: (strings::LATER, Answer::Later(id)),
+        differences: None,
+        wide: false,
+        live: false,
+    }
+}
+
+pub(super) fn leftover(edit: &Edit, server_known: bool) -> Wording {
+    let (id, server) = (edit.id, edit.server_name.as_str());
     let (body, buttons) = if server_known {
         let resume = main(strings::RESUME, ButtonKind::Primary, Answer::Resume(id));
         let body = strings::leftover_body(server, edit.remote.as_str());
-        (body, vec![resume, discard])
+        (body, vec![resume, discard(id)])
     } else {
         let file = edit.kept_at().display().to_string();
-        (strings::leftover_orphan(server, &file), vec![discard])
+        (strings::leftover_orphan(server, &file), vec![discard(id)])
     };
     Wording {
         title: strings::leftover_title(edit.name()),

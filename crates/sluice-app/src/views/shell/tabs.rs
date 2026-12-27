@@ -257,6 +257,7 @@ impl Shell {
         tab.questions.update(cx, LoginQuestion::bring_forward);
         self.tabs.scroll.scroll_to_item(self.tabs.front);
         self.remember_tabs(cx);
+        self.watch_folders(cx);
         cx.notify();
     }
 

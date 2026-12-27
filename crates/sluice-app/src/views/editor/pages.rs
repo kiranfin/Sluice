@@ -1,12 +1,15 @@
 //! The editor with the file in front: its frame and its text.
 
-use gpui_kit::{AnyElement, Context, IntoElement as _, ParentElement as _, Styled as _, div, px};
+use gpui_kit::{
+    AnyElement, Context, InteractiveElement as _, IntoElement as _, ParentElement as _,
+    Styled as _, base::TestSupportExt as _, div, px,
+};
 use sluice_core::Opening;
 
-use super::{EditorView, files::Open, tabs::place};
+use super::{EditorView, files::Open};
 use crate::{
-    components::{ActionButton, ButtonKind, CodeEditor, EditorFrame, icon, strip},
-    model::{Edit, EditState, Page},
+    components::{ActionButton, ButtonKind, CodeEditor, EditorFrame, icon, strip, warning_strip},
+    model::{Doc, Edit, EditState, Outside, Page},
     strings, theme,
 };
 
@@ -14,14 +17,14 @@ impl EditorView {
     /// The editor of the file in front.
     pub(super) fn dialog(&self, cx: &Context<Self>) -> Option<AnyElement> {
         let open = self.front()?;
-        let edit = self.edits.read(cx).item(open.id)?;
-        let body = self.body(open, edit, cx);
-        let footer = self.footer(open, edit, cx);
+        let doc = self.edits.read(cx).doc(open.id)?;
+        let body = self.body(open, doc, cx);
+        let footer = self.footer(open, doc, cx);
         let (close, away) = (cx.entity(), cx.entity());
         let frame = EditorFrame::tabbed(
             &self.focus,
             self.tabs(cx),
-            place(edit),
+            doc.place(),
             body,
             move |window, cx| close.update(cx, |this, cx| this.close_all(window, cx)),
         );
@@ -34,17 +37,44 @@ impl EditorView {
         )
     }
 
-    fn body(&self, open: &Open, edit: &Edit, cx: &Context<Self>) -> AnyElement {
-        match edit.page() {
-            Some(Page::Loading) | None => Self::loading(edit, cx),
-            Some(Page::Unloaded(reason)) => Self::unloaded(edit, reason.clone(), cx),
-            Some(Page::Denied) => Self::denied(edit, cx),
-            Some(Page::NotText) => Self::not_text(edit, cx),
+    fn body(&self, open: &Open, doc: Doc, cx: &Context<Self>) -> AnyElement {
+        match doc.page() {
+            Some(Page::Loading) | None => Self::loading(doc, cx),
+            Some(Page::Unloaded(reason)) => Self::unloaded(doc, reason.clone(), cx),
+            Some(Page::Denied) => Self::denied(doc, cx),
+            Some(Page::NotText) => Self::not_text(doc, cx),
             Some(Page::Text(file)) => {
                 let large = Opening::of(file.text.len() as u64) != Opening::Colored;
-                self.text(open, edit, large, cx)
+                self.text(open, doc, large, cx)
             }
         }
+    }
+
+    /// The bar above the text of a file of this PC that is no longer what it was.
+    fn outside(doc: Doc, cx: &Context<Self>) -> Option<AnyElement> {
+        let Doc::Local(edit) = doc else {
+            return None;
+        };
+        let (id, outside) = (edit.id, edit.outside()?);
+        let buttons = matches!(outside, Outside::Changed(..)).then(|| {
+            let compare = ActionButton::new(
+                "editor-compare",
+                strings::COMPARE_OUTSIDE,
+                ButtonKind::Secondary,
+            )
+            .small()
+            .on_click(cx.listener(move |this, _, _, cx| this.compare(id, cx)));
+            let reload = ActionButton::new("editor-reload", strings::RELOAD, ButtonKind::Secondary)
+                .small()
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.reload_outside(id, window, cx);
+                }));
+            let buttons = div().flex().gap(px(6.)).child(compare).child(reload);
+            buttons.into_any_element()
+        });
+        let warning = warning_strip(Self::outside_words(outside), buttons, cx);
+        let bar = div().id("editor-outside-bar").test_support().pt(px(6.));
+        Some(bar.child(warning).into_any_element())
     }
 
     /// The bar above the text after an upload that did not arrive.
@@ -96,7 +126,7 @@ impl EditorView {
             }))
     }
 
-    fn text(&self, open: &Open, edit: &Edit, large: bool, cx: &Context<Self>) -> AnyElement {
+    fn text(&self, open: &Open, doc: Doc, large: bool, cx: &Context<Self>) -> AnyElement {
         let c = &theme::current(cx).colors;
         let note = large.then(|| {
             div()
@@ -118,7 +148,10 @@ impl EditorView {
             .size_full()
             .flex()
             .flex_col()
-            .children(Self::not_sent(edit, cx))
+            .children(match doc {
+                Doc::Server(edit) => Self::not_sent(edit, cx),
+                Doc::Local(_) => Self::outside(doc, cx),
+            })
             .children(note)
             .children(self.search_bar(cx))
             .child(div().flex_1().min_h_0().py(px(6.)).children(editor))

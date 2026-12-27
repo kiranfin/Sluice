@@ -7,8 +7,9 @@ mod wording;
 use gpui_kit::{
     AnyElement, Context, IntoElement as _, ParentElement as _, Styled as _, Window, div,
 };
+use sluice_core::ServerId;
 
-use self::wording::{Answer, Wording, several, unmappable, unsaved};
+use self::wording::{Answer, Wording, changed, several, unmappable, unsaved};
 use super::EditorView;
 use crate::{
     components::{ActionButton, Dialog},
@@ -26,6 +27,11 @@ pub(super) enum Ask {
     Close,
     /// The file is Windows-1252, which lacks these characters.
     Utf8(Vec<char>),
+    /// Another program has written the file of this PC, which saving would go over.
+    Changed {
+        /// The server the file was to be uploaded to.
+        upload: Option<ServerId>,
+    },
 }
 
 impl EditorView {
@@ -49,8 +55,11 @@ impl EditorView {
         let Some(id) = self.front else {
             return;
         };
+        let mut upload = None;
         if let Some(open) = self.file_mut(id) {
-            open.ask = None;
+            if let Some(Ask::Changed { upload: wanted }) = open.ask.take() {
+                upload = wanted;
+            }
             // At once: what follows may open a question that remembers where the keyboard
             // was.
             if let Some(code) = &open.code {
@@ -62,6 +71,8 @@ impl EditorView {
             Answer::SaveAll => self.save_all_and_close(window, cx),
             Answer::Discard => self.discard(id, window, cx),
             Answer::DiscardAll => self.discard_all(window, cx),
+            Answer::KeepBoth => self.write_anyway(id, true, upload, cx),
+            Answer::Overwrite => self.write_anyway(id, false, upload, cx),
             Answer::Utf8 => {
                 self.edits.update(cx, |edits, cx| edits.use_utf8(id, cx));
                 self.save(id, window, cx);
@@ -81,10 +92,11 @@ impl EditorView {
             return Some(several(self.needing_word(cx).len()));
         }
         let open = self.front()?;
-        let edit = self.edits.read(cx).item(open.id)?;
+        let doc = self.edits.read(cx).doc(open.id)?;
         Some(match open.ask.as_ref()? {
-            Ask::Close => unsaved(edit.name(), self.is_live(edit, cx)),
+            Ask::Close => unsaved(doc.name(), self.is_live(doc, cx)),
             Ask::Utf8(missing) => unmappable(missing),
+            Ask::Changed { .. } => changed(doc.name()),
         })
     }
 

@@ -86,7 +86,12 @@ impl Files {
                 let only_case = to.to_lowercase() == from.to_lowercase();
                 let (old, new) = (folder.join(&from), folder.join(to));
                 let (before, after) = (from.clone(), to.to_owned());
+                let moved = (old.clone(), new.clone());
+                // What is open in the editor goes to the new name from now on.
                 let follow = move |this: &mut Self, cx: &mut Context<Self>| {
+                    this.edits.update(cx, |edits, cx| {
+                        edits.local_renamed(&moved.0, &moved.1, cx);
+                    });
                     this.column(side, cx)
                         .update(cx, |column, cx| column.renamed(&before, &after, cx));
                 };

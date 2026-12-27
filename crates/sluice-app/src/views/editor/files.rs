@@ -4,7 +4,7 @@
 use gpui_kit::{App, Context, Task};
 
 use super::{EditorView, ask::Ask, code::Code, popup::Popup, search::Search};
-use crate::model::Edit;
+use crate::model::Doc;
 
 /// What the editor holds about one of its files.
 pub(super) struct Open {
@@ -19,6 +19,10 @@ pub(super) struct Open {
     pub(super) ask: Option<Ask>,
     pub(super) search: Option<Search>,
     pub(super) popup: Option<Popup>,
+    /// The text the text area was made of, see `Doc::version`.
+    pub(super) version: u32,
+    /// Whether a save of a file of this PC is being written.
+    pub(super) saving: bool,
 }
 
 impl Open {
@@ -32,6 +36,8 @@ impl Open {
             ask: None,
             search: None,
             popup: None,
+            version: 0,
+            saving: false,
         }
     }
 }
@@ -57,7 +63,7 @@ impl EditorView {
     /// Whether the editor or its refusal of a large file covers the window.
     pub(crate) fn on_screen(&self, cx: &App) -> bool {
         let edits = self.edits.read(cx);
-        edits.too_large().is_some() || (!self.away && edits.in_editor().is_some())
+        edits.too_large().is_some() || (!self.away && edits.editor_holds())
     }
 
     /// Whether a question of the editor waits for its answer.
@@ -108,8 +114,7 @@ impl EditorView {
     /// Adds what came into the editor and drops what left it.
     pub(super) fn sync(&mut self, cx: &Context<Self>) {
         let edits = self.edits.read(cx);
-        let shown = edits.items().iter().filter(|edit| edit.is_shown());
-        let shown: Vec<u64> = shown.map(|edit| edit.id).collect();
+        let shown: Vec<u64> = edits.shown().into_iter().map(Doc::id).collect();
         let at = self.position(self.front).unwrap_or(0);
         self.open.retain(|open| shown.contains(&open.id));
         for &id in &shown {
@@ -139,15 +144,14 @@ impl EditorView {
 
     /// How many of the files hold text that is not saved.
     pub(crate) fn unsaved(&self, cx: &App) -> usize {
-        let unsaved = |edit: &&Edit| {
-            match self.file(edit.id).and_then(|open| open.code.as_ref()) {
+        let unsaved = |doc: &Doc| {
+            match self.file(doc.id()).and_then(|open| open.code.as_ref()) {
                 Some(code) => code.dirty,
                 // Not loaded here yet: a draft says so.
-                None => edit.has_draft(),
+                None => doc.has_draft(),
             }
         };
-        let edits = self.edits.read(cx);
-        let shown = edits.items().iter().filter(|edit| edit.is_shown());
+        let shown = self.edits.read(cx).shown().into_iter();
         shown.filter(unsaved).count()
     }
 }

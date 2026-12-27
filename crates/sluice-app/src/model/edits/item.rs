@@ -239,6 +239,7 @@ impl Edit {
             uploaded: self.uploaded,
             built_in: self.built_in,
             root: self.uses_root(),
+            ..Record::default()
         };
         if let Err(error) = self.workspace.save(&record) {
             // Only the offer after a crash is lost.

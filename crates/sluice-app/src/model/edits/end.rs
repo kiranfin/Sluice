@@ -5,7 +5,7 @@ use gpui_kit::Context;
 use sluice_core::ServerId;
 
 use super::{Edit, EditQuestion, EditState, Edits};
-use crate::strings;
+use crate::{model::LocalEdit, strings};
 
 impl Edits {
     /// What has to be decided now.
@@ -22,7 +22,9 @@ impl Edits {
             EditState::Left => Some((2, EditQuestion::Leftover(edit.id))),
             _ => None,
         };
-        let questions = self.list.iter().filter_map(of_state);
+        let local = self.local.iter().filter(|edit| edit.is_left());
+        let local = local.map(|edit| (2, EditQuestion::Leftover(edit.id)));
+        let questions = self.list.iter().filter_map(of_state).chain(local);
         questions
             .min_by_key(|(rank, _)| *rank)
             .map(|(_, question)| question)
@@ -30,6 +32,9 @@ impl Edits {
 
     /// The user is done with the file.
     pub fn finish(&mut self, id: u64, cx: &mut Context<Self>) {
+        if self.local(id).is_some() {
+            return self.close_local(id, cx);
+        }
         let Some(edit) = self.item(id) else {
             return;
         };
@@ -71,7 +76,8 @@ impl Edits {
     pub fn is_copying(&self) -> bool {
         let under_way =
             |edit: &Edit| matches!(edit.state, EditState::Uploading | EditState::Downloading);
-        self.list.iter().any(under_way)
+        let writing = self.local.iter().any(LocalEdit::is_writing);
+        writing || self.list.iter().any(under_way)
     }
 
     /// Stops those copies. The files on this PC stay.
@@ -139,6 +145,10 @@ impl Edits {
 
     /// Takes up a leftover again. It continues once its server is connected.
     pub fn resume(&mut self, id: u64, cx: &mut Context<Self>) -> Option<ServerId> {
+        if self.local(id).is_some() {
+            self.resume_local(id, cx);
+            return None;
+        }
         let edit = self.item_mut(id)?;
         edit.state = EditState::Parked;
         let server = edit.server.clone();
@@ -148,6 +158,7 @@ impl Edits {
 
     /// Deletes a leftover.
     pub fn discard(&mut self, id: u64, cx: &mut Context<Self>) {
+        self.discard_local(id);
         self.forget(id);
         cx.notify();
     }
@@ -155,6 +166,7 @@ impl Edits {
     /// Leaves a leftover for the next start.
     pub fn later(&mut self, id: u64, cx: &mut Context<Self>) {
         self.list.retain(|edit| edit.id != id);
+        self.local.retain(|edit| edit.id != id);
         cx.notify();
     }
 }

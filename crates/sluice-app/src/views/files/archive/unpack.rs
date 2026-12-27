@@ -230,7 +230,7 @@ impl UnpackView {
             .child(div().text_color(muted).child(into));
         if let Some(free) = short {
             let text = strings::too_little_room(free, contents.bytes);
-            dialog = dialog.child(warning_strip(text, cx));
+            dialog = dialog.child(warning_strip(text, None, cx));
         }
         dialog.buttons([confirm, cancel]).into_any_element()
     }

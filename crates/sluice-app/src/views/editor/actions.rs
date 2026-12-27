@@ -1,22 +1,18 @@
 //! Saving, and leaving to the columns what the editor cannot do.
 
-use gpui_kit::{Context, Window};
+use gpui_kit::{Context, Window, base::input::Rope};
 use sluice_core::Entry;
 
 use super::{EditorEvent, EditorView, ask::Ask};
 use crate::{
-    model::{EditState, Edits, NotSaved},
+    model::{Doc, Edits, NotSaved, TooLargeFile},
     strings,
 };
 
 impl EditorView {
-    /// Sends the text of a file, if there is something to send.
+    /// Saves the text of a file, if there is something to save.
     pub(super) fn save(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) {
-        let stuck = self
-            .edits
-            .read(cx)
-            .item(id)
-            .is_some_and(|edit| matches!(edit.state, EditState::Failed(_) | EditState::Held));
+        let stuck = self.edits.read(cx).doc(id).is_some_and(Doc::is_stuck);
         let Some(open) = self.file(id).filter(|open| open.ask.is_none()) else {
             return;
         };
@@ -28,6 +24,23 @@ impl EditorView {
         let result = self
             .edits
             .update(cx, |edits, cx| edits.save_text(id, &text, cx));
+        match result {
+            Err(NotSaved::Unmappable(missing)) => self.ask(id, Ask::Utf8(missing), window, cx),
+            result => self.saved(id, rope, &result, cx),
+        }
+        self.take_keyboard(window, cx);
+        cx.notify();
+    }
+
+    /// Takes note of what became of handing over a save.
+    pub(super) fn saved(
+        &mut self,
+        id: u64,
+        rope: Rope,
+        result: &Result<(), NotSaved>,
+        cx: &mut Context<Self>,
+    ) {
+        let local = self.edits.read(cx).local(id).is_some();
         let Some(open) = self.file_mut(id) else {
             return;
         };
@@ -36,29 +49,34 @@ impl EditorView {
                 open.trouble = None;
                 // The draft went with the save.
                 open.drafting = None;
+                // Held against the disk again once it is written.
+                open.saving = local;
                 if let Some(code) = &mut open.code {
                     code.saved = rope;
                     code.dirty = false;
                 }
             }
-            Err(NotSaved::Unmappable(missing)) => self.ask(id, Ask::Utf8(missing), window, cx),
+            Err(NotSaved::ChangedOutside) => self.ask_changed(id, None, cx),
+            // Asked about before it comes here.
+            Err(NotSaved::Unmappable(_)) => {}
             Err(NotSaved::Copy) => {
                 open.trouble = Some(strings::COPY_NOT_WRITTEN);
                 open.closing = false;
             }
         }
-        self.take_keyboard(window, cx);
-        cx.notify();
     }
 
     /// Leaves the download of a file the editor does not take to the columns.
     pub(super) fn download(&mut self, cx: &mut Context<Self>) {
         let edits = self.edits.read(cx);
-        if let Some(file) = edits.too_large() {
+        if let Some(refused) = edits.too_large() {
+            let TooLargeFile::Server { server, remote, .. } = &refused.file else {
+                return;
+            };
             let event = EditorEvent::Download {
-                server: file.server.clone(),
-                remote: file.remote.clone(),
-                file: Entry::file(file.remote.name(), file.size, None),
+                server: server.clone(),
+                remote: remote.clone(),
+                file: Entry::file(remote.name(), refused.size, None),
             };
             self.edits.update(cx, Edits::dismiss_too_large);
             return cx.emit(event);

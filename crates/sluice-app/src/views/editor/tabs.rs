@@ -6,7 +6,7 @@ use sluice_core::{FileKind, TabFile, tab_names};
 use super::EditorView;
 use crate::{
     components::{FILE_TABS, TabActions, TabItem, TabSign, tab_strip},
-    model::{Edit, EditState},
+    model::{Doc, EditState, Page},
     strings,
 };
 
@@ -15,24 +15,24 @@ impl EditorView {
     pub(super) fn titles(&self, cx: &App) -> Vec<(u64, String)> {
         let edits = self.edits.read(cx);
         let open = self.open.iter();
-        let edits: Vec<&Edit> = open.filter_map(|open| edits.item(open.id)).collect();
-        let folders: Vec<_> = edits.iter().map(|edit| edit.remote.parent()).collect();
-        let files: Vec<TabFile> = edits
+        let docs: Vec<Doc> = open.filter_map(|open| edits.doc(open.id)).collect();
+        let folders: Vec<String> = docs.iter().map(|doc| doc.folder()).collect();
+        let files: Vec<TabFile> = docs
             .iter()
             .zip(&folders)
-            .map(|(edit, folder)| TabFile {
-                name: edit.name(),
-                folder: folder.as_ref().map_or("/", |folder| folder.as_str()),
-                server: &edit.server_name,
+            .map(|(doc, folder)| TabFile {
+                name: doc.name(),
+                folder,
+                server: doc.origin(),
             })
             .collect();
         let names = tab_names(&files);
-        edits.iter().map(|edit| edit.id).zip(names).collect()
+        docs.iter().map(|doc| doc.id()).zip(names).collect()
     }
 
     /// Whether the file is on a server that is marked as live.
-    pub(super) fn is_live(&self, edit: &Edit, cx: &App) -> bool {
-        let server = self.catalog.read(cx).server(&edit.server);
+    pub(super) fn is_live(&self, doc: Doc, cx: &App) -> bool {
+        let server = doc.server().and_then(|id| self.catalog.read(cx).server(id));
         server.is_some_and(|server| server.production)
     }
 
@@ -68,10 +68,10 @@ impl EditorView {
     }
 
     fn tab_item(&self, id: u64, title: String, cx: &App) -> Option<TabItem> {
-        let edit = self.edits.read(cx).item(id)?;
-        let (sign, word) = self.sign(edit);
-        let production = self.is_live(edit, cx);
-        let state = format!("{}, {word}", place(edit));
+        let doc = self.edits.read(cx).doc(id)?;
+        let (sign, word) = self.sign(doc);
+        let production = self.is_live(doc, cx);
+        let state = format!("{}, {word}", doc.place());
         let state = if production {
             strings::live_name(&state)
         } else {
@@ -88,32 +88,35 @@ impl EditorView {
     }
 
     /// The sign in front of the tab, and the same in words.
-    fn sign(&self, edit: &Edit) -> (TabSign, &'static str) {
+    fn sign(&self, doc: Doc) -> (TabSign, &'static str) {
         let trouble = self
-            .file(edit.id)
+            .file(doc.id())
             .is_some_and(|open| open.trouble.is_some());
-        match edit.state {
-            EditState::Failed(_) => (TabSign::Trouble, strings::TAB_FAILED),
-            EditState::Held => (TabSign::Trouble, strings::TAB_HELD),
-            EditState::Conflict(_) | EditState::AwaitsDirect(_) | EditState::AwaitsRoot => {
-                (TabSign::Trouble, strings::TAB_ASKS)
+        let stuck = match doc {
+            Doc::Server(edit) => match edit.state {
+                EditState::Failed(_) => Some(strings::TAB_FAILED),
+                EditState::Held => Some(strings::TAB_HELD),
+                EditState::Conflict(_) | EditState::AwaitsDirect(_) | EditState::AwaitsRoot => {
+                    Some(strings::TAB_ASKS)
+                }
+                _ => None,
+            },
+            Doc::Local(edit) if edit.failed().is_some() => Some(strings::TAB_NOT_SAVED),
+            Doc::Local(edit) => edit.outside().map(|_| strings::TAB_CHANGED_OUTSIDE),
+        };
+        let loading = matches!(doc.page(), Some(Page::Loading));
+        match stuck {
+            Some(word) => (TabSign::Trouble, word),
+            None if trouble => (TabSign::Trouble, strings::TAB_FAILED),
+            None if doc.is_sending() && matches!(doc, Doc::Server(_)) => {
+                (TabSign::Busy, strings::TAB_SENDING)
             }
-            _ if trouble => (TabSign::Trouble, strings::TAB_FAILED),
-            EditState::Uploading => (TabSign::Busy, strings::TAB_SENDING),
-            EditState::Downloading => (TabSign::Loading, strings::TAB_LOADING),
-            _ if self.is_dirty(edit.id) => (TabSign::Unsaved, strings::TAB_UNSAVED),
-            _ => {
-                let kind = FileKind::of(edit.name(), false);
+            None if loading => (TabSign::Loading, strings::TAB_LOADING),
+            None if self.is_dirty(doc.id()) => (TabSign::Unsaved, strings::TAB_UNSAVED),
+            None => {
+                let kind = FileKind::of(doc.name(), false);
                 (TabSign::File(kind), strings::TAB_SAVED)
             }
         }
-    }
-}
-
-/// The server and the folder of the file.
-pub(super) fn place(edit: &Edit) -> String {
-    match edit.remote.parent() {
-        Some(folder) => format!("{}, {}", edit.server_name, folder.as_str()),
-        None => edit.server_name.clone(),
     }
 }

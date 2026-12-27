@@ -2,8 +2,9 @@
 //! last save.
 
 use gpui_kit::{
-    AnyElement, ClickEvent, Context, InteractiveElement as _, IntoElement as _, ParentElement as _,
-    SharedString, Styled as _, base::TestSupportExt as _, div, px,
+    AnyElement, ClickEvent, Context, InteractiveElement as _, IntoElement, ParentElement as _,
+    Rgba, Role, SharedString, StatefulInteractiveElement as _, Styled as _,
+    base::TestSupportExt as _, div, px,
 };
 use jiff::tz::TimeZone;
 
@@ -11,7 +12,7 @@ use super::{EditorView, files::Open};
 use crate::{
     components::{ActionButton, ButtonKind, TextButton, root_mark},
     format,
-    model::{Edit, EditState, Page},
+    model::{Doc, Edit, EditState, Page},
     strings, theme,
 };
 
@@ -20,8 +21,8 @@ const CLOSE_WIDTH: f32 = 190.;
 
 impl EditorView {
     /// The parts of the footer; a page without text has none.
-    pub(super) fn footer(&self, open: &Open, edit: &Edit, cx: &Context<Self>) -> Vec<AnyElement> {
-        let (Some(code), Some(Page::Text(file))) = (&open.code, edit.page()) else {
+    pub(super) fn footer(&self, open: &Open, doc: Doc, cx: &Context<Self>) -> Vec<AnyElement> {
+        let (Some(code), Some(Page::Text(file))) = (&open.code, doc.page()) else {
             return Vec::new();
         };
         let state = code.state.read(cx);
@@ -70,57 +71,94 @@ impl EditorView {
             ),
             part("editor-size", format::size(bytes).into()),
         ];
-        parts.extend(edit.uses_root().then(|| root_mark("editor-root", cx)));
-        parts.push(Self::save_state(open, edit, cx));
-        parts.extend(Self::buttons(open, edit, cx));
+        let root = matches!(doc, Doc::Server(edit) if edit.uses_root());
+        parts.extend(root.then(|| root_mark("editor-root", cx)));
+        parts.push(Self::save_state(open, doc, cx));
+        parts.extend(self.buttons(open, doc, cx));
         parts
     }
 
-    fn save_state(open: &Open, edit: &Edit, cx: &Context<Self>) -> AnyElement {
+    fn save_state(open: &Open, doc: Doc, cx: &Context<Self>) -> AnyElement {
         let dirty = open.code.as_ref().is_some_and(|code| code.dirty);
         let c = &theme::current(cx).colors;
-        let (text, color): (String, _) = match &edit.state {
-            EditState::Uploading => (strings::SENDING.into(), c.muted),
+        let (text, color) = match doc {
             _ if open.trouble.is_some() => (open.trouble.unwrap_or_default().into(), c.bad),
-            _ if dirty => (strings::UNSAVED.into(), c.muted),
-            // Why is said above the text.
-            EditState::Failed(_) | EditState::Held | EditState::AwaitsRoot => {
-                (strings::NOT_SENT.into(), c.bad)
-            }
-            _ => match edit.uploaded_at {
-                Some(at) => {
-                    let when = format::clock(at, &TimeZone::system());
-                    let sent = strings::sent_at(&when);
-                    let said = match edit.unkept {
-                        Some(why) => format!("{sent}, {}", strings::without_version(why)),
-                        None => sent,
-                    };
-                    (said, c.muted)
-                }
-                None => (String::new(), c.muted),
+            Doc::Server(edit) => Self::sent_state(edit, dirty, cx),
+            Doc::Local(edit) if edit.is_writing() => (strings::SAVING.into(), c.muted),
+            Doc::Local(edit) => match edit.failed() {
+                Some(reason) => (reason.clone(), c.bad),
+                None if dirty => (strings::UNSAVED.into(), c.muted),
+                None => (edit.said().cloned().unwrap_or_default(), c.muted),
             },
+        };
+        // Why a file of this PC was not written is said in full, on two lines if it must.
+        let in_full = matches!(doc, Doc::Local(edit) if edit.failed().is_some());
+        let words = div().min_w_0().child(text.clone());
+        let words = if in_full {
+            words.text_right()
+        } else {
+            words.truncate()
         };
         div()
             .id("editor-state")
             .test_support()
+            .role(Role::Status)
+            .aria_label(text.clone())
             .flex_1()
             .min_w_0()
             .flex()
             .justify_end()
             .px(px(10.))
             .text_color(color)
-            .child(div().min_w_0().truncate().child(text))
+            .child(words)
             .into_any_element()
     }
 
-    fn buttons(open: &Open, edit: &Edit, cx: &Context<Self>) -> [AnyElement; 2] {
+    /// What became of the last save of a server file.
+    fn sent_state(edit: &Edit, dirty: bool, cx: &Context<Self>) -> (SharedString, Rgba) {
+        let c = &theme::current(cx).colors;
+        match &edit.state {
+            EditState::Uploading => (strings::SENDING.into(), c.muted),
+            _ if dirty => (strings::UNSAVED.into(), c.muted),
+            // Why is said above the text.
+            EditState::Failed(_) | EditState::Held | EditState::AwaitsRoot => {
+                (strings::NOT_SENT.into(), c.bad)
+            }
+            _ => {
+                let Some(at) = edit.uploaded_at else {
+                    return (SharedString::default(), c.muted);
+                };
+                let sent = strings::sent_at(&format::clock(at, &TimeZone::system()));
+                let said = match edit.unkept {
+                    Some(why) => format!("{sent}, {}", strings::without_version(why)),
+                    None => sent,
+                };
+                (said.into(), c.muted)
+            }
+        }
+    }
+
+    fn buttons(&self, open: &Open, doc: Doc, cx: &Context<Self>) -> Vec<AnyElement> {
         let id = open.id;
         let dirty = open.code.as_ref().is_some_and(|code| code.dirty);
-        let stuck = matches!(edit.state, EditState::Failed(_) | EditState::Held);
-        let can_save = dirty || stuck;
-        let save = ActionButton::new("editor-save", strings::SAVE, ButtonKind::Primary)
+        let can_save = dirty || doc.is_stuck();
+        let mut save = ActionButton::new("editor-save", strings::SAVE, ButtonKind::Primary)
             .enabled(can_save)
             .on_click(cx.listener(move |this, _, window, cx| this.save(id, window, cx)));
+        if matches!(doc, Doc::Local(_)) {
+            save = save.tooltip(strings::SAVE_HERE_TIP);
+        }
+        let upload = self.upload_target(id, cx).map(|target| {
+            let tip = strings::save_and_upload_tip(&target.name, target.live);
+            ActionButton::new(
+                "editor-upload",
+                strings::SAVE_AND_UPLOAD,
+                ButtonKind::Secondary,
+            )
+            .live(target.live)
+            .tooltip(tip)
+            .on_click(cx.listener(move |this, _, window, cx| this.save_and_upload(id, window, cx)))
+        });
         let label = if dirty {
             strings::SAVE_AND_CLOSE
         } else {
@@ -141,6 +179,9 @@ impl EditorView {
             .flex_col()
             .flex_shrink_0()
             .child(end);
-        [save.into_any_element(), end.into_any_element()]
+        let mut buttons = vec![save.into_any_element()];
+        buttons.extend(upload.map(IntoElement::into_any_element));
+        buttons.push(end.into_any_element());
+        buttons
     }
 }

@@ -54,6 +54,11 @@ impl Links {
         Some((link.local.as_deref()?, &link.remote))
     }
 
+    /// How many names the closest pair leaves to add to reach `local`.
+    fn depth(&self, local: &Path) -> Option<usize> {
+        Some(self.closest(local)?.1.len())
+    }
+
     /// Where the closest pair puts `local` on the server, and the names below its folder.
     #[must_use]
     pub fn remote_below<'a>(&self, local: &'a Path) -> Option<(RemotePath, Vec<&'a str>)> {
@@ -101,6 +106,19 @@ impl Links {
         let (link, names) = around.min_by_key(|(_, names)| names.len())?;
         web_url(link.web_address.as_deref()?, &names)
     }
+}
+
+/// The server with the linked folder closest around `local`; the first one of those that
+/// are equally close.
+#[must_use]
+pub fn closest_linked<'a>(
+    servers: impl Iterator<Item = &'a ServerProfile>,
+    local: &Path,
+) -> Option<&'a ServerProfile> {
+    let linked = servers.filter_map(|server| Some((Links::of(server).depth(local)?, server)));
+    linked
+        .min_by_key(|(depth, _)| *depth)
+        .map(|(_, server)| server)
 }
 
 impl Link {
@@ -209,5 +227,27 @@ mod tests {
         );
         assert_eq!(remote("/var/log"), None);
         assert_eq!(local(r"C:\other"), None);
+    }
+
+    #[test]
+    fn the_server_with_the_closest_linked_folder_takes_a_file() {
+        let mut outer = profile("outer");
+        outer.local_dir = Some(PathBuf::from(r"C:\site"));
+        outer.remote_dir = Some("/var/www".into());
+        let mut inner = profile("inner");
+        inner.local_dir = Some(PathBuf::from(r"C:\site\shop"));
+        inner.remote_dir = Some("/srv".into());
+        let same = inner.clone();
+        let servers = [&outer, &inner, &same];
+        let closest = |path: &str| {
+            let found = closest_linked(servers.into_iter(), Path::new(path))?;
+            servers
+                .iter()
+                .position(|server| std::ptr::eq(*server, found))
+        };
+
+        assert_eq!(closest(r"C:\site\shop\a.txt"), Some(1));
+        assert_eq!(closest(r"C:\site\a.txt"), Some(0));
+        assert_eq!(closest(r"C:\other\a.txt"), None);
     }
 }

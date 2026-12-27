@@ -5,13 +5,12 @@ use gpui_kit::{
     AnyElement, Context, Entity, InteractiveElement as _, IntoElement as _, ParentElement as _,
     Role, StatefulInteractiveElement as _, Styled as _, Window, base::TestSupportExt as _, div, px,
 };
-use sluice_core::{Entry, RemotePath, ServerId};
 
 use super::Shell;
 use crate::{
     components::{ActionButton, ButtonKind, IconButton, TextButton, strip},
     format,
-    model::{Edit, EditState, Phase, Session, now},
+    model::{Doc, Edit, EditState, Outside, Phase, Session, now},
     strings, theme,
     views::{editor::EditorView, keys::Action},
 };
@@ -167,23 +166,18 @@ impl Shell {
             return None;
         }
         let unsaved = editor.unsaved(cx);
-        let edits = self.edits.read(cx);
-        let shown: Vec<&Edit> = edits
-            .items()
-            .iter()
-            .filter(|edit| edit.is_shown())
-            .collect();
-        let names: Vec<&str> = shown.iter().map(|edit| edit.name()).collect();
+        let shown = self.edits.read(cx).shown();
+        let names: Vec<&str> = shown.iter().map(|doc| doc.name()).collect();
         if names.is_empty() {
             return None;
         }
         let label = strings::files_in_editor(&names);
-        let trouble = shown.iter().find(|edit| rank(&edit.state) == 0);
-        let busy = shown.iter().find(|edit| edit.state == EditState::Uploading);
+        let trouble = shown.iter().find(|doc| is_trouble(**doc));
+        let busy = shown.iter().find(|doc| doc.is_sending());
         let told = match (trouble, busy) {
-            (Some(edit), _) => Some((trouble_line(edit), Some(edit.id))),
-            (None, Some(edit)) => Some((strings::edit_uploading(edit.name()), None)),
-            (None, None) => None,
+            (Some(doc), _) => Some((trouble_line(*doc), Some(doc.id()))),
+            (None, Some(Doc::Server(edit))) => Some((strings::edit_uploading(edit.name()), None)),
+            _ => None,
         };
         let keys = Action::Editor.written(cx);
         let tip = keys.map_or_else(
@@ -241,7 +235,7 @@ impl Shell {
 
     /// Brings back the editor that was put away, if it holds anything.
     pub(super) fn bring_editor(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.edits.read(cx).in_editor().is_none() {
+        if !self.edits.read(cx).editor_holds() {
             return;
         }
         // Where the keyboard goes back to once it is put away again.
@@ -249,43 +243,33 @@ impl Shell {
         files.update(cx, |files, cx| files.take_keyboard(window, cx));
         self.editor.update(cx, EditorView::bring_back);
     }
+}
 
-    /// Downloads a file the editor does not take, in a tab that is connected to its server.
-    pub(super) fn download_from_editor(
-        &mut self,
-        server: &ServerId,
-        remote: &RemotePath,
-        file: &Entry,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let connected = |index: &usize| {
-            let session = self.tabs.list[*index].session.read(cx);
-            session.chosen() == Some(server) && matches!(session.phase(), Phase::Connected(_))
-        };
-        let front = self.tabs.front;
-        let mut order = std::iter::once(front).chain(0..self.tabs.list.len());
-        let Some(index) = order.find(connected) else {
-            return;
-        };
-        if index != front {
-            self.show_tab(index, window, cx);
-        }
-        let files = self.tabs.list[index].files.clone();
-        files.update(cx, |files, cx| files.download_file(remote, file, cx));
+/// Whether a file of the editor needs the user.
+fn is_trouble(doc: Doc) -> bool {
+    match doc {
+        Doc::Server(edit) => rank(&edit.state) == 0,
+        Doc::Local(edit) => edit.failed().is_some() || edit.outside().is_some(),
     }
 }
 
 /// What is wrong with a file of the editor that nobody sees.
-fn trouble_line(edit: &Edit) -> String {
-    match edit.state {
-        EditState::Failed(_) | EditState::Held => {
-            strings::not_arrived(edit.name(), &edit.server_name)
+fn trouble_line(doc: Doc) -> String {
+    match doc {
+        Doc::Server(edit) => match edit.state {
+            EditState::Failed(_) | EditState::Held => {
+                strings::not_arrived(edit.name(), &edit.server_name)
+            }
+            // A save that waits for sudo has not arrived either, which matters more.
+            EditState::AwaitsRoot if edit.has_unsent() => {
+                strings::not_arrived(edit.name(), &edit.server_name)
+            }
+            _ => strings::edit_asks(edit.name()),
+        },
+        Doc::Local(edit) if edit.failed().is_some() => strings::not_saved_here(edit.name()),
+        Doc::Local(edit) if matches!(edit.outside(), Some(Outside::Gone)) => {
+            strings::gone_here(edit.name())
         }
-        // A save that waits for sudo has not arrived either, which matters more.
-        EditState::AwaitsRoot if edit.has_unsent() => {
-            strings::not_arrived(edit.name(), &edit.server_name)
-        }
-        _ => strings::edit_asks(edit.name()),
+        Doc::Local(edit) => strings::outside_title(edit.name()),
     }
 }

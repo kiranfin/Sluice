@@ -65,7 +65,8 @@ fn note(line: &Difference) -> Option<SharedString> {
 
 impl CompareView {
     pub(super) fn left_out(done: &Done, cx: &Context<Self>) -> Option<AnyElement> {
-        (!done.left_out.is_empty()).then(|| warning_strip(strings::left_out(&done.left_out), cx))
+        (!done.left_out.is_empty())
+            .then(|| warning_strip(strings::left_out(&done.left_out), None, cx))
     }
 
     pub(super) fn results(&self, done: &Done, cx: &mut Context<Self>) -> AnyElement {

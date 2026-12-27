@@ -42,6 +42,16 @@ impl Files {
         }
     }
 
+    /// Uploads a file of this PC that was just saved in the editor.
+    pub(crate) fn upload_saved(&mut self, path: PathBuf, into: RemotePath, cx: &mut Context<Self>) {
+        // Nothing is prepared beside something else, and that must not go unnoticed.
+        if self.busy.is_some() {
+            self.note = Some(strings::UPLOAD_WAITS.into());
+            return cx.notify();
+        }
+        self.upload(vec![path], into, Sending::Picked, cx);
+    }
+
     pub(super) fn upload(
         &mut self,
         paths: Vec<PathBuf>,

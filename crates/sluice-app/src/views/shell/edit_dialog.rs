@@ -7,7 +7,9 @@ use gpui_kit::{
     AnyElement, Context, IntoElement as _, ParentElement as _, Styled as _, Window, div,
 };
 
-use self::wording::{Answer, Button, Wording, conflict, direct, finish, leftover, root};
+use self::wording::{
+    Answer, Button, Wording, conflict, direct, finish, leftover, leftover_local, root,
+};
 use super::Shell;
 use crate::{
     components::{ActionButton, ButtonKind, Dialog, Link},
@@ -39,6 +41,9 @@ impl Shell {
             }
             EditQuestion::Finish(id) => finish(edits.item(id)?),
             EditQuestion::Leftover(id) => {
+                if let Some(edit) = edits.local(id) {
+                    return Some(leftover_local(edit));
+                }
                 let edit = edits.item(id)?;
                 let known = self.catalog.read(cx).server(&edit.server).is_some();
                 leftover(edit, known)

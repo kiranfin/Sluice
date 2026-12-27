@@ -4,7 +4,7 @@ use gpui_kit::{AnyElement, AppContext as _, Context, Entity, IntoElement as _, W
 
 use super::Shell;
 use crate::{
-    model::{Catalog, Edits, Logs, Transfers, Versions},
+    model::{Catalog, Edits, Logs, SavedHere, Saves, Transfers, Versions},
     services::Services,
     views::{
         diff::{DiffView, Opener, RestoreShown},
@@ -43,11 +43,12 @@ impl Shell {
     pub(super) fn editor_dialogs(
         edits: &Entity<Edits>,
         catalog: &Entity<Catalog>,
+        saves: &Entity<Saves>,
         logs: &Entity<Logs>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> (Entity<EditorView>, Entity<SudoDialog>) {
-        let editor = Self::editor_dialog(edits, catalog, window, cx);
+        let editor = Self::editor_dialog(edits, catalog, saves, window, cx);
         (editor, Self::sudo_dialog(catalog, edits, logs, window, cx))
     }
 
@@ -56,17 +57,26 @@ impl Shell {
     fn editor_dialog(
         edits: &Entity<Edits>,
         catalog: &Entity<Catalog>,
+        saves: &Entity<Saves>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Entity<EditorView> {
         cx.observe(edits, |_, _, cx| cx.notify()).detach();
-        let editor = cx.new(|cx| EditorView::new(edits.clone(), catalog.clone(), cx));
+        cx.subscribe_in(edits, window, |this, _, saved: &SavedHere, window, cx| {
+            this.upload_from_editor(saved, window, cx);
+        })
+        .detach();
+        let editor =
+            cx.new(|cx| EditorView::new(edits.clone(), catalog.clone(), saves.clone(), cx));
         cx.subscribe_in(&editor, window, |this, _, event, window, cx| match event {
             EditorEvent::Download {
                 server,
                 remote,
                 file,
             } => this.download_from_editor(server, remote, file, window, cx),
+            EditorEvent::Differences(versions) => {
+                this.show_differences(versions, Opener::Files, cx);
+            }
         })
         .detach();
         editor

@@ -7,8 +7,8 @@ use std::{
     time::Duration,
 };
 
-use gpui_kit::{Context, Task};
-use sluice_core::{RemotePath, ServerId};
+use gpui_kit::{App, Context, Task};
+use sluice_core::{RemotePath, ServerId, closest_linked};
 use sluice_remote::{Job, RemoteFs, Writing};
 
 use super::{
@@ -20,6 +20,16 @@ use crate::{model::Arrived, services::Noticed};
 
 /// How long the names of what has arrived stay.
 const PRAISE: Duration = Duration::from_secs(6);
+
+/// A server a saved file of this PC can be sent to.
+pub struct UploadTarget {
+    /// The server.
+    pub server: ServerId,
+    /// Its name.
+    pub name: String,
+    /// Whether it is marked as live.
+    pub live: bool,
+}
 
 /// How upload on save stands for one server.
 pub struct SaveStatus<'a> {
@@ -93,6 +103,23 @@ impl Saves {
     pub fn held_back(&self, server: &ServerId) -> usize {
         let watched = self.watched.get(server);
         watched.map_or(0, |watched| watched.report.conflicts.len())
+    }
+
+    /// Where a saved file of this PC can be sent: the connected server with the closest
+    /// linked folder around it. None if upload on save does that anyway.
+    #[must_use]
+    pub fn upload_target(&self, file: &Path, cx: &App) -> Option<UploadTarget> {
+        let catalog = self.catalog.read(cx);
+        let connected = self.connected.iter().filter_map(|id| catalog.server(id));
+        let server = closest_linked(connected, file)?;
+        let goes_by_itself = self.watched.get(&server.id).is_some_and(|watched| {
+            !watched.paused && watched.off.is_none() && watched.rules.covers(file)
+        });
+        (!goes_by_itself).then(|| UploadTarget {
+            server: server.id.clone(),
+            name: server.name.clone(),
+            live: server.production,
+        })
     }
 
     /// The two folders of the pair around a file of this PC.

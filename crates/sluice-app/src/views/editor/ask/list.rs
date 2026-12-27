@@ -6,7 +6,7 @@ use gpui_kit::{
 };
 use sluice_core::FileKind;
 
-use super::super::{EditorView, tabs::place};
+use super::super::EditorView;
 use crate::{
     components::{file_icon, live_chip},
     theme,
@@ -25,16 +25,14 @@ impl EditorView {
             .into_iter()
             .filter(|(id, _)| wanted.contains(id))
             .filter_map(|(id, title)| {
-                let edit = edits.item(id)?;
-                let chip = self
-                    .is_live(edit, cx)
-                    .then(|| live_chip("closing-live", cx));
+                let doc = edits.doc(id)?;
+                let chip = self.is_live(doc, cx).then(|| live_chip("closing-live", cx));
                 let row = div()
                     .flex()
                     .items_center()
                     .gap(px(8.))
                     .py(px(4.))
-                    .child(file_icon(FileKind::of(edit.name(), false), cx).size(px(14.)))
+                    .child(file_icon(FileKind::of(doc.name(), false), cx).size(px(14.)))
                     .child(div().flex_shrink_0().child(title))
                     .child(
                         div()
@@ -42,7 +40,7 @@ impl EditorView {
                             .min_w_0()
                             .truncate()
                             .text_color(muted)
-                            .child(place(edit)),
+                            .child(doc.place()),
                     )
                     .children(chip);
                 Some(row)

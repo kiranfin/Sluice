@@ -6,7 +6,7 @@ use gpui_kit::{
     Window, base::Button, div, prelude::FluentBuilder as _, px,
 };
 
-use super::icon;
+use super::{icon, icon::hint, live::live_edge};
 use crate::theme;
 
 /// How much a button draws the eye.
@@ -34,6 +34,9 @@ pub struct ActionButton {
     small: bool,
     enabled: bool,
     shrinking: bool,
+    /// How far from the left the mark of a live server sits, if it has one.
+    edge: Option<f32>,
+    tooltip: Option<SharedString>,
     on_click: Option<ClickHandler>,
 }
 
@@ -48,6 +51,8 @@ impl ActionButton {
             small: false,
             enabled: true,
             shrinking: false,
+            edge: None,
+            tooltip: None,
             on_click: None,
         }
     }
@@ -70,6 +75,20 @@ impl ActionButton {
     #[must_use]
     pub fn shrinking(mut self) -> Self {
         self.shrinking = true;
+        self
+    }
+
+    /// Marks an action that reaches a live server.
+    #[must_use]
+    pub fn live(mut self, live: bool) -> Self {
+        self.edge = live.then_some(7.);
+        self
+    }
+
+    /// Says more than the label has room for.
+    #[must_use]
+    pub fn tooltip(mut self, text: impl Into<SharedString>) -> Self {
+        self.tooltip = Some(text.into());
         self
     }
 
@@ -138,6 +157,10 @@ impl RenderOnce for ActionButton {
             })
             .active(|style| style.opacity(0.8))
             .when_some(self.on_click, Button::on_click)
+            .when_some(self.tooltip, |this, text| this.tooltip(hint(text)))
+            .when_some(self.edge, |this, inset| {
+                this.relative().pl(px(19.)).child(live_edge(inset, cx))
+            })
             .gap(px(6.))
             .when_some(self.icon, |this, name| {
                 this.child(icon(name, text).size(px(14.)))
