@@ -1,5 +1,7 @@
 //! Texts of the log tab, which follows files of the server.
 
+use super::server_search::grouped_digits;
+
 /// The tab of the lower area.
 pub const LOG: &str = "Log";
 /// The command in the menus and the search.
@@ -68,7 +70,7 @@ pub fn log_paused(waiting: usize) -> String {
     match waiting {
         0 => "Angehalten".to_owned(),
         1 => "Angehalten, 1 neue Zeile".to_owned(),
-        count => format!("Angehalten, {count} neue Zeilen"),
+        count => format!("Angehalten, {} neue Zeilen", grouped_digits(count)),
     }
 }
 
@@ -100,4 +102,15 @@ pub fn warning_line(text: &str) -> String {
 #[must_use]
 pub fn failure_line(text: &str) -> String {
     format!("Fehler: {text}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn many_waiting_lines_are_grouped() {
+        assert_eq!(log_paused(2), "Angehalten, 2 neue Zeilen");
+        assert_eq!(log_paused(1_809_103), "Angehalten, 1.809.103 neue Zeilen");
+    }
 }

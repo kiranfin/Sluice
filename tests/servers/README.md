@@ -6,7 +6,7 @@ Seven throwaway servers, reachable from this computer only.
 |---|---|---|
 | openssh | 127.0.0.1:2222 | SFTP and terminal |
 | codes | 127.0.0.1:2223 | SFTP with one-time codes |
-| busybox | 127.0.0.1:2224 | SSH with the `tail` and shell of BusyBox |
+| busybox | 127.0.0.1:2224 | SSH with the shell and small programs of BusyBox, without `zip` |
 | inner | `inner:22`, only through openssh | A server behind a jump host |
 | vsftpd | 127.0.0.1:2121 | FTPS that requires TLS session reuse, and plain FTP |
 | proftpd | 127.0.0.1:2122 | FTPS with MLSD |
@@ -41,7 +41,8 @@ answers nothing, which Sluice has to tell from a command that did nothing.
 On `openssh`, three further accounts with the same password may use `sudo`: `sluice-sudo` is
 asked for it, `sluice-rs` too but gets `sudo-rs`, and `sluice-free` is not asked. `sluice` may
 not use it. To try it by hand, log in as `sluice-sudo`, go to `/etc` and open
-`sluice-test.conf`, which only root may read.
+`sluice-test.conf`, which only root may read. "Log ansehen" on the same file offers to follow it
+with `sudo`.
 
 ## Server commands and upload on save
 
@@ -60,6 +61,15 @@ On `openssh` or `busybox`, let a file grow and choose "Log ansehen" for it:
 
     docker compose -f tests/servers/compose.yaml exec -u sluice openssh sh -c \
         'while true; do echo "$(date) [warn] still here"; sleep 1; done >> /home/sluice/test.log'
+
+## Search and archives
+
+"Auf dem Server suchen" (Ctrl+Shift+F) and "Entpacken …" and "Packen …" work on `openssh` and
+`busybox`. The second one has no `zip`, and its `grep` and `tar` say other things than the GNU
+ones. Some files to try them with:
+
+    docker compose -f tests/servers/compose.yaml exec -u sluice openssh sh -c \
+        'mkdir -p ~/try/shop/css && echo "body {}" > ~/try/shop/css/shop.css && cd ~/try && tar -czf shop.tar.gz shop && zip -qr shop.zip shop'
 
 ## One-time codes
 

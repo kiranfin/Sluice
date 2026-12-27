@@ -130,7 +130,7 @@ pub(super) fn grouped_digits(number: usize) -> String {
     if number < 1000 {
         return number.to_string();
     }
-    format!("{}.{:03}", number / 1000, number % 1000)
+    format!("{}.{:03}", grouped_digits(number / 1000), number % 1000)
 }
 
 #[cfg(test)]

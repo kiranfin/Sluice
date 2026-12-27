@@ -49,6 +49,15 @@ A fast, calm SFTP, FTPS and FTP client for Windows 11, written in Rust with
 - **Upload on save.** While a server is connected, a file saved in a linked folder goes up by
   itself, whichever program saved it. It never replaces a file that is newer on the server, sends
   nothing when more than 50 files change at once, and deletes nothing there.
+- **Follow logs.** "Log ansehen" shows a log file of an SFTP server live in a tab below the
+  files. Errors and warnings stand out, the lines can be filtered and held still.
+- **Work on files of root.** With `sudo`, a file that only root may read or write is opened,
+  saved and followed. The password is asked once per connection and kept in memory only.
+- **Search on the server.** Strg+Shift+F looks through a server folder by name or in the contents
+  of files, without downloading anything. Hits lead to the folder or open the file at the line.
+- **Archives on the server.** `.zip` and `.tar.gz` files are unpacked and packed where they are.
+  Sluice reads the list first, refuses an archive that would write outside its folder and never
+  replaces anything.
 - **Live servers stand out.** Mark a server as "Live-Server" and it gets a red edge. Sluice then
   asks before "Alle hochladen", uploads from a comparison, deleting and every command. Such a
   server has no upload on save, and a command after uploads only runs when you click it.
@@ -80,6 +89,14 @@ A fast, calm SFTP, FTPS and FTP client for Windows 11, written in Rust with
 ### Server commands, here on a live server
 
 ![The output of a build command below the file lists of a server marked as live](.github/screenshots/commands.png)
+
+### A live log
+
+![A server log below the file lists, with errors and warnings marked](.github/screenshots/log.png)
+
+### Search on the server
+
+![Hits for a word in the files of a server folder, grouped by file](.github/screenshots/server-search.png)
 
 ### Search, here in the light color scheme
 
@@ -116,7 +133,12 @@ tabs, a record of past transfers, your color schemes, copies of the files being 
 SSH agent Sluice keeps neither a key nor a password.
 
 Server commands are saved readable in the server list, so put no passwords into them. What they
-write is kept in memory only, never in a file or the log.
+write is kept in memory only, never in a file or the log. The same goes for the lines of a
+followed log, the hits of a search on the server and the password of `sudo`.
+
+Following logs, `sudo`, searching in contents and archives need an SFTP server whose login runs
+commands. Sluice uses the programs that are there (`tail`, `find`, `grep`, `sudo`, `tar`, `zip`
+and `unzip`) and installs nothing. Over FTP and FTPS, names can still be searched.
 
 Before an upload replaces a file on a server, Sluice copies the old content to `versions` in that
 folder and lists it in `versions.json`. These are plain, unencrypted copies. Switch this off for a

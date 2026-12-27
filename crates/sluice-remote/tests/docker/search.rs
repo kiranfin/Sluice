@@ -185,6 +185,30 @@ async fn nothing_stays_behind_once_a_search_is_let_go() {
 
 #[tokio::test]
 #[ignore = "needs the Docker test servers"]
+async fn letting_go_ends_the_reading_of_files_too() {
+    // The `grep` of `BusyBox` is run file by file by a shell that `find` started, which is the
+    // one that could be left over. GNU `grep` is done with these files before anyone looks.
+    let sandbox = Sandbox::new(test_server::BUSYBOX_PORT).await;
+    let many = "seq 1 20000 | xargs touch";
+    ran(&sandbox.files, many, Some(sandbox.folder.clone())).await;
+    // Also in the arguments of whatever reads the files. The slash is what keeps the count
+    // from finding itself.
+    let text = format!("/sluice-{}", unique_id());
+    let searching = sandbox
+        .files
+        .search(sandbox.folder.clone(), question(&text, LookIn::Contents));
+    while running(&sandbox, &text).await == "0\n" {
+        sleep(Duration::from_millis(20)).await;
+    }
+    // Until a batch of files is in the middle of being read.
+    sleep(Duration::from_millis(500)).await;
+    assert_ne!(running(&sandbox, &text).await, "0\n", "over already");
+    drop(searching);
+    nothing_stays(&sandbox, &text).await;
+}
+
+#[tokio::test]
+#[ignore = "needs the Docker test servers"]
 async fn without_commands_only_names_are_looked_at() {
     let sandbox = Sandbox::for_user(test_server::SSH_PORT, test_server::FILES_USER).await;
     let folder = sandbox.folder.join("needle folder").expect("name");
