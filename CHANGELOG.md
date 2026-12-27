@@ -78,6 +78,11 @@
 - A file that another program holds open is named as such, not as a missing permission. Saving
   in the editor on a full drive leaves the file as it was.
 - All damaged data files are named, not only the first.
+- Names and messages of a server are shown harmlessly everywhere, not only in the file lists:
+  also in questions, tabs, the path bar, the search, notes and the status bar.
+- Packing as .zip, or on a server without GNU tar, refuses a name with a line break or another
+  control character. Such a name was read as two, so that a file nobody had chosen could end up
+  in the archive.
 
 ## 0.14.1
 

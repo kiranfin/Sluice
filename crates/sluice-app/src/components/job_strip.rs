@@ -5,7 +5,7 @@ use gpui_kit::{
     SharedString, StatefulInteractiveElement as _, Styled as _, base::TestSupportExt as _, div, px,
 };
 
-use super::{ActionButton, icon::icon, progress_bar};
+use super::{ActionButton, file_name::shown, icon::icon, progress_bar};
 use crate::theme;
 
 /// `what` is being done, `share` of it is, written out in `count`, and `stop` ends it.
@@ -17,7 +17,7 @@ pub fn job_strip(
     cx: &App,
 ) -> AnyElement {
     let c = &theme::current(cx).colors;
-    let what = what.into();
+    let what = shown(what.into());
     div()
         .id("job-strip")
         .test_support()

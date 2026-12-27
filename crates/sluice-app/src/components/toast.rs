@@ -6,7 +6,10 @@ use gpui_kit::{
     div, point, px,
 };
 
-use super::code_editor::without_ligatures;
+use super::{
+    code_editor::without_ligatures,
+    file_name::{shown, shown_lines},
+};
 use crate::theme;
 
 /// `text` above the lower edge of its parent, followed by `code` in fixed pitch, and a
@@ -25,7 +28,7 @@ pub fn toast(
         spread_radius: px(0.),
         inset: false,
     };
-    let code = code.map(|code| {
+    let code = code.map(shown).map(|code| {
         div()
             .min_w_0()
             .font_family("Geist Mono")
@@ -34,7 +37,7 @@ pub fn toast(
             .text_color(c.muted)
             .child(code)
     });
-    let text = text.into();
+    let text = shown_lines(text.into());
     let card = div()
         .id(id)
         .test_support()

@@ -8,12 +8,14 @@ use gpui_kit::{
     StatefulInteractiveElement as _, div,
 };
 
+use super::file_name::shown_lines;
+
 /// A block of `text` that is read too. Its id comes from the place that asks for it and
 /// from the text; only rows made in a loop that can say the same need ids of their own
 /// around it.
 #[track_caller]
 pub fn said(text: impl Into<SharedString>) -> Stateful<Div> {
-    let text = text.into();
+    let text = shown_lines(text.into());
     let at = Location::caller();
     let id = format!("said-{}-{}-{text}", at.line(), at.column());
     told(div().id(ElementId::Name(id.into())), text.clone()).child(text)
@@ -21,7 +23,7 @@ pub fn said(text: impl Into<SharedString>) -> Stateful<Div> {
 
 /// Tells a screen reader `text` for `block`, which draws it in parts of its own.
 pub fn told(block: Stateful<Div>, text: impl Into<SharedString>) -> Stateful<Div> {
-    let text = text.into();
+    let text = shown_lines(text.into());
     // Windows names a plain text by its value, the others go by the label.
     block
         .role(Role::Label)

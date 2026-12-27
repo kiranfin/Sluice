@@ -19,6 +19,7 @@ mod lost;
 mod permissions;
 mod relogin;
 mod search;
+mod secrets;
 mod shell;
 mod ssh;
 mod sudo;

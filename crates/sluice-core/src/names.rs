@@ -28,10 +28,26 @@ pub enum NameError {
 /// Each sign takes as many bytes as what it stands for, so that places in the name hold.
 #[must_use]
 pub fn shown_name(name: &str) -> Cow<'_, str> {
-    let breaks =
-        |c: char| c.is_control() || matches!(c, '\u{2028}'..='\u{202e}' | '\u{2066}'..='\u{2069}');
-    if !name.contains(breaks) {
-        return Cow::Borrowed(name);
+    signed(name, |c| c.is_control() || misleads(c))
+}
+
+/// Text that may hold a name or words of a server, as it may be drawn: like a name, but it
+/// may run over several lines.
+#[must_use]
+pub fn shown_text(text: &str) -> Cow<'_, str> {
+    signed(text, |c| {
+        (c.is_control() && !matches!(c, '\n' | '\r' | '\t')) || misleads(c)
+    })
+}
+
+/// Marks that break a line or turn the direction of writing without being control characters.
+fn misleads(c: char) -> bool {
+    matches!(c, '\u{2028}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+}
+
+fn signed(text: &str, breaks: impl Fn(char) -> bool) -> Cow<'_, str> {
+    if !text.contains(&breaks) {
+        return Cow::Borrowed(text);
     }
     let sign = |c: char| match c.len_utf8() {
         _ if !breaks(c) => c,
@@ -39,7 +55,7 @@ pub fn shown_name(name: &str) -> Cow<'_, str> {
         2 => '¿',
         _ => '\u{fffd}',
     };
-    Cow::Owned(name.chars().map(sign).collect())
+    Cow::Owned(text.chars().map(sign).collect())
 }
 
 /// Checks that `name` is a plain name that stays in its folder.
@@ -99,6 +115,16 @@ mod tests {
         let shown = shown_name(odd);
         assert_eq!(shown, "a?b¿c\u{fffd}gpj.exe");
         assert_eq!(shown.len(), odd.len());
+    }
+
+    #[test]
+    fn text_keeps_its_lines_and_nothing_that_misleads() {
+        let plain = "one\r\ntwo\n\tthree";
+        assert!(matches!(shown_text(plain), Cow::Borrowed(_)));
+        assert_eq!(
+            shown_text("a\u{1b}[2J\n\u{202e}gpj.exe"),
+            "a?[2J\n\u{fffd}gpj.exe"
+        );
     }
 
     #[test]

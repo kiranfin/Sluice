@@ -15,7 +15,12 @@ mod spoken;
 pub mod sudo;
 mod watch;
 
-use std::{fs, path::PathBuf, sync::Arc, time::Duration};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    sync::Arc,
+    time::Duration,
+};
 
 use desktop::{FakeBin, FakeEditor};
 pub use fakes::{FakeConnector, MemorySecrets};
@@ -199,6 +204,17 @@ impl World {
         app.settle();
         app
     }
+}
+
+/// Whether any file below `folder` contains `text`.
+pub fn written(folder: &Path, text: &str) -> bool {
+    fs::read_dir(folder).unwrap().any(|entry| {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            return written(&path, text);
+        }
+        String::from_utf8_lossy(&fs::read(path).unwrap()).contains(text)
+    })
 }
 
 /// Where the icon and name of row `row` of a list are, which carry it.

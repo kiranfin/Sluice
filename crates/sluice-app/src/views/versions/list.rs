@@ -10,7 +10,7 @@ use sluice_core::KeptVersion;
 use super::{Open, VersionsView};
 use crate::components::{GUTTER, Scrolled};
 use crate::{
-    components::{ActionButton, ButtonKind, icon},
+    components::{ActionButton, ButtonKind, icon, said},
     format,
     model::now,
     strings, theme,
@@ -46,7 +46,7 @@ impl VersionsView {
                 .child(self.table(open, list, cx))
                 .into_any_element(),
         };
-        let said = open.said.as_ref().map(|(said, good)| {
+        let said = open.said.as_ref().map(|(words, good)| {
             let color = if *good { c.ok } else { c.bad };
             div()
                 .id("versions-said")
@@ -56,7 +56,7 @@ impl VersionsView {
                 .gap(px(7.))
                 .text_color(color)
                 .children(good.then(|| icon("check", color)))
-                .child(said.clone())
+                .child(said(words.clone()))
         });
         div()
             .flex()

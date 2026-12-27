@@ -1,8 +1,8 @@
 //! Folders that are large or odd: names a server makes up, deep trees.
 
-use gpui_kit::{TestAppContext, test::TestWindowExt as _};
+use gpui_kit::{ElementId, TestAppContext, Window, test::TestWindowExt as _};
 
-use crate::common::{App, FINGERPRINT, World};
+use crate::common::{App, FINGERPRINT, World, server::Node};
 
 const WEB: (&str, usize) = ("server", 0);
 
@@ -73,4 +73,44 @@ fn thirty_levels_are_uploaded(cx: &mut TestAppContext) {
 
     let arrived = format!("/srv/{deep}/bottom.txt");
     assert_eq!(world.server().size(&arrived), Some(1));
+}
+
+/// What the element `id` says to a screen reader, which is what it draws.
+fn said(app: &mut App<'_>, id: impl Into<ElementId>) -> String {
+    let id = id.into();
+    let label = |window: &mut Window| window.find(id).label().unwrap_or_default().to_owned();
+    app.cx.update(|window, _| label(window))
+}
+
+#[track_caller]
+fn harmless(text: &str) {
+    let odd = |sign: char| sign.is_control() || sign == '\u{202e}';
+    assert!(text.contains("gpj") && !text.chars().any(odd), "{text:?}");
+}
+
+#[gpui_kit::test]
+fn odd_names_of_a_server_are_harmless_beyond_the_lists(cx: &mut TestAppContext) {
+    let world = World::new();
+    let name = "gpj.\u{202e}exe";
+    world.server().put("/srv/gpj.\u{202e}dir", Node::folder());
+    world
+        .server()
+        .add_file(&format!("/srv/gpj.\u{202e}dir/{name}"));
+    let mut app = connected(&world, cx);
+
+    let folder = rows(&mut app).iter().position(|row| row.starts_with("gpj"));
+    app.double_click(("remote-files", folder.unwrap()));
+    app.wait();
+    harmless(&said(&mut app, ("remote-path", 2_usize)));
+
+    app.press("ctrl-k");
+    app.cx.update(|window, cx| window.input("gpj", cx));
+    app.settle();
+    harmless(&said(&mut app, ("hit", 0_usize)));
+    app.press("escape");
+
+    app.click(("remote-files", 0_usize));
+    app.press("f4");
+    app.wait();
+    harmless(&said(&mut app, ("editor-tab", 0_usize)));
 }

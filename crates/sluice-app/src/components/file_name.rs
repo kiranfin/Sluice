@@ -2,7 +2,7 @@
 
 use std::{borrow::Cow, ops::Range};
 
-use sluice_core::shown_name;
+use sluice_core::{shown_name, shown_text};
 
 use super::{
     FieldState, FileEntry,
@@ -28,9 +28,20 @@ pub(super) type CancelHandler = Box<dyn Fn(&mut Window, &mut App)>;
 
 /// A name as it is drawn, whatever the server called the file.
 pub(super) fn shown(name: SharedString) -> SharedString {
-    match shown_name(&name) {
-        Cow::Borrowed(_) => name,
-        Cow::Owned(changed) => changed.into(),
+    let changed = owned(shown_name(&name));
+    changed.unwrap_or(name)
+}
+
+/// Like [`shown`], for text of several lines that may hold such a name or words of a server.
+pub(super) fn shown_lines(text: SharedString) -> SharedString {
+    let changed = owned(shown_text(&text));
+    changed.unwrap_or(text)
+}
+
+fn owned(cleaned: Cow<'_, str>) -> Option<SharedString> {
+    match cleaned {
+        Cow::Borrowed(_) => None,
+        Cow::Owned(changed) => Some(changed.into()),
     }
 }
 

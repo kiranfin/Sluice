@@ -11,7 +11,7 @@ use gpui_kit::{
 };
 
 use super::Scrolled;
-use super::{ActionButton, IconButton, floating, live_chip};
+use super::{ActionButton, IconButton, file_name::shown, floating, live_chip};
 use crate::{strings, theme};
 
 /// Wide enough for a short question.
@@ -52,7 +52,7 @@ impl Dialog {
         on_cancel: impl Fn(&mut Window, &mut App) + 'static,
     ) -> Self {
         Self {
-            title: title.into(),
+            title: shown(title.into()),
             live: false,
             focus: focus.clone(),
             width: px(WIDTH),

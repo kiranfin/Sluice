@@ -12,7 +12,7 @@ use gpui_kit::{
     px,
 };
 
-use super::rem_scope::RemScope;
+use super::{file_name::shown, rem_scope::RemScope};
 use crate::theme;
 
 pub(super) type Handler = Rc<dyn Fn(&mut Window, &mut App)>;
@@ -142,7 +142,7 @@ fn content(
         .px(px(inset))
         .text_size(px(TEXT))
         .when(!enabled, |this| this.opacity(0.6))
-        .child(label)
+        .child(shown(label))
         .children(shortcut.map(|key| div().text_size(px(12.)).text_color(c.muted).child(key)))
 }
 

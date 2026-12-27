@@ -137,7 +137,7 @@ impl Shell {
             .items_center()
             .gap(px(8.))
             .px(px(10.))
-            .child(div().min_w_0().truncate().child(text))
+            .child(div().min_w_0().truncate().child(drawn(&text)))
             .children(buttons);
         Some(part.into_any_element())
     }
@@ -198,7 +198,7 @@ impl Shell {
             .px(px(10.));
         let part = part.child(div().flex_shrink_0().child(back));
         let part = match told {
-            Some((text, id)) => Self::told(part, text, id, cx),
+            Some((text, id)) => Self::told(part, &text, id, cx),
             None => part,
         };
         Some(part.into_any_element())
@@ -207,11 +207,12 @@ impl Shell {
     /// What happens to one of those files, with the way to it if it is in trouble.
     fn told(
         part: gpui_kit::Div,
-        text: String,
+        text: &str,
         id: Option<u64>,
         cx: &mut Context<Self>,
     ) -> gpui_kit::Div {
         let color = theme::current(cx).colors.bad;
+        let text = drawn(text);
         let words = div()
             .id("editor-told")
             .test_support()
@@ -251,6 +252,11 @@ fn is_trouble(doc: Doc) -> bool {
         Doc::Server(edit) => rank(&edit.state) == 0,
         Doc::Local(edit) => edit.failed().is_some() || edit.outside().is_some(),
     }
+}
+
+/// A line of the status bar, which names files of the server.
+fn drawn(text: &str) -> String {
+    sluice_core::shown_name(text).into_owned()
 }
 
 /// What is wrong with a file of the editor that nobody sees.

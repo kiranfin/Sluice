@@ -13,7 +13,11 @@ use sluice_core::FileKind;
 
 use super::Scrolled;
 use super::{
-    code_editor::without_ligatures, file_icon, file_name::marked_name, icon, surfaces::MONO,
+    code_editor::without_ligatures,
+    file_icon,
+    file_name::{marked_name, shown},
+    icon,
+    surfaces::MONO,
 };
 use crate::theme;
 
@@ -154,7 +158,7 @@ fn file_row(index: usize, path: SharedString, hits: SharedString, cx: &App) -> A
                 .min_w_0()
                 .truncate()
                 .font_weight(gpui_kit::FontWeight::SEMIBOLD)
-                .child(path),
+                .child(shown(path)),
         )
         .child(div().flex_shrink_0().text_color(c.muted).child(hits))
         .into_any_element()

@@ -90,7 +90,7 @@ pub use log_buffer::{LevelFilter, LogBuffer, LogFilter, LogRow};
 pub use log_level::{LogLevel, goes_on, log_level};
 pub use log_view::LogView;
 pub use login_prompt::{asks_for_password, server_message, server_prompt, split_prompt};
-pub use names::{NameError, check_name, shown_name};
+pub use names::{NameError, check_name, shown_name, shown_text};
 pub use output::{Output, OutputLine};
 pub use permissions::{CommonMode, ModeChange, closes_folder, octal, symbols};
 pub use picture::{

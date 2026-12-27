@@ -165,7 +165,8 @@ fn folder_line(side: &'static str, path: &str, cx: &App) -> AnyElement {
             div()
                 .min_w_0()
                 .truncate()
-                .child(short_path(path, FORM_PATH)),
+                // A bookmark may hold a folder name a server chose.
+                .child(sluice_core::shown_name(&short_path(path, FORM_PATH)).into_owned()),
         )
         .into_any_element()
 }

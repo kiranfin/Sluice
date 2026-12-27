@@ -5,6 +5,7 @@ use gpui_kit::{
     SharedString, Styled as _, Window, base::Button, div, prelude::FluentBuilder as _, px,
 };
 
+use super::file_name::shown;
 use crate::theme;
 
 type PickHandler = Box<dyn Fn(&mut Window, &mut App)>;
@@ -27,7 +28,7 @@ impl DockTab {
     ) -> Self {
         Self {
             id,
-            label: label.into(),
+            label: shown(label.into()),
             selected,
             on_pick: Box::new(on_pick),
         }

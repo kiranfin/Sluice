@@ -124,6 +124,12 @@ pub fn not_packed(archive: &str, failure: &ArchiveFailure, server: &str) -> Stri
         .into(),
         ArchiveFailure::Program(said) => said.clone(),
         ArchiveFailure::Remote(error) => remote_error(error).to_string(),
+        ArchiveFailure::Refused(Refusal::ControlName(_)) => Text::new(
+            "Ein Name enthält Steuerzeichen, und die Programme des Servers würden ihn falsch \
+             lesen.",
+            "A name contains control characters, which the programs of the server would misread.",
+        )
+        .into(),
         ArchiveFailure::Refused(_) | ArchiveFailure::Changed => Text::new(
             "Der Server ist damit nicht fertig geworden.",
             "The server couldn't cope with it.",

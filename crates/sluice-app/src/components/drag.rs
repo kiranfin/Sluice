@@ -8,7 +8,7 @@ use gpui_kit::{
     px,
 };
 
-use super::floating;
+use super::{file_name::shown, floating};
 use crate::theme;
 
 /// How far the label sits from the tip of the pointer, so that it never covers the target.
@@ -38,7 +38,7 @@ impl DragChip {
     pub fn new(label: impl Into<SharedString>, grab: Point<Pixels>, cx: &mut App) -> Self {
         hush(cx);
         Self {
-            label: label.into(),
+            label: shown(label.into()),
             grab,
         }
     }
@@ -172,7 +172,7 @@ fn follow<T: 'static, E: InteractiveElement>(
     element
         .on_drag_move::<T>(move |event, _, cx| {
             let dragged = event.drag(cx);
-            *heard.borrow_mut() = accepts(dragged).then(|| says(dragged));
+            *heard.borrow_mut() = accepts(dragged).then(|| shown(says(dragged)));
         })
         .on_mouse_move(move |_, _, cx| {
             let Some(text) = welcome.borrow_mut().take() else {

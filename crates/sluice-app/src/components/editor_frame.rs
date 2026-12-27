@@ -8,7 +8,7 @@ use gpui_kit::{
     div, px, relative,
 };
 
-use super::{IconButton, floating, tool_separator};
+use super::{IconButton, file_name::shown, floating, tool_separator};
 use crate::{strings, theme};
 
 /// Lines of code do not get easier to read beyond this.
@@ -55,7 +55,7 @@ impl EditorFrame {
     ) -> Self {
         let head = Head::Title {
             icon: icon.into_any_element(),
-            title: title.into(),
+            title: shown(title.into()),
         };
         Self::with_head(focus, head, place.into(), body, on_close)
     }
@@ -83,7 +83,7 @@ impl EditorFrame {
         Self {
             focus: focus.clone(),
             head,
-            place,
+            place: shown(place),
             tools: Vec::new(),
             bar: None,
             body: body.into_any_element(),

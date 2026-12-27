@@ -6,7 +6,10 @@ use gpui_kit::{
     px,
 };
 
-use super::tick_box::{Tick, tick_box};
+use super::{
+    file_name::shown,
+    tick_box::{Tick, tick_box},
+};
 use crate::theme;
 
 /// Width of the titles of rows in columns.
@@ -48,7 +51,7 @@ impl CheckRow {
     ) -> Self {
         Self {
             id: id.into(),
-            title: title.into(),
+            title: shown(title.into()),
             detail: None,
             side: None,
             checked,
@@ -75,7 +78,7 @@ impl CheckRow {
     /// A second, quieter line below the title.
     #[must_use]
     pub fn detail(mut self, detail: impl Into<SharedString>) -> Self {
-        self.detail = Some(detail.into());
+        self.detail = Some(shown(detail.into()));
         self
     }
 
@@ -90,7 +93,7 @@ impl CheckRow {
     /// A quiet note at the right end.
     #[must_use]
     pub fn side(mut self, side: impl Into<SharedString>) -> Self {
-        self.side = Some(side.into());
+        self.side = Some(shown(side.into()));
         self
     }
 }

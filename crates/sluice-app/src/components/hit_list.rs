@@ -8,7 +8,7 @@ use gpui_kit::{
     prelude::FluentBuilder as _, px,
 };
 
-use super::{GUTTER, Scrolled};
+use super::{GUTTER, Scrolled, file_name::shown};
 use crate::theme;
 
 /// The list keeps this height, so that the dialog does not jump while typing.
@@ -42,10 +42,11 @@ pub fn hit_list(
     let on_pick: PickHandler = Rc::new(on_pick);
     let rows = hits.into_iter().enumerate().map(|(index, hit)| {
         let on_pick = Rc::clone(&on_pick);
+        let (label, place) = (shown(hit.label), shown(hit.place));
         let current = index == chosen;
         let (selection, control) = (c.selection, c.control);
         Button::new(("hit", index))
-            .accessibility_label(format!("{}, {}", hit.label, hit.place))
+            .accessibility_label(format!("{label}, {place}"))
             .role(Role::ListBoxOption)
             .aria_selected(current)
             .selected(current)
@@ -61,8 +62,8 @@ pub fn hit_list(
             .hover(move |style| if current { style } else { style.bg(control) })
             .on_click(move |_, window, cx| on_pick(index, window, cx))
             .child(hit.icon)
-            .child(div().flex_1().min_w_0().truncate().child(hit.label))
-            .child(div().flex_shrink_0().text_color(c.muted).child(hit.place))
+            .child(div().flex_1().min_w_0().truncate().child(label))
+            .child(div().flex_shrink_0().text_color(c.muted).child(place))
     });
     let column = div()
         .flex()

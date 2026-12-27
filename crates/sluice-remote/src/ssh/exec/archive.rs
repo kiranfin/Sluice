@@ -12,7 +12,7 @@ use crate::{Execution, RemoteError};
 
 /// The exit code of a script whose archive has changed since it was listed.
 pub(crate) const CHANGED: u32 = 5;
-/// A name in the unpacked folder holds control characters.
+/// A name in the unpacked folder, or among those to pack, holds control characters.
 pub(crate) const CONTROL: u32 = 8;
 /// A link in the unpacked folder leads out of it. The error output names it.
 pub(crate) const OUTSIDE: u32 = 9;
@@ -66,16 +66,20 @@ const LINKS: &str = r#"r=$1; s=$2; shift 2; for l do t=$(readlink -f -- "$l" 2>/
 
 /// Packs into a hidden file and gives it its name once it is whole. Its words: the folder,
 /// the hidden name, the new name, the kind, how many ignored names follow, those names and
-/// then the names to pack. It first says how many entries there are.
+/// then the names to pack. It first says how many entries there are. Only GNU tar takes its
+/// list apart by zero bytes; `zip` and other tars would read a name with a line break as two,
+/// and pack a file nobody chose, so they refuse control characters.
 const PACK: &str = concat!(
     watched!(),
     r#"h="./$3"; t="./$4"; k=$5; n=$6; a=$3; shift 6; "#,
     r#"p=tar; [ "$k" = zip ] && p=zip; command -v $p >/dev/null || { echo "sluice-missing $p" >&2; exit 127; }; "#,
     r#"set -- "$@" "(" -path /proc; while [ $n -gt 0 ]; do x=$1; shift; set -- "$@" -o -iname "$x"; n=$((n-1)); done; set -- "$@" ")" -prune -o; "#,
     r#"[ -e "$h" ] && exit 6; find "$@" -print >/dev/null || exit 7; "#,
+    r#"g=; [ $k = zip ] || { tar --version 2>/dev/null | grep -q GNU && g=1; }; "#,
+    r#"[ -n "$g" ] || { x=$(find "$@" -name "*[[:cntrl:]]*" -print | head -n 1); [ -z "$x" ] || exit 8; }; "#,
     cleaned!(),
     r#"echo "sluice-total $(find "$@" -print | wc -l)"; "#,
-    r#"if [ $k = zip ]; then find "$@" -print | zip -y -nw "$h" -@ || exit 7; elif tar --version 2>/dev/null | grep -q GNU; then find "$@" -print0 | tar -czvf "$h" --no-recursion --null -T -; [ $? -le 1 ] || exit 7; else find "$@" -print | tar -czvf "$h" --no-recursion -T - || exit 7; fi; "#,
+    r#"if [ $k = zip ]; then find "$@" -print | zip -y -nw "$h" -@ || exit 7; elif [ -n "$g" ]; then find "$@" -print0 | tar -czvf "$h" --no-recursion --null -T -; [ $? -le 1 ] || exit 7; else find "$@" -print | tar -czvf "$h" --no-recursion -T - || exit 7; fi; "#,
     r#"trap "" HUP INT TERM PIPE; if [ -e "$t" ] || [ -L "$t" ]; then exit 10; fi; ln -- "$h" "$t" 2>/dev/null || mv -- "$h" "$t" || exit 7"#
 );
 
@@ -134,7 +138,9 @@ mod tests {
         for code in [CHANGED, CONTROL, OUTSIDE, TAKEN] {
             assert!(UNPACK.contains(&format!("exit {code}")), "{code}");
         }
-        assert!(PACK.contains(&format!("exit {TAKEN}")));
+        for code in [CONTROL, TAKEN] {
+            assert!(PACK.contains(&format!("exit {code}")), "{code}");
+        }
         for script in [LIST, UNPACK, PACK] {
             assert!(script.contains(&format!("exit {MISSING}")));
             assert!(script.contains(MISSING_PROGRAM));

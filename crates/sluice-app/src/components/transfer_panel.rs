@@ -193,7 +193,7 @@ fn row(index: usize, transfer: Transfer, cx: &App) -> AnyElement {
         .min_w_0()
         .truncate()
         .text_color(ink)
-        .child(transfer.status);
+        .child(shown(transfer.status));
     let status = div()
         .flex()
         .items_center()

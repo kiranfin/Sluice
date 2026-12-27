@@ -6,7 +6,7 @@ use gpui_kit::{
     div, px,
 };
 
-use super::{icon::icon, said::told};
+use super::{file_name::shown_lines, icon::icon, said::told};
 use crate::theme;
 
 /// What the icon says about the question.
@@ -21,7 +21,7 @@ pub enum MessageKind {
 /// A line above a question that says where on the way to a server it stands.
 pub fn way_note(text: impl Into<SharedString>, cx: &App) -> AnyElement {
     let muted = theme::current(cx).colors.muted;
-    let text = text.into();
+    let text = shown_lines(text.into());
     told(div().id("way-note"), text.clone())
         .flex()
         .flex_shrink_0()
@@ -47,7 +47,7 @@ pub fn message(
         MessageKind::Question => ("ask", c.status_new),
         MessageKind::Warning => ("warn", c.status_changed),
     };
-    let heading: SharedString = heading.into();
+    let heading = shown_lines(heading.into());
     let text = div()
         .flex_1()
         .min_w_0()

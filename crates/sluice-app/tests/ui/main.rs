@@ -48,6 +48,7 @@ mod queue;
 mod quit;
 mod scrolling;
 mod search;
+mod secrets_kept;
 mod server_search;
 mod servers;
 mod spoken;

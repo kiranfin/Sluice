@@ -13,6 +13,7 @@ use sluice_core::FileKind;
 
 use super::{
     connection_dot,
+    file_name::shown,
     icon::{file_icon, hint, icon},
     live::live_edge,
 };
@@ -120,10 +121,11 @@ pub fn tab_strip(
     cx: &App,
 ) -> AnyElement {
     let actions = Rc::new(actions);
-    let tabs = tabs
-        .into_iter()
-        .enumerate()
-        .map(|(index, item)| tab(look, index, &item, &actions, cx));
+    let tabs = tabs.into_iter().enumerate().map(|(index, mut item)| {
+        // The tabs of the editor are named after files of the server.
+        (item.label, item.state) = (shown(item.label), shown(item.state));
+        tab(look, index, &item, &actions, cx)
+    });
     div()
         .id(look.strip)
         .min_w_0()

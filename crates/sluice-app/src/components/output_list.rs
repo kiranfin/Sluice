@@ -11,7 +11,11 @@ use gpui_kit::{
 use sluice_core::LogLevel;
 
 use super::{GUTTER, Scrolled};
-use super::{code_editor::without_ligatures, file_name::marked_name, surfaces::MONO};
+use super::{
+    code_editor::without_ligatures,
+    file_name::{marked_name, shown_lines},
+    surfaces::MONO,
+};
 use crate::{strings, theme};
 
 /// How far beyond the screen lines are measured ahead.
@@ -195,7 +199,7 @@ pub fn output_offer(
     offer: Option<AnyElement>,
     cx: &App,
 ) -> AnyElement {
-    let text: SharedString = text.into();
+    let text = shown_lines(text.into());
     let muted = theme::current(cx).colors.muted;
     div()
         .id("output-empty")

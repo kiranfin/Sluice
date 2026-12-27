@@ -2,7 +2,7 @@
 
 use std::{cell::Cell, rc::Rc};
 
-use super::{DropTarget, text_menu::field_menu};
+use super::{DropTarget, file_name, text_menu::field_menu};
 use gpui_kit::{
     AnyElement, App, ClickEvent, Div, Entity, InteractiveElement as _, IntoElement, MouseButton,
     ParentElement as _, SharedString, Stateful, StatefulInteractiveElement as _, Styled as _,
@@ -43,7 +43,10 @@ pub fn path_bar<T: 'static>(
     cx: &App,
 ) -> AnyElement {
     let c = theme::current(cx).colors.clone();
-    let visible = shown(steps, fitting(steps, drawn.get(), trailing.is_some(), cx));
+    // A folder is named by whoever made it.
+    let steps: Vec<_> = steps.iter().cloned().map(file_name::shown).collect();
+    let count = fitting(&steps, drawn.get(), trailing.is_some(), cx);
+    let visible = shown(&steps, count);
     let last = visible.len().saturating_sub(1);
     // The root is written as a slash itself and needs none after it.
     let after_step: Vec<_> = std::iter::once(false)
