@@ -173,8 +173,8 @@ fn the_submenu_works_with_the_keys_and_gives_the_keyboard_back(cx: &mut TestAppC
     app.click(("remote-files", 1_usize));
     app.right_click(("remote-files", 1_usize));
 
-    // Up from nothing is the end of the menu, and "Erweitert" the seventh entry from there.
-    for _ in 0..7 {
+    // Up from nothing is the end of the menu, and "Erweitert" the eighth entry from there.
+    for _ in 0..8 {
         app.press("up");
     }
     // There is no room on the right here, so it opens to the left, and that arrow leads in.

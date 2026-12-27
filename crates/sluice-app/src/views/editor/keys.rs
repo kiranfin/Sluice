@@ -29,7 +29,9 @@ impl EditorView {
         let close = Action::CloseTab.takes(stroke, cx);
         let back = keys::matches(&keys::PREVIOUS_TAB, stroke);
         let turn = back || Action::NextTab.takes(stroke, cx);
-        if !(save || close || turn) {
+        let left = Action::MoveTabLeft.takes(stroke, cx);
+        let moved = left || Action::MoveTabRight.takes(stroke, cx);
+        if !(save || close || turn || moved) {
             return false;
         }
         // A question is answered first.
@@ -38,6 +40,8 @@ impl EditorView {
                 self.save(id, window, cx);
             } else if close {
                 self.close(id, window, cx);
+            } else if moved {
+                self.shift_tab(!left, cx);
             } else {
                 self.step(!back, cx);
             }

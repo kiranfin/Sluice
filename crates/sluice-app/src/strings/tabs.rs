@@ -9,6 +9,10 @@ pub const NEW_TAB: Text = Text::new("Neuer Tab", "New tab");
 pub const CLOSE_TAB: Text = Text::new("Tab schließen", "Close tab");
 /// Menu entry.
 pub const NEXT_TAB: Text = Text::new("Nächster Tab", "Next tab");
+/// Line of the key overview and the settings.
+pub const MOVE_TAB_LEFT: Text = Text::new("Tab nach links schieben", "Move tab left");
+/// Line of the key overview and the settings.
+pub const MOVE_TAB_RIGHT: Text = Text::new("Tab nach rechts schieben", "Move tab right");
 /// Menu entry of a tab.
 pub const DUPLICATE_TAB: Text = Text::new("Tab duplizieren", "Duplicate tab");
 /// Menu entry of a server.

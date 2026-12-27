@@ -3,7 +3,9 @@
 
 use std::sync::atomic::Ordering;
 
-use gpui_kit::{TestAppContext, px, test::TestWindowExt as _};
+use gpui_kit::{
+    Modifiers, ScrollDelta, ScrollEvent, TestAppContext, point, px, test::TestWindowExt as _,
+};
 
 use crate::common::{App, World};
 use crate::editor::{CONF, REMOTE, connected, edit, input, launches, retype_all, world};
@@ -236,4 +238,43 @@ fn a_file_still_being_sent_can_move_to_another_program(cx: &mut TestAppContext) 
     assert_eq!(launches(&world), 1);
     assert!(!app.has("editor-save"));
     assert_eq!(world.server().content(REMOTE), b"new");
+}
+
+/// Turns the wheel with Ctrl over the text, `notches` up.
+fn zoom(app: &mut App, notches: f32) {
+    // The text lies below the tabs, which are all of the editor a test knows by name.
+    let tab = app
+        .cx
+        .update(|window, _| window.find(("editor-tab", 0_usize)).bounds().center());
+    let position = tab + point(px(100.), px(200.));
+    app.cx.simulate_event(ScrollEvent {
+        position,
+        delta: ScrollDelta::Lines(point(0., notches)),
+        modifiers: Modifiers::control(),
+        ..ScrollEvent::default()
+    });
+    app.settle();
+}
+
+#[gpui_kit::test]
+fn ctrl_and_the_wheel_change_the_letters_up_to_the_ends(cx: &mut TestAppContext) {
+    let world = world(TEXT);
+    let mut app = opened(&world, cx);
+
+    zoom(&mut app, 1.);
+    assert_eq!(App::saved_setting(&world, "/editor_font_size"), "Large");
+    for _ in 0..3 {
+        zoom(&mut app, 1.);
+    }
+    assert_eq!(App::saved_setting(&world, "/editor_font_size"), "Larger");
+    for _ in 0..5 {
+        zoom(&mut app, -1.);
+    }
+    assert_eq!(App::saved_setting(&world, "/editor_font_size"), "Small");
+
+    // A touchpad turns in small parts, which count once they make a notch.
+    zoom(&mut app, 0.5);
+    assert_eq!(App::saved_setting(&world, "/editor_font_size"), "Small");
+    zoom(&mut app, 0.5);
+    assert_eq!(App::saved_setting(&world, "/editor_font_size"), "Normal");
 }

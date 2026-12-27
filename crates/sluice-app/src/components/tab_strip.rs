@@ -1,5 +1,7 @@
 //! Tabs side by side: one per connection in the title line, one per file in the editor.
 
+mod reorder;
+
 use std::rc::Rc;
 
 use gpui_kit::{
@@ -92,6 +94,9 @@ type TabHandler = Box<dyn Fn(usize, &mut Window, &mut App)>;
 /// The same with a place on screen.
 type TabMenuHandler = Box<dyn Fn(usize, Point<Pixels>, &mut Window, &mut App)>;
 
+/// From one position to another.
+type TabMoveHandler = Box<dyn Fn(usize, usize, &mut Window, &mut App)>;
+
 /// What can be done with a tab, told by its position.
 pub struct TabActions {
     /// Brings it to the front.
@@ -100,6 +105,8 @@ pub struct TabActions {
     pub close: TabHandler,
     /// The right button went down at that place.
     pub menu: TabMenuHandler,
+    /// Takes it to another position, where it was dragged to.
+    pub move_to: TabMoveHandler,
     /// The label of the close buttons.
     pub close_label: SharedString,
 }
@@ -168,10 +175,11 @@ fn tab(
     let group = SharedString::from(format!("{}-{index}", look.tab));
     let dot = item.current.then_some(look.unsaved);
     let main = main_button((look.tab, index), item, dot, actions, cx);
+    let main = reorder::carried(main, look, index, item.label.clone());
     let id = (look.cross, index);
     let close = close_button(id, group.clone(), item.current, actions, cx);
     let (menu, middle) = (Rc::clone(actions), Rc::clone(actions));
-    div()
+    let holder = div()
         .relative()
         .group(group)
         .w(px(look.width))
@@ -200,8 +208,8 @@ fn tab(
         })
         .child(main)
         .child(close)
-        .children(item.production.then(|| live_edge(1., cx)))
-        .into_any_element()
+        .children(item.production.then(|| live_edge(1., cx)));
+    reorder::landing(holder, look, index, actions, cx).into_any_element()
 }
 
 /// The tab without its cross: what is clicked to bring it to the front.
@@ -211,7 +219,7 @@ fn main_button(
     dot: Option<&'static str>,
     actions: &Rc<TabActions>,
     cx: &App,
-) -> impl IntoElement + use<> {
+) -> Button {
     let c = theme::current(cx).colors.clone();
     let name = SharedString::from(format!("{}, {}", item.label, item.state));
     let show = Rc::clone(actions);

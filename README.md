@@ -17,6 +17,9 @@ A fast, calm SFTP, FTPS and FTP client for Windows 11, written in Rust with
   newer file on the server.
 - **Folders at hand.** A server links as many folder pairs as you need, the star in the path bar
   keeps folders, and "Copy web address" gives you the address of a file on your website.
+- **Move and go back.** Drop a file on a folder to move it there and take it back with one
+  click. The side buttons of the mouse, or Alt+Left and Alt+Right, go through the folders you
+  have seen.
 - **Mark like in the Explorer.** Pull a frame over the rows, with Ctrl or Shift on top of what
   is selected. The icon and the name carry a file, everything else marks.
 - **Find and copy.** Ctrl+F filters a list, typing jumps to a name, and the right click menu copies

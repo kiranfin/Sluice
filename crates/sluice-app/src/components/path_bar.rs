@@ -1,10 +1,10 @@
 //! The current folder, as a row of clickable steps or as a field to type it into.
 
-use super::text_menu::field_menu;
+use super::{DropTarget, text_menu::field_menu};
 use gpui_kit::{
-    AnyElement, App, ClickEvent, Entity, InteractiveElement as _, IntoElement as _, MouseButton,
-    ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _, Window,
-    base::Button, base::TestSupportExt as _, component::input::Input, div,
+    AnyElement, App, ClickEvent, Div, Entity, InteractiveElement as _, IntoElement as _,
+    MouseButton, ParentElement as _, SharedString, Stateful, StatefulInteractiveElement as _,
+    Styled as _, Window, base::Button, base::TestSupportExt as _, component::input::Input, div,
     prelude::FluentBuilder as _, px, relative,
 };
 
@@ -20,21 +20,21 @@ const CURRENT_SHARE: f32 = 0.65;
 
 /// The steps of a path, top folder first. `on_pick` receives the index of the clicked step
 /// and `on_edit` is called for a click on the free room behind the steps, named `edit_id`.
-/// `trailing` stands at the right end, for what belongs to the folder.
-pub fn path_bar(
+/// `targets` says what a step does with what is let go over it. `trailing` stands at the
+/// right end, for what belongs to the folder.
+pub fn path_bar<T: 'static>(
     (id, edit_id): (&'static str, &'static str),
     steps: &[SharedString],
-    on_pick: impl Fn(usize, &mut Window, &mut App) + Clone + 'static,
+    (on_pick, mut targets): (
+        impl Fn(usize, &mut Window, &mut App) + Clone + 'static,
+        impl FnMut(usize) -> Option<DropTarget<T>>,
+    ),
     on_edit: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     trailing: Option<AnyElement>,
     cx: &App,
 ) -> AnyElement {
     let c = theme::current(cx).colors.clone();
-    let first = steps.len().saturating_sub(STEPS_SHOWN);
-    // With steps left out, the ellipsis leads to the deepest one of them.
-    let skipped = (first > 0).then(|| (first - 1, SharedString::from("…")));
-    let shown = steps.iter().cloned().enumerate().skip(first);
-    let visible: Vec<_> = skipped.into_iter().chain(shown).collect();
+    let visible = shown(steps);
     let last = visible.len().saturating_sub(1);
     // The root is written as a slash itself and needs none after it.
     let after_step: Vec<_> = std::iter::once(false)
@@ -42,27 +42,16 @@ pub fn path_bar(
         .collect();
     let buttons = visible.into_iter().zip(after_step).enumerate().map(
         |(position, ((index, label), slash))| {
-            let on_pick = on_pick.clone();
-            let step = Button::new((id, index))
-                .accessibility_label(label.clone())
-                .min_w_0()
-                .h(px(22.))
-                .px(px(4.))
-                .rounded(px(6.))
-                .border_1()
-                .border_color(gpui_kit::transparent_black())
-                .focus_visible(move |style| style.border_color(c.accent))
-                .text_color(if position == last { c.text } else { c.muted })
-                .hover(move |style| style.bg(c.control_hover).text_color(c.text))
-                .on_click(move |_, window, cx| on_pick(index, window, cx))
-                .child(div().truncate().line_height(px(18.)).child(label));
+            let current = position == last;
+            let step = step((id, index), label, current, on_pick.clone(), cx);
+            let step = holder((edit_id, index), step, targets(index), cx);
             let separator = slash.then(|| div().text_color(c.muted).opacity(0.6).child("/"));
             div()
                 .flex()
                 .min_w_0()
                 .items_center()
                 // The folder on screen keeps its name, the steps above it give way first.
-                .when(position == last, |this| {
+                .when(current, |this| {
                     this.flex_shrink_0().max_w(relative(CURRENT_SHARE))
                 })
                 .children(separator)
@@ -92,6 +81,61 @@ pub fn path_bar(
         .child(room)
         .children(trailing)
         .into_any_element()
+}
+
+/// The steps that fit, each with its index in the whole path.
+fn shown(steps: &[SharedString]) -> Vec<(usize, SharedString)> {
+    let first = steps.len().saturating_sub(STEPS_SHOWN);
+    // With steps left out, the ellipsis leads to the deepest one of them.
+    let skipped = (first > 0).then(|| (first - 1, SharedString::from("…")));
+    let rest = steps.iter().cloned().enumerate().skip(first);
+    skipped.into_iter().chain(rest).collect()
+}
+
+/// The button of one folder; `current` is the one on screen.
+fn step(
+    id: (&'static str, usize),
+    label: SharedString,
+    current: bool,
+    on_pick: impl Fn(usize, &mut Window, &mut App) + 'static,
+    cx: &App,
+) -> Button {
+    let c = theme::current(cx).colors.clone();
+    let index = id.1;
+    Button::new(id)
+        .accessibility_label(label.clone())
+        .min_w_0()
+        .h(px(22.))
+        .px(px(4.))
+        .rounded(px(6.))
+        .border_1()
+        .border_color(gpui_kit::transparent_black())
+        .focus_visible(move |style| style.border_color(c.accent))
+        .text_color(if current { c.text } else { c.muted })
+        .hover(move |style| style.bg(c.control_hover).text_color(c.text))
+        .on_click(move |_, window, cx| on_pick(index, window, cx))
+        .child(div().truncate().line_height(px(18.)).child(label))
+}
+
+/// Holds a step and takes what is let go over it.
+fn holder<T: 'static>(
+    id: (&'static str, usize),
+    step: Button,
+    target: Option<DropTarget<T>>,
+    cx: &App,
+) -> Stateful<Div> {
+    let holder = div()
+        .id(id)
+        .flex()
+        .min_w_0()
+        .rounded(px(6.))
+        .border_1()
+        .border_color(gpui_kit::transparent_black())
+        .child(step);
+    match target {
+        Some(target) => target.attach(holder, cx),
+        None => holder,
+    }
 }
 
 /// The path bar while a folder is typed into it.

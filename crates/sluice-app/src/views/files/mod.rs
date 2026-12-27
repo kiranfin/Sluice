@@ -10,6 +10,7 @@ mod connection;
 mod copy;
 mod dialogs;
 mod differences;
+mod drag;
 mod editing;
 mod editor;
 mod filter;
@@ -19,6 +20,7 @@ mod heading;
 mod here;
 mod list_keys;
 mod marking;
+mod moving;
 mod pair;
 mod panes;
 mod path;
@@ -59,6 +61,7 @@ use comparison::Comparing;
 use dialogs::Question;
 use front::Cover;
 use searching::ServerSearch;
+use side::Dragged;
 pub(crate) use side::Side;
 pub(crate) use star::mark_text;
 
@@ -135,6 +138,7 @@ pub(crate) struct Files {
     resume: Option<(PathBuf, RemotePath)>,
     /// The uploads the question for writing directly names.
     asked_direct: Vec<u64>,
+    drag: drag::Drag,
 }
 
 impl EventEmitter<FilesEvent> for Files {}
@@ -148,10 +152,11 @@ impl Files {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
+        let tab = cx.entity_id();
         let mut column = |side| {
             let model = cx.new(|cx| Column::new(catalog.clone(), cx));
             let shared = (catalog.clone(), edits.clone());
-            cx.new(|cx| ColumnView::new(side, model, session.clone(), shared, window, cx))
+            cx.new(|cx| ColumnView::new((side, tab), model, session.clone(), shared, window, cx))
         };
         let (local, remote) = (column(Side::Local), column(Side::Remote));
         Self::watch(&session, &catalog, (&transfers, &edits), window, cx);
@@ -188,6 +193,7 @@ impl Files {
             changing: 0,
             resume: None,
             asked_direct: Vec::new(),
+            drag: drag::Drag::default(),
         };
         this.keep_active_visible(window, cx);
         // This PC is on screen before any server is.
@@ -239,6 +245,7 @@ impl Render for Files {
             .flex_col()
             .gap(px(8.))
             .on_key_down(cx.listener(Self::key))
+            .on_drag_move::<Dragged>(cx.listener(Self::drag_moved))
             .children(self.note(cx))
             .child(self.columns(cx))
             .children(self.toast(cx))

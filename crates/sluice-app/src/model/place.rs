@@ -36,6 +36,32 @@ impl Place {
         }
     }
 
+    /// What the folder is called: its name, or the whole of it at the top.
+    #[must_use]
+    pub fn name(&self) -> String {
+        match self {
+            Self::Local(path) => path
+                .file_name()
+                .map_or_else(|| self.text(), |name| name.to_string_lossy().into_owned()),
+            Self::Remote(path) if path.name().is_empty() => self.text(),
+            Self::Remote(path) => path.name().to_owned(),
+        }
+    }
+
+    /// Whether this folder is `folder` or lies inside it.
+    #[must_use]
+    pub fn lies_in(&self, folder: &Place) -> bool {
+        match (self, folder) {
+            // Windows does not tell upper from lower case.
+            (Self::Local(path), Self::Local(folder)) => {
+                let small = |path: &PathBuf| PathBuf::from(path.to_string_lossy().to_lowercase());
+                small(path).starts_with(small(folder))
+            }
+            (Self::Remote(path), Self::Remote(folder)) => path.moved(folder, folder).is_some(),
+            _ => false,
+        }
+    }
+
     /// The folder above.
     #[must_use]
     pub fn parent(&self) -> Option<Self> {
@@ -92,5 +118,36 @@ pub(super) async fn read(source: Source, place: Place) -> Found {
             })
         }
         _ => Err(Listing::Failed(strings::FOLDER_FAILED.into())),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn here(path: &str) -> Place {
+        Place::Local(PathBuf::from(path))
+    }
+
+    fn there(path: &str) -> Place {
+        Place::Remote(RemotePath::parse(path))
+    }
+
+    #[test]
+    fn a_folder_is_called_by_its_name_and_the_top_by_itself() {
+        assert_eq!(here(r"C:\site\img").name(), "img");
+        assert_eq!(here(r"C:\").name(), r"C:\");
+        assert_eq!(there("/srv/img").name(), "img");
+        assert_eq!(there("/").name(), "/");
+    }
+
+    #[test]
+    fn a_folder_lies_in_itself_and_in_those_above_but_not_in_a_namesake() {
+        assert!(here(r"C:\Site\img").lies_in(&here(r"c:\site")));
+        assert!(here(r"C:\site").lies_in(&here(r"C:\site")));
+        assert!(!here(r"C:\site-old").lies_in(&here(r"C:\site")));
+        assert!(there("/srv/img").lies_in(&there("/srv")));
+        assert!(!there("/srv/img").lies_in(&there("/Srv")));
+        assert!(!there("/srv").lies_in(&here("/srv")));
     }
 }

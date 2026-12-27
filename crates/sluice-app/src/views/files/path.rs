@@ -37,6 +37,22 @@ fn local_folder(from: &Path, text: &str) -> Option<PathBuf> {
     Some(full.components().collect())
 }
 
+/// The folder `text` names, seen from `from`; a name alone is a folder inside it.
+pub(super) fn typed_folder(from: &Place, text: &str) -> Option<Place> {
+    let text = text.trim();
+    if text.is_empty() {
+        return None;
+    }
+    match from {
+        Place::Local(from) => local_folder(from, text).map(Place::Local),
+        Place::Remote(_) if text.starts_with('/') => Some(Place::Remote(RemotePath::parse(text))),
+        Place::Remote(from) => {
+            let below = format!("{}/{text}", from.as_str());
+            Some(Place::Remote(RemotePath::parse(&below)))
+        }
+    }
+}
+
 impl ColumnView {
     pub(super) fn steps(&self, cx: &App) -> Vec<SharedString> {
         match self.model.read(cx).place() {
@@ -80,10 +96,22 @@ impl ColumnView {
         }
         let edit_id = self.side.id("local-path-edit", "remote-path-edit");
         let (jump, edit) = (cx.entity(), cx.entity());
+        let steps = self.steps(cx);
+        let targets: Vec<_> = (0..steps.len())
+            .map(|index| {
+                self.step_place(index, cx)
+                    .map(|place| self.target(place, cx))
+            })
+            .collect();
         path_bar(
             (id, edit_id),
-            &self.steps(cx),
-            move |index, _, cx| jump.update(cx, |this, cx| this.jump(index, cx)),
+            &steps,
+            (
+                move |index, _: &mut Window, cx: &mut App| {
+                    jump.update(cx, |this, cx| this.jump(index, cx));
+                },
+                move |index: usize| targets.get(index).cloned().flatten(),
+            ),
             move |_, window, cx| edit.update(cx, |this, cx| this.edit_path(window, cx)),
             self.star(cx),
             cx,
@@ -157,7 +185,14 @@ impl ColumnView {
 
     /// Opens the folder that step number `index` of the path bar stands for.
     pub(super) fn jump(&mut self, index: usize, cx: &mut Context<Self>) {
-        let place = match self.model.read(cx).place() {
+        if let Some(place) = self.step_place(index, cx) {
+            self.model.update(cx, |column, cx| column.open(place, cx));
+        }
+    }
+
+    /// The folder of step number `index`.
+    fn step_place(&self, index: usize, cx: &App) -> Option<Place> {
+        match self.model.read(cx).place() {
             Some(Place::Local(folder)) => {
                 let depth = self.steps(cx).len();
                 let up = depth.saturating_sub(index + 1);
@@ -168,9 +203,6 @@ impl ColumnView {
             }
             Some(Place::Remote(folder)) => Some(Place::Remote(folder.ancestor(index))),
             None => None,
-        };
-        if let Some(place) = place {
-            self.model.update(cx, |column, cx| column.open(place, cx));
         }
     }
 
@@ -214,5 +246,16 @@ mod tests {
         assert_eq!(folder("d:"), full(r"d:\"));
         assert_eq!(folder("assets/img"), full(r"C:\Users\du\site\assets\img"));
         assert_eq!(folder(r"..\other"), full(r"C:\Users\du\other"));
+    }
+
+    #[test]
+    fn a_name_alone_is_a_folder_of_the_server_inside_the_current_one() {
+        let from = Place::Remote(RemotePath::parse("/srv/www"));
+        let folder = |text| typed_folder(&from, text).map(|place| place.text());
+
+        assert_eq!(folder("img").as_deref(), Some("/srv/www/img"));
+        assert_eq!(folder("..").as_deref(), Some("/srv"));
+        assert_eq!(folder(" /var ").as_deref(), Some("/var"));
+        assert_eq!(folder("  "), None);
     }
 }

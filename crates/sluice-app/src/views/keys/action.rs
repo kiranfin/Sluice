@@ -11,6 +11,8 @@ pub(crate) enum Action {
     NewTab,
     CloseTab,
     NextTab,
+    MoveTabLeft,
+    MoveTabRight,
     Search,
     Servers,
     NewServer,
@@ -28,10 +30,12 @@ pub(crate) enum Action {
 }
 
 impl Action {
-    pub(crate) const ALL: [Self; 17] = [
+    pub(crate) const ALL: [Self; 19] = [
         Self::NewTab,
         Self::CloseTab,
         Self::NextTab,
+        Self::MoveTabLeft,
+        Self::MoveTabRight,
         Self::Search,
         Self::Servers,
         Self::NewServer,
@@ -54,6 +58,8 @@ impl Action {
             Self::NewTab => "new-tab",
             Self::CloseTab => "close-tab",
             Self::NextTab => "next-tab",
+            Self::MoveTabLeft => "move-tab-left",
+            Self::MoveTabRight => "move-tab-right",
             Self::Search => "search",
             Self::Servers => "servers",
             Self::NewServer => "new-server",
@@ -76,6 +82,8 @@ impl Action {
             Self::NewTab => Some(Chord::ctrl("t")),
             Self::CloseTab => Some(Chord::ctrl("w")),
             Self::NextTab => Some(Chord::ctrl("tab")),
+            Self::MoveTabLeft => Some(Chord::ctrl_shift("pageup")),
+            Self::MoveTabRight => Some(Chord::ctrl_shift("pagedown")),
             Self::Search => Some(Chord::ctrl("k")),
             Self::Servers => Some(Chord::ctrl("s")),
             Self::NewServer => Some(Chord::ctrl("n")),
@@ -119,6 +127,8 @@ impl Action {
             Self::NewTab => strings::NEW_TAB,
             Self::CloseTab => strings::CLOSE_TAB,
             Self::NextTab => strings::NEXT_TAB,
+            Self::MoveTabLeft => strings::MOVE_TAB_LEFT,
+            Self::MoveTabRight => strings::MOVE_TAB_RIGHT,
             Self::Search => strings::SEARCH,
             Self::Servers => strings::MANAGE_SERVERS,
             Self::NewServer => strings::NEW_SERVER,

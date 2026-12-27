@@ -101,3 +101,30 @@ fn the_color_wheel_changes_the_accent_and_saves_it(cx: &mut TestAppContext) {
         .update(|_, cx| sluice_app::theme::current(cx).colors.primary);
     assert_eq!(primary, gpui_kit::rgb(0x33_66CC));
 }
+
+#[gpui_kit::test]
+fn a_double_click_on_the_divider_makes_both_lists_equal_again(cx: &mut TestAppContext) {
+    let world = World::new();
+    world.seed("settings.json", r#"{"layout":{"split_share":300}}"#);
+    let mut app = connected(&world, cx);
+
+    app.double_click(("split-columns", 1_usize));
+
+    let share = left_share(&mut app);
+    assert!((share - 0.5).abs() < 0.005, "{share}");
+    assert!(App::saved_setting(&world, "/layout/split_share").is_null());
+}
+
+#[gpui_kit::test]
+fn a_double_click_gives_the_lower_area_its_height_back(cx: &mut TestAppContext) {
+    let world = World::new();
+    world.seed(
+        "settings.json",
+        r#"{"layout":{"bottom_open":true,"bottom_height":320}}"#,
+    );
+    let mut app = connected(&world, cx);
+
+    app.double_click(("split-bottom", 1_usize));
+
+    assert_eq!(App::saved_setting(&world, "/layout/bottom_height"), 190);
+}

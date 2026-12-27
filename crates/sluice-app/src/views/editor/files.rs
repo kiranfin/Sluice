@@ -106,6 +106,32 @@ impl EditorView {
         self.turn_to(self.open[(at + step) % count].id, cx);
     }
 
+    /// Puts the tab in front one place to the right or, not `right`, to the left.
+    pub(super) fn shift_tab(&mut self, right: bool, cx: &mut Context<Self>) {
+        let Some(from) = self.position(self.front) else {
+            return;
+        };
+        let to = if right {
+            from + 1
+        } else {
+            from.saturating_sub(1)
+        };
+        self.move_tab(from, to, cx);
+    }
+
+    /// Puts the tab at `from` where the one at `to` is.
+    pub(super) fn move_tab(&mut self, from: usize, to: usize, cx: &mut Context<Self>) {
+        if from == to || from >= self.open.len() || to >= self.open.len() {
+            return;
+        }
+        let open = self.open.remove(from);
+        self.open.insert(to, open);
+        if let Some(front) = self.position(self.front) {
+            self.strip.scroll_to_item(front);
+        }
+        cx.notify();
+    }
+
     /// The place of a file among the tabs.
     pub(super) fn position(&self, id: Option<u64>) -> Option<usize> {
         self.open.iter().position(|open| Some(open.id) == id)

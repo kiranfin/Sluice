@@ -3,9 +3,11 @@
 use std::rc::Rc;
 
 use gpui_kit::{
-    AnyElement, App, AppContext as _, Axis, Div, DragMoveEvent, Empty, InteractiveElement as _,
-    IntoElement, ParentElement as _, Pixels, RenderOnce, Styled as _, Window,
+    AnyElement, App, AppContext as _, Axis, DispatchPhase, Div, DragMoveEvent, Empty,
+    HitboxBehavior, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent,
+    ParentElement as _, Pixels, RenderOnce, Styled as _, Window,
     base::TestSupportExt as _,
+    canvas,
     component::resizable::{ResizeHandle, resize_handle},
     div,
     prelude::FluentBuilder as _,
@@ -18,6 +20,7 @@ use crate::theme;
 const GAP: f32 = 8.;
 
 type ResizeHandler = Rc<dyn Fn(f32, &mut Window, &mut App)>;
+type ResetHandler = Rc<dyn Fn(&mut Window, &mut App)>;
 
 /// The divider being dragged, told apart by the id of its split.
 struct Divider(&'static str);
@@ -44,6 +47,7 @@ pub struct Split {
     first: AnyElement,
     second: AnyElement,
     on_resize: ResizeHandler,
+    on_reset: ResetHandler,
 }
 
 impl Split {
@@ -63,6 +67,7 @@ impl Split {
             first: first.into_any_element(),
             second: second.into_any_element(),
             on_resize: Rc::new(|_, _, _| {}),
+            on_reset: Rc::new(|_, _| {}),
         }
     }
 
@@ -85,6 +90,13 @@ impl Split {
     #[must_use]
     pub fn on_resize(mut self, on_resize: impl Fn(f32, &mut Window, &mut App) + 'static) -> Self {
         self.on_resize = Rc::new(on_resize);
+        self
+    }
+
+    /// Called for a double click on the divider, which asks for the size it started with.
+    #[must_use]
+    pub fn on_reset(mut self, on_reset: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+        self.on_reset = Rc::new(on_reset);
         self
     }
 }
@@ -127,7 +139,7 @@ fn handle(id: &'static str, axis: Axis) -> ResizeHandle<Divider, Empty> {
 }
 
 /// The gap with the handle in its middle.
-fn divider(id: &'static str, axis: Axis) -> impl IntoElement {
+fn divider(id: &'static str, axis: Axis, on_reset: ResetHandler) -> impl IntoElement {
     let middle = div().absolute();
     let middle = match axis {
         Axis::Horizontal => middle.left(px(GAP / 2.)).top_0().h_full().w_0(),
@@ -140,8 +152,30 @@ fn divider(id: &'static str, axis: Axis) -> impl IntoElement {
     };
     // Named for tests and scripts, which drag it.
     gap.child(middle.child(handle(id, axis)))
+        // Above the handle, which keeps the mouse from everything below it.
+        .child(double_click(on_reset))
         .id((id, 1_usize))
         .test_support()
+}
+
+/// Hears the second click of a double click without taking anything from the handle.
+fn double_click(on_reset: ResetHandler) -> impl IntoElement {
+    canvas(
+        |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal),
+        move |_, hitbox, window, _| {
+            window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
+                if phase == DispatchPhase::Capture
+                    && event.button == MouseButton::Left
+                    && event.click_count == 2
+                    && hitbox.is_hovered(window)
+                {
+                    on_reset(window, cx);
+                }
+            });
+        },
+    )
+    .absolute()
+    .inset_0()
 }
 
 /// What the pointer asks for, within the limits of both areas: a share of the room without
@@ -197,7 +231,7 @@ impl RenderOnce for Split {
                 }
             })
             .child(first.child(self.first))
-            .child(divider(id, axis))
+            .child(divider(id, axis, self.on_reset))
             .child(second.child(self.second))
     }
 }

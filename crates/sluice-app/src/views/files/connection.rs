@@ -110,6 +110,7 @@ impl Files {
         self.busy = None;
         self.note = None;
         self.question = None;
+        self.forget_server_undo();
         self.comparing = None;
         self.drop_permissions();
         self.archive = None;
@@ -122,6 +123,8 @@ impl Files {
             self.column(side, cx)
                 .update(cx, |column, cx| column.clear(Listing::Idle, cx));
         }
+        self.column(Side::Remote, cx)
+            .update(cx, |column, _| column.forget_way());
         self.shown = None;
         self.forget_work();
         // Its folder belongs to the server that is left.

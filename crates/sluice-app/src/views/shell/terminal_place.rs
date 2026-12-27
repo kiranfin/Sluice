@@ -256,7 +256,7 @@ impl Shell {
             sized: (mins.0, f32::MAX),
             rest: mins.1,
         };
-        let catalog = self.catalog.clone();
+        let (catalog, reset) = (self.catalog.clone(), self.catalog.clone());
         let split = Split::columns("split-terminal", share, limits, first, second);
         let split = split.on_resize(move |share, _, cx| {
             let terminal = Layout::thousandths(if left { share } else { 1. - share });
@@ -265,6 +265,12 @@ impl Shell {
                     move |settings| settings.layout.terminal_share = terminal,
                     cx,
                 );
+            });
+        });
+        let split = split.on_reset(move |_, cx| {
+            let terminal = Layout::default().terminal_share;
+            reset.update(cx, |catalog, cx| {
+                catalog.change_settings(move |s| s.layout.terminal_share = terminal, cx);
             });
         });
         split.into_any_element()

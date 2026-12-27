@@ -44,6 +44,14 @@ impl EditorFontSize {
     /// All sizes, smallest first.
     pub const ALL: [Self; 4] = [Self::Small, Self::Normal, Self::Large, Self::Larger];
 
+    /// The next larger size or, not `larger`, the next smaller one; the ends stay.
+    #[must_use]
+    pub fn step(self, larger: bool) -> Self {
+        let at = Self::ALL.iter().position(|size| *size == self).unwrap_or(1);
+        let next = if larger { at + 1 } else { at.saturating_sub(1) };
+        Self::ALL.get(next).copied().unwrap_or(self)
+    }
+
     /// The size in pixels.
     #[must_use]
     pub const fn pixels(self) -> u8 {
@@ -95,6 +103,15 @@ pub struct Settings {
 mod tests {
     use super::*;
     use crate::{ColorScheme, Density};
+
+    #[test]
+    fn the_letters_grow_and_shrink_one_size_at_a_time_and_stop_at_the_ends() {
+        use EditorFontSize::{Large, Larger, Normal, Small};
+        assert_eq!(Normal.step(true), Large);
+        assert_eq!(Normal.step(false), Small);
+        assert_eq!(Larger.step(true), Larger);
+        assert_eq!(Small.step(false), Small);
+    }
 
     #[test]
     fn missing_values_fall_back_to_the_defaults() {

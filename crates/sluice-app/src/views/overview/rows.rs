@@ -24,6 +24,12 @@ fn fixed(does: Text, chords: &[Chord]) -> Row {
     (does.into(), keys.join(", ").into())
 }
 
+/// A line for a key with Alt, which a [`Chord`] cannot hold and which cannot be changed.
+fn with_alt(does: Text, key: &'static str) -> Row {
+    let key = keys::label(&Chord::plain(key));
+    (does.into(), format!("Alt+{key}").into())
+}
+
 /// A key held with Shift only, to show it.
 fn shifted(key: &str) -> Chord {
     Chord::pressed(key, false, true)
@@ -60,6 +66,8 @@ fn files(cx: &App) -> Vec<Row> {
     rows.extend([
         fixed(strings::KEY_DOES_OPEN, &[plain("enter")]),
         fixed(strings::KEY_DOES_FOLDER_UP, &[plain("backspace")]),
+        with_alt(strings::KEY_DOES_GO_BACK, "left"),
+        with_alt(strings::KEY_DOES_GO_FORWARD, "right"),
         fixed(
             strings::KEY_DOES_MOVE,
             &["up", "down", "home", "end", "pageup", "pagedown"].map(plain),

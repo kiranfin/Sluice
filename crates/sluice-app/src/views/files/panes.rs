@@ -85,7 +85,7 @@ impl Files {
             sized: (COLUMN_MIN, f32::MAX),
             rest: COLUMN_MIN,
         };
-        let catalog = self.catalog.clone();
+        let (catalog, reset) = (self.catalog.clone(), self.catalog.clone());
         let split = Split::columns(
             "split-columns",
             share,
@@ -97,6 +97,12 @@ impl Files {
             let share = Some(Layout::thousandths(share));
             catalog.update(cx, |catalog, cx| {
                 catalog.drag_settings(move |settings| settings.layout.split_share = share, cx);
+            });
+        })
+        // Without a share both lists are equal.
+        .on_reset(move |_, cx| {
+            reset.update(cx, |catalog, cx| {
+                catalog.change_settings(|settings| settings.layout.split_share = None, cx);
             });
         });
         div().flex_1().min_h_0().child(split).into_any_element()

@@ -31,6 +31,11 @@ pub const KEY_DOES_OPEN: Text = Text::new("Öffnen", "Open");
 /// See [`KEY_DOES_PREVIOUS_TAB`].
 pub const KEY_DOES_FOLDER_UP: Text = Text::new("Ordner darüber", "Folder above");
 /// See [`KEY_DOES_PREVIOUS_TAB`].
+pub const KEY_DOES_GO_BACK: Text =
+    Text::new("Zurück zum Ordner davor", "Back to the folder before");
+/// See [`KEY_DOES_PREVIOUS_TAB`].
+pub const KEY_DOES_GO_FORWARD: Text = Text::new("Wieder vor", "Forward again");
+/// See [`KEY_DOES_PREVIOUS_TAB`].
 pub const KEY_DOES_MOVE: Text = Text::new("Durch die Liste gehen", "Move through the list");
 /// See [`KEY_DOES_PREVIOUS_TAB`].
 pub const KEY_DOES_EXTEND: Text = Text::new("Bis dorthin auswählen", "Select up to there");

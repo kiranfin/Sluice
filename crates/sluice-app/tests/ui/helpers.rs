@@ -19,7 +19,7 @@ fn linked<'a>(world: &World, names: &[&str], cx: &'a mut TestAppContext) -> App<
 }
 
 /// What the rows of a list are called, from the top.
-fn names(app: &mut App<'_>, list: &'static str) -> Vec<String> {
+pub(crate) fn names(app: &mut App<'_>, list: &'static str) -> Vec<String> {
     let count = app.count(list);
     app.cx.update(|window, _| {
         (0..count)

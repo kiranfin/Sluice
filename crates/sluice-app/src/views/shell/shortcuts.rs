@@ -206,6 +206,8 @@ impl Shell {
                 let step = if back { count - 1 } else { 1 };
                 self.show_tab((front + step) % count, window, cx);
             }
+            Action::MoveTabLeft => self.move_tab(front, front.saturating_sub(1), cx),
+            Action::MoveTabRight => self.move_tab(front, front + 1, cx),
             Action::Search => self.open_search(window, cx),
             Action::Servers => self.manage_chosen(window, cx),
             Action::NewServer => self.manage(None, window, cx),

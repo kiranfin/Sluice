@@ -3,17 +3,20 @@
 mod filter;
 mod listing;
 mod order;
+mod travel;
 
 use std::{collections::HashMap, rc::Rc, time::Instant};
 
 use gpui_kit::{Context, Entity, EventEmitter, SharedString, UniformListScrollHandle};
-use sluice_core::{Entry, Mark, SortOrder, TypeAhead};
+use sluice_core::{Entry, History, Mark, SortOrder, TypeAhead, Way};
 
 use super::{
     Catalog,
     place::{Listing, Place, Source},
     selection::{Pick, Selection},
 };
+
+pub use travel::Origin as ColumnOrigin;
 
 /// What the user did in a column.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -50,6 +53,10 @@ pub struct Column {
     request: u64,
     /// The same for typed folders, which are read before the list changes.
     typed: u64,
+    /// The folders before and after the one on screen.
+    history: History<travel::Step>,
+    /// The way and the number of steps that are being read.
+    travelling: Option<(Way, usize)>,
     /// Whether hidden entries were listed and in which order, the last time.
     arranged: (bool, SortOrder),
     /// Scroll position of the list.
@@ -77,6 +84,8 @@ impl Column {
             marks: Rc::default(),
             request: 0,
             typed: 0,
+            history: History::default(),
+            travelling: None,
             arranged: (false, SortOrder::default()),
             scroll: UniformListScrollHandle::new(),
         }

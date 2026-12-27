@@ -2,7 +2,7 @@
 //! files can have done to them is in the commands.
 
 use gpui_kit::{Context, KeyDownEvent, Keystroke, Point, Window, point, px};
-use sluice_core::EntryKind;
+use sluice_core::{EntryKind, Way};
 
 use super::{column::ColumnView, command::Command, side::Request};
 use crate::{
@@ -25,6 +25,19 @@ fn written(stroke: &Keystroke) -> Option<&str> {
         .key_char
         .as_deref()
         .filter(|text| !text.is_empty() && !text.contains(blank))
+}
+
+/// Alt with an arrow goes along the folders that were shown.
+fn along(stroke: &Keystroke) -> Option<Way> {
+    let held = stroke.modifiers;
+    if !held.alt || held.control || held.shift || held.platform {
+        return None;
+    }
+    match stroke.key.as_str() {
+        "left" => Some(Way::Back),
+        "right" => Some(Way::Forward),
+        _ => None,
+    }
 }
 
 /// Whether the key asks for a context menu.
@@ -53,6 +66,10 @@ impl ColumnView {
         }
         if let Some(text) = written(stroke) {
             return self.jump_to(text, window, cx);
+        }
+        // Fixed keys, because the keys that can be chosen know no Alt.
+        if let Some(way) = along(stroke) {
+            return self.travel(way, cx);
         }
         // A key the user gave to a command is that command's.
         if Command::ALL.into_iter().any(|one| one.takes(stroke, cx)) {

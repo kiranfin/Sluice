@@ -11,6 +11,7 @@ mod dialog;
 mod diff_view;
 mod dock;
 mod drag;
+pub(crate) mod edge_scroll;
 mod editor_frame;
 mod file_list;
 mod file_name;
@@ -70,7 +71,7 @@ pub use diff_view::{
     DiffLines, DiffText, diff_focus, diff_lines, set_patch, set_split, step_change,
 };
 pub use dock::{DockTab, dock};
-pub use drag::{DragChip, DropTarget, drop_zone};
+pub use drag::{DragChip, DropTarget, drop_zone, hush};
 pub use editor_frame::{EditorFrame, progress_bar};
 pub use file_list::{FileEntry, FileRow, file_list};
 pub use filter_bar::filter_bar;

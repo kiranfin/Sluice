@@ -209,6 +209,21 @@ impl Shell {
         }
     }
 
+    /// Puts the tab at `from` where the one at `to` is. The one on screen stays on screen.
+    pub(super) fn move_tab(&mut self, from: usize, to: usize, cx: &mut Context<Self>) {
+        let count = self.tabs.list.len();
+        if from == to || from >= count || to >= count {
+            return;
+        }
+        let front = self.tabs.front().id;
+        let tab = self.tabs.list.remove(from);
+        self.tabs.list.insert(to, tab);
+        self.tabs.front = self.tabs.position(front).unwrap_or(to);
+        self.tabs.scroll.scroll_to_item(self.tabs.front);
+        self.remember_tabs(cx);
+        cx.notify();
+    }
+
     /// Closes a tab without asking. The last one makes way for an empty one.
     pub(super) fn drop_tab(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
         let was_front = index == self.tabs.front;

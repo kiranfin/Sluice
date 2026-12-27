@@ -1,6 +1,6 @@
 //! One pull: where it began, which rows it reaches, and the list moving on at its edge.
 
-use std::{cell::RefCell, rc::Rc, time::Duration};
+use std::{cell::RefCell, rc::Rc};
 
 use gpui_kit::{
     App, Bounds, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, Point,
@@ -8,11 +8,10 @@ use gpui_kit::{
 };
 
 use super::{OnSweep, Swept};
+use crate::components::edge_scroll::{self, TICK};
 
 /// How far the pointer moves before a press becomes a pull.
 const THRESHOLD: f64 = 4.;
-/// How often the list moves on while the pointer is past its edge.
-const TICK: Duration = Duration::from_millis(16);
 
 pub(super) type Shared = Rc<RefCell<State>>;
 
@@ -44,23 +43,6 @@ impl Pull {
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
         let row = rows.floor() as usize;
         row
-    }
-
-    /// Moves the list on if `y` is above or below it, faster the further out it is.
-    fn scroll_on(&self, y: Pixels) {
-        let bounds = self.bounds();
-        let out = f32::from((y - bounds.bottom()).max(px(0.)) + (y - bounds.top()).min(px(0.)));
-        if out == 0. {
-            return;
-        }
-        let step = px((out.abs() / 4. + 2.)
-            .min(f32::from(self.row) * 3.)
-            .copysign(out));
-        let held = self.scroll.0.borrow();
-        let offset = held.base_handle.offset();
-        let lowest = -held.base_handle.max_offset().y;
-        let next = (offset.y - step).clamp(lowest, px(0.));
-        held.base_handle.set_offset(point(offset.x, next));
     }
 }
 
@@ -227,7 +209,7 @@ fn start(state: &Shared, pull: &Pull, window: &mut Window, cx: &mut App) {
                 let Some(pointer) = pointer else {
                     return false;
                 };
-                told.scroll_on(pointer.y);
+                edge_scroll::scroll_on(&told.scroll, (told.row, px(0.)), pointer.y);
                 // Also after a turn of the wheel, which moves the rows under the pointer.
                 let reached = state.borrow_mut().reach(&told);
                 if let Some(swept) = reached {

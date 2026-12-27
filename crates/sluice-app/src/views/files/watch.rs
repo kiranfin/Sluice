@@ -4,7 +4,7 @@ use gpui_kit::{Context, Entity, Pixels, Point, Window};
 
 use super::{
     Files, FilesEvent, column::ColumnView, command::Command, copy::Sending, dialogs::Question,
-    side::Request, side::Side,
+    moving::Move, side::Request, side::Side,
 };
 use crate::{
     components::{MenuLine, OpenMenu},
@@ -121,6 +121,19 @@ impl Files {
                 entries,
                 into,
             } => self.copy(from, entries.clone(), into, cx),
+            Request::Move {
+                from,
+                entries,
+                into,
+            } => {
+                let wanted = Move {
+                    from: from.clone(),
+                    into: into.clone(),
+                    entries: entries.clone(),
+                };
+                self.ask_move(wanted, cx);
+            }
+            Request::Hover(side, folder) => self.drag_over(*side, folder.clone(), cx),
             Request::Rename { folder, from, to } => {
                 self.rename(folder.clone(), from.clone(), to, cx);
             }

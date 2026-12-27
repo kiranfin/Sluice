@@ -31,6 +31,19 @@
 - The wheel moves lists, forms and the editor over a few frames instead of at once. "Animationen
   reduzieren" under Einstellungen, Aussehen turns that off.
 - Everything that scrolls has a thin bar that shows while it moves and under the pointer.
+- Dropping on a folder or on a part of the path of the same side moves into it, and the chip at
+  the pointer says whether something is moved or sent. Nothing is ever replaced: a name that is
+  taken stays where it is and is named. "Rückgängig" takes a move back for ten seconds, a live
+  server asks first, and what is open in the editor follows.
+- "Verschieben …" in the right click menu does the same with a field for the folder.
+- While something is dragged, a folder opens under the resting pointer, the list scrolls at its
+  edges, and Escape ends the drag and shows the folder one came from.
+- Back and forward: the side buttons of the mouse and Alt+Left or Alt+Right go through the
+  folders a side has shown. Backspace still goes one folder up.
+- Tabs of connections and of the editor are dragged into another order, or moved with
+  Ctrl+Shift+Page up and Page down.
+- A double click on the divider between two areas brings back its size, and Ctrl with the wheel
+  changes the letters of the editor.
 
 ## 0.14.1
 

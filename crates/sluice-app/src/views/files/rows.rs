@@ -148,6 +148,7 @@ impl ColumnView {
         let anywhere = chosen && self.marking.is_none();
         row.draggable(
             Dragged {
+                tab: self.tab,
                 from: place,
                 entries,
             },

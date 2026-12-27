@@ -48,7 +48,10 @@ type Handle = Box<dyn FnOnce(Stateful<Div>) -> Stateful<Div>>;
 fn chip_of<T>(
     chip: SharedString,
 ) -> impl Fn(&T, Point<Pixels>, &mut Window, &mut App) -> Entity<DragChip> + 'static {
-    move |_, grab, _, cx| cx.new(|_| DragChip::new(chip.clone(), grab))
+    move |_, grab, _, cx| {
+        let chip = DragChip::new(chip.clone(), grab, cx);
+        cx.new(|_| chip)
+    }
 }
 
 type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;

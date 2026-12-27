@@ -4,7 +4,7 @@
 use gpui_kit::Context;
 use sluice_remote::{Folder, Plan};
 
-use super::{Files, Wording, shortened};
+use super::{Files, wording::Wording, wording::shortened};
 use crate::{components::ButtonKind, strings};
 
 impl Files {
@@ -46,6 +46,7 @@ pub(super) fn upload_wording(plan: &Plan, server: &str, compared: bool, kept: bo
         title: title.into(),
         body: strings::live_upload_body(server, compared, newer, kept).into(),
         names: shortened(&names),
+        field: None,
         confirm: (confirm.get(), ButtonKind::Danger),
         cancel: true,
         live: true,

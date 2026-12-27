@@ -9,11 +9,12 @@ use gpui_kit::{
 use super::code_editor::without_ligatures;
 use crate::theme;
 
-/// `text` above the lower edge of its parent, followed by `code` in fixed pitch.
+/// `text` above the lower edge of its parent, followed by `code` in fixed pitch, and a
+/// button if there is something to do about it.
 pub fn toast(
     id: &'static str,
     text: impl Into<SharedString>,
-    code: Option<SharedString>,
+    (code, action): (Option<SharedString>, Option<AnyElement>),
     cx: &App,
 ) -> AnyElement {
     let c = &theme::current(cx).colors;
@@ -39,9 +40,12 @@ pub fn toast(
         .test_support()
         .role(Role::Status)
         .aria_label(text.clone())
+        // A click on it is not one on what lies below.
+        .occlude()
         .max_w(gpui_kit::relative(0.8))
         .flex()
         .flex_wrap()
+        .items_center()
         .gap_x(px(6.))
         .px(px(14.))
         .py(px(9.))
@@ -51,7 +55,8 @@ pub fn toast(
         .border_color(c.line)
         .shadow(vec![shadow])
         .child(div().min_w_0().child(text))
-        .children(code);
+        .children(code)
+        .children(action.map(|action| div().flex_shrink_0().ml(px(6.)).child(action)));
     div()
         .absolute()
         .left_0()

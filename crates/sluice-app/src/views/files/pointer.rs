@@ -1,6 +1,6 @@
 //! What the mouse does in a column.
 
-use gpui_kit::{ClickEvent, Context, Pixels, Point, Window};
+use gpui_kit::{ClickEvent, Context, Pixels, Point, SharedString, Window};
 use sluice_core::EntryKind;
 
 use super::{
@@ -10,23 +10,29 @@ use super::{
 use crate::{
     components::DropTarget,
     model::{Pick, Place},
+    strings,
 };
 
 impl ColumnView {
-    /// Takes what is dragged from the other side, and on the server also Explorer files,
-    /// into the folder `into`.
+    /// Takes what is dragged into the folder `into`: copies from the other side, moves from
+    /// this one, and on the server also uploads Explorer files.
     pub(super) fn target(&self, into: Place, cx: &mut Context<Self>) -> DropTarget<Dragged> {
-        let side = self.side;
-        let (view, folder) = (cx.entity(), into.clone());
+        let (tab, side) = (self.tab, self.side);
+        let (goes, said, over) = (into.clone(), into.clone(), into.clone());
+        let (view, hovering) = (cx.entity(), cx.entity());
+        let folder = into.clone();
         let target = DropTarget::new(
-            move |drag: &Dragged| Side::of(&drag.from) != side,
+            move |drag: &Dragged| drag.tab == tab && drag.goes_into(&goes),
             move |drag, _, cx| {
-                let request = Request::Copy {
-                    from: drag.from.clone(),
-                    entries: drag.entries.to_vec(),
-                    into: folder.clone(),
-                };
+                let request = dropped(drag, folder.clone());
                 view.update(cx, |_, cx| cx.emit(request));
+            },
+        )
+        .over(
+            move |drag| effect(drag, &said),
+            move |cx| {
+                let request = Request::Hover(side, over.clone());
+                hovering.update(cx, |_, cx| cx.emit(request));
             },
         );
         let Place::Remote(folder) = into else {
@@ -102,5 +108,32 @@ impl ColumnView {
             self.focus.focus(window, cx);
         }
         cx.emit(Request::Activate(self.side));
+    }
+}
+
+/// What letting `drag` go over `into` asks for.
+fn dropped(drag: &Dragged, into: Place) -> Request {
+    let (from, entries) = (drag.from.clone(), drag.entries.to_vec());
+    if Side::of(&from) == Side::of(&into) {
+        Request::Move {
+            from,
+            entries,
+            into,
+        }
+    } else {
+        Request::Copy {
+            from,
+            entries,
+            into,
+        }
+    }
+}
+
+/// What the chip says while `drag` is over `into`.
+fn effect(drag: &Dragged, into: &Place) -> SharedString {
+    match (Side::of(&drag.from), Side::of(into)) {
+        (Side::Local, Side::Remote) => strings::UPLOAD.into(),
+        (Side::Remote, Side::Local) => strings::DOWNLOAD.into(),
+        _ => strings::move_into(&into.name()).into(),
     }
 }

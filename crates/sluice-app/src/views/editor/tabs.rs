@@ -45,7 +45,11 @@ impl EditorView {
             .collect();
         let (shown, closed) = (ids.clone(), ids);
         let (show, close) = (cx.entity(), cx.entity());
+        let moved = cx.entity();
         let actions = TabActions {
+            move_to: Box::new(move |from, to, _, cx| {
+                moved.update(cx, |this, cx| this.move_tab(from, to, cx));
+            }),
             show: Box::new(move |index, window, cx| {
                 if let Some(&id) = shown.get(index) {
                     show.update(cx, |this, cx| {

@@ -192,7 +192,7 @@ impl Shell {
             sized: HEIGHTS,
             rest: PAGE_MIN,
         };
-        let catalog = self.catalog.clone();
+        let (catalog, reset) = (self.catalog.clone(), self.catalog.clone());
         Split::rows("split-bottom", height, limits, content, lower)
             .on_resize(move |height, _, cx| {
                 // Heights of a window are far below the largest number that fits.
@@ -200,6 +200,12 @@ impl Shell {
                 let height = height.round() as u16;
                 catalog.update(cx, |catalog, cx| {
                     catalog.drag_settings(move |s| s.layout.bottom_height = height, cx);
+                });
+            })
+            .on_reset(move |_, cx| {
+                let height = sluice_core::Layout::default().bottom_height;
+                reset.update(cx, |catalog, cx| {
+                    catalog.change_settings(move |s| s.layout.bottom_height = height, cx);
                 });
             })
             .into_any_element()

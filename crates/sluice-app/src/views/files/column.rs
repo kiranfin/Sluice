@@ -1,11 +1,11 @@
 //! One side of the file view: heading, path, sort headings and what fills the list.
 
 use gpui_kit::{
-    AnyElement, Context, Entity, EventEmitter, FocusHandle, InteractiveElement as _, IntoElement,
-    MouseButton, MouseDownEvent, NavigationDirection, ParentElement as _, Render, Styled as _,
-    Window, div,
+    AnyElement, Context, Entity, EntityId, EventEmitter, FocusHandle, InteractiveElement as _,
+    IntoElement, MouseButton, MouseDownEvent, NavigationDirection, ParentElement as _, Render,
+    Styled as _, Window, div,
 };
-use sluice_core::TypeAhead;
+use sluice_core::{TypeAhead, Way};
 
 use super::{
     editor::Editor,
@@ -21,6 +21,8 @@ use crate::{
 
 pub(super) struct ColumnView {
     pub(super) side: Side,
+    /// The view both columns belong to.
+    pub(super) tab: EntityId,
     pub(super) model: Entity<Column>,
     pub(super) session: Entity<Session>,
     pub(super) catalog: Entity<Catalog>,
@@ -43,7 +45,7 @@ impl EventEmitter<Request> for ColumnView {}
 
 impl ColumnView {
     pub(super) fn new(
-        side: Side,
+        (side, tab): (Side, EntityId),
         model: Entity<Column>,
         session: Entity<Session>,
         (catalog, edits): (Entity<Catalog>, Entity<Edits>),
@@ -70,6 +72,7 @@ impl ColumnView {
         .detach();
         Self {
             side,
+            tab,
             model,
             session,
             catalog,
@@ -100,6 +103,11 @@ impl ColumnView {
     pub(super) fn set_active(&mut self, active: bool, cx: &mut Context<Self>) {
         self.active = active;
         cx.notify();
+    }
+
+    /// Goes back or forward through the folders this side has shown.
+    pub(super) fn travel(&mut self, way: Way, cx: &mut Context<Self>) {
+        self.model.update(cx, |column, cx| column.travel(way, cx));
     }
 
     /// The list and, while a name cannot be used, why.
@@ -133,10 +141,14 @@ impl Render for ColumnView {
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::key))
             .capture_any_mouse_down(cx.listener(|this, _, window, cx| this.press(window, cx)))
-            // The side button of the mouse leaves the folder under the pointer.
+            // The side buttons of the mouse act on the side under the pointer.
             .on_mouse_down(
                 MouseButton::Navigate(NavigationDirection::Back),
-                cx.listener(|this, _, _, cx| this.model.update(cx, Column::up)),
+                cx.listener(|this, _, _, cx| this.travel(Way::Back, cx)),
+            )
+            .on_mouse_down(
+                MouseButton::Navigate(NavigationDirection::Forward),
+                cx.listener(|this, _, _, cx| this.travel(Way::Forward, cx)),
             )
             // The rows take the right button before this does.
             .on_mouse_down(

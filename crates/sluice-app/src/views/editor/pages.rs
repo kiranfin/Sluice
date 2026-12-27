@@ -143,7 +143,17 @@ impl EditorView {
         let size = self.catalog.read(cx).settings().editor_font_size;
         let size = px(f32::from(size.pixels()));
         let code = open.code.as_ref();
-        let editor = code.map(|code| CodeEditor::new(&code.state).text_size(size));
+        let editor = code.map(|code| {
+            let catalog = self.catalog.clone();
+            CodeEditor::new(&code.state)
+                .text_size(size)
+                .on_zoom(move |larger, _, cx| {
+                    catalog.update(cx, |catalog, cx| {
+                        let size = catalog.settings().editor_font_size.step(larger);
+                        catalog.change_settings(move |s| s.editor_font_size = size, cx);
+                    });
+                })
+        });
         div()
             .size_full()
             .flex()

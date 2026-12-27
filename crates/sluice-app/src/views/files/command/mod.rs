@@ -28,6 +28,7 @@ pub(crate) enum Command {
     Unpack,
     Pack,
     Rename,
+    Move,
     Delete,
     TerminalHere,
     Permissions,
@@ -46,7 +47,7 @@ pub(crate) enum Command {
 
 impl Command {
     /// Every command, in the order of the overview of keys.
-    pub(crate) const ALL: [Self; 25] = [
+    pub(crate) const ALL: [Self; 26] = [
         Self::UploadAll,
         Self::Compare,
         Self::Upload,
@@ -57,6 +58,7 @@ impl Command {
         Self::Unpack,
         Self::Pack,
         Self::Rename,
+        Self::Move,
         Self::Delete,
         Self::TerminalHere,
         Self::Permissions,
@@ -88,6 +90,7 @@ impl Command {
             Self::Unpack => "unpack",
             Self::Pack => "pack",
             Self::Rename => "rename",
+            Self::Move => "move",
             Self::Delete => "delete",
             Self::TerminalHere => "terminal-here",
             Self::Permissions => "permissions",
@@ -118,6 +121,7 @@ impl Command {
             Self::Unpack => strings::UNPACK_MENU,
             Self::Pack => strings::PACK_MENU,
             Self::Rename => strings::RENAME,
+            Self::Move => strings::MOVE,
             Self::Delete => strings::DELETE,
             Self::TerminalHere => strings::TERMINAL_HERE,
             Self::Permissions => strings::PERMISSIONS,
@@ -158,7 +162,12 @@ impl Command {
             Self::Deselect => Some(Chord::plain("escape")),
             Self::Refresh => Some(Chord::plain("f5")),
             // Rare ones have no key of their own unless the user gives them one.
-            Self::Unpack | Self::Pack | Self::CopyScp | Self::CopyWeb | Self::LinkFolders => None,
+            Self::Move
+            | Self::Unpack
+            | Self::Pack
+            | Self::CopyScp
+            | Self::CopyWeb
+            | Self::LinkFolders => None,
         }
     }
 
@@ -216,6 +225,7 @@ impl Command {
             Self::Preview => "image",
             Self::Edit | Self::TypePath => "edit",
             Self::Rename => "rename",
+            Self::Move => "forward",
             Self::Delete => "trash",
             Self::FollowLog | Self::TerminalHere => "term",
             Self::Unpack | Self::Pack => "box",

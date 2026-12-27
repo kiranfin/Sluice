@@ -24,7 +24,7 @@ mod transfers;
 
 pub use archives::{ArchiveEnded, ArchiveRun, ArchiveTask, ArchiveWork, Archives};
 pub use catalog::Catalog;
-pub use column::{Column, ColumnEvent};
+pub use column::{Column, ColumnEvent, ColumnOrigin};
 pub use comparison::Review;
 pub use difference::{Difference, Origin, Patches, Unread, Version, Versions};
 pub use edits::{

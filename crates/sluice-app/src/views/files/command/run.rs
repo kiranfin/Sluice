@@ -44,7 +44,7 @@ impl Files {
             Command::Unpack => self.unpackable(cx).is_some(),
             Command::Pack => self.packable(cx).is_some(),
             Command::Rename => selected == 1,
-            Command::Delete => selected > 0,
+            Command::Move | Command::Delete => selected > 0,
             Command::Permissions => self.has_rights_to_change(cx),
             Command::NewFolder => {
                 matches!(column.listing(), Listing::Ready | Listing::Missing)
@@ -78,6 +78,7 @@ impl Files {
                         .update(cx, |view, cx| view.start_rename(window, cx));
                 }
             }
+            Command::Move => self.ask_move_to(window, cx),
             Command::Delete => self.ask_delete(cx),
             Command::Permissions => self.ask_permissions(window, cx),
             Command::TerminalHere => self.open_terminal_here(cx),
@@ -174,6 +175,7 @@ impl Files {
         lines.extend([
             MenuLine::Separator,
             line(Command::Rename),
+            line(Command::Move),
             line(Command::Delete),
             MenuLine::Separator,
             line(Command::NewFolder),
