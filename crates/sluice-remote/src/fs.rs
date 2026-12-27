@@ -3,11 +3,11 @@
 use std::{any::Any, future::Future, pin::Pin, sync::Arc};
 
 use secrecy::SecretString;
-use sluice_core::{Entry, HostKey, RemotePath, TerminalSize};
+use sluice_core::{Entry, HostKey, RemotePath, SearchQuestion, TerminalSize};
 
 use crate::{
     Control, Execution, Gate, Job, ModeJob, ModeReport, ModeRun, Questions, Receipt, RemoteError,
-    Shell, Target,
+    Searching, Shell, Target,
     ssh::{Credential, HeldKey},
 };
 
@@ -70,6 +70,10 @@ pub trait RemoteFs: Any + Send + Sync {
 
     /// Like [`RemoteFs::follow`], with `sudo`, for a file the account may not read.
     fn follow_as_root(&self, path: RemotePath) -> Pending<Execution>;
+
+    /// Looks through `folder` and everything below it for what `question` asks. Without
+    /// commands on the server, only names are looked at. Letting go of the result stops it.
+    fn search(&self, folder: RemotePath, question: SearchQuestion) -> Searching;
 
     /// Keeps the password for `sudo` as long as this connection, or forgets it. `false` for
     /// one that `sudo` could not take.

@@ -37,6 +37,7 @@ mod saves;
 mod search;
 mod server_command;
 mod server_icon;
+mod server_search;
 mod settings;
 mod shell_quote;
 mod shortcut;
@@ -87,6 +88,10 @@ pub use saves::{MOST_AT_ONCE, Saved, Verdict, save_target};
 pub use search::{keeps, marked, search};
 pub use server_command::{CommandError, CommandId, ServerCommand};
 pub use server_icon::ServerIcon;
+pub use server_search::{
+    HitCount, LookIn, MOST_FILE_BYTES, MOST_HITS, MOST_HITS_IN_FILE, MOST_LINE_LETTERS, SearchHit,
+    SearchQuestion,
+};
 pub use settings::{EditWith, EditorFontSize, Settings};
 pub use shell_quote::shell_quote;
 pub use shortcut::{Binding, Chord, Reach, Shortcuts, Unusable};

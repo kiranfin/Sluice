@@ -18,7 +18,8 @@ use ask::Ask;
 use code::Code;
 use gpui_kit::{
     AnyElement, Context, Entity, EventEmitter, FocusHandle, InteractiveElement, IntoElement,
-    ParentElement as _, Render, Styled as _, Task, Window, div,
+    ParentElement as _, Render, Styled as _, Task, Window, base::input::RopeExt as _,
+    component::input::Position, div,
 };
 use popup::Popup;
 use search::Search;
@@ -117,6 +118,7 @@ impl EditorView {
         }
         let loaded = self.load(window, cx);
         self.follow_wrap(window, cx);
+        self.follow_line(window, cx);
         if !wanted {
             if let Some(back) = self.back.take() {
                 back.focus(window, cx);
@@ -166,6 +168,30 @@ impl EditorView {
                 false
             }
         }
+    }
+
+    /// Goes to the line a search asked for, once there is a text.
+    fn follow_line(&self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(open) = &self.open else {
+            return;
+        };
+        let Some(state) = open.code.as_ref().map(|code| code.state.clone()) else {
+            return;
+        };
+        let line = self.edits.update(cx, |edits, _| edits.take_line(open.id));
+        let Some(line) = line else {
+            return;
+        };
+        // It can only scroll to the line once the text has been drawn, which it is by the
+        // time this runs.
+        window.defer(cx, move |window, cx| {
+            state.update(cx, |state, cx| {
+                let last = state.text().lines_len().saturating_sub(1);
+                let line = usize::try_from(line.saturating_sub(1)).unwrap_or(last);
+                let line = u32::try_from(line.min(last)).unwrap_or(u32::MAX);
+                state.set_cursor_position(Position::new(line, 0), window, cx);
+            });
+        });
     }
 
     /// Breaks long lines, or stops to, when the setting changed.

@@ -36,6 +36,11 @@ impl IgnoreRules {
         self.0.join(", ")
     }
 
+    /// The names and patterns, one by one.
+    pub(crate) fn patterns(&self) -> &[String] {
+        &self.0
+    }
+
     /// Whether an entry called `name` is left out.
     #[must_use]
     pub fn matches(&self, name: &str) -> bool {
@@ -47,7 +52,7 @@ impl IgnoreRules {
 }
 
 /// Whether `name` fits `pattern`, in which `*` stands for any text.
-fn wildcard(pattern: &str, name: &str) -> bool {
+pub(crate) fn wildcard(pattern: &str, name: &str) -> bool {
     let mut parts = pattern.split('*');
     let first = parts.next().unwrap_or_default();
     let Some(mut rest) = name.strip_prefix(first) else {

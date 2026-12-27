@@ -123,5 +123,7 @@ impl Files {
         }
         self.shown = None;
         self.forget_work();
+        // Its folder belongs to the server that is left.
+        self.search = None;
     }
 }

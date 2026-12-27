@@ -19,6 +19,7 @@ pub struct Segmented<T: Copy + PartialEq + 'static> {
     selected: T,
     on_pick: PickHandler<T>,
     vertical: bool,
+    off: Option<T>,
 }
 
 impl<T: Copy + PartialEq + 'static> Segmented<T> {
@@ -35,7 +36,15 @@ impl<T: Copy + PartialEq + 'static> Segmented<T> {
             selected,
             on_pick: Rc::new(on_pick),
             vertical: false,
+            off: None,
         }
+    }
+
+    /// Dims one option and takes no click on it, for one that does not work here.
+    #[must_use]
+    pub fn disabled(mut self, value: Option<T>) -> Self {
+        self.off = value;
+        self
     }
 
     /// Stacks the options, for a list of pages.
@@ -52,6 +61,7 @@ impl<T: Copy + PartialEq + 'static> RenderOnce for Segmented<T> {
         let segments = self.options.into_iter().enumerate().map(|(index, option)| {
             let (value, label) = option;
             let selected = value == self.selected;
+            let off = self.off == Some(value);
             let on_pick = Rc::clone(&self.on_pick);
             let accent = c.accent;
             let shadow = BoxShadow {
@@ -74,6 +84,8 @@ impl<T: Copy + PartialEq + 'static> RenderOnce for Segmented<T> {
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(if selected { c.text } else { c.muted })
                 .when(selected, |this| this.bg(c.float).shadow(vec![shadow]))
+                .disabled(off)
+                .when(off, |this| this.opacity(0.45))
                 .on_click(move |_, window, cx| on_pick(value, window, cx))
                 .child(label)
         });

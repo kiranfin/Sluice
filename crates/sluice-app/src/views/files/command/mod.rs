@@ -19,6 +19,7 @@ use crate::{
 pub(crate) enum Command {
     UploadAll,
     Compare,
+    SearchServer,
     Upload,
     Download,
     Edit,
@@ -42,7 +43,7 @@ pub(crate) enum Command {
 
 impl Command {
     /// Every command, in the order of the overview of keys.
-    pub(crate) const ALL: [Self; 21] = [
+    pub(crate) const ALL: [Self; 22] = [
         Self::UploadAll,
         Self::Compare,
         Self::Upload,
@@ -57,6 +58,7 @@ impl Command {
         Self::ChooseFolder,
         Self::TypePath,
         Self::Filter,
+        Self::SearchServer,
         Self::CopyPath,
         Self::CopyScp,
         Self::CopyWeb,
@@ -71,6 +73,7 @@ impl Command {
         match self {
             Self::UploadAll => "upload-all",
             Self::Compare => "compare",
+            Self::SearchServer => "search-server",
             Self::Upload => "upload",
             Self::Download => "download",
             Self::Edit => "edit",
@@ -97,6 +100,7 @@ impl Command {
         match self {
             Self::UploadAll => strings::UPLOAD_ALL,
             Self::Compare => strings::COMPARE,
+            Self::SearchServer => strings::SEARCH_SERVER,
             Self::Upload => strings::UPLOAD,
             Self::Download => strings::DOWNLOAD,
             Self::Edit => strings::EDIT,
@@ -123,6 +127,7 @@ impl Command {
         match self {
             Self::UploadAll => Some(Chord::ctrl_shift("u")),
             Self::Compare => Some(Chord::plain("f6")),
+            Self::SearchServer => Some(Chord::ctrl_shift("f")),
             Self::Upload => Some(Chord::ctrl("u")),
             Self::Download => Some(Chord::ctrl("d")),
             Self::Edit => Some(Chord::plain("f4")),
@@ -193,7 +198,7 @@ impl Command {
             Self::Permissions => "config",
             Self::NewFolder => "new-folder",
             Self::ChooseFolder => "folder",
-            Self::Filter => "find",
+            Self::Filter | Self::SearchServer => "find",
             Self::CopyPath | Self::CopyScp => "copy",
             Self::CopyWeb => "globe",
             Self::LinkFolders => "transfers",

@@ -32,6 +32,8 @@ impl Files {
             Command::Deselect => selected > 0,
             Command::Edit => self.editable(cx).is_some(),
             Command::FollowLog => self.followable(cx).is_some(),
+            // It only reads, so it need not wait for a change to end.
+            Command::SearchServer => self.search_folder(cx).is_some(),
             // One change after the other.
             _ if self.busy.is_some() => false,
             Command::UploadAll => self.pending_count(cx) > 0,
@@ -65,6 +67,7 @@ impl Files {
         match command {
             Command::UploadAll => self.upload_all(cx),
             Command::Compare => self.start_comparison(window, cx),
+            Command::SearchServer => self.start_search(window, cx),
             Command::Upload | Command::Download => self.send_selection(cx),
             Command::Rename => {
                 if let Some((side, ..)) = self.selection(cx) {

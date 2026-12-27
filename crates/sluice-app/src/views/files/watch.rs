@@ -80,6 +80,10 @@ impl Files {
             ColumnEvent::Unopened { place, reason } => {
                 self.tell_unopened(place, reason.clone(), cx);
             }
+            ColumnEvent::NotShown(name) => {
+                self.note = Some(strings::hidden_entry(name).into());
+                cx.notify();
+            }
         }
     }
 

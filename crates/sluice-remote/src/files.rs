@@ -3,12 +3,12 @@
 use std::{any::Any, sync::Arc, time::Duration};
 
 use secrecy::SecretString;
-use sluice_core::{Entry, RemotePath, TerminalSize};
+use sluice_core::{Entry, RemotePath, SearchQuestion, TerminalSize};
 use tokio::runtime::Handle;
 
 use crate::{
     Control, Execution, Job, ModeJob, ModeReport, ModeRun, Pending, Receipt, RemoteError, RemoteFs,
-    Shell, chmod, ops,
+    Searching, Shell, chmod, ops, search,
     ssh::root::{self, RootWord},
     transfer::{self, Pool},
     wire::{Dialer, Wire},
@@ -106,6 +106,15 @@ impl<D: Dialer> RemoteFs for Files<D> {
         })
     }
 
+    fn search(&self, folder: RemotePath, question: SearchQuestion) -> Searching {
+        let (searching, events) = Searching::pair();
+        let (pool, browse) = (Arc::clone(&self.pool), Arc::clone(&self.browse));
+        self.runtime.spawn(async move {
+            search::search(&pool, &browse, folder, question, events).await;
+        });
+        searching
+    }
+
     fn root_password(&self, password: Option<SecretString>) -> bool {
         self.root.keep(password)
     }
@@ -177,7 +186,10 @@ impl<D: Dialer> RemoteFs for Files<D> {
 
 /// What needs a channel of its own, a shell or a command, for which sessions that only wait
 /// for the next transfer make room.
-async fn with_room<D: Dialer, T, F>(pool: &Pool<D>, open: impl Fn() -> F) -> Result<T, RemoteError>
+pub(crate) async fn with_room<D: Dialer, T, F>(
+    pool: &Pool<D>,
+    open: impl Fn() -> F,
+) -> Result<T, RemoteError>
 where
     F: Future<Output = Result<T, RemoteError>>,
 {

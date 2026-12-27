@@ -9,6 +9,7 @@ mod keys;
 mod prompt;
 mod questions;
 mod search;
+mod server_search;
 mod servers;
 mod settings;
 mod shell;

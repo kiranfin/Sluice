@@ -70,6 +70,20 @@ impl Edits {
         self.list.iter().find(|edit| edit.is_shown())
     }
 
+    /// Asks the built-in editor to go to `line` of this file, counted from 1, once it shows
+    /// it. A file that another program edits stays as it is.
+    pub fn jump_to(&mut self, server: &ServerId, remote: &RemotePath, line: u64) {
+        let same = |edit: &&mut Edit| edit.server == *server && edit.remote == *remote;
+        if let Some(edit) = self.list.iter_mut().find(same) {
+            edit.line = edit.built_in.then_some(line);
+        }
+    }
+
+    /// The line the editor still has to go to, which it takes over with this.
+    pub(crate) fn take_line(&mut self, id: u64) -> Option<u64> {
+        self.item_mut(id)?.line.take()
+    }
+
     /// The file that was just refused because of its size.
     #[must_use]
     pub fn too_large(&self) -> Option<&TooLarge> {

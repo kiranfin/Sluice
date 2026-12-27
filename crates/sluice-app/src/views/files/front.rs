@@ -13,6 +13,13 @@ use crate::model::{Arrived, Column, Place};
 /// Arrivals are collected this long before the folders are read again.
 const REFRESH_DELAY: Duration = Duration::from_millis(300);
 
+/// A view that lies over the columns.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Cover {
+    Comparison,
+    Search,
+}
+
 impl Files {
     /// Whether this is the tab on screen. Coming forward reads both folders again, because
     /// transfers and the user's other tabs may have changed them.
@@ -37,6 +44,14 @@ impl Files {
     pub(crate) fn take_keyboard(&self, window: &mut Window, cx: &mut Context<Self>) {
         let view = self.view(self.active).read(cx);
         view.focus_handle().clone().focus(window, cx);
+    }
+
+    /// Gives the keyboard back to the columns once what lay over them is gone.
+    pub(super) fn uncovered(&mut self, cover: Cover, window: &mut Window, cx: &mut Context<Self>) {
+        if self.covered == Some(cover) {
+            self.covered = None;
+            self.take_keyboard(window, cx);
+        }
     }
 
     /// Whether a question waits in a dialog.

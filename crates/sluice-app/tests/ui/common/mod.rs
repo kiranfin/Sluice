@@ -7,6 +7,7 @@ mod login;
 mod queries;
 mod rights;
 mod runs;
+mod searches;
 pub mod server;
 mod shells;
 pub mod sudo;

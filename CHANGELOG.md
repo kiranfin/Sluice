@@ -26,6 +26,15 @@ Work on the server.
   where `sudo` wants a terminal, Sluice leads there.
 - A file that is closed in a closed folder is no longer offered to be written directly, which
   could only fail.
+- "Auf dem Server suchen" (Ctrl+Shift+F, also in Ctrl+K and the menu) looks through the server
+  folder on screen, or the one selected folder, and everything below it, by name or in the
+  contents of files. In a name `*` stands for any text, everything else is taken as typed.
+- Hits arrive while the server is still looking, and the search can be cancelled. It stops at
+  1000 hits, takes 50 per file, leaves out files over 20 MB and says how many folders it could
+  not read. The ignored names of the server are left out unless a switch takes them in.
+- A found name leads to its folder, a found line opens the file there. The result is still there
+  when the search is opened again.
+- Over FTP and FTPS, and where a login runs no commands, names can be searched.
 
 ## 0.12.0
 

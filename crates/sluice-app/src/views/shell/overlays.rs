@@ -173,6 +173,10 @@ impl Shell {
         let comparison = tab
             .files
             .update(cx, |files, cx| files.comparison(window, cx));
+        // Below the editor, which opens what it finds.
+        let server_search = tab
+            .files
+            .update(cx, |files, cx| files.server_search(window, cx));
         // Always there, so that it can give the keyboard back.
         let versions = Some(self.versions.clone().into_any_element());
         // Also once it is closed, so that it is drawn away.
@@ -191,6 +195,7 @@ impl Shell {
             manager,
             settings,
             search,
+            server_search,
             editor,
             comparison,
             versions,

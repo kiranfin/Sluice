@@ -22,6 +22,7 @@ mod permissions;
 mod pointer;
 mod rights;
 mod rows;
+mod searching;
 mod side;
 mod star;
 mod states;
@@ -50,6 +51,8 @@ use column::ColumnView;
 pub(crate) use command::Command;
 use comparison::Comparing;
 use dialogs::Question;
+use front::Cover;
+use searching::ServerSearch;
 pub(crate) use side::Side;
 pub(crate) use star::mark_text;
 
@@ -105,8 +108,10 @@ pub(crate) struct Files {
     /// Whether the dialog on screen lost the keyboard to the one before it.
     refocus: bool,
     comparing: Option<Comparing>,
-    /// Whether the keyboard still has to come back from a comparison.
-    compared_last: bool,
+    /// What lay over the columns last, until they have the keyboard back.
+    covered: Option<Cover>,
+    /// The search on the server, kept while it is closed.
+    search: Option<ServerSearch>,
     dialog_focus: FocusHandle,
     /// Where the keyboard goes back to once the dialog on screen closes.
     dialog_return: Option<FocusHandle>,
@@ -161,7 +166,8 @@ impl Files {
             permissions: None,
             refocus: false,
             comparing: None,
-            compared_last: false,
+            covered: None,
+            search: None,
             dialog_focus: cx.focus_handle(),
             dialog_return: None,
             stale: [false; 2],

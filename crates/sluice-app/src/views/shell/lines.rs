@@ -226,6 +226,7 @@ impl Shell {
         let mut lines = vec![
             line(Command::UploadAll),
             line(Command::Compare),
+            line(Command::SearchServer),
             MenuLine::Separator,
             line(Command::Upload),
             line(Command::Download),

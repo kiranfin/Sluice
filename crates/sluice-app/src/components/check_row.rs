@@ -14,6 +14,17 @@ const TITLE_COLUMN: f32 = 130.;
 
 type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
+/// How a row lies in its place.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Shape {
+    /// A line of its own, the detail below the title.
+    Line,
+    /// A line of its own, the detail beside the title.
+    Columns,
+    /// Only as wide as its words.
+    Inline,
+}
+
 /// A box with a title and an optional second line.
 #[derive(IntoElement)]
 pub struct CheckRow {
@@ -22,7 +33,7 @@ pub struct CheckRow {
     detail: Option<SharedString>,
     side: Option<SharedString>,
     checked: bool,
-    in_columns: bool,
+    shape: Shape,
     enabled: bool,
     on_click: ClickHandler,
 }
@@ -41,7 +52,7 @@ impl CheckRow {
             detail: None,
             side: None,
             checked,
-            in_columns: false,
+            shape: Shape::Line,
             enabled: true,
             on_click: Box::new(on_click),
         }
@@ -51,6 +62,13 @@ impl CheckRow {
     #[must_use]
     pub fn enabled(mut self, enabled: bool) -> Self {
         self.enabled = enabled;
+        self
+    }
+
+    /// Only as wide as its words, for switches beside each other.
+    #[must_use]
+    pub fn inline(mut self) -> Self {
+        self.shape = Shape::Inline;
         self
     }
 
@@ -65,7 +83,7 @@ impl CheckRow {
     /// short and its columns line up.
     #[must_use]
     pub fn in_columns(mut self) -> Self {
-        self.in_columns = true;
+        self.shape = Shape::Columns;
         self
     }
 
@@ -82,7 +100,8 @@ impl RenderOnce for CheckRow {
         let c = theme::current(cx).colors.clone();
         let mark = tick_box(Tick::of(self.checked), cx);
         let title = div().truncate().child(self.title.clone());
-        let title = if self.in_columns {
+        let columns = self.shape == Shape::Columns;
+        let title = if columns {
             title.w(px(TITLE_COLUMN)).flex_shrink_0()
         } else {
             title
@@ -92,7 +111,7 @@ impl RenderOnce for CheckRow {
             detail.min_w_0()
         });
         let text = div().flex_1().min_w_0().flex().gap(px(8.));
-        let text = if self.in_columns {
+        let text = if columns {
             text
         } else {
             text.flex_col().gap_0()
@@ -101,7 +120,7 @@ impl RenderOnce for CheckRow {
         Button::new(self.id)
             .accessibility_label(self.title)
             .selected(self.checked)
-            .w_full()
+            .when(self.shape != Shape::Inline, gpui_kit::Styled::w_full)
             .min_h(px(28.))
             .py(px(4.))
             .px(px(6.))

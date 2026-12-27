@@ -57,6 +57,8 @@ pub struct Edit {
     pub(super) built_in: bool,
     /// What that editor shows; `None` for other edits and while nothing is loaded.
     pub(super) page: Option<Page>,
+    /// The line the editor goes to once it shows the text, counted from 1.
+    pub(super) line: Option<u64>,
     /// Name of the copy, which stays when the remote name changes.
     pub(super) copy: String,
     pub(super) files: Option<Arc<dyn RemoteFs>>,
@@ -91,6 +93,7 @@ impl Edit {
             workspace,
             built_in: false,
             page: None,
+            line: None,
             files: None,
             control: Arc::default(),
             expected: None,

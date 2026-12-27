@@ -35,6 +35,7 @@ mod protocols;
 mod queue;
 mod quit;
 mod search;
+mod server_search;
 mod servers;
 mod sudo;
 mod tab_strip;

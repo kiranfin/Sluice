@@ -16,6 +16,7 @@ mod jump;
 mod logs;
 mod permissions;
 mod relogin;
+mod search;
 mod shell;
 mod ssh;
 mod sudo;

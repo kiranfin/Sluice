@@ -36,6 +36,7 @@ impl Shell {
             || self.sudo.read(cx).is_open(cx)
             || tab.files.read(cx).has_question()
             || tab.files.read(cx).is_comparing()
+            || tab.files.read(cx).is_searching(cx)
             || self.transfers.read(cx).awaiting_direct().next().is_some();
         self.managing
             || self.closing.is_some()

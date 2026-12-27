@@ -20,6 +20,8 @@ use super::{
 pub enum ColumnEvent {
     /// Selected or deselected something.
     Selected,
+    /// What was to be shown is a hidden entry, which the list leaves out.
+    NotShown(String),
     /// A typed folder cannot be opened.
     Unopened {
         /// The folder that was typed.

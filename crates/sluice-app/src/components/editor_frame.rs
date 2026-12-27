@@ -26,6 +26,7 @@ pub struct EditorFrame {
     place: SharedString,
     marked: bool,
     tools: Vec<AnyElement>,
+    bar: Option<AnyElement>,
     body: AnyElement,
     footer: Vec<AnyElement>,
     on_close: CloseHandler,
@@ -48,6 +49,7 @@ impl EditorFrame {
             place: place.into(),
             marked: false,
             tools: Vec::new(),
+            bar: None,
             body: body.into_any_element(),
             footer: Vec::new(),
             on_close: std::rc::Rc::new(on_close),
@@ -65,6 +67,13 @@ impl EditorFrame {
     #[must_use]
     pub fn tools(mut self, tools: impl IntoIterator<Item = AnyElement>) -> Self {
         self.tools.extend(tools);
+        self
+    }
+
+    /// Puts something between the title line and the content, such as what to look for.
+    #[must_use]
+    pub fn bar(mut self, bar: impl IntoElement) -> Self {
+        self.bar = Some(bar.into_any_element());
         self
     }
 
@@ -110,6 +119,7 @@ impl RenderOnce for EditorFrame {
             .flex_col()
             .overflow_hidden()
             .child(header)
+            .children(self.bar)
             .child(surface)
             .child(footer);
         let on_close = self.on_close;

@@ -15,14 +15,14 @@ use std::{
 };
 
 use secrecy::{ExposeSecret as _, SecretString};
-use sluice_core::{Entry, RemotePath, Replaced, Stamp, TerminalSize};
+use sluice_core::{Entry, RemotePath, Replaced, SearchQuestion, Stamp, TerminalSize};
 use sluice_remote::{
     Control, DirectWrite, Execution, Job, Keep, ModeJob, ModeReport, ModeRun, Pending, Phase,
-    Receipt, RemoteError, RemoteFs, Replace, Shell, Unkept, Writing,
+    Receipt, RemoteError, RemoteFs, Replace, Searching, Shell, Unkept, Writing,
 };
 
 use super::sudo::{Sudo, Word};
-use super::{follows::Follows, login::FakeLogin, runs::Runs, shells::Shells};
+use super::{follows::Follows, login::FakeLogin, runs::Runs, searches::Searches, shells::Shells};
 
 /// When the seeded files were last changed.
 pub const SEEDED: i64 = 1_790_000_000;
@@ -97,6 +97,7 @@ pub struct FakeServer {
     pub shells: Shells,
     pub runs: Runs,
     pub follows: Follows,
+    pub searches: Searches,
     pub sudo: Sudo,
     /// Of every transfer that started, so that a test can let bytes move.
     controls: Mutex<Vec<Arc<Control>>>,
@@ -123,6 +124,7 @@ impl Default for FakeServer {
             shells: Shells::default(),
             runs: Runs::default(),
             follows: Follows::default(),
+            searches: Searches::default(),
             sudo: Sudo::default(),
             controls: Mutex::default(),
             gate: Mutex::default(),
@@ -471,6 +473,10 @@ impl RemoteFs for FakeFiles {
     fn execute(&self, line: String, folder: Option<RemotePath>) -> Pending<Execution> {
         let server = self.server.clone();
         Box::pin(async move { server.runs.execute(line, folder) })
+    }
+
+    fn search(&self, folder: RemotePath, question: SearchQuestion) -> Searching {
+        self.server.searches.search(&folder, question)
     }
 
     fn follow(&self, path: RemotePath) -> Pending<Execution> {

@@ -9,7 +9,7 @@ use gpui_kit::{
 use sluice_core::{CompareRules, RemotePath};
 use sluice_remote::Plan;
 
-use super::{Files, Question, side::Side};
+use super::{Cover, Files, Question, side::Side};
 use crate::{
     strings,
     views::compare::{CompareEvent, CompareView, Compared, Deletion},
@@ -38,8 +38,8 @@ impl Files {
             .comparing
             .as_ref()
             .map(|comparing| comparing.view.clone().into_any_element());
-        if view.is_none() && std::mem::take(&mut self.compared_last) {
-            self.take_keyboard(window, cx);
+        if view.is_none() {
+            self.uncovered(Cover::Comparison, window, cx);
         }
         view
     }
@@ -72,7 +72,7 @@ impl Files {
         let view = cx.new(|cx| CompareView::new(compared, files, rules, transfers, window, cx));
         let events = cx.subscribe(&view, |this, _, event, cx| this.asked(event, cx));
         self.note = None;
-        self.compared_last = true;
+        self.covered = Some(Cover::Comparison);
         self.comparing = Some(Comparing {
             view,
             _events: events,
