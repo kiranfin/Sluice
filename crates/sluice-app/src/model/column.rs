@@ -181,14 +181,26 @@ impl Column {
         cx.notify();
     }
 
-    /// Selects the entry below or above and scrolls to it.
-    pub fn step(&mut self, down: bool, extend: bool, cx: &mut Context<Self>) {
-        if let Some(index) = self.selected.step(down, extend, &self.shown) {
+    /// Moves through the list as [`Selection::step`] does and scrolls there.
+    pub fn step(&mut self, by: isize, how: Option<Pick>, cx: &mut Context<Self>) {
+        if let Some(index) = self.selected.step(by, how, &self.shown) {
             self.scroll
                 .scroll_to_item(index, gpui_kit::ScrollStrategy::Nearest);
             cx.emit(ColumnEvent::Selected);
             cx.notify();
         }
+    }
+
+    /// The entry the keys are on.
+    #[must_use]
+    pub fn cursor(&self) -> Option<&str> {
+        self.selected.cursor()
+    }
+
+    /// Where in the list the keys are.
+    #[must_use]
+    pub fn cursor_position(&self) -> Option<usize> {
+        self.selected.position(&self.shown)
     }
 
     /// Selects everything on screen.

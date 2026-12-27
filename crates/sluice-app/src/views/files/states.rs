@@ -1,6 +1,8 @@
 //! What fills a column: the list, or why there is none.
 
-use gpui_kit::{AnyElement, Context, IntoElement as _, ParentElement as _, Styled as _, div, px};
+use gpui_kit::{
+    AnyElement, Context, IntoElement as _, ParentElement as _, Styled as _, Window, div, px,
+};
 use sluice_core::ServerId;
 
 use super::{
@@ -14,11 +16,11 @@ use crate::{
 };
 
 impl ColumnView {
-    pub(super) fn body(&self, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn body(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let listing = self.model.read(cx).listing().clone();
         // The row of a new folder needs a list, even in an empty folder.
         if self.adds_folder() && matches!(listing, Listing::Ready | Listing::Missing) {
-            return self.list(cx);
+            return self.list(window, cx);
         }
         match listing {
             Listing::Idle if self.offers_connections(cx) => self.welcome(cx),
@@ -51,7 +53,7 @@ impl ColumnView {
                     notice(strings::NOTHING_MATCHES, false, Some(clear), cx)
                 }
             }
-            Listing::Ready => self.list(cx),
+            Listing::Ready => self.list(window, cx),
         }
     }
 

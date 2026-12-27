@@ -2,9 +2,12 @@
 //! the key handlers all read, with what the user changed laid over it.
 
 use gpui_kit::{App, Global, Keystroke, SharedString};
-use sluice_core::{Binding, Chord, Reach, Shortcuts, UiLanguage};
+use sluice_core::{Binding, Chord, Shortcuts, UiLanguage};
 
 use crate::strings;
+
+mod action;
+pub(crate) use action::Action;
 
 /// What the user changed, for everybody who shows or listens to a key.
 struct Changed(Shortcuts);
@@ -16,12 +19,36 @@ pub(crate) fn follow(changed: Shortcuts, cx: &mut App) {
     cx.set_global(Changed(changed));
 }
 
-/// The key of `binding` right now.
-pub(crate) fn keys_of(binding: &Binding, cx: &App) -> Option<Chord> {
+/// The keys of `binding` right now; the terminal has two of its own.
+pub(crate) fn all_keys(binding: &Binding, cx: &App) -> Vec<Chord> {
     match cx.try_global::<Changed>() {
-        Some(changed) => changed.0.keys(binding),
-        None => binding.default.clone(),
+        Some(changed) => changed.0.all_keys(binding),
+        None => Shortcuts::default().all_keys(binding),
     }
+}
+
+/// The keys of `binding` to show: where there are two, the second one in English, whose
+/// keyboards lack the first.
+pub(crate) fn shown(binding: &Binding, cx: &App) -> Option<Chord> {
+    let mut all = all_keys(binding, cx).into_iter();
+    match strings::language() {
+        UiLanguage::English => all.next_back(),
+        UiLanguage::German => all.next(),
+    }
+}
+
+/// The tooltip of a button: what it does and, in brackets, the key for it.
+pub(crate) fn keyed(label: strings::Text, keys: Option<SharedString>) -> SharedString {
+    match keys {
+        Some(keys) => format!("{label} ({keys})").into(),
+        None => label.into(),
+    }
+}
+
+/// Every key of `binding`, written out; `None` without one.
+pub(crate) fn listed(binding: &Binding, cx: &App) -> Option<SharedString> {
+    let all: Vec<SharedString> = all_keys(binding, cx).iter().map(label).collect();
+    (!all.is_empty()).then(|| all.join(", ").into())
 }
 
 /// Whether the keystroke is `chord`. With Alt it never is: that is `AltGr`, which types.
@@ -46,6 +73,14 @@ fn label_in(language: UiLanguage, chord: &Chord) -> SharedString {
         "pagedown" => said(strings::KEY_PAGE_DOWN),
         "escape" => said(strings::KEY_ESCAPE),
         "tab" => said(strings::KEY_TAB),
+        "enter" => said(strings::KEY_ENTER),
+        "backspace" => said(strings::KEY_BACKSPACE),
+        "space" => said(strings::KEY_SPACE),
+        "menu" => said(strings::KEY_MENU),
+        "up" => said(strings::KEY_UP),
+        "down" => said(strings::KEY_DOWN),
+        "left" => said(strings::KEY_LEFT),
+        "right" => said(strings::KEY_RIGHT),
         key => key.to_uppercase(),
     };
     let held = [
@@ -56,118 +91,11 @@ fn label_in(language: UiLanguage, chord: &Chord) -> SharedString {
     parts.join("+").into()
 }
 
+/// The keys Windows itself closes a window with.
+pub(crate) const QUIT_KEYS: &str = "Alt+F4";
+
 /// Goes through the tabs, of connections or of the editor, the other way round.
 pub(crate) const PREVIOUS_TAB: Chord = Chord::ctrl_shift("tab");
-
-/// What the window does, apart from the files.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Action {
-    NewTab,
-    CloseTab,
-    NextTab,
-    Search,
-    Servers,
-    NewServer,
-    Import,
-    Settings,
-    ShowHidden,
-    Terminal,
-    Sidebar,
-    DetachTerminal,
-    Editor,
-}
-
-impl Action {
-    pub(crate) const ALL: [Self; 13] = [
-        Self::NewTab,
-        Self::CloseTab,
-        Self::NextTab,
-        Self::Search,
-        Self::Servers,
-        Self::NewServer,
-        Self::Import,
-        Self::Settings,
-        Self::ShowHidden,
-        Self::Terminal,
-        Self::Sidebar,
-        Self::DetachTerminal,
-        Self::Editor,
-    ];
-
-    /// Name in the settings file.
-    pub(crate) const fn id(self) -> &'static str {
-        match self {
-            Self::NewTab => "new-tab",
-            Self::CloseTab => "close-tab",
-            Self::NextTab => "next-tab",
-            Self::Search => "search",
-            Self::Servers => "servers",
-            Self::NewServer => "new-server",
-            Self::Import => "import",
-            Self::Settings => "settings",
-            Self::ShowHidden => "show-hidden",
-            Self::Terminal => "terminal",
-            Self::Sidebar => "collapse-sidebar",
-            Self::DetachTerminal => "detach-terminal",
-            Self::Editor => "editor",
-        }
-    }
-
-    const fn default_keys(self) -> Option<Chord> {
-        match self {
-            Self::NewTab => Some(Chord::ctrl("t")),
-            Self::CloseTab => Some(Chord::ctrl("w")),
-            Self::NextTab => Some(Chord::ctrl("tab")),
-            Self::Search => Some(Chord::ctrl("k")),
-            Self::Servers => Some(Chord::ctrl("s")),
-            Self::Settings => Some(Chord::ctrl(",")),
-            Self::ShowHidden => Some(Chord::ctrl("h")),
-            Self::Terminal => Some(Chord::ctrl("ö")),
-            Self::Editor => Some(Chord::ctrl("e")),
-            Self::NewServer | Self::Import | Self::Sidebar | Self::DetachTerminal => None,
-        }
-    }
-
-    pub(crate) fn binding(self) -> Binding {
-        Binding {
-            id: self.id(),
-            reach: Reach::Window,
-            default: self.default_keys(),
-        }
-    }
-
-    pub(crate) fn keys(self, cx: &App) -> Option<Chord> {
-        keys_of(&self.binding(), cx)
-    }
-
-    /// Its keys as text, for menus and tooltips.
-    pub(crate) fn written(self, cx: &App) -> Option<SharedString> {
-        self.keys(cx).map(|chord| label(&chord))
-    }
-
-    /// Whether the keystroke asks for it.
-    pub(crate) fn takes(self, stroke: &Keystroke, cx: &App) -> bool {
-        self.keys(cx).is_some_and(|chord| matches(&chord, stroke))
-    }
-
-    pub(crate) const fn label(self) -> strings::Text {
-        match self {
-            Self::NewTab => strings::NEW_TAB,
-            Self::CloseTab => strings::CLOSE_TAB,
-            Self::NextTab => strings::NEXT_TAB,
-            Self::Search => strings::SEARCH,
-            Self::Servers => strings::MANAGE_SERVERS,
-            Self::NewServer => strings::NEW_SERVER,
-            Self::Import => strings::IMPORT,
-            Self::Settings => strings::SETTINGS,
-            Self::ShowHidden => strings::SHOW_HIDDEN,
-            Self::Terminal => strings::TERMINAL,
-            Self::Sidebar => strings::COLLAPSE_SIDEBAR,
-            Self::DetachTerminal => strings::DETACH_TERMINAL,
-            Self::Editor => strings::SHOW_EDITOR,
-        }
-    }
-}
 
 /// What Sluice does with keys in the terminal. Every other key goes to the shell. These
 /// cannot be changed.

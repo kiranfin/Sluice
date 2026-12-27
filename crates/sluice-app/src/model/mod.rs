@@ -43,7 +43,7 @@ pub use place::{Listing, Place, Source};
 pub use restoring::Restoring;
 pub use runs::{Finished, Request, Run, RunState, Runs};
 pub use saves::{Conflict, Off, SaveStatus, Saves, UploadTarget};
-pub use selection::Pick;
+pub use selection::{Pick, TO_THE_END};
 pub(crate) use server_search::{Findings, FoundRow, below};
 pub use session::{Phase, SecretKind, SecretRequest, Session, Setback};
 pub use sudo::{RootJob, SudoAsk, SudoProblem};

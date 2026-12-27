@@ -10,7 +10,7 @@ use gpui_kit::{
 };
 use sluice_core::LogLevel;
 
-use super::{code_editor::without_ligatures, file_list::marked_name, surfaces::MONO};
+use super::{code_editor::without_ligatures, file_name::marked_name, surfaces::MONO};
 use crate::{strings, theme};
 
 /// How far beyond the screen lines are measured ahead.

@@ -25,6 +25,8 @@ mod groups;
 mod helpers;
 mod import;
 mod jump;
+mod keyboard;
+mod keyboard_keys;
 mod language;
 mod layout;
 mod live;

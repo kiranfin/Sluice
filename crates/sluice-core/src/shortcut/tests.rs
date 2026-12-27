@@ -1,7 +1,12 @@
 use super::*;
 
 fn bindings() -> [Binding; 3] {
-    let binding = |id, reach, default| Binding { id, reach, default };
+    let binding = |id, reach, default| Binding {
+        id,
+        reach,
+        default,
+        second: None,
+    };
     [
         binding("new-tab", Reach::Window, Some(Chord::ctrl("t"))),
         binding("upload", Reach::Files, Some(Chord::ctrl("u"))),
@@ -97,4 +102,109 @@ fn a_hand_written_key_that_would_get_in_the_way_is_not_used() {
     // "t" alone would swallow typing, and its default now belongs to the upload.
     assert_eq!(shortcuts.keys(tab), None);
     assert_eq!(shortcuts.keys(upload), Some(Chord::ctrl("t")));
+}
+
+/// The terminal with its two keys, and something that has none.
+fn with_two_keys() -> [Binding; 2] {
+    let terminal = Binding {
+        id: "terminal",
+        reach: Reach::Window,
+        default: Some(Chord::ctrl("ö")),
+        second: Some(Chord::ctrl_shift("t")),
+    };
+    let other = Binding {
+        id: "other",
+        reach: Reach::Window,
+        default: None,
+        second: None,
+    };
+    [terminal, other]
+}
+
+#[test]
+fn both_defaults_work_until_the_user_sets_a_key_of_their_own() {
+    let all = with_two_keys();
+    let [terminal, _] = &all;
+    let mut shortcuts = Shortcuts::default();
+    assert_eq!(
+        shortcuts.all_keys(terminal),
+        [Chord::ctrl("ö"), Chord::ctrl_shift("t")]
+    );
+
+    assert_eq!(
+        shortcuts.assign(terminal, Some(Chord::ctrl("j")), &all),
+        Ok(Vec::new())
+    );
+    assert_eq!(shortcuts.all_keys(terminal), [Chord::ctrl("j")]);
+
+    assert_eq!(
+        shortcuts.assign(terminal, Some(Chord::ctrl("ö")), &all),
+        Ok(Vec::new())
+    );
+    assert_eq!(shortcuts.all_keys(terminal).len(), 2);
+    assert!(shortcuts.is_default());
+}
+
+#[test]
+fn a_default_given_to_something_else_leaves_the_other_one() {
+    for (given, kept) in [
+        (Chord::ctrl_shift("t"), Chord::ctrl("ö")),
+        (Chord::ctrl("ö"), Chord::ctrl_shift("t")),
+    ] {
+        let all = with_two_keys();
+        let [terminal, other] = &all;
+        let mut shortcuts = Shortcuts::default();
+
+        let lost = shortcuts.assign(other, Some(given.clone()), &all);
+
+        assert_eq!(lost, Ok(vec!["terminal"]));
+        assert_eq!(shortcuts.all_keys(terminal), [kept]);
+        assert_eq!(shortcuts.keys(other), Some(given));
+    }
+}
+
+#[test]
+fn losing_the_last_key_leaves_none() {
+    let all = with_two_keys();
+    let [terminal, other] = &all;
+    let mut shortcuts = Shortcuts::default();
+
+    for chord in [Chord::ctrl_shift("t"), Chord::ctrl("ö")] {
+        shortcuts.assign(other, Some(chord), &all).unwrap();
+    }
+
+    // The second change took the key away from `other` again, so it is free for both.
+    assert_eq!(shortcuts.all_keys(other), [Chord::ctrl("ö")]);
+    assert_eq!(shortcuts.all_keys(terminal), [Chord::ctrl_shift("t")]);
+}
+
+#[test]
+fn a_new_default_never_takes_a_key_the_user_gave_to_something_else() {
+    let new_keys = [
+        Chord::plain("f1"),
+        Chord::plain("f3"),
+        Chord::plain("f9"),
+        Chord::ctrl("n"),
+        Chord::ctrl("b"),
+        Chord::ctrl("o"),
+        Chord::ctrl("p"),
+        Chord::ctrl("1"),
+        Chord::ctrl("2"),
+        Chord::ctrl("3"),
+        Chord::ctrl_shift("d"),
+        Chord::ctrl_shift("h"),
+        Chord::ctrl_shift("l"),
+        Chord::ctrl_shift("t"),
+    ];
+    for chord in new_keys {
+        let newer = Binding {
+            id: "newer",
+            reach: Reach::Window,
+            default: Some(chord.clone()),
+            second: None,
+        };
+        let written = format!(r#"{{"upload":"{}"}}"#, chord.text());
+        let shortcuts: Shortcuts = serde_json::from_str(&written).unwrap();
+        assert_eq!(shortcuts.keys(&newer), None, "{chord:?}");
+    }
 }

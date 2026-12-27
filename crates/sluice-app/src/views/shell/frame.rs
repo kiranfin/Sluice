@@ -56,7 +56,7 @@ impl Render for Shell {
                     .flex_1()
                     .min_h_0()
                     .flex()
-                    .children(sidebar.then(|| self.sidebar(cx)))
+                    .children(sidebar.then(|| self.sidebar(window, cx)))
                     .child(page),
             )
             .child(self.status_bar(cx))

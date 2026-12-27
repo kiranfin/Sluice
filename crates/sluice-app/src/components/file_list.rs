@@ -1,32 +1,23 @@
 //! A file list that only builds the rows on screen, and its rows. A row can also hold a
 //! field, while its name is typed.
 
-use super::text_menu::field_menu;
 use std::ops::Range;
 
 use gpui_kit::{
-    AnyElement, App, AppContext as _, ClickEvent, Div, ElementId, Entity, HighlightStyle,
-    InteractiveElement as _, IntoElement, MouseButton, ParentElement as _, Pixels, Point,
-    RenderOnce, Rgba, SharedString, StatefulInteractiveElement as _, Styled as _, StyledText,
-    UniformListScrollHandle, Window,
-    base::Button,
-    base::TestSupportExt as _,
-    component::{Sizable as _, input::Input},
-    div,
-    prelude::FluentBuilder as _,
-    px, uniform_list,
+    AnyElement, App, AppContext as _, ClickEvent, Div, ElementId, Entity, InteractiveElement as _,
+    IntoElement, MouseButton, ParentElement as _, Pixels, Point, RenderOnce, SharedString,
+    StatefulInteractiveElement as _, Styled as _, UniformListScrollHandle, Window, base::Button,
+    div, prelude::FluentBuilder as _, px, uniform_list,
 };
 use sluice_core::{ColumnWidths, FileKind, SortKey};
 
 use super::{
     DragChip, DropTarget, FieldState, Status,
-    column_header::{CELL_PADDING, NAME_MIN, column_box},
-    file_icon, status_text,
+    column_header::{CELL_PADDING, column_box},
+    file_name::{CancelHandler, marked_name, name_cell, name_field},
+    status_text,
 };
 use crate::theme;
-
-/// How strong the color behind what a filter found is.
-const MARK_ALPHA: f32 = 0.34;
 
 /// What a row shows about one file or folder, already formatted.
 #[derive(Debug, Clone)]
@@ -50,7 +41,6 @@ pub struct FileEntry {
 }
 
 type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
-type CancelHandler = Box<dyn Fn(&mut Window, &mut App)>;
 /// Adds dragging or dropping to the button of a row.
 type Extra = Box<dyn FnOnce(Button, &App) -> Button>;
 
@@ -60,6 +50,8 @@ pub struct FileRow {
     id: ElementId,
     entry: FileEntry,
     selected: bool,
+    /// Where the keys are in the list.
+    cursor: bool,
     with_status: bool,
     widths: ColumnWidths,
     on_click: ClickHandler,
@@ -80,6 +72,7 @@ impl FileRow {
             id: id.into(),
             entry,
             selected,
+            cursor: false,
             with_status: false,
             widths: ColumnWidths::default(),
             on_click: Box::new(on_click),
@@ -97,6 +90,13 @@ impl FileRow {
         on_cancel: impl Fn(&mut Window, &mut App) + 'static,
     ) -> Self {
         self.editing = Some((field.clone(), Box::new(on_cancel)));
+        self
+    }
+
+    /// Rings the row the keys are on, which may not be selected.
+    #[must_use]
+    pub fn cursor(mut self, cursor: bool) -> Self {
+        self.cursor = cursor;
         self
     }
 
@@ -158,20 +158,7 @@ impl RenderOnce for FileRow {
         let cells = self.cells(cx);
         if let Some((field, on_cancel)) = self.editing {
             let name = name.child(name_field(&field, on_cancel, cx));
-            return div()
-                .id(self.id)
-                .w_full()
-                .h(px(height))
-                .flex()
-                .items_center()
-                .overflow_hidden()
-                .line_height(px(18.))
-                .rounded(px(6.))
-                .bg(c.selection)
-                .text_color(c.text)
-                .child(name)
-                .children(cells)
-                .into_any_element();
+            return editing_row(self.id, height, name, cells, cx);
         }
         let note = self.entry.note.clone();
         let text = marked_name(self.entry.name.clone(), self.entry.marked, cx);
@@ -184,7 +171,14 @@ impl RenderOnce for FileRow {
             .extras
             .into_iter()
             .fold(button, |row, extra| extra(row, cx));
+        let ring = if self.cursor {
+            c.accent.into()
+        } else {
+            gpui_kit::transparent_black()
+        };
         button
+            // The list is one stop of the keyboard, not one for every row.
+            .focusable(false)
             .accessibility_label(self.entry.name)
             .selected(self.selected)
             .w_full()
@@ -195,8 +189,7 @@ impl RenderOnce for FileRow {
             .line_height(px(18.))
             .rounded(px(6.))
             .border_1()
-            .border_color(gpui_kit::transparent_black())
-            .focus_visible(move |style| style.border_color(c.accent))
+            .border_color(ring)
             .text_color(if self.selected { c.text } else { c.muted })
             .when(self.entry.hidden, |this| this.opacity(0.6))
             .map(|this| {
@@ -211,6 +204,25 @@ impl RenderOnce for FileRow {
             .children(cells)
             .into_any_element()
     }
+}
+
+/// A row whose name is being typed, which is no button.
+fn editing_row(id: ElementId, height: f32, name: Div, cells: Vec<Div>, cx: &App) -> AnyElement {
+    let c = &theme::current(cx).colors;
+    div()
+        .id(id)
+        .w_full()
+        .h(px(height))
+        .flex()
+        .items_center()
+        .overflow_hidden()
+        .line_height(px(18.))
+        .rounded(px(6.))
+        .bg(c.selection)
+        .text_color(c.text)
+        .child(name)
+        .children(cells)
+        .into_any_element()
 }
 
 impl FileRow {
@@ -233,70 +245,6 @@ impl FileRow {
         });
         [size, date].into_iter().chain(status).collect()
     }
-}
-
-/// `name` with a color behind the parts a filter found.
-pub(super) fn marked_name(name: SharedString, marked: Vec<Range<usize>>, cx: &App) -> StyledText {
-    let color = theme::current(cx).colors.status_changed;
-    let mark = HighlightStyle {
-        background_color: Some(
-            Rgba {
-                a: MARK_ALPHA,
-                ..color
-            }
-            .into(),
-        ),
-        ..HighlightStyle::default()
-    };
-    StyledText::new(name).with_highlights(marked.into_iter().map(|range| (range, mark)))
-}
-
-/// The first cell with the icon, which the name or its field follows.
-fn name_cell(kind: FileKind, cx: &App) -> Div {
-    let text = theme::current(cx).colors.text;
-    div()
-        .flex_1()
-        .min_w(px(NAME_MIN))
-        .flex()
-        .items_center()
-        .gap(px(8.))
-        .px(px(CELL_PADDING - 1.))
-        .text_color(text)
-        .child(file_icon(kind, cx))
-}
-
-/// The field for a name. It keeps clicks and keys to itself, so that the list around it
-/// does not select, open or delete while somebody types.
-fn name_field(field: &Entity<FieldState>, on_cancel: CancelHandler, cx: &App) -> impl IntoElement {
-    let c = &theme::current(cx).colors;
-    div()
-        .id("row-name")
-        .test_support()
-        .flex_1()
-        .min_w_0()
-        .h(px(22.))
-        .flex()
-        .items_center()
-        .rounded(px(5.))
-        .border_1()
-        .border_color(c.accent)
-        .bg(c.bg)
-        .occlude()
-        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-        .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
-        .capture_key_down(move |event, window, cx| {
-            if event.keystroke.key == "escape" {
-                cx.stop_propagation();
-                on_cancel(window, cx);
-            }
-        })
-        .child(
-            Input::new(field)
-                .context_menu(field_menu(field))
-                .appearance(false)
-                .xsmall()
-                .text_size(px(13.)),
-        )
 }
 
 /// A scrolling list of `count` rows. `rows` is asked for the visible range only.

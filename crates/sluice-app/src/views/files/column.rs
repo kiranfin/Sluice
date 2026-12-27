@@ -16,6 +16,7 @@ use super::{
 use crate::{
     components::{drop_zone, panel},
     model::{Catalog, Column, Edits, Session},
+    views::areas,
 };
 
 pub(super) struct ColumnView {
@@ -53,13 +54,25 @@ impl ColumnView {
         })
         .detach();
         cx.observe(&edits, |_, _, cx| cx.notify()).detach();
+        let focus = areas::stop(
+            match side {
+                Side::Local => areas::THIS_PC,
+                Side::Remote => areas::SERVER,
+            },
+            cx,
+        );
+        // Also when Tab brought the keyboard here, menus and keys apply to this column.
+        cx.on_focus(&focus, window, |this, _, cx| {
+            cx.emit(Request::Activate(this.side));
+        })
+        .detach();
         Self {
             side,
             model,
             session,
             catalog,
             edits,
-            focus: cx.focus_handle(),
+            focus,
             active: side == Side::Local,
             address: None,
             editor: None,
@@ -87,8 +100,8 @@ impl ColumnView {
     }
 
     /// The list and, while a name cannot be used, why.
-    fn content(&self, cx: &mut Context<Self>) -> AnyElement {
-        let mut content = self.body(cx);
+    fn content(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+        let mut content = self.body(window, cx);
         if let Some(place) = self.model.read(cx).place().cloned() {
             let target = self.target(place, cx);
             let id = self.side.id("local-drop", "remote-drop");
@@ -100,7 +113,7 @@ impl ColumnView {
 
 impl Render for ColumnView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let content = self.content(cx);
+        let content = self.content(window, cx);
         // Without a connection the server side has nothing to sort.
         let header = (!self.offers_connections(cx)).then(|| self.header(cx));
         let body = div()

@@ -35,6 +35,9 @@ pub struct NavEntry {
     connected: bool,
     production: bool,
     shape: Shape,
+    /// One entry of a list that is one stop of the keyboard, and whether the keys are on
+    /// it.
+    listed: Option<bool>,
     on_click: ClickHandler,
     on_menu: Option<MenuHandler>,
 }
@@ -55,6 +58,7 @@ impl NavEntry {
             connected: false,
             production: false,
             shape: Shape::Named,
+            listed: None,
             on_click: Box::new(on_click),
             on_menu: None,
         }
@@ -74,6 +78,13 @@ impl NavEntry {
         on_menu: impl Fn(Point<Pixels>, &mut Window, &mut App) + 'static,
     ) -> Self {
         self.on_menu = Some(Box::new(on_menu));
+        self
+    }
+
+    /// Makes it part of a list that takes the keyboard as a whole; `cursor` rings it.
+    #[must_use]
+    pub fn listed(mut self, cursor: bool) -> Self {
+        self.listed = Some(cursor);
         self
     }
 
@@ -144,7 +155,12 @@ impl RenderOnce for NavEntry {
             self.label.clone()
         };
         let tip = (narrow || self.production).then(|| named.clone());
+        let ring = match self.listed {
+            Some(true) => c.accent.into(),
+            _ => gpui_kit::transparent_black(),
+        };
         Button::new(self.id)
+            .focusable(self.listed.is_none())
             .accessibility_label(named)
             .selected(self.current)
             .relative()
@@ -156,7 +172,7 @@ impl RenderOnce for NavEntry {
             .when_some(tip, |this, tip| this.tooltip(hint(tip)))
             .rounded(px(8.))
             .border_1()
-            .border_color(gpui_kit::transparent_black())
+            .border_color(ring)
             .focus_visible(move |style| style.border_color(c.accent))
             .hover(move |style| style.bg(c.control))
             .when(self.current, |this| {

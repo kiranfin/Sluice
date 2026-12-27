@@ -70,6 +70,7 @@ A fast, calm SFTP, FTPS and FTP client for Windows 11, written in Rust with
   keys and certificates have to be confirmed, and files deleted on this PC go to the recycle bin.
 - **Made to fit.** Nine color schemes plus your own, any accent color, changeable shortcuts and a
   search for files, servers and commands (Ctrl+K).
+- **Without a mouse.** Everything can be done with the keyboard. F1 lists every key.
 - **Servers in order.** Put them into groups that fold away, or duplicate one that is almost
   the same.
 - **German and English.** Sluice speaks the language of Windows, German there and English

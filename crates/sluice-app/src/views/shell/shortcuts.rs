@@ -5,14 +5,23 @@ use gpui_kit::{Context, Keystroke, Window};
 
 use super::{Shell, closing::Leave};
 use crate::views::{
-    files::Command,
+    files::{Command, Side},
     keys::{self, Action, PREVIOUS_TAB},
     settings::SettingsPage,
 };
 
+/// Whether the keyboard is in a text field or a menu, where a key without Control means
+/// something of its own.
+fn typing_or_choosing(window: &Window) -> bool {
+    let contexts = window.context_stack();
+    contexts
+        .iter()
+        .any(|context| context.contains("Input") || context.contains("PopupMenu"))
+}
+
 impl Shell {
     /// Whether a dialog is in front, which has to be answered first.
-    fn asks(&self, cx: &Context<Self>) -> bool {
+    pub(super) fn asks(&self, cx: &Context<Self>) -> bool {
         let asked = self.edits.read(cx).question().is_some();
         asked || self.asks_first(cx) || self.editor.read(cx).on_screen(cx)
     }
@@ -37,6 +46,7 @@ impl Shell {
             || self.closing.is_some()
             || self.settings.read(cx).is_open()
             || self.search.read(cx).is_open()
+            || self.overview.read(cx).is_open()
             || self.diff.read(cx).is_open()
             || self.versions.read(cx).is_open()
             || (!tab.detached.is_detached() && tab.terminal.read(cx).asks())
@@ -112,6 +122,7 @@ impl Shell {
             && !self.asks(cx)
             && self.shows_files(cx)
             && !files.read(cx).is_typing(window, cx)
+            && (command.held_with_control(cx) || !typing_or_choosing(window))
         {
             cx.stop_propagation();
             files.update(cx, |files, cx| files.run(command, window, cx));
@@ -207,6 +218,12 @@ impl Shell {
             Action::Sidebar => self.toggle_sidebar_narrow(cx),
             Action::DetachTerminal => self.toggle_detached(window, cx),
             Action::Editor => self.bring_editor(window, cx),
+            Action::FocusLocal => self.focus_files(Side::Local, window, cx),
+            Action::FocusRemote => self.focus_files(Side::Remote, window, cx),
+            Action::FocusLower => self.focus_lower(window, cx),
+            Action::Overview => self
+                .overview
+                .update(cx, |overview, cx| overview.show(window, cx)),
         }
     }
 }

@@ -6,11 +6,11 @@ use sluice_core::Chord;
 use super::{EditorView, popup::Popup};
 use crate::views::keys::{self, Action};
 
-const FIND: Chord = Chord::ctrl("f");
-const REPLACE: Chord = Chord::ctrl("h");
-const GO_TO: Chord = Chord::ctrl("g");
+pub(crate) const FIND: Chord = Chord::ctrl("f");
+pub(crate) const REPLACE: Chord = Chord::ctrl("h");
+pub(crate) const GO_TO: Chord = Chord::ctrl("g");
 /// Saves the text in front.
-const SAVE: Chord = Chord::ctrl("s");
+pub(crate) const SAVE: Chord = Chord::ctrl("s");
 
 impl EditorView {
     /// The keys of the window that mean something else while the editor is on top; true if

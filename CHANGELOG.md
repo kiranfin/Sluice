@@ -9,6 +9,19 @@
 - The right click menu of text fields and of the editor is Sluice's own, in both languages,
   where the toolkit had one in English only.
 - The installer is German or English, as Windows is.
+- Everything works without the mouse. At the start the keyboard is on the server list, Tab goes
+  through sidebar, this PC, server and lower area, a list is one stop, and Ctrl+1, Ctrl+2 and
+  Ctrl+3 jump to an area.
+- F1 (or "Tastenkürzel" under "Hilfe") lists every key in groups, with a field that narrows the
+  list.
+- New keys: Ctrl+N new server, Ctrl+B fold the sidebar, F3 preview, F9 permissions, Ctrl+O choose
+  a folder, Ctrl+P copy the path, Ctrl+Shift+H terminal here, Ctrl+Shift+L follow a log,
+  Ctrl+Shift+D terminal in its own window, and Ctrl+Shift+T as a second key for the terminal,
+  for keyboards without Ö. A key you gave to something else stays yours.
+- Home, End, Page up and Page down move in the file lists, with Shift they select. The menu key
+  and Shift+F10 open the context menu.
+- A dialog starts in its first field or on the safe button, Tab stays inside it, and afterwards
+  the keyboard is back where it was.
 
 ## 0.14.1
 

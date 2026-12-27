@@ -1,8 +1,9 @@
 //! The saved servers on the left, as a list with names or as a narrow rail of icons.
 
 use gpui_kit::{
-    AnyElement, App, Context, Div, InteractiveElement as _, IntoElement as _, ParentElement as _,
-    StatefulInteractiveElement as _, Styled as _, Window, base::TestSupportExt as _, div, px,
+    AnyElement, App, Context, Div, FocusHandle, InteractiveElement as _, IntoElement as _,
+    ParentElement as _, ScrollHandle, StatefulInteractiveElement as _, Styled as _, Window,
+    base::TestSupportExt as _, div, px,
 };
 use sluice_core::{ServerId, ServerProfile};
 
@@ -11,12 +12,34 @@ use crate::{
     components::{IconButton, NavEntry, group_divider, server_icon},
     model::Phase,
     strings, theme,
-    views::grouped::{ServerLine, server_lines},
+    views::{
+        areas,
+        grouped::{ServerLine, server_lines},
+        keys::{self, Action},
+    },
 };
 
 /// Width with names and width of the rail.
 const WIDTH: f32 = 184.;
 const RAIL_WIDTH: f32 = 48.;
+
+/// What the list keeps for the keyboard.
+pub(super) struct Sidebar {
+    pub(super) focus: FocusHandle,
+    pub(super) scroll: ScrollHandle,
+    /// The server the keys have moved to.
+    pub(super) cursor: Option<ServerId>,
+}
+
+impl Sidebar {
+    pub(super) fn new(cx: &mut App) -> Self {
+        Self {
+            focus: areas::stop(areas::SIDEBAR, cx),
+            scroll: ScrollHandle::new(),
+            cursor: None,
+        }
+    }
+}
 
 impl Shell {
     pub(super) fn toggle_sidebar_narrow(&mut self, cx: &mut Context<Self>) {
@@ -40,14 +63,21 @@ impl Shell {
     }
 
     /// Whether any tab is connected to the server `id`.
-    fn connected(&self, id: &ServerId, cx: &App) -> bool {
+    pub(super) fn connected(&self, id: &ServerId, cx: &App) -> bool {
         self.tabs.list.iter().any(|tab| {
             let session = tab.session.read(cx);
             session.chosen() == Some(id) && matches!(session.phase(), Phase::Connected(_))
         })
     }
 
-    fn server_entries(&self, narrow: bool, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    fn server_entries(
+        &self,
+        narrow: bool,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
+        let keys = self.sidebar.focus.is_focused(window) && window.last_input_was_keyboard();
+        let ringed = keys.then(|| self.sidebar_cursor(cx)).flatten();
         let stays = |server: &ServerProfile| self.connected(&server.id, cx);
         // The narrow rail has no headings to open a folded group with.
         let lines = server_lines(&self.catalog, "nav-group", !narrow, stays, cx);
@@ -57,7 +87,8 @@ impl Shell {
                 ServerLine::Group(heading) => heading.into_any_element(),
                 ServerLine::Divider => group_divider(cx).into_any_element(),
                 ServerLine::Server(index, server, indented) => {
-                    let entry = self.server_entry(index, *server, narrow, cx);
+                    let on_it = ringed.as_ref() == Some(&server.id);
+                    let entry = self.server_entry(index, *server, narrow, cx).listed(on_it);
                     entry.indented(indented).into_any_element()
                 }
             })
@@ -101,6 +132,8 @@ impl Shell {
         } else {
             ("collapse", strings::COLLAPSE_SIDEBAR)
         };
+        let label = keys::keyed(label, Action::Sidebar.written(cx));
+        let new = keys::keyed(strings::NEW_SERVER, Action::NewServer.written(cx));
         let fold = IconButton::new(
             "fold-sidebar",
             icon,
@@ -110,7 +143,7 @@ impl Shell {
         let add = IconButton::new(
             "new-server",
             "plus",
-            strings::NEW_SERVER,
+            new,
             cx.listener(|this, _, window, cx| this.manage(None, window, cx)),
         );
         [fold, add]
@@ -135,10 +168,13 @@ impl Shell {
             .child(div().flex().children(tools))
     }
 
-    pub(super) fn sidebar(&self, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn sidebar(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let narrow = self.catalog.read(cx).settings().layout.sidebar_narrow;
         let servers = div()
             .id("nav")
+            .track_focus(&self.sidebar.focus)
+            .on_key_down(cx.listener(Self::sidebar_key))
+            .track_scroll(&self.sidebar.scroll)
             .flex_1()
             .min_h_0()
             .overflow_y_scroll()
@@ -146,7 +182,7 @@ impl Shell {
             .flex_col()
             .gap(px(1.))
             .px(px(8.))
-            .children(self.server_entries(narrow, cx));
+            .children(self.server_entries(narrow, window, cx));
         div()
             .id("sidebar")
             .test_support()

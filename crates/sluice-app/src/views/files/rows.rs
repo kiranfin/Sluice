@@ -17,7 +17,7 @@ use crate::{
 };
 
 impl ColumnView {
-    pub(super) fn list(&self, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn list(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let column = self.model.read(cx);
         let shown = column.shown();
         // A new folder has a row of its own, above the ones that exist.
@@ -25,6 +25,7 @@ impl ColumnView {
         let count = shown.len() + added;
         let id = self.side().list_id();
         let (now, zone) = (crate::model::now(), TimeZone::system());
+        let ringed = self.ringed(window, cx);
         let rows = cx.processor(
             move |this: &mut Self, range: Range<usize>, _, cx: &mut Context<Self>| {
                 range
@@ -42,7 +43,8 @@ impl ColumnView {
                         if this.is_edited(&entry.name, cx) {
                             row.note = Some(strings::OPEN_IN_EDITOR.into());
                         }
-                        Some(this.row((id, index), entry, row, cx))
+                        let on_it = ringed.as_ref() == Some(&entry.name);
+                        Some(this.row((id, index), entry, row, cx).cursor(on_it))
                     })
                     .collect()
             },

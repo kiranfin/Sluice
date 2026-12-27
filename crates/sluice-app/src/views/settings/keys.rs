@@ -9,7 +9,7 @@ use sluice_core::{Binding, Chord, Shortcuts, Unusable};
 
 use super::SettingsDialog;
 use crate::{
-    components::{ActionButton, ButtonKind, KeyState, key_row},
+    components::{ActionButton, ButtonKind, KeyState, key_heading, key_row},
     strings, theme,
     views::{
         files::Command,
@@ -136,8 +136,8 @@ impl SettingsDialog {
         let state = if self.listening.to == Some(bound) {
             KeyState::Listening(strings::PRESS_KEYS.into())
         } else {
-            match keys::keys_of(&bound.binding(), cx) {
-                Some(chord) => KeyState::Set(keys::label(&chord)),
+            match keys::listed(&bound.binding(), cx) {
+                Some(keys) => KeyState::Set(keys),
                 None => KeyState::Unset(strings::NO_KEYS.into()),
             }
         };
@@ -157,34 +157,20 @@ impl SettingsDialog {
 
     /// Every line of the list: the files, the window and what cannot be changed.
     fn key_lines(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let muted = theme::current(cx).colors.muted;
-        let heading = |text: &'static str| {
-            div()
-                .flex_shrink_0()
-                .pt(px(6.))
-                .pb(px(2.))
-                .text_size(px(12.))
-                .text_color(muted)
-                .child(text)
-                .into_any_element()
-        };
-        let mut lines = vec![heading(strings::KEYS_FOR_FILES.get())];
+        let mut lines = vec![key_heading(strings::KEYS_FOR_FILES, cx)];
         let mut index = 0;
         let groups = [
             (None, Bound::files().collect::<Vec<_>>()),
-            (
-                Some(strings::KEYS_FOR_WINDOW.get()),
-                Bound::window().collect(),
-            ),
+            (Some(strings::KEYS_FOR_WINDOW), Bound::window().collect()),
         ];
         for (title, group) in groups {
-            lines.extend(title.map(heading));
+            lines.extend(title.map(|title| key_heading(title, cx)));
             for bound in group {
                 lines.push(self.key_line(index, bound, cx));
                 index += 1;
             }
         }
-        lines.push(heading(strings::KEYS_THAT_STAY.get()));
+        lines.push(key_heading(strings::KEYS_THAT_STAY, cx));
         let others: Vec<_> = fixed(cx).collect();
         for (index, (label, keys)) in others.into_iter().enumerate() {
             let (id, state) = (("fixed-key", index), KeyState::Fixed(keys));

@@ -12,7 +12,7 @@ use gpui_kit::{
 use sluice_core::FileKind;
 
 use super::{
-    code_editor::without_ligatures, file_icon, file_list::marked_name, icon, surfaces::MONO,
+    code_editor::without_ligatures, file_icon, file_name::marked_name, icon, surfaces::MONO,
 };
 use crate::theme;
 

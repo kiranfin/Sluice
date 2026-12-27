@@ -142,7 +142,13 @@ impl Command {
             Self::SearchServer => Some(Chord::ctrl_shift("f")),
             Self::Upload => Some(Chord::ctrl("u")),
             Self::Download => Some(Chord::ctrl("d")),
+            Self::Preview => Some(Chord::plain("f3")),
             Self::Edit => Some(Chord::plain("f4")),
+            Self::Permissions => Some(Chord::plain("f9")),
+            Self::ChooseFolder => Some(Chord::ctrl("o")),
+            Self::CopyPath => Some(Chord::ctrl("p")),
+            Self::TerminalHere => Some(Chord::ctrl_shift("h")),
+            Self::FollowLog => Some(Chord::ctrl_shift("l")),
             Self::Rename => Some(Chord::plain("f2")),
             Self::Delete => Some(Chord::plain("delete")),
             Self::NewFolder => Some(Chord::ctrl_shift("n")),
@@ -151,17 +157,8 @@ impl Command {
             Self::SelectAll => Some(Chord::ctrl("a")),
             Self::Deselect => Some(Chord::plain("escape")),
             Self::Refresh => Some(Chord::plain("f5")),
-            Self::Preview
-            | Self::FollowLog
-            | Self::Unpack
-            | Self::Pack
-            | Self::TerminalHere
-            | Self::Permissions
-            | Self::ChooseFolder
-            | Self::CopyPath
-            | Self::CopyScp
-            | Self::CopyWeb
-            | Self::LinkFolders => None,
+            // Rare ones have no key of their own unless the user gives them one.
+            Self::Unpack | Self::Pack | Self::CopyScp | Self::CopyWeb | Self::LinkFolders => None,
         }
     }
 
@@ -175,11 +172,12 @@ impl Command {
             id: self.id(),
             reach: Reach::Files,
             default: self.default_keys(),
+            second: None,
         }
     }
 
     pub(crate) fn keys(self, cx: &App) -> Option<Chord> {
-        keys::keys_of(&self.binding(), cx)
+        keys::shown(&self.binding(), cx)
     }
 
     /// Its keys as text, for menus and tooltips.
@@ -193,10 +191,19 @@ impl Command {
             .is_some_and(|chord| keys::matches(&chord, stroke))
     }
 
-    /// Whether its keys work wherever the keyboard is. The others belong to the file list,
-    /// where Ctrl+A in a text field keeps its own meaning.
+    /// Whether its keys work wherever the keyboard is: those with Control, the function
+    /// keys and Delete. The others belong to the file list, as do selecting everything
+    /// and nothing, which mean something else in a text field.
     pub(crate) fn works_everywhere(self, cx: &App) -> bool {
-        self != Self::SelectAll && self.keys(cx).is_some_and(|chord| chord.control())
+        !self.has_fixed_keys()
+            && self.keys(cx).is_some_and(|chord| {
+                chord.control() || chord.function_key() || chord.key() == "delete"
+            })
+    }
+
+    /// Whether Control is part of its keys, so that they are never typing.
+    pub(crate) fn held_with_control(self, cx: &App) -> bool {
+        self.keys(cx).is_some_and(|chord| chord.control())
     }
 
     /// The icon in the toolbar and in the search.

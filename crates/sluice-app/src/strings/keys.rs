@@ -22,3 +22,19 @@ pub const KEY_END: Text = Text::new("Ende", "End");
 pub const KEY_PAGE_UP: Text = Text::new("Bild auf", "Page Up");
 /// Written name of the Page Down key.
 pub const KEY_PAGE_DOWN: Text = Text::new("Bild ab", "Page Down");
+/// Written name of this key.
+pub const KEY_ENTER: Text = Text::new("Eingabe", "Enter");
+/// Written name of this key.
+pub const KEY_BACKSPACE: Text = Text::new("Rücktaste", "Backspace");
+/// Written name of this key.
+pub const KEY_SPACE: Text = Text::new("Leertaste", "Space");
+/// Written name of this key.
+pub const KEY_MENU: Text = Text::new("Menütaste", "Menu");
+/// Written name of this key.
+pub const KEY_UP: Text = Text::new("Auf", "Up");
+/// Written name of this key.
+pub const KEY_DOWN: Text = Text::new("Ab", "Down");
+/// Written name of this key.
+pub const KEY_LEFT: Text = Text::new("Links", "Left");
+/// Written name of this key.
+pub const KEY_RIGHT: Text = Text::new("Rechts", "Right");

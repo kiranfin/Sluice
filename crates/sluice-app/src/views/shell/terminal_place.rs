@@ -9,6 +9,7 @@ use crate::{
     components::{DockTab, IconButton, Limits, Split, dock},
     model::{Terminal, Went},
     strings,
+    views::keys::{self, Action},
 };
 
 /// How narrow a terminal at the side can be dragged.
@@ -195,7 +196,8 @@ impl Shell {
     /// The buttons in the terminal's heading: the other places and its own window.
     pub(super) fn terminal_tools(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let own = cx.listener(|this, _, window, cx| this.detach_terminal(window, cx));
-        let own = IconButton::new("terminal-detach", "pop-out", strings::DETACH, own);
+        let tip = keys::keyed(strings::DETACH, Action::DetachTerminal.written(cx));
+        let own = IconButton::new("terminal-detach", "pop-out", tip, own);
         PLACES
             .into_iter()
             .filter(|(place, ..)| *place != self.terminal_place())

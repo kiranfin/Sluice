@@ -15,6 +15,9 @@ pub enum Pick {
     Range,
 }
 
+/// How far the keys move through a list; more than it has goes to its end.
+pub const TO_THE_END: isize = isize::MAX;
+
 /// The selected names, plus where a range starts and where the arrow keys are.
 #[derive(Debug, Default)]
 pub struct Selection {
@@ -56,6 +59,12 @@ impl Selection {
             .retain(|name| entries.iter().any(|entry| entry.name == *name));
     }
 
+    /// The entry the keys are on.
+    #[must_use]
+    pub fn cursor(&self) -> Option<&str> {
+        self.cursor.as_deref()
+    }
+
     /// Where in `shown` the last picked entry is.
     #[must_use]
     pub fn position(&self, shown: &[Entry]) -> Option<usize> {
@@ -94,18 +103,26 @@ impl Selection {
         }
     }
 
-    /// Moves to the entry below or above, taking it in as well if `extend`. Returns its
-    /// position in `shown`.
-    pub fn step(&mut self, down: bool, extend: bool, shown: &[Entry]) -> Option<usize> {
+    /// Moves `by` entries down, or up if negative, and picks there as `how` says; without
+    /// it only the keys move and the selection stays. Returns the new position in `shown`.
+    pub fn step(&mut self, by: isize, how: Option<Pick>, shown: &[Entry]) -> Option<usize> {
         let last = shown.len().checked_sub(1)?;
-        let next = match position(shown, self.cursor.as_ref()) {
-            Some(index) if down => (index + 1).min(last),
-            Some(index) => index.saturating_sub(1),
-            None if down => 0,
-            None => last,
+        // Without an entry to start from, the keys come in from the end they move away from.
+        let start = position(shown, self.cursor.as_ref());
+        let outside = if by > 0 {
+            -1
+        } else {
+            shown.len().cast_signed()
         };
-        let how = if extend { Pick::Range } else { Pick::Only };
-        self.pick(&shown[next].name, how, shown);
+        let start = start.map_or(outside, usize::cast_signed);
+        let next = start
+            .saturating_add(by)
+            .clamp(0, last.cast_signed())
+            .cast_unsigned();
+        match how {
+            Some(how) => self.pick(&shown[next].name, how, shown),
+            None => self.cursor = Some(shown[next].name.clone()),
+        }
         Some(next)
     }
 }
@@ -159,10 +176,41 @@ mod tests {
     #[test]
     fn arrow_keys_stop_at_the_ends_and_extend_with_shift() {
         let (shown, mut selection) = (shown(), Selection::default());
-        assert_eq!(selection.step(true, false, &shown), Some(0));
-        assert_eq!(selection.step(false, false, &shown), Some(0));
-        assert_eq!(selection.step(true, true, &shown), Some(1));
+        assert_eq!(selection.step(1, Some(Pick::Only), &shown), Some(0));
+        assert_eq!(selection.step(-1, Some(Pick::Only), &shown), Some(0));
+        assert_eq!(selection.step(1, Some(Pick::Range), &shown), Some(1));
         assert_eq!(names(&selection), "ab");
-        assert_eq!(Selection::default().step(true, false, &[]), None);
+        assert_eq!(Selection::default().step(1, Some(Pick::Only), &[]), None);
+    }
+
+    #[test]
+    fn home_and_end_go_to_the_ends_and_a_page_does_not_pass_them() {
+        let (shown, mut selection) = (shown(), Selection::default());
+        assert_eq!(
+            selection.step(TO_THE_END, Some(Pick::Only), &shown),
+            Some(3)
+        );
+        assert_eq!(selection.step(-2, Some(Pick::Range), &shown), Some(1));
+        assert_eq!(names(&selection), "bcd");
+        assert_eq!(
+            selection.step(-TO_THE_END, Some(Pick::Only), &shown),
+            Some(0)
+        );
+        assert_eq!(selection.step(10, Some(Pick::Only), &shown), Some(3));
+        assert_eq!(
+            Selection::default().step(-1, Some(Pick::Only), &shown),
+            Some(3)
+        );
+    }
+
+    #[test]
+    fn the_keys_can_move_without_selecting_and_then_add_to_the_selection() {
+        let (shown, mut selection) = (shown(), Selection::default());
+        selection.pick("a", Pick::Only, &shown);
+        selection.step(2, None, &shown);
+        assert_eq!(names(&selection), "a");
+        assert_eq!(selection.cursor(), Some("c"));
+        selection.pick("c", Pick::Toggle, &shown);
+        assert_eq!(names(&selection), "ac");
     }
 }

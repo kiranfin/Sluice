@@ -1,7 +1,10 @@
 //! The area below the file lists, with the transfers, the output of server commands, the
 //! followed logs or, if it is its place, the terminal of the front tab.
 
-use gpui_kit::{AnyElement, App, Context, IntoElement as _, Window};
+use gpui_kit::{
+    AnyElement, App, Context, InteractiveElement as _, IntoElement as _, ParentElement as _,
+    Styled as _, Window, div, px,
+};
 
 use sluice_core::TerminalPlace;
 
@@ -9,7 +12,7 @@ use super::{Shell, queue};
 use crate::{
     components::{DockTab, IconButton, Limits, Split, dock},
     model::Transfers,
-    strings,
+    strings, theme,
 };
 
 /// What the lower area was last asked to show.
@@ -47,7 +50,7 @@ impl Shell {
     }
 
     /// Whether the lower area shows the terminal.
-    fn terminal_below(&self, cx: &App) -> bool {
+    pub(super) fn terminal_below(&self, cx: &App) -> bool {
         self.terminal_place() == TerminalPlace::Bottom && self.terminal_shown(cx)
     }
 
@@ -167,7 +170,16 @@ impl Shell {
             Lower::Output => self.output_body(cx),
             Lower::Log => self.log_body(cx),
         };
-        Some(dock(self.lower_tabs(cx), lead, tools, body, cx))
+        let accent = theme::current(cx).colors.accent;
+        let area = div()
+            .size_full()
+            .track_focus(&self.lower_focus)
+            .rounded(px(10.))
+            .border_1()
+            .border_color(gpui_kit::transparent_black())
+            .focus_visible(move |style| style.border_color(accent))
+            .child(dock(self.lower_tabs(cx), lead, tools, body, cx));
+        Some(area.into_any_element())
     }
 
     /// The page with the lower area below it, divided by a line that can be dragged.

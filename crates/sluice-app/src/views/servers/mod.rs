@@ -20,8 +20,8 @@ mod look;
 mod store;
 
 use gpui_kit::{
-    Context, Entity, EventEmitter, FocusHandle, InteractiveElement as _, IntoElement,
-    ParentElement as _, Render, Styled as _, Window, div, px,
+    Context, Entity, EventEmitter, FocusHandle, Focusable as _, InteractiveElement as _,
+    IntoElement, ParentElement as _, Render, Styled as _, Window, div, px,
 };
 use sluice_core::ServerId;
 
@@ -104,7 +104,8 @@ impl Servers {
         self.advanced = Advanced::default();
         self.read_sources(window, cx);
         self.show(server, window, cx);
-        let focus = self.focus.clone();
+        // The keyboard starts in the first field of the form.
+        let focus = self.form.name.focus_handle(cx);
         // After this frame, so that a closing menu does not take the keyboard back.
         window.defer(cx, move |window, cx| focus.focus(window, cx));
     }

@@ -17,6 +17,8 @@ mod search;
 mod tabs;
 mod tools;
 
+pub(crate) use keys::{FIND, GO_TO, REPLACE, SAVE};
+
 use crate::{
     components::toast,
     model::{Catalog, EditorWish, Edits, MOST_AT_ONCE, Saves, Versions},
