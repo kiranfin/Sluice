@@ -43,6 +43,9 @@ A fast, calm SFTP, FTPS and FTP client for Windows 11, written in Rust with
   be saved and uploaded at once. Sluice asks first if the file has changed in the meantime, and
   unsaved text survives a crash. Several files open as tabs, and the editor can be put away
   while you go on working. An editor of your own works too.
+- **Look at pictures** without downloading them by hand. A double click shows PNG, JPEG, GIF,
+  WebP, SVG and ICO, on this PC and on the server, and the arrow keys lead through the folder.
+  Very large pictures are refused instead of filling the memory.
 - **SSH terminal** for SFTP servers, below the files, beside them or in a window of its own.
   "Terminal hier öffnen" starts it in the folder you are looking at.
 - **Server commands.** An SFTP server keeps commands of your own, such as a build or emptying a

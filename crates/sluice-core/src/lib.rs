@@ -30,6 +30,7 @@ mod login_prompt;
 mod names;
 mod output;
 mod permissions;
+mod picture;
 mod profile;
 mod rate;
 mod remote_path;
@@ -87,6 +88,11 @@ pub use login_prompt::{asks_for_password, server_message, server_prompt, split_p
 pub use names::{NameError, check_name};
 pub use output::{Output, OutputLine};
 pub use permissions::{CommonMode, ModeChange, closes_folder, octal, symbols};
+pub use picture::{
+    LONGEST_SIDE, MOST_ANIMATION_PIXELS, MOST_PICTURE_BYTES, MOST_PIXELS, MOST_SVG_BYTES,
+    PictureKind, drawn_scale, fit_scale, is_picture, is_vector, jpeg_is_complete,
+    most_picture_bytes, shrunk, within_pixels, zoom_step,
+};
 pub use profile::{Login, Protocol, ServerId, ServerProfile, unique_id};
 pub use rate::{Rate, TimeLeft};
 pub use remote_path::RemotePath;

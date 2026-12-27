@@ -18,6 +18,7 @@ const REFRESH_DELAY: Duration = Duration::from_millis(300);
 pub(super) enum Cover {
     Comparison,
     Search,
+    Preview,
 }
 
 impl Files {

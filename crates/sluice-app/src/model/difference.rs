@@ -78,11 +78,6 @@ pub enum Unread {
     Local(#[from] io::Error),
 }
 
-/// Whether a file of this size is compared at all.
-fn fits(size: u64) -> bool {
-    size <= CONTRAST_LIMIT
-}
-
 /// The folder a server file is fetched into. It goes away with the copy, also when the
 /// comparison is given up half way.
 struct Scratch(Option<Workspace>);
@@ -96,18 +91,21 @@ impl Drop for Scratch {
     }
 }
 
-/// The content of a version, or `None` if it is too large. A server file is fetched into a
+/// The content of a file, or `None` if it is larger than `most`. `known` is its size if that
+/// is known already, so that such a file is not even fetched. A server file is fetched into a
 /// folder of its own in `data`, which is gone again afterwards.
-async fn content(
-    version: &Version,
+pub(super) async fn content(
+    source: &Origin,
+    known: Option<u64>,
+    most: u64,
     data: &std::path::Path,
     control: &Arc<Control>,
     cx: &mut AsyncApp,
 ) -> Result<Option<Vec<u8>>, Unread> {
-    if version.stamp.is_some_and(|stamp| !fits(stamp.size)) {
+    if known.is_some_and(|size| size > most) {
         return Ok(None);
     }
-    let (path, scratch) = match &version.source {
+    let (path, scratch) = match source {
         Origin::Local(path) => (path.clone(), None),
         Origin::Server(files, remote) | Origin::Rooted(files, remote) => {
             let folder = Workspace::create(data)?;
@@ -116,7 +114,7 @@ async fn content(
             let job = Job::Download {
                 from: remote.clone(),
                 to: to.clone(),
-                root: matches!(version.source, Origin::Rooted(..)),
+                root: matches!(source, Origin::Rooted(..)),
             };
             files.transfer(job, Arc::clone(control)).await?;
             (to, Some(scratch))
@@ -124,7 +122,7 @@ async fn content(
     };
     let read = cx.background_executor().spawn(async move {
         let size = fs::metadata(&path)?.len();
-        let content = fits(size).then(|| fs::read(&path)).transpose();
+        let content = (size <= most).then(|| fs::read(&path)).transpose();
         drop(scratch);
         content
     });
@@ -155,10 +153,13 @@ impl Versions {
         control: Arc<Control>,
         cx: &mut AsyncApp,
     ) -> Result<Difference, Unread> {
-        let Some(old) = content(&self.old, &data, &control, cx).await? else {
+        let size = |version: &Version| version.stamp.map(|stamp| stamp.size);
+        let (old, new) = (&self.old, &self.new);
+        let limit = CONTRAST_LIMIT;
+        let Some(old) = content(&old.source, size(old), limit, &data, &control, cx).await? else {
             return Ok(Difference::TooLarge);
         };
-        let Some(new) = content(&self.new, &data, &control, cx).await? else {
+        let Some(new) = content(&new.source, size(new), limit, &data, &control, cx).await? else {
             return Ok(Difference::TooLarge);
         };
         let name = self.name;

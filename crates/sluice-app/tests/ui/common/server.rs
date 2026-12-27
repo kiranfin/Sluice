@@ -145,6 +145,11 @@ impl Default for FakeServer {
 }
 
 impl FakeServer {
+    /// How many transfers have started, downloads too.
+    pub fn transfers(&self) -> usize {
+        self.controls.lock().unwrap().len()
+    }
+
     /// Counts bytes as copied by every transfer that started.
     pub fn advance(&self, bytes: usize) {
         for control in self.controls.lock().unwrap().iter() {

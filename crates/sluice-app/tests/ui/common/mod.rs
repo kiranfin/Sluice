@@ -182,6 +182,7 @@ impl World {
             ssh_config: Some(self.folder.0.join("home").join(".ssh").join("config")),
             user: "kiran".into(),
             home: self.folder.0.join("home"),
+            draw_program: env!("CARGO_BIN_EXE_sluice-app").into(),
         };
         cx.update(app::init);
         // Inside the same root as the real window, which is what keeps Tab in a dialog.

@@ -65,6 +65,7 @@ impl Shell {
     fn edit_lines(&self, cx: &Context<Self>) -> Vec<MenuLine> {
         let line = |command| self.command_line(command, cx);
         vec![
+            line(Command::Preview),
             line(Command::Edit),
             line(Command::Rename),
             line(Command::Delete),

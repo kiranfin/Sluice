@@ -6,6 +6,7 @@ mod editor;
 mod files;
 mod grouped;
 mod keys;
+mod preview;
 mod prompt;
 mod questions;
 mod search;

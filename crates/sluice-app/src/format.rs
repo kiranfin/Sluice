@@ -35,6 +35,20 @@ pub fn size(bytes: u64) -> String {
     format!("{value:.1} {}", UNITS[unit]).replace('.', ",")
 }
 
+/// A whole number with dots between groups of three, in the German way: `12.000`.
+#[must_use]
+pub fn grouped(number: u32) -> String {
+    let digits = number.to_string();
+    let mut text = String::new();
+    for (index, digit) in digits.chars().enumerate() {
+        if index > 0 && (digits.len() - index).is_multiple_of(3) {
+            text.push('.');
+        }
+        text.push(digit);
+    }
+    text
+}
+
 /// Bytes per second, such as `4,2 MB/s`.
 #[must_use]
 pub fn speed(bytes: u64) -> String {
@@ -105,6 +119,14 @@ mod tests {
     /// 2026-12-22 19:00:00 UTC.
     const NOW: i64 = 1_797_966_000;
     const DAY: i64 = 86_400;
+
+    #[test]
+    fn large_numbers_are_grouped_by_three() {
+        assert_eq!(grouped(0), "0");
+        assert_eq!(grouped(999), "999");
+        assert_eq!(grouped(8_192), "8.192");
+        assert_eq!(grouped(12_000_000), "12.000.000");
+    }
 
     #[test]
     fn long_paths_keep_their_end() {

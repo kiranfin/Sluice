@@ -34,6 +34,7 @@ mod naming;
 mod operation;
 mod pace;
 mod permissions;
+mod preview;
 mod protocols;
 mod queue;
 mod quit;

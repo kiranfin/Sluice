@@ -22,6 +22,7 @@ pub(crate) enum Command {
     SearchServer,
     Upload,
     Download,
+    Preview,
     Edit,
     FollowLog,
     Unpack,
@@ -45,11 +46,12 @@ pub(crate) enum Command {
 
 impl Command {
     /// Every command, in the order of the overview of keys.
-    pub(crate) const ALL: [Self; 24] = [
+    pub(crate) const ALL: [Self; 25] = [
         Self::UploadAll,
         Self::Compare,
         Self::Upload,
         Self::Download,
+        Self::Preview,
         Self::Edit,
         Self::FollowLog,
         Self::Unpack,
@@ -80,6 +82,7 @@ impl Command {
             Self::SearchServer => "search-server",
             Self::Upload => "upload",
             Self::Download => "download",
+            Self::Preview => "preview",
             Self::Edit => "edit",
             Self::FollowLog => "follow-log",
             Self::Unpack => "unpack",
@@ -109,6 +112,7 @@ impl Command {
             Self::SearchServer => strings::SEARCH_SERVER,
             Self::Upload => strings::UPLOAD,
             Self::Download => strings::DOWNLOAD,
+            Self::Preview => strings::PREVIEW,
             Self::Edit => strings::EDIT,
             Self::FollowLog => strings::FOLLOW_LOG,
             Self::Unpack => strings::UNPACK_MENU,
@@ -147,7 +151,8 @@ impl Command {
             Self::SelectAll => Some(Chord::ctrl("a")),
             Self::Deselect => Some(Chord::plain("escape")),
             Self::Refresh => Some(Chord::plain("f5")),
-            Self::FollowLog
+            Self::Preview
+            | Self::FollowLog
             | Self::Unpack
             | Self::Pack
             | Self::TerminalHere
@@ -201,6 +206,7 @@ impl Command {
             Self::Compare => "compare",
             Self::Upload => "upload",
             Self::Download => "download",
+            Self::Preview => "image",
             Self::Edit | Self::TypePath => "edit",
             Self::Rename => "rename",
             Self::Delete => "trash",

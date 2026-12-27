@@ -130,6 +130,10 @@ impl Files {
             Request::Upload { paths, into } => {
                 self.upload(paths.clone(), into.clone(), Sending::Picked, cx);
             }
+            // A double click or Enter shows a picture, and edits everything else.
+            Request::Edit if self.can(Command::Preview, cx) => {
+                self.run(Command::Preview, window, cx);
+            }
             Request::Edit => self.run(Command::Edit, window, cx),
             Request::Activate(side) => self.activate(*side, cx),
             Request::NewServer => cx.emit(FilesEvent::NewServer),

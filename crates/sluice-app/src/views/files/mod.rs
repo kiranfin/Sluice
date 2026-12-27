@@ -21,6 +21,7 @@ mod pair;
 mod path;
 mod permissions;
 mod pointer;
+mod preview;
 mod rights;
 mod rows;
 mod searching;
@@ -42,7 +43,7 @@ use gpui_kit::{
 use sluice_core::{Layout, Panes, RemotePath, ServerId, ServerProfile};
 use sluice_remote::RemoteFs;
 
-use crate::views::versions::Subject;
+use crate::views::{preview::PreviewView, versions::Subject};
 use crate::{
     components::{Limits, OpenMenu, Split},
     model::{Archives, Catalog, Column, Edits, Phase, Place, Session, Transfers, Versions},
@@ -117,6 +118,8 @@ pub(crate) struct Files {
     covered: Option<Cover>,
     /// The search on the server, kept while it is closed.
     search: Option<ServerSearch>,
+    /// The preview of pictures, once one was asked for.
+    preview: Option<Entity<PreviewView>>,
     dialog_focus: FocusHandle,
     /// Where the keyboard goes back to once the dialog on screen closes.
     dialog_return: Option<FocusHandle>,
@@ -175,6 +178,7 @@ impl Files {
             comparing: None,
             covered: None,
             search: None,
+            preview: None,
             dialog_focus: cx.focus_handle(),
             dialog_return: None,
             stale: [false; 2],

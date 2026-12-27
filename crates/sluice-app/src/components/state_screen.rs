@@ -12,7 +12,7 @@ use crate::theme;
 pub fn state_screen(
     id: &'static str,
     picture: Option<AnyElement>,
-    heading: &'static str,
+    heading: impl Into<SharedString>,
     details: impl IntoIterator<Item = SharedString>,
     buttons: Vec<ActionButton>,
     cx: &App,
@@ -37,7 +37,7 @@ pub fn state_screen(
                 .text_size(px(15.))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(c.text)
-                .child(heading),
+                .child(heading.into()),
         )
         .children(details.into_iter().map(detail))
         .child(div().flex().gap(px(8.)).mt(px(4.)).children(buttons))

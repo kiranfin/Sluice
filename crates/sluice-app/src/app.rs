@@ -63,6 +63,10 @@ fn start_log() {
 
 /// Runs the app until its main window is closed.
 pub fn run() {
+    // A second process of Sluice that only draws one picture, and ends.
+    if crate::model::draw_svg_instead(std::env::args_os().skip(1)) {
+        return;
+    }
     start_log();
     let services = match services::Services::system() {
         Ok(services) => services,

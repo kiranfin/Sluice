@@ -187,6 +187,7 @@ impl Shell {
         let server_search = tab
             .files
             .update(cx, |files, cx| files.server_search(window, cx));
+        let preview = tab.files.update(cx, |files, cx| files.preview(window, cx));
         // Always there, so that it can give the keyboard back.
         let versions = Some(self.versions.clone().into_any_element());
         // Also once it is closed, so that it is drawn away.
@@ -206,6 +207,7 @@ impl Shell {
             settings,
             search,
             server_search,
+            preview,
             editor,
             comparison,
             versions,

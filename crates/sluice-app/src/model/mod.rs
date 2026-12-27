@@ -9,6 +9,7 @@ mod edits;
 mod highlight;
 mod local_edits;
 mod logs;
+mod picture;
 mod place;
 mod restoring;
 mod runs;
@@ -35,6 +36,9 @@ pub(crate) use highlight::COLOR_NAMES;
 pub(crate) use highlight::{highlighter_factory, spans_of};
 pub use local_edits::{Doc, LocalEdit, Outside, SavedHere};
 pub use logs::{Log, LogState, Logs};
+pub use picture::{
+    PictureFile, PictureNote, PictureWork, Refusal, ShownPicture, draw_svg_instead, redraw,
+};
 pub use place::{Listing, Place, Source};
 pub use restoring::Restoring;
 pub use runs::{Finished, Request, Run, RunState, Runs};

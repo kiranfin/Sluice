@@ -30,6 +30,7 @@ impl Files {
             Command::TerminalHere => self.terminal_folder(cx).is_some(),
             Command::SelectAll => !column.shown().is_empty(),
             Command::Deselect => selected > 0,
+            Command::Preview => self.previewable(cx).is_some(),
             Command::Edit => !self.editable(cx).is_empty(),
             Command::FollowLog => self.followable(cx).is_some(),
             // It only reads, so it need not wait for a change to end.
@@ -80,6 +81,7 @@ impl Files {
             Command::Delete => self.ask_delete(cx),
             Command::Permissions => self.ask_permissions(window, cx),
             Command::TerminalHere => self.open_terminal_here(cx),
+            Command::Preview => self.show_preview(window, cx),
             Command::Edit => self.edit_selection(cx),
             Command::FollowLog => self.follow_selection(cx),
             Command::Unpack => self.ask_unpack(cx),
@@ -126,15 +128,32 @@ impl Files {
         }
     }
 
+    /// How the selection can be looked at: pictures are shown rather than edited, and only
+    /// vector graphics can be both.
+    fn open_lines(&self, cx: &Context<Self>) -> Vec<MenuLine> {
+        let view = cx.entity();
+        let edit = self.can(Command::Edit, cx);
+        if !self.can(Command::Preview, cx) {
+            return vec![Command::Edit.line(&view, edit, cx)];
+        }
+        let mut lines = vec![Command::Preview.line(&view, true, cx)];
+        if self.selects_vector(cx) {
+            lines.push(Command::Edit.line_as(strings::EDIT_AS_TEXT, &view, edit, cx));
+        }
+        lines
+    }
+
     /// The menu of the right mouse button, for the selection in the active column.
     pub(in crate::views::files) fn context_menu(&self, cx: &mut Context<Self>) -> Vec<MenuLine> {
         let send = match self.active {
             Side::Local => Command::Upload,
             Side::Remote => Command::Download,
         };
+        let open = self.open_lines(cx);
         let view = cx.entity();
         let line = |command: Command| command.line(&view, self.can(command, cx), cx);
-        let mut lines = vec![line(send), line(Command::Edit)];
+        let mut lines = vec![line(send)];
+        lines.extend(open);
         lines.extend(self.outside_line(cx));
         lines.extend(self.finish_line(cx));
         if self.active == Side::Remote {

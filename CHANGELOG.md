@@ -25,6 +25,17 @@ Editor and pictures.
   Unsaved text is offered again after a crash.
 - "Speichern und hochladen" sends a file of a linked folder to its connected server, asking
   first if the file there is newer.
+- Pictures (PNG, JPEG, GIF, WebP, SVG and ICO) are shown in a preview, with a double click,
+  Enter or "Vorschau", on this PC and on the server. The arrow keys page through the pictures of
+  the list as it is sorted and filtered, and the selection follows.
+- The preview fits the picture or shows it at 100 %, zooms with plus and minus or Ctrl and the
+  wheel, is moved by dragging and shows transparency on a checkerboard. SVG opens as text with
+  F4 or "Als Text bearbeiten", a server picture can be downloaded from there.
+- Limits keep a picture from taking the computer down: 50 MB per file (SVG 2 MB), checked before
+  the download, 50 million pixels, checked before decoding, and 8192 pixels per side on screen.
+  A cut off JPEG is said to be incomplete.
+- SVG is drawn in a second process of Sluice that is ended after ten seconds, and opens no file
+  or address it names.
 
 ## 0.13.0
 

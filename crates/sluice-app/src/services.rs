@@ -42,6 +42,8 @@ pub struct Services {
     pub user: String,
     /// The folder of this PC that opens when a server has none.
     pub home: PathBuf,
+    /// Sluice itself, which draws vector graphics in a process of its own.
+    pub draw_program: PathBuf,
 }
 
 /// Where deleted files of this PC go, so that nothing is lost by one click.
@@ -134,6 +136,7 @@ impl Services {
             ssh_config: folder("USERPROFILE").map(|home| home.join(".ssh").join("config")),
             user: std::env::var("USERNAME").unwrap_or_default(),
             home: folder("USERPROFILE").unwrap_or_else(|| PathBuf::from(r"C:\")),
+            draw_program: std::env::current_exe()?,
         })
     }
 }
