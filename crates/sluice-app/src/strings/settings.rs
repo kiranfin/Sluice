@@ -137,22 +137,3 @@ pub fn keys_taken(from: &str) -> String {
 pub fn in_terminal(label: &str) -> gpui_kit::SharedString {
     format!("{label} (Terminal)").into()
 }
-
-/// Written name of the Control key.
-pub const KEY_CONTROL: &str = "Strg";
-/// Written name of the Shift key.
-pub const KEY_SHIFT: &str = "Umschalt";
-/// Written name of the Escape key.
-pub const KEY_ESCAPE: &str = "Esc";
-/// Written name of the Tab key.
-pub const KEY_TAB: &str = "Tab";
-/// Written name of the Insert key.
-pub const KEY_INSERT: &str = "Einfg";
-/// Written name of the Home key.
-pub const KEY_HOME: &str = "Pos1";
-/// Written name of the End key.
-pub const KEY_END: &str = "Ende";
-/// Written name of the Page Up key.
-pub const KEY_PAGE_UP: &str = "Bild auf";
-/// Written name of the Page Down key.
-pub const KEY_PAGE_DOWN: &str = "Bild ab";

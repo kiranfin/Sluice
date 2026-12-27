@@ -90,8 +90,8 @@ pub fn picture_file_too_large(size: &str, most: &str) -> String {
 pub fn picture_too_many_pixels(width: u32, height: u32, most: u64) -> String {
     format!(
         "Das Bild hat {} × {} Pixel. Sluice zeigt Bilder bis {} Millionen Pixel.",
-        format::grouped(width),
-        format::grouped(height),
+        format::grouped(width.into()),
+        format::grouped(height.into()),
         most / 1_000_000
     )
 }
@@ -113,8 +113,8 @@ pub fn picture_broken(kind: &str) -> String {
 pub fn pixels(width: u32, height: u32) -> String {
     format!(
         "{} × {} Pixel",
-        format::grouped(width),
-        format::grouped(height)
+        format::grouped(width.into()),
+        format::grouped(height.into())
     )
 }
 

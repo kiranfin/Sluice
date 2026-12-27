@@ -7856,6 +7856,7 @@ dependencies = [
  "sluice-core",
  "sluice-remote",
  "syntect",
+ "sys-locale",
  "thiserror 2.0.21",
  "tokio",
  "tracing",

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Groundwork for English: sizes, numbers, dates and the names of keys follow the language of
+  Windows. All other texts are still German.
+
 ## 0.14.1
 
 Fewer things in sight.

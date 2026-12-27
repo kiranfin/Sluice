@@ -27,7 +27,7 @@ use gpui_kit::{
 };
 use server::FakeServer;
 use sluice_app::{app, services::Services, views::Shell};
-use sluice_core::{ServerId, Store};
+use sluice_core::{ServerId, Store, UiLanguage};
 pub use watch::FakeWatcher;
 
 pub const PASSWORD: &str = "made-up-password";
@@ -58,6 +58,8 @@ pub struct World {
     pub bin: Arc<FakeBin>,
     pub editor: Arc<FakeEditor>,
     pub watcher: Arc<FakeWatcher>,
+    /// What Windows speaks. German, so that the tests do not depend on the PC.
+    pub windows_speaks: UiLanguage,
 }
 
 impl World {
@@ -71,6 +73,7 @@ impl World {
             bin: Arc::default(),
             editor: Arc::default(),
             watcher: Arc::default(),
+            windows_speaks: UiLanguage::German,
         }
     }
 
@@ -183,6 +186,7 @@ impl World {
             user: "kiran".into(),
             home: self.folder.0.join("home"),
             draw_program: env!("CARGO_BIN_EXE_sluice-app").into(),
+            system_language: self.windows_speaks,
         };
         cx.update(app::init);
         // Inside the same root as the real window, which is what keeps Tab in a dialog.

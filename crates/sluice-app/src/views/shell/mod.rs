@@ -9,6 +9,7 @@ mod connect;
 mod dock;
 mod edit_dialog;
 mod editing;
+mod follow_settings;
 mod frame;
 mod from_editor;
 mod lines;
@@ -52,7 +53,7 @@ use crate::{
     components::{OpenMenu, strip},
     model::{Archives, Catalog, Edits, Phase, Transfers},
     services::Services,
-    theme,
+    strings, theme,
 };
 use closing::Closing;
 use dock::Lower;
@@ -121,6 +122,8 @@ impl Shell {
         let catalog = cx.new(|_| Catalog::load(services.store.clone()));
         // Before the first frame, so that nothing jumps.
         let loaded = catalog.read(cx);
+        let choice = loaded.settings().language;
+        strings::speak(choice.language(services.system_language));
         let look = loaded.settings().appearance.clone();
         theme::apply(look.clone(), loaded.schemes().palette(&look), cx);
         keys::follow(catalog.read(cx).settings().shortcuts.clone(), cx);
@@ -226,19 +229,6 @@ impl Shell {
             }
         })
         .detach();
-    }
-
-    /// Puts changed keys, a changed color scheme, row height or font in force.
-    fn follow_settings(&self, cx: &mut Context<Self>) {
-        keys::follow(self.catalog.read(cx).settings().shortcuts.clone(), cx);
-        let catalog = self.catalog.read(cx);
-        let look = catalog.settings().appearance.clone();
-        // The colors also change when the file of an own scheme is read again.
-        let colors = catalog.schemes().palette(&look);
-        let shown = theme::current(cx);
-        if look != shown.appearance || colors != shown.colors {
-            theme::apply(look, colors, cx);
-        }
     }
 
     /// Opens the server management on `server`, or on an empty form.

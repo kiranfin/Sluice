@@ -2,6 +2,8 @@
 
 use sluice_core::{MOST_FILE_BYTES, MOST_HITS};
 
+use crate::format;
+
 /// The command and the heading.
 pub const SEARCH_SERVER: &str = "Auf dem Server suchen";
 /// The field, for names and for contents.
@@ -125,12 +127,9 @@ pub fn refused_folders(count: usize) -> String {
     format!("{count} Ordner nicht lesbar")
 }
 
-/// A number with a point between its thousands.
+/// A number with its thousands set apart.
 pub(super) fn grouped_digits(number: usize) -> String {
-    if number < 1000 {
-        return number.to_string();
-    }
-    format!("{}.{:03}", grouped_digits(number / 1000), number % 1000)
+    format::grouped(u64::try_from(number).unwrap_or(u64::MAX))
 }
 
 #[cfg(test)]

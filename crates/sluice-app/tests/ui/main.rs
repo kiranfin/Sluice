@@ -25,6 +25,7 @@ mod groups;
 mod helpers;
 mod import;
 mod jump;
+mod language;
 mod layout;
 mod live;
 mod local_edit;

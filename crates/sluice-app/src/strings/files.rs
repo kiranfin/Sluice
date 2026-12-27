@@ -36,8 +36,6 @@ pub const SELECT_ALL: &str = "Alles auswählen";
 pub const DESELECT: &str = "Auswahl aufheben";
 /// Toolbar button and menu entry.
 pub const REFRESH: &str = "Aktualisieren";
-/// Name of the Delete key.
-pub const KEY_DELETE: &str = "Entf";
 /// Toggle for dot files and Windows hidden files.
 pub const SHOW_HIDDEN: &str = "Versteckte Dateien";
 /// Picks another local folder.

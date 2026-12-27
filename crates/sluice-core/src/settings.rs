@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Appearance, Layout, Shortcuts, SortOrder, VersionRules};
+use crate::{Appearance, LanguageChoice, Layout, Shortcuts, SortOrder, VersionRules};
 
 /// Where server files are edited.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -58,6 +58,8 @@ pub struct Settings {
     pub remote_sort: SortOrder,
     /// Colors, font and row height.
     pub appearance: Appearance,
+    /// The language of the app.
+    pub language: LanguageChoice,
     /// Sizes of the window's areas and which of them are shown.
     pub layout: Layout,
     /// Where "edit" opens a server file.
@@ -88,6 +90,7 @@ mod tests {
         assert!(settings.show_hidden);
         assert_eq!(settings.local_sort, SortOrder::default());
         assert_eq!(settings.appearance, Appearance::default());
+        assert_eq!(settings.language, LanguageChoice::System);
         assert!(settings.layout.sidebar);
     }
 

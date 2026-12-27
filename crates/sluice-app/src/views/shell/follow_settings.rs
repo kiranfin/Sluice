@@ -1,0 +1,33 @@
+//! Putting in force what the settings say, at once and without a restart.
+
+use gpui_kit::Context;
+
+use super::{super::keys, Shell};
+use crate::{strings, theme};
+
+impl Shell {
+    /// Puts changed keys, a changed language, color scheme, row height or font in force.
+    pub(super) fn follow_settings(&self, cx: &mut Context<Self>) {
+        self.follow_language(cx);
+        keys::follow(self.catalog.read(cx).settings().shortcuts.clone(), cx);
+        let catalog = self.catalog.read(cx);
+        let look = catalog.settings().appearance.clone();
+        // The colors also change when the file of an own scheme is read again.
+        let colors = catalog.schemes().palette(&look);
+        let shown = theme::current(cx);
+        if look != shown.appearance || colors != shown.colors {
+            theme::apply(look, colors, cx);
+        }
+    }
+
+    /// Everything on screen is drawn anew in another language. A message that is already
+    /// there keeps the one it was said in.
+    fn follow_language(&self, cx: &mut Context<Self>) {
+        let choice = self.catalog.read(cx).settings().language;
+        let language = choice.language(self.services.system_language);
+        if language != strings::language() {
+            strings::speak(language);
+            cx.refresh_windows();
+        }
+    }
+}

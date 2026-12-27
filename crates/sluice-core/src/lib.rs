@@ -52,6 +52,7 @@ mod tail_note;
 mod terminal;
 mod text_file;
 mod tree;
+mod ui_language;
 mod versions;
 mod web_address;
 
@@ -122,5 +123,6 @@ pub use terminal::{
 };
 pub use text_file::{Encoding, LineEnding, Opening, TextFile, TextFormat, Unmappable};
 pub use tree::{CompareRules, Difference, State};
+pub use ui_language::{LanguageChoice, UiLanguage};
 pub use versions::{Draft, KeptVersion, Replaced, Vault, VersionList, VersionRules};
 pub use web_address::is_web_address;

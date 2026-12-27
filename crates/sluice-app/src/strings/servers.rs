@@ -190,30 +190,6 @@ pub const NEED_USER: &str = "Gib den Benutzernamen ein.";
 /// Form validation.
 pub const NEED_KEY: &str = "Wähle eine Schlüsseldatei aus.";
 
-/// Date of today.
-pub const TODAY: &str = "Heute";
-/// Date of yesterday.
-pub const YESTERDAY: &str = "Gestern";
-/// Short month names, January first.
-pub const MONTHS_SHORT: [&str; 12] = [
-    "Jan.", "Feb.", "März", "Apr.", "Mai", "Juni", "Juli", "Aug.", "Sep.", "Okt.", "Nov.", "Dez.",
-];
-/// Month names, January first.
-pub const MONTHS: [&str; 12] = [
-    "Januar",
-    "Februar",
-    "März",
-    "April",
-    "Mai",
-    "Juni",
-    "Juli",
-    "August",
-    "September",
-    "Oktober",
-    "November",
-    "Dezember",
-];
-
 /// Heading of what most people do not need, in the server form and the right click menu.
 pub const ADVANCED: &str = "Erweitert";
 

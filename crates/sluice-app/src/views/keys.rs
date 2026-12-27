@@ -2,7 +2,7 @@
 //! the key handlers all read, with what the user changed laid over it.
 
 use gpui_kit::{App, Global, Keystroke, SharedString};
-use sluice_core::{Binding, Chord, Reach, Shortcuts};
+use sluice_core::{Binding, Chord, Reach, Shortcuts, UiLanguage};
 
 use crate::strings;
 
@@ -30,24 +30,29 @@ pub(crate) fn matches(chord: &Chord, stroke: &Keystroke) -> bool {
     !held.alt && !held.platform && *chord == Chord::pressed(&stroke.key, held.control, held.shift)
 }
 
-/// The keys as they are written on a German keyboard.
+/// The keys as they are written on the keyboard of the spoken language.
 pub(crate) fn label(chord: &Chord) -> SharedString {
+    label_in(strings::language(), chord)
+}
+
+fn label_in(language: UiLanguage, chord: &Chord) -> SharedString {
+    let said = |text: strings::Text| text.in_language(language).to_owned();
     let name = match chord.key() {
-        "delete" => strings::KEY_DELETE.to_owned(),
-        "insert" => strings::KEY_INSERT.to_owned(),
-        "home" => strings::KEY_HOME.to_owned(),
-        "end" => strings::KEY_END.to_owned(),
-        "pageup" => strings::KEY_PAGE_UP.to_owned(),
-        "pagedown" => strings::KEY_PAGE_DOWN.to_owned(),
-        "escape" => strings::KEY_ESCAPE.to_owned(),
-        "tab" => strings::KEY_TAB.to_owned(),
+        "delete" => said(strings::KEY_DELETE),
+        "insert" => said(strings::KEY_INSERT),
+        "home" => said(strings::KEY_HOME),
+        "end" => said(strings::KEY_END),
+        "pageup" => said(strings::KEY_PAGE_UP),
+        "pagedown" => said(strings::KEY_PAGE_DOWN),
+        "escape" => said(strings::KEY_ESCAPE),
+        "tab" => said(strings::KEY_TAB),
         key => key.to_uppercase(),
     };
     let held = [
-        chord.control().then_some(strings::KEY_CONTROL),
-        chord.shift().then_some(strings::KEY_SHIFT),
+        chord.control().then(|| said(strings::KEY_CONTROL)),
+        chord.shift().then(|| said(strings::KEY_SHIFT)),
     ];
-    let parts: Vec<&str> = held.into_iter().flatten().chain([name.as_str()]).collect();
+    let parts: Vec<String> = held.into_iter().flatten().chain([name]).collect();
     parts.join("+").into()
 }
 
@@ -211,6 +216,14 @@ mod tests {
         assert_eq!(label(&Chord::ctrl(",")), "Strg+,");
         assert_eq!(label(&Chord::plain("delete")), "Entf");
         assert_eq!(label(&Chord::plain("f2")), "F2");
+    }
+
+    #[test]
+    fn keys_have_their_english_names_on_an_english_keyboard() {
+        let written = |chord| label_in(UiLanguage::English, &chord);
+        assert_eq!(written(Chord::ctrl_shift("u")), "Ctrl+Shift+U");
+        assert_eq!(written(Chord::plain("delete")), "Del");
+        assert_eq!(written(Chord::plain("pageup")), "Page Up");
     }
 
     #[test]
