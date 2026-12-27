@@ -170,7 +170,7 @@ fn a_detached_terminal_comes_forward_for_a_folder(cx: &mut TestAppContext) {
     app.settle();
 
     app.right_click(("remote-files", 0_usize));
-    app.choose("Terminal hier öffnen");
+    app.choose_advanced("Terminal hier öffnen");
 
     assert!(there(&mut app, is_active));
     assert_eq!(world.server().shells.typed(0), "cd '/srv/assets'");

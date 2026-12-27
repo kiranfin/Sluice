@@ -236,7 +236,7 @@ fn a_hidden_log_is_followed_with_sudo(cx: &mut TestAppContext) {
     let follows = &world.server().follows;
     app.click(("remote-files", SECRET));
     app.right_click(("remote-files", SECRET));
-    app.choose("Log ansehen");
+    app.choose_advanced("Log ansehen");
     app.wait();
     follows.say(0, "sluice-denied\n");
     follows.end(0, Finish::Code(0));

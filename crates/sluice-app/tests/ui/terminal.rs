@@ -289,7 +289,7 @@ const INDEX: (&str, usize) = ("remote-files", 1);
 /// Asks for the terminal in the folder of a server row, or for the folder on screen.
 fn open_here(app: &mut App, row: (&'static str, usize)) {
     app.right_click(row);
-    app.choose(HERE);
+    app.choose_advanced(HERE);
 }
 
 #[gpui_kit::test]

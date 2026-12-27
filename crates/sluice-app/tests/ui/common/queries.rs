@@ -43,6 +43,21 @@ impl App<'_> {
         })
     }
 
+    /// Which of `labels` the open right click menu of a server holds, on its first level
+    /// and below "Erweitert", which this unfolds.
+    pub fn menu_offers<const N: usize>(&mut self, labels: [&str; N]) -> [bool; N] {
+        let found = |app: &mut Self, menu: &'static str| {
+            app.cx.update(|window, _| {
+                let menu = window.within(menu);
+                labels.map(|label| menu.try_find_by_label(label).is_some())
+            })
+        };
+        let first = found(self, "popup-menu");
+        self.choose("Erweitert");
+        let below = found(self, "submenu");
+        std::array::from_fn(|index| first[index] || below[index])
+    }
+
     /// How many numbered elements of a kind there are, counted from the first.
     pub fn count(&mut self, id: &'static str) -> usize {
         (0_usize..100)

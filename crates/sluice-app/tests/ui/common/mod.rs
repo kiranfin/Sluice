@@ -341,6 +341,17 @@ impl App<'_> {
         self.settle();
     }
 
+    /// Chooses the entry `label` below "Erweitert" in the open menu.
+    pub fn choose_advanced(&mut self, label: &str) {
+        self.choose("Erweitert");
+        let position = self.cx.update(|window, _| {
+            let menu = window.within("submenu");
+            menu.find_by_label(label).bounds().center()
+        });
+        self.cx.simulate_click(position, Modifiers::default());
+        self.settle();
+    }
+
     /// Chooses the entry `label` of the open menu.
     pub fn choose(&mut self, label: &str) {
         let position = self.cx.update(|window, _| {

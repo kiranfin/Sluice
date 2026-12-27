@@ -154,18 +154,13 @@ impl Files {
         let line = |command: Command| command.line(&view, self.can(command, cx), cx);
         let mut lines = vec![line(send)];
         lines.extend(open);
-        lines.extend(self.outside_line(cx));
+        // On this PC it is the only entry that would go under "Erweitert", so it stays here.
+        if self.active == Side::Local {
+            lines.extend(self.outside_line(cx));
+        }
         lines.extend(self.finish_line(cx));
-        if self.active == Side::Remote {
-            if self.followable(cx).is_some() {
-                lines.push(line(Command::FollowLog));
-            }
-            if self.unpackable(cx).is_some() {
-                lines.push(line(Command::Unpack));
-            }
-            if self.speaks_sftp(cx) {
-                lines.push(line(Command::Pack));
-            }
+        if self.active == Side::Remote && self.unpackable(cx).is_some() {
+            lines.push(line(Command::Unpack));
         }
         if let Some(differences) = self.differences_line(cx) {
             lines.extend([MenuLine::Separator, differences]);
@@ -174,11 +169,7 @@ impl Files {
         lines.push(MenuLine::Separator);
         lines.extend(self.copy_lines(cx));
         if self.active == Side::Remote {
-            lines.push(MenuLine::Separator);
-            if self.speaks_sftp(cx) {
-                lines.push(line(Command::TerminalHere));
-            }
-            lines.push(line(Command::Permissions));
+            lines.extend([MenuLine::Separator, self.advanced_line(cx)]);
         }
         lines.extend([
             MenuLine::Separator,
@@ -191,6 +182,26 @@ impl Files {
             line(Command::Refresh),
         ]);
         lines
+    }
+
+    /// What few people need with a server file. It is always there, in the same place.
+    fn advanced_line(&self, cx: &Context<Self>) -> MenuLine {
+        let view = cx.entity();
+        let line = |command: Command| command.line(&view, self.can(command, cx), cx);
+        let sftp = self.speaks_sftp(cx);
+        let mut lines = Vec::new();
+        if self.followable(cx).is_some() {
+            lines.push(line(Command::FollowLog));
+        }
+        if sftp {
+            lines.push(line(Command::TerminalHere));
+        }
+        lines.extend(self.outside_line(cx));
+        if sftp {
+            lines.extend([line(Command::Pack), line(Command::CopyScp)]);
+        }
+        lines.push(line(Command::Permissions));
+        MenuLine::Submenu(strings::ADVANCED.into(), lines.into())
     }
 
     /// What of the selection can be put on the clipboard.
@@ -206,10 +217,6 @@ impl Files {
         };
         let command = Command::CopyPath;
         let mut lines = vec![command.line_as(label, &view, self.can(command, cx), cx)];
-        if self.active == Side::Remote && self.speaks_sftp(cx) {
-            let command = Command::CopyScp;
-            lines.push(command.line(&view, self.can(command, cx), cx));
-        }
         // Offered only where a pair names a web address.
         if self.web_address(cx).is_some() {
             let command = Command::CopyWeb;

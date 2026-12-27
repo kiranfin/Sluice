@@ -1,4 +1,5 @@
-//! "Erweitert" in the server form: folded until it is needed, and never hiding what is wrong.
+//! "Erweitert" in the server form and the right click menu: folded until it is needed, and
+//! never hiding what is wrong.
 
 use crate::common::{App, World};
 use gpui_kit::{TestAppContext, test::TestWindowExt as _};
@@ -153,4 +154,60 @@ fn verwalten_in_the_star_menu_opens_it(cx: &mut TestAppContext) {
 
     assert!(open(&mut app));
     assert!(app.in_form_view("no-pairs"));
+}
+
+/// Connected to a linked server, with a file on each side.
+fn connected<'a>(world: &World, cx: &'a mut TestAppContext) -> App<'a> {
+    world.seed_linked_server();
+    world.seed_known_key(crate::common::FINGERPRINT);
+    world.write_local("index.html", "here");
+    let mut app = world.start(cx);
+    app.click(("server", 0_usize));
+    app
+}
+
+#[gpui_kit::test]
+fn the_submenu_works_with_the_keys_and_gives_the_keyboard_back(cx: &mut TestAppContext) {
+    let world = World::new();
+    let mut app = connected(&world, cx);
+    app.click(("remote-files", 1_usize));
+    app.right_click(("remote-files", 1_usize));
+
+    // Up from nothing is the end of the menu, and "Erweitert" the seventh entry from there.
+    for _ in 0..7 {
+        app.press("up");
+    }
+    // There is no room on the right here, so it opens to the left, and that arrow leads in.
+    app.press("left");
+    assert!(app.has("submenu"));
+    // Down from the first entry to the scp command.
+    for _ in 0..4 {
+        app.press("down");
+    }
+    app.press("enter");
+
+    let copied = app.cx.read_from_clipboard().and_then(|item| item.text());
+    assert!(copied.is_some_and(|text| text.starts_with("scp ")));
+    assert!(!app.has("popup-menu"));
+    app.press("f2");
+    assert!(app.has("row-name"), "the list has the keyboard again");
+}
+
+#[gpui_kit::test]
+fn on_this_pc_the_other_program_is_offered_directly(cx: &mut TestAppContext) {
+    let world = World::new();
+    let mut app = connected(&world, cx);
+
+    app.click(("local-files", 0_usize));
+    app.right_click(("local-files", 0_usize));
+
+    let offered = app.cx.update(|window, _| {
+        let menu = window.within("popup-menu");
+        let found = |label| menu.try_find_by_label(label).is_some();
+        (
+            found("Mit externem Programm bearbeiten"),
+            found("Erweitert"),
+        )
+    });
+    assert_eq!(offered, (true, false));
 }

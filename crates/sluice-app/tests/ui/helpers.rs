@@ -226,7 +226,7 @@ fn paths_and_the_scp_command_go_to_the_clipboard(cx: &mut TestAppContext) {
     assert!(app.has("said"));
 
     app.right_click(("remote-files", 1_usize));
-    app.choose("scp-Befehl kopieren");
+    app.choose_advanced("scp-Befehl kopieren");
     let command = "scp -s -- 'deploy@web.test:/srv/index.html' .";
     assert_eq!(clipboard(&app), command);
 

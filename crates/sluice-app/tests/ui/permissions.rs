@@ -21,7 +21,7 @@ fn connected<'a>(world: &World, cx: &'a mut TestAppContext) -> App<'a> {
 
 fn ask(app: &mut App, row: usize) {
     app.right_click(("remote-files", row));
-    app.choose(ENTRY);
+    app.choose_advanced(ENTRY);
 }
 
 fn label(app: &mut App, id: &'static str) -> String {

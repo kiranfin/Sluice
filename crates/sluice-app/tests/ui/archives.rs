@@ -33,7 +33,11 @@ fn connected<'a>(world: &World, cx: &'a mut TestAppContext) -> App<'a> {
 fn pick(app: &mut App<'_>, row: usize, entry: &str) {
     app.click(("remote-files", row));
     app.right_click(("remote-files", row));
-    app.choose(entry);
+    if entry == PACK {
+        app.choose_advanced(entry);
+    } else {
+        app.choose(entry);
+    }
     app.wait();
 }
 
@@ -229,12 +233,7 @@ fn an_ftp_server_offers_neither(cx: &mut TestAppContext) {
 
     app.click(("remote-files", SHOP));
     app.right_click(("remote-files", SHOP));
-    let offered = app.cx.update(|window, _| {
-        let menu = window.within("popup-menu");
-        let found = |label| menu.try_find_by_label(label).is_some();
-        (found(UNPACK), found(PACK))
-    });
-    assert_eq!(offered, (false, false));
+    assert_eq!(app.menu_offers([UNPACK, PACK]), [false, false]);
 }
 
 #[gpui_kit::test]

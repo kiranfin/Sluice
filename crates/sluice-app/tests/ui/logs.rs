@@ -33,7 +33,7 @@ fn connected<'a>(world: &World, cx: &'a mut TestAppContext) -> App<'a> {
 fn follow(app: &mut App<'_>, row: usize) {
     app.click(("remote-files", row));
     app.right_click(("remote-files", row));
-    app.choose(FOLLOW);
+    app.choose_advanced(FOLLOW);
     app.wait();
 }
 
@@ -221,18 +221,13 @@ fn an_interrupted_log_is_followed_again_on_request(cx: &mut TestAppContext) {
 fn folders_and_pictures_have_no_log(cx: &mut TestAppContext) {
     let world = world();
     let mut app = connected(&world, cx);
-    let offered = |app: &mut App<'_>| {
-        app.cx.update(|window, _| {
-            let menu = window.within("popup-menu");
-            menu.try_find_by_label(FOLLOW).is_some()
-        })
-    };
+    let asked = [FOLLOW, "Zugriffsrechte …"];
 
     app.right_click(("remote-files", FOLDER));
-    assert!(!offered(&mut app));
+    assert_eq!(app.menu_offers(asked), [false, true]);
     app.press("escape");
 
     app.double_click(("remote-files", FOLDER));
     app.right_click(("remote-files", 0_usize));
-    assert!(!offered(&mut app));
+    assert_eq!(app.menu_offers(asked), [false, true]);
 }
