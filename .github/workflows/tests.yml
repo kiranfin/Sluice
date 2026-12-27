@@ -67,9 +67,10 @@ jobs:
           compose="docker compose -f tests/servers/compose.yaml"
           # Both FTP servers create the shared certificate if it is missing, so
           # proftpd only starts once vsftpd has written it.
-          $compose up -d --build openssh inner codes vsftpd pureftpd
+          $compose up -d --build openssh busybox inner codes vsftpd pureftpd
           wait_for 2222
           wait_for 2223
+          wait_for 2224
           wait_for 2121
           wait_for 2123
           # `inner` has no port here, so it is asked from the server in front of it.

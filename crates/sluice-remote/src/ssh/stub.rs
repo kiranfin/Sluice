@@ -8,7 +8,7 @@ use std::{
 
 use russh::keys::{HashAlg, PrivateKey};
 use russh::server::{self, Auth, Msg, PublicKeyOffer, Response, Session, VerifiedPublicKey};
-use russh::{Channel, ChannelOpenFailure, MethodKind, MethodSet};
+use russh::{Channel, ChannelId, ChannelOpenFailure, MethodKind, MethodSet};
 use tokio::io::copy_bidirectional;
 use tokio::net::{TcpListener, TcpStream};
 
@@ -25,6 +25,8 @@ pub(super) struct Server {
     /// Lets connections go through it, as a jump host does.
     pub(super) forwards: bool,
     pub(super) offered: Arc<Mutex<Vec<String>>>,
+    /// The channel of the program that runs, set by the request for it.
+    pub(super) program: Option<ChannelId>,
 }
 
 #[expect(clippy::unused_async_trait_impl, reason = "the trait asks for futures")]
@@ -63,6 +65,55 @@ impl server::Handler for Server {
             proceed_with_methods: Some(next),
             partial_success: true,
         })
+    }
+
+    async fn channel_open_session(
+        &mut self,
+        _: Channel<Msg>,
+        reply: server::ChannelOpenHandle,
+        _: &mut Session,
+    ) -> Result<(), Self::Error> {
+        reply.accept().await;
+        Ok(())
+    }
+
+    /// Every program writes the marker `M` to both outputs and then what it reads.
+    async fn exec_request(
+        &mut self,
+        channel: ChannelId,
+        _: &[u8],
+        session: &mut Session,
+    ) -> Result<(), Self::Error> {
+        self.program = Some(channel);
+        session.channel_success(channel)?;
+        session.data(channel, "M\n")?;
+        session.extended_data(channel, 1, "M\n")
+    }
+
+    async fn data(
+        &mut self,
+        channel: ChannelId,
+        data: &[u8],
+        session: &mut Session,
+    ) -> Result<(), Self::Error> {
+        // What goes through a jump host comes this way too.
+        if self.program != Some(channel) {
+            return Ok(());
+        }
+        session.data(channel, data.to_vec())
+    }
+
+    async fn channel_eof(
+        &mut self,
+        channel: ChannelId,
+        session: &mut Session,
+    ) -> Result<(), Self::Error> {
+        if self.program != Some(channel) {
+            return Ok(());
+        }
+        session.exit_status_request(channel, 0)?;
+        session.eof(channel)?;
+        session.close(channel)
     }
 
     async fn channel_open_direct_tcpip(

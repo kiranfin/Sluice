@@ -25,7 +25,7 @@ pub struct OutputLine {
 }
 
 /// The lines of normal and error output in the order they began.
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct Output {
     lines: VecDeque<OutputLine>,
     /// How many lines have been thrown away at the front.
@@ -35,7 +35,7 @@ pub struct Output {
 }
 
 /// Where one of the two streams stands.
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default)]
 struct Source {
     /// Bytes of a letter that has not arrived whole.
     partial: Vec<u8>,

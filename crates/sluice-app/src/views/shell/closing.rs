@@ -135,7 +135,7 @@ impl Shell {
         cx.notify();
     }
 
-    /// Ends what needs the connection of the tab: edits and commands.
+    /// Ends what needs the connection of the tab: edits, commands and logs.
     fn end_work(&mut self, index: usize, cx: &mut Context<Self>) {
         self.editor.update(cx, EditorView::keep_draft);
         if let Some(server) = self.connected_alone(index, cx) {
@@ -144,6 +144,9 @@ impl Shell {
             self.running
                 .runs
                 .update(cx, |runs, cx| runs.stop_for(&server, cx));
+            self.following
+                .logs
+                .update(cx, |logs, cx| logs.close_for(&server, cx));
         }
     }
 

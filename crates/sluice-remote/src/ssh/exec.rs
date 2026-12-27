@@ -1,12 +1,16 @@
-//! A command in the login shell, without a terminal and with closed input.
+//! Programs on the server without a terminal: a command in the login shell, whose input is
+//! closed, and the scripts of Sluice.
 
 mod marker;
+mod script;
 
 use std::{sync::Arc, time::Duration};
 
 use russh::client::Msg;
 use russh::{Channel, ChannelMsg, Sig};
 use sluice_core::{RemotePath, shell_quote, unique_id};
+use tokio::io::{AsyncWrite, AsyncWriteExt as _};
+use tokio::sync::mpsc;
 use tokio::time::{Instant, sleep_until};
 
 use super::{Connection, protocol};
@@ -38,16 +42,34 @@ impl Connection {
         line: &str,
         folder: Option<&RemotePath>,
     ) -> Result<Execution, RemoteError> {
-        let marker = format!("sluice-{}", unique_id());
-        let command = command(&marker, folder, line)
-            .ok_or_else(|| protocol("the command has a control character"))?;
-        let channel = self.channel().await?;
-        channel.exec(true, command).await.map_err(protocol)?;
-        channel.eof().await.map_err(protocol)?;
-        let (execution, peer) = Execution::pair();
-        tokio::spawn(run(self, channel, peer, State::new(&marker)));
+        let marker = new_marker();
+        let command = command(&marker, folder, line).ok_or_else(unwritable)?;
+        let mut execution = self.start(command, State::new(&marker)).await?;
+        execution.input.close();
         Ok(execution)
     }
+
+    /// Runs `command` in a channel of its own, followed by what `state` waits for.
+    async fn start(
+        self: Arc<Self>,
+        command: String,
+        state: State,
+    ) -> Result<Execution, RemoteError> {
+        let channel = self.channel().await?;
+        channel.exec(true, command).await.map_err(protocol)?;
+        let (execution, peer) = Execution::pair();
+        tokio::spawn(run(self, channel, peer, state));
+        Ok(execution)
+    }
+}
+
+/// A word that no output holds by chance.
+fn new_marker() -> String {
+    format!("sluice-{}", unique_id())
+}
+
+fn unwritable() -> RemoteError {
+    protocol("the command has a control character")
 }
 
 /// What is sent to the server, or `None` if something cannot be written safely.
@@ -70,7 +92,13 @@ async fn run(
     mut state: State,
 ) {
     let (mut read, write) = channel.split();
-    let ExecutionPeer { mut stops, events } = peer;
+    let ExecutionPeer {
+        mut stops,
+        input,
+        events,
+    } = peer;
+    // Beside the reading, so that a program that writes before it reads blocks neither.
+    tokio::spawn(feed(write.make_writer(), input));
     let mut stoppable = true;
     loop {
         tokio::select! {
@@ -105,6 +133,19 @@ async fn run(
     let _ = events.send(ended).await;
 }
 
+/// Carries what is sent to the program, and closes its input once nothing more follows.
+async fn feed(writer: impl AsyncWrite + Send, mut input: mpsc::Receiver<Vec<u8>>) {
+    let mut writer = std::pin::pin!(writer);
+    while let Some(bytes) = input.recv().await {
+        if let Err(error) = writer.write_all(&bytes).await {
+            tracing::debug!(%error, "the program takes no more input");
+            return;
+        }
+    }
+    // Fails only once the channel is gone, which ends the program as well.
+    let _ = writer.shutdown().await;
+}
+
 async fn until(deadline: Option<Instant>) {
     match deadline {
         Some(deadline) => sleep_until(deadline).await,
@@ -135,6 +176,13 @@ impl State {
         }
     }
 
+    /// Gives up if the marker has not come within `patience`. A login that only transfers
+    /// files never writes it, and does not end while its input is open.
+    fn within(mut self, patience: Duration) -> Self {
+        self.deadline = Some(Instant::now() + patience);
+        self
+    }
+
     /// Takes in what the server says and returns what of it is output of the command.
     fn take(&mut self, message: ChannelMsg) -> Option<(Vec<u8>, bool)> {
         match message {
@@ -163,7 +211,12 @@ impl State {
         } else {
             &mut self.normal
         };
-        match marker.pass(data) {
+        let passed = marker.pass(data);
+        // The program runs: from here on it may take as long as it likes.
+        if self.normal.has_passed() && self.finish.is_none() && !self.stopping {
+            self.deadline = None;
+        }
+        match passed {
             Passed::Nothing => None,
             Passed::Output(bytes) => Some((bytes, error)),
             Passed::NoFolder => {

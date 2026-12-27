@@ -27,6 +27,7 @@ pub(super) fn surface(cx: &App) -> Div {
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.sync_output(cx);
+        self.sync_log(window, cx);
         let content = self.tabs.front().files.clone().into_any_element();
         let dialogs = self.over_the_page(window, cx);
         let sidebar = self.catalog.read(cx).settings().layout.sidebar;

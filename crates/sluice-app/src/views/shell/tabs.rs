@@ -142,6 +142,7 @@ impl Shell {
                     FilesEvent::TerminalHere(folder) => {
                         this.terminal_here(folder.clone(), window, cx);
                     }
+                    FilesEvent::FollowLog(path) => this.follow_log(path.clone(), cx),
                 },
             ),
             cx.subscribe(&tab.prompt, move |this, _, _: &Cancelled, cx| {
@@ -282,6 +283,9 @@ impl Shell {
             };
             self.edits
                 .update(cx, |edits, cx| edits.end_for(&server, cx));
+            self.following
+                .logs
+                .update(cx, |logs, cx| logs.close_for(&server, cx));
             self.drop_tab(index, window, cx);
         }
         cx.notify();

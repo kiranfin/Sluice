@@ -125,6 +125,17 @@ impl<D: Dialer> RemoteFs for Files<D> {
             with_room(&pool, open).await
         })
     }
+
+    fn follow(&self, path: RemotePath) -> Pending<Execution> {
+        let pool = Arc::clone(&self.pool);
+        run(&self.runtime, async move {
+            let open = || {
+                let (dialer, path) = (pool.dialer(), path.clone());
+                async move { dialer.follow(path).await }
+            };
+            with_room(&pool, open).await
+        })
+    }
 }
 
 /// What needs a channel of its own, a shell or a command, for which sessions that only wait

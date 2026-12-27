@@ -1,11 +1,12 @@
 # Test servers
 
-Six throwaway servers, reachable from this computer only.
+Seven throwaway servers, reachable from this computer only.
 
 | Service | Address | Purpose |
 |---|---|---|
 | openssh | 127.0.0.1:2222 | SFTP and terminal |
 | codes | 127.0.0.1:2223 | SFTP with one-time codes |
+| busybox | 127.0.0.1:2224 | SSH with the `tail` and shell of BusyBox |
 | inner | `inner:22`, only through openssh | A server behind a jump host |
 | vsftpd | 127.0.0.1:2121 | FTPS that requires TLS session reuse, and plain FTP |
 | proftpd | 127.0.0.1:2122 | FTPS with MLSD |
@@ -45,6 +46,13 @@ and tick "Beim Speichern hochladen". To see a file stay because it is newer on t
 it there and then save it here:
 
     docker compose -f tests/servers/compose.yaml exec -u sluice openssh sh -c 'echo other > /home/sluice/index.html'
+
+## Live log
+
+On `openssh` or `busybox`, let a file grow and choose "Log ansehen" for it:
+
+    docker compose -f tests/servers/compose.yaml exec -u sluice openssh sh -c \
+        'while true; do echo "$(date) [warn] still here"; sleep 1; done >> /home/sluice/test.log'
 
 ## One-time codes
 

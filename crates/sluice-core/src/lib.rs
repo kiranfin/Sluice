@@ -21,6 +21,9 @@ mod language;
 mod layout;
 mod link;
 mod local;
+mod log_buffer;
+mod log_level;
+mod log_view;
 mod login_prompt;
 mod names;
 mod output;
@@ -40,6 +43,7 @@ mod shortcut;
 mod ssh_config;
 mod store;
 mod synced;
+mod tail_note;
 mod terminal;
 mod text_file;
 mod tree;
@@ -55,7 +59,7 @@ pub use contrast::{CONTRAST_LIMIT, Contrast, Note};
 pub use copied::{path_lines, scp_command};
 pub use edit::{FileState, Launch, SaveWatch, name_beside};
 pub use entry::{Entry, EntryKind, SortKey, SortOrder, visible};
-pub use file_kind::FileKind;
+pub use file_kind::{FileKind, is_packed};
 pub use filezilla::{Import, ImportError, parse_sitemanager};
 pub use folders::{Bookmark, FolderPair};
 pub use groups::{ServerGroup, grouped};
@@ -67,6 +71,9 @@ pub use language::Language;
 pub use layout::{ColumnWidths, Layout, Panes, TerminalPlace};
 pub use link::Links;
 pub use local::list_folder;
+pub use log_buffer::{LevelFilter, LogBuffer, LogFilter, LogRow};
+pub use log_level::{LogLevel, goes_on, log_level};
+pub use log_view::LogView;
 pub use login_prompt::{asks_for_password, server_message, server_prompt, split_prompt};
 pub use names::{NameError, check_name};
 pub use output::{Output, OutputLine};
@@ -88,6 +95,7 @@ pub use ssh_config::{
 };
 pub use store::{Store, StoreError};
 pub use synced::Synced;
+pub use tail_note::{FOLLOW_DENIED, FOLLOW_MISSING, TailNote, tail_note};
 pub use terminal::{
     Cell, CellColor, Cursor, CursorKind, KeyPress, Screenful, Style, TerminalSize, key_bytes,
     link_at, paste_asks, paste_bytes, pasted_lines, xterm_rgb,

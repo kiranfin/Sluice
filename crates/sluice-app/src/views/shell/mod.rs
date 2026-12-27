@@ -10,6 +10,7 @@ mod edit_dialog;
 mod editing;
 mod frame;
 mod lines;
+mod log;
 mod login;
 mod menus;
 mod notify;
@@ -52,6 +53,7 @@ use crate::{
 };
 use closing::Closing;
 use dock::Lower;
+use log::Following;
 use menus::Menu;
 use quitting::Quitting;
 use running::Running;
@@ -66,6 +68,8 @@ pub struct Shell {
     edits: Entity<Edits>,
     /// The server commands and their output.
     running: Running,
+    /// The followed files.
+    following: Following,
     tabs: Tabs,
     /// What the lower area shows.
     lower: Lower,
@@ -134,12 +138,14 @@ impl Shell {
         let place = catalog.read(cx).settings().layout.terminal_place;
         let running = Running::new(&services, &catalog, &transfers, cx);
         Self::follow_uploads(&transfers, &running.runs, window, cx);
+        let following = Following::new(window, cx);
         let mut this = Self {
             services,
             catalog,
             transfers,
             edits,
             running,
+            following,
             tabs: Tabs::default(),
             lower: Lower::default(),
             terminal_dock: TerminalDock::new(place),

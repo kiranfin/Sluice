@@ -1,13 +1,16 @@
 //! What a program writes, as a list that draws only the lines on screen and follows the
 //! newest one until the reader scrolls up.
 
+use std::ops::Range;
+
 use gpui_kit::{
     AnyElement, App, InteractiveElement as _, IntoElement as _, ListAlignment, ListState,
-    ParentElement as _, Role, SharedString, StatefulInteractiveElement as _, Styled as _, Window,
-    base::TestSupportExt as _, div, list, prelude::FluentBuilder as _, px,
+    ParentElement as _, Rgba, Role, SharedString, StatefulInteractiveElement as _, Styled as _,
+    Window, base::TestSupportExt as _, div, list, prelude::FluentBuilder as _, px,
 };
+use sluice_core::LogLevel;
 
-use super::{code_editor::without_ligatures, surfaces::MONO};
+use super::{code_editor::without_ligatures, file_list::marked_name, surfaces::MONO};
 use crate::{strings, theme};
 
 /// How far beyond the screen lines are measured ahead.
@@ -30,6 +33,17 @@ pub enum OutputRow {
     Wrong(SharedString),
     /// Something to keep in mind.
     Warning(SharedString),
+    /// A line of a followed file.
+    Log {
+        /// Its text.
+        text: SharedString,
+        /// How serious it is.
+        level: Option<LogLevel>,
+        /// The parts a filter found, as ranges of bytes.
+        marked: Vec<Range<usize>>,
+    },
+    /// Something about a followed file, between its lines.
+    Note(SharedString),
 }
 
 /// The position of a list with `rows` rows that stays at its end.
@@ -70,53 +84,111 @@ pub fn output_list(
         .into_any_element()
 }
 
-fn output_row(index: usize, row: OutputRow, cx: &App) -> AnyElement {
+/// How one row looks.
+struct Look {
+    text: SharedString,
+    color: Rgba,
+    /// The letters of a terminal, for what a program wrote.
+    mono: bool,
+    /// The color of the line beside a row that stands out.
+    bar: Option<Rgba>,
+    /// What a screen reader says, if the text alone is not enough.
+    said: Option<String>,
+    marked: Vec<Range<usize>>,
+    centered: bool,
+}
+
+fn look(row: OutputRow, cx: &App) -> Look {
     let c = &theme::current(cx).colors;
-    let (text, color, mono, marked) = match row {
-        OutputRow::Command(text) => (text, c.muted, true, false),
-        OutputRow::Line { text, error } => (text, c.text, true, error),
-        OutputRow::Said(text) => (text, c.muted, false, false),
-        OutputRow::Wrong(text) => (text, c.bad, false, false),
-        OutputRow::Warning(text) => (text, c.status_changed, false, false),
+    let plain = |text, color, mono| Look {
+        text,
+        color,
+        mono,
+        bar: None,
+        said: None,
+        marked: Vec::new(),
+        centered: false,
     };
+    match row {
+        OutputRow::Command(text) => plain(text, c.muted, true),
+        OutputRow::Line { text, error: false } => plain(text, c.text, true),
+        OutputRow::Line { text, error: true } => Look {
+            bar: Some(c.bad),
+            said: Some(strings::error_line(&text)),
+            ..plain(text, c.text, true)
+        },
+        OutputRow::Said(text) => plain(text, c.muted, false),
+        OutputRow::Wrong(text) => plain(text, c.bad, false),
+        OutputRow::Warning(text) => plain(text, c.status_changed, false),
+        OutputRow::Log {
+            text,
+            level,
+            marked,
+        } => {
+            let (color, bar, said) = match level {
+                Some(LogLevel::Error) => (c.bad, Some(c.bad), Some(strings::failure_line(&text))),
+                Some(LogLevel::Warning) => {
+                    let said = Some(strings::warning_line(&text));
+                    (c.status_changed, Some(c.status_changed), said)
+                }
+                Some(LogLevel::Debug) => (c.muted, None, None),
+                Some(LogLevel::Info) | None => (c.text, None, None),
+            };
+            Look {
+                bar,
+                said,
+                marked,
+                ..plain(text, color, true)
+            }
+        }
+        OutputRow::Note(text) => Look {
+            centered: true,
+            ..plain(text, c.muted, false)
+        },
+    }
+}
+
+fn output_row(index: usize, row: OutputRow, cx: &App) -> AnyElement {
+    let look = look(row, cx);
     // An empty line keeps its height.
-    let text = if text.is_empty() { " ".into() } else { text };
-    let read: SharedString = if marked {
-        strings::error_line(&text).into()
+    let text = if look.text.is_empty() {
+        " ".into()
     } else {
-        text.clone()
+        look.text
     };
+    let said = look.said.map_or_else(|| text.clone(), SharedString::from);
     div()
         .id(("output-line", index))
         .test_support()
         .role(Role::Paragraph)
-        .aria_label(read)
+        .aria_label(said)
         .w_full()
         .px(px(10.))
         .border_l_2()
-        .border_color(if marked {
-            c.bad.into()
-        } else {
-            gpui_kit::transparent_black()
-        })
-        .text_color(color)
-        .when(mono, |this| {
+        .border_color(
+            look.bar
+                .map_or_else(gpui_kit::transparent_black, Into::into),
+        )
+        .text_color(look.color)
+        .when(look.mono, |this| {
             let this = this.font_family(MONO).font_features(without_ligatures());
             this.text_size(px(12.))
         })
-        .when(!mono, |this| this.py(px(3.)))
-        .child(text)
+        .when(!look.mono, |this| this.py(px(3.)))
+        .when(look.centered, |this| this.text_center().text_size(px(12.)))
+        .child(marked_name(text, look.marked, cx))
         .into_any_element()
 }
 
 /// What stands in place of the list while there is nothing to list.
-pub fn output_said(text: &'static str, cx: &App) -> AnyElement {
+pub fn output_said(text: impl Into<SharedString>, cx: &App) -> AnyElement {
+    let text: SharedString = text.into();
     let muted = theme::current(cx).colors.muted;
     div()
         .id("output-empty")
         .test_support()
         .role(Role::Paragraph)
-        .aria_label(text)
+        .aria_label(text.clone())
         .size_full()
         .flex()
         .flex_col()
@@ -124,6 +196,6 @@ pub fn output_said(text: &'static str, cx: &App) -> AnyElement {
         .justify_center()
         .gap(px(6.))
         .text_color(muted)
-        .children(text.lines().map(|line| div().child(line)))
+        .children(text.lines().map(|line| div().child(line.to_owned())))
         .into_any_element()
 }

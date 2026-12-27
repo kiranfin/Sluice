@@ -1,5 +1,5 @@
-//! The area below the file lists, with the transfers, the output of server commands or, if
-//! it is its place, the terminal of the front tab.
+//! The area below the file lists, with the transfers, the output of server commands, the
+//! followed logs or, if it is its place, the terminal of the front tab.
 
 use gpui_kit::{AnyElement, App, Context, IntoElement as _, Window};
 
@@ -19,6 +19,7 @@ pub(super) enum Lower {
     Transfers,
     Terminal,
     Output,
+    Log,
 }
 
 /// How low and how high the lower area can be dragged.
@@ -38,6 +39,8 @@ impl Shell {
             Lower::Terminal
         } else if self.lower == Lower::Output && self.offers_output(cx) {
             Lower::Output
+        } else if self.lower == Lower::Log && self.offers_log(cx) {
+            Lower::Log
         } else {
             Lower::Transfers
         }
@@ -111,12 +114,23 @@ impl Shell {
             ));
         }
         if self.offers_output(cx) {
+            let view = view.clone();
             tabs.push(DockTab::new(
                 "dock-output",
                 strings::OUTPUT,
                 showing == Lower::Output,
                 move |_, cx| {
                     view.update(cx, |this, cx| this.open_lower(Lower::Output, cx));
+                },
+            ));
+        }
+        if self.offers_log(cx) {
+            tabs.push(DockTab::new(
+                "dock-log",
+                strings::LOG,
+                showing == Lower::Log,
+                move |_, cx| {
+                    view.update(cx, |this, cx| this.open_lower(Lower::Log, cx));
                 },
             ));
         }
@@ -130,12 +144,15 @@ impl Shell {
         let showing = self.showing(cx);
         let lead = match showing {
             Lower::Output => self.output_lead(cx),
+            Lower::Log => self.log_lead(cx),
             Lower::Transfers | Lower::Terminal => Vec::new(),
         };
         let mut tools = match showing {
             Lower::Transfers => self.queue_tools(cx),
             Lower::Terminal => self.terminal_tools(cx),
             Lower::Output => self.output_tools(cx),
+            // The log has a line of tools of its own.
+            Lower::Log => Vec::new(),
         };
         let close = IconButton::new(
             "close-queue",
@@ -148,6 +165,7 @@ impl Shell {
             Lower::Transfers => queue::table(&self.transfers, cx),
             Lower::Terminal => self.tabs.front().terminal.clone().into_any_element(),
             Lower::Output => self.output_body(cx),
+            Lower::Log => self.log_body(cx),
         };
         Some(dock(self.lower_tabs(cx), lead, tools, body, cx))
     }

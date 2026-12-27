@@ -12,6 +12,7 @@ mod differences;
 mod editing;
 mod editor;
 mod filter;
+mod follow;
 mod front;
 mod heading;
 mod here;
@@ -71,6 +72,8 @@ pub(crate) enum FilesEvent {
     Versions(Box<Subject>),
     /// Open the terminal in this folder of the server.
     TerminalHere(RemotePath),
+    /// Show what is added to this server file.
+    FollowLog(RemotePath),
     /// Open the form of this server.
     Manage(ServerId),
 }

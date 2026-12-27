@@ -27,7 +27,9 @@ mod tests;
 
 pub use chmod::{Inside, Miss, Missed, ModeJob, ModeReport, ModeRun};
 pub use error::{DirectWrite, RemoteError};
-pub use execution::{Execution, ExecutionEvent, ExecutionEvents, ExecutionPeer, Finish, Stopper};
+pub use execution::{
+    Execution, ExecutionEvent, ExecutionEvents, ExecutionPeer, Finish, Input, Stopper,
+};
 pub use fs::{Connector, Identity, Pending, RemoteFs};
 pub use gate::{Gate, Passage, Stream};
 pub use network::NetworkConnector;

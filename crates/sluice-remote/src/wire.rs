@@ -126,4 +126,10 @@ pub(crate) trait Dialer: Send + Sync + 'static {
         line: String,
         folder: Option<RemotePath>,
     ) -> impl Future<Output = Result<Execution, RemoteError>> + Send;
+
+    /// Follows a file of the server over a connection of its own.
+    fn follow(
+        &self,
+        path: RemotePath,
+    ) -> impl Future<Output = Result<Execution, RemoteError>> + Send;
 }

@@ -20,7 +20,7 @@ use sluice_remote::{
     Receipt, RemoteError, RemoteFs, Replace, Shell, Unkept,
 };
 
-use super::{login::FakeLogin, runs::Runs, shells::Shells};
+use super::{follows::Follows, login::FakeLogin, runs::Runs, shells::Shells};
 
 /// When the seeded files were last changed.
 pub const SEEDED: i64 = 1_790_000_000;
@@ -94,6 +94,7 @@ pub struct FakeServer {
     pub slow_login: AtomicBool,
     pub shells: Shells,
     pub runs: Runs,
+    pub follows: Follows,
     /// Of every transfer that started, so that a test can let bytes move.
     controls: Mutex<Vec<Arc<Control>>>,
     gate: Mutex<Gate>,
@@ -118,6 +119,7 @@ impl Default for FakeServer {
             slow_login: AtomicBool::new(false),
             shells: Shells::default(),
             runs: Runs::default(),
+            follows: Follows::default(),
             controls: Mutex::default(),
             gate: Mutex::default(),
         };
@@ -461,5 +463,10 @@ impl RemoteFs for FakeFiles {
     fn execute(&self, line: String, folder: Option<RemotePath>) -> Pending<Execution> {
         let server = self.server.clone();
         Box::pin(async move { server.runs.execute(line, folder) })
+    }
+
+    fn follow(&self, path: RemotePath) -> Pending<Execution> {
+        let server = self.server.clone();
+        Box::pin(async move { Ok(server.follows.follow(&path)) })
     }
 }

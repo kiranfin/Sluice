@@ -25,6 +25,7 @@ mod jump;
 mod layout;
 mod live;
 mod login;
+mod logs;
 mod manage;
 mod naming;
 mod operation;

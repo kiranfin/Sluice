@@ -13,6 +13,7 @@ mod commands;
 mod compare;
 mod ftp;
 mod jump;
+mod logs;
 mod permissions;
 mod relogin;
 mod shell;

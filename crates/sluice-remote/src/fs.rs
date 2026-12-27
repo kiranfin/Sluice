@@ -61,6 +61,11 @@ pub trait RemoteFs: Any + Send + Sync {
     /// Runs one line in the login shell in a session of its own, in `folder` if one is given.
     /// Without a terminal and without input. FTP and FTPS cannot.
     fn execute(&self, line: String, folder: Option<RemotePath>) -> Pending<Execution>;
+
+    /// Reads the last lines of a file and then what is added to it, until the input of the
+    /// execution is closed. Says on the error output what happens to the file, in the words
+    /// that `sluice_core::tail_note` reads. FTP and FTPS cannot.
+    fn follow(&self, path: RemotePath) -> Pending<Execution>;
 }
 
 /// How a server proves that it is the one that is meant.

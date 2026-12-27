@@ -71,12 +71,17 @@ fn password() -> Credential {
 
 impl Sandbox {
     pub async fn new(port: u16) -> Self {
+        Self::for_user(port, test_server::USER).await
+    }
+
+    /// The same for another account with the same password.
+    pub async fn for_user(port: u16, user: &str) -> Self {
         let connector = NetworkConnector::new().expect("network threads");
         let target = Target {
             protocol: Protocol::Sftp,
             host: test_server::HOST.into(),
             port,
-            user: test_server::USER.into(),
+            user: user.into(),
             via: None,
         };
         let key = probe_host_key(&target, None)

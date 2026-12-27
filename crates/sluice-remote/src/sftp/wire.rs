@@ -51,6 +51,11 @@ impl Dialer for Line {
         let connection = self.connection().await?;
         connection.execute(&line, folder.as_ref()).await
     }
+
+    async fn follow(&self, path: RemotePath) -> Result<Execution, RemoteError> {
+        let connection = self.connection().await?;
+        connection.follow(&path).await
+    }
 }
 
 pub(crate) struct SftpWire {

@@ -1,4 +1,11 @@
+use russh::keys::{HashAlg, PrivateKey, ssh_key::private::Ed25519Keypair};
+use secrecy::SecretString;
+use sluice_core::{HostKey, Protocol};
+
 use super::*;
+use crate::ssh::Credential;
+use crate::ssh::stub::{PASSWORD, Server, serve};
+use crate::{ExecutionEvent, Target};
 
 const MARKER: &str = "sluice-1a-2b-0";
 
@@ -121,4 +128,64 @@ fn a_signal_the_server_made_up_keeps_only_letters() {
     assert_eq!(signal(&Sig::TERM), "TERM");
     let made_up = Sig::Custom("a\u{1b}[2J-b".repeat(20));
     assert_eq!(signal(&made_up), "a2Jba2Jba2Jba2Jb");
+}
+
+/// A connection to a server inside the test, whose programs say back what they read.
+async fn connected() -> Arc<Connection> {
+    let host_key = PrivateKey::from(Ed25519Keypair::from_seed(&[1; 32]));
+    let fingerprint = host_key.public_key().fingerprint(HashAlg::Sha256);
+    let server = Server {
+        password_only: true,
+        ..Server::default()
+    };
+    let target = Target {
+        protocol: Protocol::Sftp,
+        host: "127.0.0.1".into(),
+        port: serve(server, host_key).await,
+        user: "deploy".into(),
+        via: None,
+    };
+    let trusted = HostKey {
+        algorithm: "ssh-ed25519".into(),
+        fingerprint: fingerprint.to_string(),
+    };
+    let password = Credential::Password(SecretString::from(PASSWORD));
+    let connection = Connection::open(&target, &trusted, &password);
+    Arc::new(connection.await.expect("a login"))
+}
+
+#[tokio::test]
+async fn what_is_sent_arrives_and_closing_the_input_ends_the_program() {
+    let connection = connected().await;
+    let mut execution = connection
+        .start("cat".to_owned(), State::new("M"))
+        .await
+        .expect("started");
+
+    assert!(execution.input.send(b"hello".to_vec()).await);
+    execution.input.close();
+    assert!(!execution.input.send(b"late".to_vec()).await);
+
+    let mut said = Vec::new();
+    let finish = loop {
+        match execution.events.next().await.expect("it says how it ended") {
+            ExecutionEvent::Output { bytes, .. } => said.extend(bytes),
+            ExecutionEvent::Ended(finish) => break finish,
+        }
+    };
+    assert_eq!(said, b"hello");
+    assert_eq!(finish, Finish::Code(0));
+}
+
+#[test]
+fn a_program_that_never_starts_is_given_up_and_one_that_runs_is_not() {
+    let patience = Duration::from_secs(15);
+    let mut state = State::new(MARKER).within(patience);
+    assert!(state.deadline.is_some());
+
+    state.written(format!("{MARKER}\n").as_bytes(), false);
+    assert_eq!(state.deadline, None);
+
+    let silent = State::new(MARKER).within(patience);
+    assert_eq!(silent.finish(false), Finish::NoCommands);
 }

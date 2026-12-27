@@ -6,6 +6,7 @@ mod comparison;
 mod difference;
 mod edits;
 mod highlight;
+mod logs;
 mod place;
 mod restoring;
 mod runs;
@@ -24,6 +25,7 @@ pub use edits::{Edit, EditQuestion, EditState, Edits, NotSaved, Page, Uploaded};
 #[cfg(test)]
 pub(crate) use highlight::COLOR_NAMES;
 pub(crate) use highlight::{highlighter_factory, spans_of};
+pub use logs::{Log, LogState, Logs};
 pub use place::{Listing, Place, Source};
 pub use restoring::Restoring;
 pub use runs::{Finished, Request, Run, RunState, Runs};

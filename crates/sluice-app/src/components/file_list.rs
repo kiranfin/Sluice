@@ -235,7 +235,7 @@ impl FileRow {
 }
 
 /// `name` with a color behind the parts a filter found.
-fn marked_name(name: SharedString, marked: Vec<Range<usize>>, cx: &App) -> StyledText {
+pub(super) fn marked_name(name: SharedString, marked: Vec<Range<usize>>, cx: &App) -> StyledText {
     let color = theme::current(cx).colors.status_changed;
     let mark = HighlightStyle {
         background_color: Some(

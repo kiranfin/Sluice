@@ -3,7 +3,7 @@
 use gpui_kit::{
     App, ClickEvent, ElementId, FontWeight, InteractiveElement as _, IntoElement,
     ParentElement as _, RenderOnce, SharedString, StatefulInteractiveElement as _, Styled as _,
-    Window, base::Button, prelude::FluentBuilder as _, px,
+    Window, base::Button, div, prelude::FluentBuilder as _, px,
 };
 
 use crate::theme;
@@ -31,6 +31,7 @@ pub struct ActionButton {
     kind: ButtonKind,
     small: bool,
     enabled: bool,
+    shrinking: bool,
     on_click: Option<ClickHandler>,
 }
 
@@ -43,6 +44,7 @@ impl ActionButton {
             kind,
             small: false,
             enabled: true,
+            shrinking: false,
             on_click: None,
         }
     }
@@ -51,6 +53,13 @@ impl ActionButton {
     #[must_use]
     pub fn small(mut self) -> Self {
         self.small = true;
+        self
+    }
+
+    /// For a label of any length, such as a path: it is cut off where the room ends.
+    #[must_use]
+    pub fn shrinking(mut self) -> Self {
+        self.shrinking = true;
         self
     }
 
@@ -91,7 +100,13 @@ impl RenderOnce for ActionButton {
                     this.h(px(30.)).min_w(px(88.)).px(px(13.)).rounded(px(8.))
                 }
             })
-            .flex_shrink_0()
+            .map(|this| {
+                if self.shrinking {
+                    this.min_w_0().overflow_hidden()
+                } else {
+                    this.flex_shrink_0()
+                }
+            })
             .border_2()
             .border_color(gpui_kit::transparent_black())
             .focus_visible(move |style| style.border_color(c.accent))
@@ -113,6 +128,12 @@ impl RenderOnce for ActionButton {
             })
             .active(|style| style.opacity(0.8))
             .when_some(self.on_click, Button::on_click)
-            .child(self.label)
+            .map(|this| {
+                if self.shrinking {
+                    this.child(div().min_w_0().truncate().child(self.label))
+                } else {
+                    this.child(self.label)
+                }
+            })
     }
 }

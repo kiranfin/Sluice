@@ -22,6 +22,7 @@ pub(crate) enum Command {
     Upload,
     Download,
     Edit,
+    FollowLog,
     Rename,
     Delete,
     TerminalHere,
@@ -41,12 +42,13 @@ pub(crate) enum Command {
 
 impl Command {
     /// Every command, in the order of the overview of keys.
-    pub(crate) const ALL: [Self; 20] = [
+    pub(crate) const ALL: [Self; 21] = [
         Self::UploadAll,
         Self::Compare,
         Self::Upload,
         Self::Download,
         Self::Edit,
+        Self::FollowLog,
         Self::Rename,
         Self::Delete,
         Self::TerminalHere,
@@ -72,6 +74,7 @@ impl Command {
             Self::Upload => "upload",
             Self::Download => "download",
             Self::Edit => "edit",
+            Self::FollowLog => "follow-log",
             Self::Rename => "rename",
             Self::Delete => "delete",
             Self::TerminalHere => "terminal-here",
@@ -97,6 +100,7 @@ impl Command {
             Self::Upload => strings::UPLOAD,
             Self::Download => strings::DOWNLOAD,
             Self::Edit => strings::EDIT,
+            Self::FollowLog => strings::FOLLOW_LOG,
             Self::Rename => strings::RENAME,
             Self::Delete => strings::DELETE,
             Self::TerminalHere => strings::TERMINAL_HERE,
@@ -130,7 +134,8 @@ impl Command {
             Self::SelectAll => Some(Chord::ctrl("a")),
             Self::Deselect => Some(Chord::plain("escape")),
             Self::Refresh => Some(Chord::plain("f5")),
-            Self::TerminalHere
+            Self::FollowLog
+            | Self::TerminalHere
             | Self::Permissions
             | Self::ChooseFolder
             | Self::CopyPath
@@ -184,7 +189,7 @@ impl Command {
             Self::Edit | Self::TypePath => "edit",
             Self::Rename => "rename",
             Self::Delete => "trash",
-            Self::TerminalHere => "term",
+            Self::FollowLog | Self::TerminalHere => "term",
             Self::Permissions => "config",
             Self::NewFolder => "new-folder",
             Self::ChooseFolder => "folder",

@@ -65,11 +65,33 @@ impl Stopper {
     }
 }
 
+/// What goes into a running program. Letting go of it closes the input.
+#[derive(Debug)]
+pub struct Input(Option<mpsc::Sender<Vec<u8>>>);
+
+impl Input {
+    /// Sends bytes to the program, and waits while it does not read. Returns whether they
+    /// were taken, which they are not once the input is closed or the program has ended.
+    pub async fn send(&self, bytes: Vec<u8>) -> bool {
+        match &self.0 {
+            Some(sender) => sender.send(bytes).await.is_ok(),
+            None => false,
+        }
+    }
+
+    /// Nothing more follows, which a program that reads takes as the end.
+    pub fn close(&mut self) {
+        self.0 = None;
+    }
+}
+
 /// A running command as its user holds it.
 #[derive(Debug)]
 pub struct Execution {
     /// Ends it.
     pub stopper: Stopper,
+    /// What it reads.
+    pub input: Input,
     /// What it reports.
     pub events: ExecutionEvents,
 }
@@ -79,6 +101,8 @@ pub struct Execution {
 pub struct ExecutionPeer {
     /// Each time the user asks it to end.
     pub stops: mpsc::UnboundedReceiver<()>,
+    /// What is sent to it. It ends once the input is closed.
+    pub input: mpsc::Receiver<Vec<u8>>,
     /// Takes the reports.
     pub events: mpsc::Sender<ExecutionEvent>,
 }
@@ -88,11 +112,18 @@ impl Execution {
     #[must_use]
     pub fn pair() -> (Self, ExecutionPeer) {
         let (stopper, stops) = mpsc::unbounded_channel();
+        let (sender, input) = mpsc::channel(WAITING_CHUNKS);
         let (events, received) = mpsc::channel(WAITING_CHUNKS);
         let execution = Self {
             stopper: Stopper(stopper),
+            input: Input(Some(sender)),
             events: ExecutionEvents(received),
         };
-        (execution, ExecutionPeer { stops, events })
+        let peer = ExecutionPeer {
+            stops,
+            input,
+            events,
+        };
+        (execution, peer)
     }
 }

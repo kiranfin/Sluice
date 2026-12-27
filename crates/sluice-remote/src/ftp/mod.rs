@@ -193,6 +193,14 @@ impl Dialer for FtpDialer {
     async fn execute(&self, _: String, _: Option<RemotePath>) -> Result<Execution, RemoteError> {
         Err(RemoteError::NoShell)
     }
+
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "the trait asks for a future"
+    )]
+    async fn follow(&self, _: RemotePath) -> Result<Execution, RemoteError> {
+        Err(RemoteError::NoShell)
+    }
 }
 
 #[cfg(test)]

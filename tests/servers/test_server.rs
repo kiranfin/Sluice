@@ -7,6 +7,8 @@
 pub const HOST: &str = "127.0.0.1";
 pub const SSH_PORT: u16 = 2222;
 pub const CODES_PORT: u16 = 2223;
+/// The server whose programs are the ones of `BusyBox`.
+pub const BUSYBOX_PORT: u16 = 2224;
 pub const VSFTPD_PORT: u16 = 2121;
 pub const PROFTPD_PORT: u16 = 2122;
 pub const PUREFTPD_PORT: u16 = 2123;

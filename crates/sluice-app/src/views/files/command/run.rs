@@ -31,6 +31,7 @@ impl Files {
             Command::SelectAll => !column.shown().is_empty(),
             Command::Deselect => selected > 0,
             Command::Edit => self.editable(cx).is_some(),
+            Command::FollowLog => self.followable(cx).is_some(),
             // One change after the other.
             _ if self.busy.is_some() => false,
             Command::UploadAll => self.pending_count(cx) > 0,
@@ -75,6 +76,7 @@ impl Files {
             Command::Permissions => self.ask_permissions(window, cx),
             Command::TerminalHere => self.open_terminal_here(cx),
             Command::Edit => self.edit_selection(cx),
+            Command::FollowLog => self.follow_selection(cx),
             Command::NewFolder => self
                 .view(self.active)
                 .update(cx, |view, cx| view.start_folder(window, cx)),
@@ -130,6 +132,9 @@ impl Files {
             lines.push(line(Command::Edit));
             lines.extend(self.outside_line(cx));
             lines.extend(self.finish_line(cx));
+            if self.followable(cx).is_some() {
+                lines.push(line(Command::FollowLog));
+            }
         }
         if let Some(differences) = self.differences_line(cx) {
             lines.extend([MenuLine::Separator, differences]);

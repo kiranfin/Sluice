@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.13.0
+
+Work on the server.
+
+- "Log ansehen" follows a file on an SFTP server, from its context menu or the search (Ctrl+K).
+  A tab "Log" below the files shows the last 500 lines and everything that is added.
+- Errors and warnings stand out, with the lines that belong to them, such as a stack trace.
+- The lines can be filtered by words and by "Warnungen und Fehler" or "Nur Fehler", held still
+  with "Anhalten", which counts what arrives meanwhile, and copied.
+- A file that is missing, moved away, replaced or not readable is said so. A missing one is
+  followed as soon as it appears. After a lost connection "Wieder verfolgen" starts again.
+- Up to three logs per server, 10,000 lines each, kept in memory only. A log only reads, so live
+  servers ask nothing, and closing the tab ends its logs.
+
 ## 0.12.0
 
 Automation. Everything here is off until you turn it on.
