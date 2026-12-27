@@ -2,8 +2,13 @@
 
 ## Unreleased
 
-- Groundwork for English: sizes, numbers, dates and the names of keys follow the language of
-  Windows. All other texts are still German.
+- Sluice speaks German and English. It follows Windows, German there and English everywhere
+  else, and "Sprache" under Einstellungen, Aussehen can fix either one. A change shows at once,
+  without a restart. Sizes, numbers, dates and the names of keys follow.
+- The search (Ctrl+K) finds a command by its German and its English name.
+- The right click menu of text fields and of the editor is Sluice's own, in both languages,
+  where the toolkit had one in English only.
+- The installer is German or English, as Windows is.
 
 ## 0.14.1
 

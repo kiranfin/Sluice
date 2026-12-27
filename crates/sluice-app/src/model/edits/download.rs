@@ -103,13 +103,16 @@ impl Edits {
     ) {
         if let Err(problem) = check_name(remote.name()) {
             let problem = strings::name_error(problem);
-            return self.tell(strings::not_opened(remote.name(), problem), cx);
+            return self.tell(strings::not_opened(remote.name(), problem.get()), cx);
         }
         let workspace = match Workspace::create(self.services.store.folder()) {
             Ok(workspace) => workspace,
             Err(error) => {
                 tracing::error!(%error, "no folder for the copy");
-                return self.tell(strings::not_opened(remote.name(), strings::NO_COPY), cx);
+                return self.tell(
+                    strings::not_opened(remote.name(), strings::NO_COPY.get()),
+                    cx,
+                );
             }
         };
         self.next_id += 1;

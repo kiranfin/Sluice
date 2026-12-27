@@ -1,6 +1,6 @@
 //! The language the app speaks: that of Windows, unless the settings say otherwise.
 
-use crate::common::{App, World};
+use crate::common::{self, App, World};
 use gpui_kit::{TestAppContext, test::TestWindowExt as _};
 use sluice_core::UiLanguage;
 
@@ -46,4 +46,28 @@ fn a_changed_language_is_spoken_at_once(cx: &mut TestAppContext) {
     app.settle();
 
     assert!(new_tab(&mut app).ends_with("(Ctrl+T)"));
+}
+
+#[gpui_kit::test]
+fn the_setting_changes_the_language_and_is_kept(cx: &mut TestAppContext) {
+    let world = World::new();
+    world.seed_server();
+    world.seed_known_key(common::FINGERPRINT);
+    let mut app = world.start(cx);
+    // Connected, so that the window has the keyboard for Ctrl+,.
+    app.click(("server", 0_usize));
+    app.press("ctrl-,");
+
+    // From "Wie Windows" over "Deutsch" to "English".
+    app.click("choice-language");
+    app.press("down");
+    app.press("down");
+    app.press("enter");
+
+    assert!(new_tab(&mut app).ends_with("(Ctrl+T)"));
+    assert!(world.saved("settings.json").contains("English"));
+    // The lists of the page are made anew, and the dialog still hears the keyboard.
+    assert!(app.has("choice-language"));
+    app.press("escape");
+    assert!(!app.has("choice-language"));
 }

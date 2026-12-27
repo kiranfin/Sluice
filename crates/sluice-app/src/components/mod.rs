@@ -45,6 +45,7 @@ mod tab_strip;
 mod terminal_grid;
 mod text_button;
 mod text_field;
+mod text_menu;
 mod tick_box;
 mod tick_grid;
 mod tiles;
@@ -102,7 +103,7 @@ pub use tab_strip::{CONNECTION_TABS, FILE_TABS, TabActions, TabItem, TabSign, ta
 pub use terminal_grid::{GridContent, GridGeometry, terminal_grid};
 pub use text_button::{Link, TextButton};
 pub use text_field::{
-    FieldEvent, FieldState, TextField, field_state, form_block, form_row, path_box,
+    FieldEvent, FieldState, Hint, TextField, field_state, form_block, form_row, path_box,
 };
 pub use tick_box::Tick;
 pub use tick_grid::TickGrid;

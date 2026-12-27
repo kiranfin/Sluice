@@ -47,23 +47,23 @@ pub(super) fn note(found: &Difference, versions: &Versions) -> Stage {
         Difference::TooLarge => (
             "diff-too-large",
             strings::DIFF_TOO_LARGE,
-            vec![strings::DIFF_TOO_LARGE_BODY.to_owned()],
+            vec![strings::DIFF_TOO_LARGE_BODY.into()],
         ),
         Difference::NotText => (
             "diff-not-text",
             strings::DIFF_NOT_TEXT,
-            vec![strings::DIFF_NOT_TEXT_BODY.to_owned()],
+            vec![strings::DIFF_NOT_TEXT_BODY.into()],
         ),
         Difference::Stored(notes) => {
             let text = |&note| strings::note_text(note, &old.title, &new.title);
             let mut details: Vec<_> = notes.iter().map(text).collect();
-            details.push(strings::DIFF_SAME_TEXT.to_owned());
+            details.push(strings::DIFF_SAME_TEXT.into());
             ("diff-stored", strings::only_stored(notes), details)
         }
         Difference::Same | Difference::Lines { .. } => (
             "diff-same",
             strings::DIFF_SAME,
-            vec![strings::DIFF_SAME_BODY.to_owned()],
+            vec![strings::DIFF_SAME_BODY.into()],
         ),
     };
     for side in [old, new] {
@@ -71,7 +71,7 @@ pub(super) fn note(found: &Difference, versions: &Versions) -> Stage {
     }
     Stage::Note(Note {
         id,
-        heading,
+        heading: heading.get(),
         details: details.into_iter().map(SharedString::from).collect(),
     })
 }

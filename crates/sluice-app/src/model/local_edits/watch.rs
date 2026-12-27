@@ -158,12 +158,17 @@ impl Edits {
             name: edit.name().to_owned(),
             place: edit.folder().display().to_string().into(),
             old: version(
-                strings::YOUR_VERSION,
+                strings::YOUR_VERSION.get(),
                 bytes.len() as u64,
                 None,
                 edit.workspace.path(edit.name()),
             ),
-            new: version(strings::THIS_PC, state.size, written, edit.path.clone()),
+            new: version(
+                strings::THIS_PC.get(),
+                state.size,
+                written,
+                edit.path.clone(),
+            ),
         })
     }
 }

@@ -26,7 +26,7 @@ impl EditorView {
             }));
         let look = (
             "editor-open-root",
-            strings::OPEN_AS_ROOT,
+            strings::OPEN_AS_ROOT.get(),
             ButtonKind::Primary,
         );
         let root = Self::root_button(look, id, cx);

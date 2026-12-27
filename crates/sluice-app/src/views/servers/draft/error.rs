@@ -16,7 +16,7 @@ pub(in crate::views::servers) enum FormError {
 }
 
 impl FormError {
-    pub(in crate::views::servers) fn text(self) -> &'static str {
+    pub(in crate::views::servers) fn text(self) -> strings::Text {
         match self {
             Self::Host => strings::NEED_HOST,
             Self::Port => strings::NEED_PORT,

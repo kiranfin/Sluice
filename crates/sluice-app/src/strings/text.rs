@@ -1,8 +1,11 @@
 //! A text in every language of Sluice, and which language is spoken.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::{
+    fmt,
+    sync::atomic::{AtomicBool, Ordering},
+};
 
-use gpui_kit::{IntoElement, SharedString};
+use gpui_kit::{Global, IntoElement, SharedString};
 use sluice_core::UiLanguage;
 
 /// One value for the whole program: every window speaks the same language. German until the
@@ -23,6 +26,12 @@ pub fn language() -> UiLanguage {
 pub fn speak(language: UiLanguage) {
     ENGLISH.store(language == UiLanguage::English, Ordering::Relaxed);
 }
+
+/// Set anew with every change of the language, so that what holds a text of its own can
+/// ask for it again.
+pub struct Spoken;
+
+impl Global for Spoken {}
 
 /// A text the user reads. Both languages are needed to make one, so that a missing
 /// translation does not compile.
@@ -48,10 +57,25 @@ impl Text {
         }
     }
 
+    /// The text in the language that is not spoken, so that a search finds it as well.
+    #[must_use]
+    pub fn other(self) -> &'static str {
+        self.in_language(match language() {
+            UiLanguage::German => UiLanguage::English,
+            UiLanguage::English => UiLanguage::German,
+        })
+    }
+
     /// The text in the language that is spoken right now.
     #[must_use]
     pub fn get(self) -> &'static str {
         self.in_language(language())
+    }
+}
+
+impl fmt::Display for Text {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.get())
     }
 }
 
@@ -89,6 +113,7 @@ mod tests {
         assert_eq!(language(), UiLanguage::English);
         assert_eq!(SharedString::from(save), "Save");
         assert_eq!(save.into_element(), "Save");
+        assert_eq!(format!("{save}!"), "Save!");
         assert_eq!(save.in_language(UiLanguage::German), "Speichern");
         speak(UiLanguage::German);
     }

@@ -34,7 +34,7 @@ impl Servers {
             .iter()
             .filter(|hop| may_jump_through(saved, this, hop))
             .map(|hop| (Some(hop.id.clone()), hop.name.clone()));
-        let mut options = vec![(None, strings::DIRECT.to_owned())];
+        let mut options = vec![(None, strings::DIRECT.into())];
         options.extend(fitting);
         let chosen = self.form.jump.clone();
         // What is saved stays on screen, so that saving never makes a direct server of it.
@@ -43,7 +43,7 @@ impl Servers {
                 .iter()
                 .any(|(offered, _)| offered.as_ref() == Some(id))
         {
-            let gone = || strings::VIA_REMOVED.to_owned();
+            let gone = || strings::VIA_REMOVED.into();
             let server = saved.iter().find(|server| server.id == *id);
             let name = server.map_or_else(gone, |server| server.name.clone());
             options.push((chosen.clone(), name));

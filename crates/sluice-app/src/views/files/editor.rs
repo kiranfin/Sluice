@@ -39,9 +39,9 @@ pub(super) struct Editor {
 /// Why a typed name cannot be used in a folder that holds `entries`.
 fn refusal(side: Side, name: &str, entries: &[Entry]) -> Option<&'static str> {
     if let Err(error) = check_name(name) {
-        return Some(strings::name_error(error));
+        return Some(strings::name_error(error).get());
     }
-    taken(side, name, entries).then_some(strings::NAME_TAKEN)
+    taken(side, name, entries).then_some(strings::NAME_TAKEN.get())
 }
 
 fn taken(side: Side, name: &str, entries: &[Entry]) -> bool {
@@ -54,7 +54,7 @@ fn taken(side: Side, name: &str, entries: &[Entry]) -> bool {
 
 /// The name of a new folder that no entry has yet.
 fn free_name(side: Side, entries: &[Entry]) -> String {
-    let mut name = strings::NEW_FOLDER.to_owned();
+    let mut name: String = strings::NEW_FOLDER.into();
     let mut number = 2;
     while taken(side, &name, entries) {
         name = format!("{} ({number})", strings::NEW_FOLDER);
@@ -265,12 +265,12 @@ mod tests {
         let entries = [Entry::file("Index.html", 1, None)];
         assert_eq!(
             refusal(Side::Local, "index.html", &entries),
-            Some(strings::NAME_TAKEN)
+            Some(strings::NAME_TAKEN.get())
         );
         assert_eq!(refusal(Side::Remote, "index.html", &entries), None);
         assert_eq!(
             refusal(Side::Remote, "", &entries),
-            Some(strings::name_error(NameError::Empty))
+            Some(strings::name_error(NameError::Empty).get())
         );
     }
 

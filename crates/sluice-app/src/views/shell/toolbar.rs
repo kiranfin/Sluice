@@ -65,7 +65,7 @@ impl Shell {
         let servers = ToolButton::new(
             "nav-servers",
             "server",
-            strings::SERVER,
+            strings::SERVERS,
             cx.listener(|this, _, window, cx| this.manage_chosen(window, cx)),
         )
         .keys(Action::Servers.written(cx))

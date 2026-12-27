@@ -8,6 +8,7 @@ use gpui_kit::{
     component::input::Editor, div, prelude::FluentBuilder as _, relative,
 };
 
+use super::text_menu::editor_menu;
 use crate::model::highlighter_factory;
 
 /// The content, cursor and history of a code editor. Views own one per open file.
@@ -71,6 +72,7 @@ pub(super) fn without_ligatures() -> FontFeatures {
 impl RenderOnce for CodeEditor {
     fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
         let editor = Editor::new(&self.state)
+            .context_menu(editor_menu(&self.state))
             .appearance(false)
             .bordered(false)
             .h(relative(1.))

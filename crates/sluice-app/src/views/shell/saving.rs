@@ -69,7 +69,7 @@ fn off_words(off: &Off) -> String {
     match off {
         Off::Missing(folder) => strings::save_folder_missing(&shown(folder)),
         Off::Unreadable(folder) => strings::save_folder_unreadable(&shown(folder)),
-        Off::Unwatched => strings::SAVE_UNWATCHED.to_owned(),
+        Off::Unwatched => strings::SAVE_UNWATCHED.into(),
     }
 }
 
@@ -179,7 +179,7 @@ impl Shell {
         conflict: Conflict,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        queue::tool("save-differences", strings::SAVE_DIFFERENCES)
+        queue::tool("save-differences", strings::SAVE_DIFFERENCES.get())
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.show_held_back(&server, &conflict, cx);
             }))
@@ -187,7 +187,7 @@ impl Shell {
     }
 
     fn compare_button(server: ServerId, cx: &mut Context<Self>) -> AnyElement {
-        queue::tool("save-compare", strings::COMPARE)
+        queue::tool("save-compare", strings::COMPARE.get())
             .on_click(cx.listener(move |this, _, window, cx| {
                 this.compare_held_back(&server, window, cx);
             }))

@@ -64,7 +64,7 @@ impl ColumnView {
             .flex_col()
             .gap(px(6.))
             .children(buttons);
-        let choose = words(strings::CHOOSE_CONNECTION, cx);
+        let choose = words(strings::CHOOSE_CONNECTION.get(), cx);
         centered([choose, ways.into_any_element()])
     }
 
@@ -75,7 +75,7 @@ impl ColumnView {
             .on_click(cx.listener(|_, _, _, cx| cx.emit(Request::NewServer)));
         centered([
             mark.into_any_element(),
-            words(strings::NO_SERVERS, cx),
+            words(strings::NO_SERVERS.get(), cx),
             add.into_any_element(),
         ])
     }

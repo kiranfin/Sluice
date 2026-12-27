@@ -80,7 +80,7 @@ impl Shell {
                 reasons.push(strings::close_while_transferring(transfers));
             }
             if self.tabs.list[index].files.read(cx).is_changing() {
-                reasons.push(strings::CLOSE_WHILE_CHANGING.to_owned());
+                reasons.push(strings::CLOSE_WHILE_CHANGING.into());
             }
         }
         if let Some(server) = self.connected_alone(index, cx) {
@@ -242,12 +242,15 @@ impl Shell {
         cx: &Context<Self>,
     ) -> Option<(SharedString, &'static str)> {
         let About::Tab(id, how) = about else {
-            return Some((strings::QUIT_TITLE.into(), strings::QUIT));
+            return Some((strings::QUIT_TITLE.into(), strings::QUIT.get()));
         };
         let name = self.tab_name(self.tabs.position(id)?, cx);
         Some(match how {
-            Leave::Close => (strings::close_title(&name).into(), strings::CLOSE_TAB),
-            Leave::Disconnect => (strings::disconnect_title(&name).into(), strings::DISCONNECT),
+            Leave::Close => (strings::close_title(&name).into(), strings::CLOSE_TAB.get()),
+            Leave::Disconnect => (
+                strings::disconnect_title(&name).into(),
+                strings::DISCONNECT.get(),
+            ),
         })
     }
 
@@ -259,11 +262,13 @@ impl Shell {
             .text_color(theme::current(cx).colors.muted)
             .child(closing.body.clone());
         let (label, keep) = match (closing.job, closing.about) {
-            (None, _) => (label, strings::CANCEL),
-            (Some(_), About::Quit) => (strings::STOP_AND_QUIT, strings::KEEP_OPEN),
-            (Some(_), About::Tab(_, Leave::Close)) => (strings::STOP_AND_CLOSE, strings::KEEP_OPEN),
+            (None, _) => (label, strings::CANCEL.get()),
+            (Some(_), About::Quit) => (strings::STOP_AND_QUIT.get(), strings::KEEP_OPEN.get()),
+            (Some(_), About::Tab(_, Leave::Close)) => {
+                (strings::STOP_AND_CLOSE.get(), strings::KEEP_OPEN.get())
+            }
             (Some(_), About::Tab(_, Leave::Disconnect)) => {
-                (strings::STOP_AND_DISCONNECT, strings::KEEP_OPEN)
+                (strings::STOP_AND_DISCONNECT.get(), strings::KEEP_OPEN.get())
             }
         };
         let confirm = ActionButton::new("dialog-confirm", label, ButtonKind::Danger)

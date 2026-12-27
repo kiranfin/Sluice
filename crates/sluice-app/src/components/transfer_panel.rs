@@ -103,12 +103,12 @@ fn line(cells: [AnyElement; 7]) -> Div {
 
 fn headings(cx: &App) -> Div {
     let cells = [
-        strings::COLUMN_FILE,
-        strings::SERVER,
-        strings::COLUMN_TARGET,
-        strings::COLUMN_SIZE,
-        strings::COLUMN_PROGRESS,
-        strings::COLUMN_STATUS,
+        strings::COLUMN_FILE.get(),
+        strings::SERVER.get(),
+        strings::COLUMN_TARGET.get(),
+        strings::COLUMN_SIZE.get(),
+        strings::COLUMN_PROGRESS.get(),
+        strings::COLUMN_STATUS.get(),
         "",
     ];
     line(cells.map(|label| div().child(label).into_any_element()))

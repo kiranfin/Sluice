@@ -31,7 +31,7 @@ impl CompareView {
 
     fn running((folders, files): (usize, usize), cx: &Context<Self>) -> AnyElement {
         let seen = if folders + files == 0 {
-            strings::PREPARING.to_owned()
+            strings::PREPARING.into()
         } else {
             strings::compare_seen(files, folders)
         };

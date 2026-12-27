@@ -63,7 +63,7 @@ impl Files {
         if let Some(open) = &mut self.permissions {
             open.run = Some(run.clone());
         }
-        self.busy = Some(strings::CHANGING_RIGHTS);
+        self.busy = Some(strings::CHANGING_RIGHTS.get());
         self.note = None;
         self.changing += 1;
         let attempt = self.session.read(cx).attempt();

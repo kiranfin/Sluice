@@ -50,8 +50,8 @@ impl Shell {
                 || strings::connected_to(&server.host),
                 |jump| strings::connected_via(&server.host, jump),
             ),
-            (Phase::Connecting, _) => strings::CONNECTING.to_owned(),
-            _ => strings::NOT_CONNECTED.to_owned(),
+            (Phase::Connecting, _) => strings::CONNECTING.into(),
+            _ => strings::NOT_CONNECTED.into(),
         };
         let how = server.map(|server| safety(server.protocol, bad));
         let words = div()
@@ -141,7 +141,7 @@ impl Shell {
         let server = transfers.login_needed()?.clone();
         let text = strings::awaiting_login(transfers.awaiting_login());
         let color = theme::current(cx).colors.status_changed;
-        let log_in = queue::tool("status-log-in", strings::LOG_IN).on_click(
+        let log_in = queue::tool("status-log-in", strings::LOG_IN.get()).on_click(
             cx.listener(move |this, _, window, cx| this.log_in_again(&server, window, cx)),
         );
         let words = div()

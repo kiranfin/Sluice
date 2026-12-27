@@ -1,5 +1,6 @@
 //! The current folder, as a row of clickable steps or as a field to type it into.
 
+use super::text_menu::field_menu;
 use gpui_kit::{
     AnyElement, App, ClickEvent, Entity, InteractiveElement as _, IntoElement as _, MouseButton,
     ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _, Window,
@@ -110,6 +111,11 @@ pub fn path_field(id: &'static str, state: &Entity<FieldState>, cx: &App) -> Any
         .bg(c.bg)
         // A right click in the field is not one in the list behind it.
         .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
-        .child(Input::new(state).appearance(false).text_size(px(13.)))
+        .child(
+            Input::new(state)
+                .context_menu(field_menu(state))
+                .appearance(false)
+                .text_size(px(13.)),
+        )
         .into_any_element()
 }

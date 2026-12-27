@@ -132,6 +132,14 @@ impl Servers {
         self.found.wanted = true;
     }
 
+    /// The language changed: the lists to choose from are made with their texts.
+    pub(crate) fn say_anew(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.form.say_anew(window, cx);
+        self.refresh_jump_choice(window, cx);
+        self.refresh_after_choice(window, cx);
+        self.renew_agent_keys(window, cx);
+    }
+
     /// Puts a saved server into the form, or empties it.
     fn show(&mut self, id: Option<&ServerId>, window: &mut Window, cx: &mut Context<Self>) {
         let server = id.and_then(|id| self.catalog.read(cx).server(id)).cloned();

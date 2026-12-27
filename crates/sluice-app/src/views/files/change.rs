@@ -49,12 +49,12 @@ impl Files {
                     for entry in entries {
                         bin.discard(&folder.join(&entry.name)).map_err(|error| {
                             tracing::warn!(%error, "moving to the recycle bin failed");
-                            strings::change_failed(&entry.name, strings::NOT_DISCARDED)
+                            strings::change_failed(&entry.name, strings::NOT_DISCARDED.get())
                         })?;
                     }
                     Ok(())
                 };
-                self.change(Some(strings::DELETING), side, work, |_, _| {}, cx);
+                self.change(Some(strings::DELETING.get()), side, work, |_, _| {}, cx);
             }
             Place::Remote(folder) => {
                 let Some((_, files)) = self.connection(cx) else {
@@ -73,7 +73,7 @@ impl Files {
                     }
                     Ok(())
                 };
-                self.change(Some(strings::DELETING), side, work, |_, _| {}, cx);
+                self.change(Some(strings::DELETING.get()), side, work, |_, _| {}, cx);
             }
         }
     }

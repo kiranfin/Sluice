@@ -138,7 +138,7 @@ impl Files {
         }
         let mut lines = vec![Command::Preview.line(&view, true, cx)];
         if self.selects_vector(cx) {
-            lines.push(Command::Edit.line_as(strings::EDIT_AS_TEXT, &view, edit, cx));
+            lines.push(Command::Edit.line_as(strings::EDIT_AS_TEXT.get(), &view, edit, cx));
         }
         lines
     }
@@ -216,7 +216,7 @@ impl Files {
             strings::COPY_PATH
         };
         let command = Command::CopyPath;
-        let mut lines = vec![command.line_as(label, &view, self.can(command, cx), cx)];
+        let mut lines = vec![command.line_as(label.get(), &view, self.can(command, cx), cx)];
         // Offered only where a pair names a web address.
         if self.web_address(cx).is_some() {
             let command = Command::CopyWeb;

@@ -19,7 +19,7 @@ use crate::{
 };
 
 /// The choices of the filter, in the order of the chips.
-const FILTERS: [(Option<State>, &str); 5] = [
+const FILTERS: [(Option<State>, strings::Text); 5] = [
     (None, strings::FILTER_ALL),
     (Some(State::New), strings::STATUS_NEW),
     (Some(State::Changed), strings::STATUS_CHANGED),
@@ -73,7 +73,7 @@ impl CompareView {
         let (view, rows) = (cx.entity(), cx.entity());
         let review = &done.review;
         let chips = FILTERS.map(|(state, label)| FilterChip {
-            label,
+            label: label.get(),
             count: review.count(state),
         });
         let chosen = FILTERS

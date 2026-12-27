@@ -208,7 +208,7 @@ impl Shell {
         cx: &mut Context<Self>,
     ) {
         cx.observe_in(catalog, window, |this, _, window, cx| {
-            this.follow_settings(cx);
+            this.follow_settings(window, cx);
             this.follow_place(window, cx);
             this.forget_removed(window, cx);
             this.watch_folders(cx);

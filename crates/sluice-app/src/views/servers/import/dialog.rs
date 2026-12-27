@@ -40,14 +40,14 @@ impl Servers {
             .child(div().child(strings::IMPORT_INTRO))
             .child(self.source_list(&offered, picking, cx));
         if offered.filezilla.iter().any(|found| found.locked) {
-            dialog = dialog.child(quiet(strings::LOCKED_WHY.to_owned()));
+            dialog = dialog.child(quiet(strings::LOCKED_WHY.into()));
         }
         if self.found.skipped > 0 {
             dialog = dialog.child(quiet(strings::skipped(self.found.skipped)));
         }
         if !self.found.left_out.is_empty() {
             dialog = dialog
-                .child(quiet(strings::LEFT_OUT.to_owned()))
+                .child(quiet(strings::LEFT_OUT.into()))
                 .child(self.left_out_list(cx));
         }
         let dialog = dialog.buttons([confirm, Self::cancel_button(cx)]);
@@ -72,7 +72,7 @@ impl Servers {
                 &offered.filezilla,
             ),
             (
-                strings::SOURCE_SSH,
+                strings::SOURCE_SSH.get(),
                 self.found.ssh_failed.then_some(strings::SSH_FAILED),
                 &offered.ssh,
             ),
@@ -82,7 +82,7 @@ impl Servers {
                 continue;
             }
             rows.push(source_heading(title, cx));
-            rows.extend(failure.map(|failure| failure_line(source, failure, cx)));
+            rows.extend(failure.map(|failure| failure_line(source, failure.get(), cx)));
             for found in entries {
                 rows.push(self.import_row(index, found, offered, picking, cx));
                 index += 1;
@@ -128,7 +128,7 @@ impl Servers {
             return strings::over(hop.map_or("", |hop| &hop.name));
         }
         if found.locked {
-            strings::LOCKED.to_owned()
+            strings::LOCKED.into()
         } else if offered
             .filezilla
             .iter()
@@ -136,9 +136,9 @@ impl Servers {
         {
             strings::protocol_name(profile.protocol).to_owned()
         } else if matches!(profile.login, Login::KeyFile { .. }) {
-            strings::LOGIN_KEY.to_owned()
+            strings::LOGIN_KEY.into()
         } else {
-            strings::LOGIN_PASSWORD.to_owned()
+            strings::LOGIN_PASSWORD.into()
         }
     }
 

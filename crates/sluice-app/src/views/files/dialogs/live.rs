@@ -46,7 +46,7 @@ pub(super) fn upload_wording(plan: &Plan, server: &str, compared: bool, kept: bo
         title: title.into(),
         body: strings::live_upload_body(server, compared, newer, kept).into(),
         names: shortened(&names),
-        confirm: (confirm, ButtonKind::Danger),
+        confirm: (confirm.get(), ButtonKind::Danger),
         cancel: true,
         live: true,
     }

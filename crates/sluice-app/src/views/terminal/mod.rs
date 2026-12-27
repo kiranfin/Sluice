@@ -212,7 +212,7 @@ impl TerminalView {
             ),
             ShellStatus::Failed(reason) => {
                 let reason = reason.clone();
-                let retry = Self::restart_button("shell-retry", strings::RETRY, cx);
+                let retry = Self::restart_button("shell-retry", strings::RETRY.get(), cx);
                 Some(
                     cover
                         .items_start()
@@ -244,7 +244,7 @@ impl TerminalView {
             return None;
         }
         let muted = theme::current(cx).colors.muted;
-        let again = Self::restart_button("shell-new", strings::SHELL_NEW, cx);
+        let again = Self::restart_button("shell-new", strings::SHELL_NEW.get(), cx);
         Some(
             div()
                 .flex_shrink_0()

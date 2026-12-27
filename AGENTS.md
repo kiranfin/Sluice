@@ -43,7 +43,8 @@ already built, the code and the design system (see below) are the reference.
 
 - Plans, markdown, code, comments, identifiers and commit messages are in English.
 - Conversation with the user follows the user's language.
-- Texts in the app are German and live in `crates/sluice-app/src/strings.rs` and `strings/`.
+- Texts in the app are German and English, both in the same place: one `Text` each in
+  `crates/sluice-app/src/strings.rs` and `strings/`.
 
 ## Commit messages
 
@@ -67,8 +68,9 @@ asking.
 
 ## CI and releases
 
-- `.github/workflows/tests.yml` runs on every push: format, lint, tests, `cargo audit` and
-  `cargo deny check` on Windows, the tests against servers on Linux.
+- `.github/workflows/tests.yml` runs on pull requests and when started by hand, not on every
+  push, to save the free minutes: format, lint, tests, `cargo audit` and `cargo deny check` on
+  Windows, the tests against servers on Linux.
 - `.github/workflows/release.yml` runs on every push to `main`: the same checks, then a build
   job that may only read and builds the installer with `installer/sluice.iss`, then a publish
   job that holds the write token and runs no project code. The tag is `v<version>`, or

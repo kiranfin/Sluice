@@ -1,6 +1,7 @@
 //! A file list that only builds the rows on screen, and its rows. A row can also hold a
 //! field, while its name is typed.
 
+use super::text_menu::field_menu;
 use std::ops::Range;
 
 use gpui_kit::{
@@ -291,6 +292,7 @@ fn name_field(field: &Entity<FieldState>, on_cancel: CancelHandler, cx: &App) ->
         })
         .child(
             Input::new(field)
+                .context_menu(field_menu(field))
                 .appearance(false)
                 .xsmall()
                 .text_size(px(13.)),

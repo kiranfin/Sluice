@@ -112,7 +112,7 @@ impl Files {
         if self.busy.is_some() {
             return;
         }
-        self.busy = Some(strings::PREPARING);
+        self.busy = Some(strings::PREPARING.get());
         self.note = None;
         self.changing += usize::from(sending.is_some());
         let attempt = self.session.read(cx).attempt();

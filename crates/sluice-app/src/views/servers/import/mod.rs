@@ -151,14 +151,15 @@ impl Servers {
         ];
         let failures: Vec<&str> = failures
             .into_iter()
-            .filter_map(|(failed, why)| failed.then_some(why))
+            .filter(|(failed, _)| *failed)
+            .map(|(_, why)| why.get())
             .collect();
         if !failures.is_empty() {
             failures.join(" ")
         } else if self.found.filezilla.is_empty() && self.found.ssh.is_empty() {
-            strings::NONE_TO_IMPORT.to_owned()
+            strings::NONE_TO_IMPORT.into()
         } else {
-            strings::ALL_IMPORTED.to_owned()
+            strings::ALL_IMPORTED.into()
         }
     }
 

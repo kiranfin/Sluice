@@ -31,7 +31,7 @@ impl Servers {
             let name = command.name.trim();
             (!name.is_empty()).then(|| (Some(command.id), name.to_owned()))
         });
-        let mut options = vec![(None, strings::NOTHING_AFTER.to_owned())];
+        let mut options = vec![(None, strings::NOTHING_AFTER.into())];
         options.extend(named);
         let chosen = self.form.after.clone();
         self.form.afters = after_choice(&options, chosen.as_ref(), window, cx);

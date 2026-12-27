@@ -150,7 +150,7 @@ impl Action {
         self.keys(cx).is_some_and(|chord| matches(&chord, stroke))
     }
 
-    pub(crate) const fn label(self) -> &'static str {
+    pub(crate) const fn label(self) -> strings::Text {
         match self {
             Self::NewTab => strings::NEW_TAB,
             Self::CloseTab => strings::CLOSE_TAB,
@@ -187,7 +187,7 @@ impl TerminalKey {
         }
     }
 
-    pub(crate) const fn label(self) -> &'static str {
+    pub(crate) const fn label(self) -> strings::Text {
         match self {
             Self::Copy => strings::COPY,
             Self::Paste => strings::PASTE,

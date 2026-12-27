@@ -20,7 +20,7 @@ impl CompareView {
         }
         let (ticked, hidden) = review.ticked();
         let text = if self.deleting {
-            strings::DELETING.to_owned()
+            strings::DELETING.into()
         } else {
             strings::compare_chosen(ticked, review.count(None), hidden)
         };

@@ -41,10 +41,10 @@ fn rank(state: &EditState) -> u8 {
 /// The sentence for one edit and what can be done about it.
 fn line(edit: &Edit) -> (String, Vec<(&'static str, &'static str, Act)>) {
     let (name, server) = (edit.name(), edit.server_name.as_str());
-    let done = ("edit-done", strings::DONE, Act::Finish);
+    let done = ("edit-done", strings::DONE.get(), Act::Finish);
     match &edit.state {
         EditState::Downloading => {
-            let cancel = ("edit-done", strings::CANCEL, Act::Finish);
+            let cancel = ("edit-done", strings::CANCEL.get(), Act::Finish);
             (strings::edit_downloading(name), vec![cancel])
         }
         EditState::Uploading => (strings::edit_uploading(name), Vec::new()),
@@ -52,12 +52,12 @@ fn line(edit: &Edit) -> (String, Vec<(&'static str, &'static str, Act)>) {
             (strings::edit_asks(name), Vec::new())
         }
         EditState::Failed(reason) => {
-            let retry = ("edit-retry", strings::RETRY, Act::Upload);
+            let retry = ("edit-retry", strings::RETRY.get(), Act::Upload);
             let text = strings::edit_failed(name, server, reason);
             (text, vec![retry, done])
         }
         EditState::Held => {
-            let upload = ("edit-retry", strings::UPLOAD_NOW, Act::Upload);
+            let upload = ("edit-retry", strings::UPLOAD_NOW.get(), Act::Upload);
             (strings::edit_held(name, server), vec![upload, done])
         }
         EditState::Parked => (strings::edit_parked(name, server), vec![done]),
@@ -181,7 +181,7 @@ impl Shell {
         };
         let keys = Action::Editor.written(cx);
         let tip = keys.map_or_else(
-            || strings::SHOW_EDITOR.to_owned(),
+            || strings::SHOW_EDITOR.into(),
             |keys| format!("{} ({keys})", strings::SHOW_EDITOR),
         );
         let back = cx.listener(|this, _, window, cx| this.bring_editor(window, cx));

@@ -50,7 +50,7 @@ impl Bound {
             Self::Window(action) => action.label(),
             Self::Files(command) => command.label(),
         };
-        label.trim_end_matches(" …").into()
+        label.get().trim_end_matches(" …").into()
     }
 }
 
@@ -77,9 +77,12 @@ fn fixed(cx: &App) -> impl Iterator<Item = (SharedString, SharedString)> {
         .into_iter()
         .filter(|command| command.has_fixed_keys())
         .filter_map(|command| Some((command.label().into(), command.written(cx)?)));
-    let terminal = TerminalKey::ALL
-        .into_iter()
-        .map(|key| (strings::in_terminal(key.label()), keys::label(&key.keys())));
+    let terminal = TerminalKey::ALL.into_iter().map(|key| {
+        (
+            strings::in_terminal(key.label().get()),
+            keys::label(&key.keys()),
+        )
+    });
     files.chain(terminal)
 }
 
@@ -165,11 +168,14 @@ impl SettingsDialog {
                 .child(text)
                 .into_any_element()
         };
-        let mut lines = vec![heading(strings::KEYS_FOR_FILES)];
+        let mut lines = vec![heading(strings::KEYS_FOR_FILES.get())];
         let mut index = 0;
         let groups = [
             (None, Bound::files().collect::<Vec<_>>()),
-            (Some(strings::KEYS_FOR_WINDOW), Bound::window().collect()),
+            (
+                Some(strings::KEYS_FOR_WINDOW.get()),
+                Bound::window().collect(),
+            ),
         ];
         for (title, group) in groups {
             lines.extend(title.map(heading));
@@ -178,7 +184,7 @@ impl SettingsDialog {
                 index += 1;
             }
         }
-        lines.push(heading(strings::KEYS_THAT_STAY));
+        lines.push(heading(strings::KEYS_THAT_STAY.get()));
         let others: Vec<_> = fixed(cx).collect();
         for (index, (label, keys)) in others.into_iter().enumerate() {
             let (id, state) = (("fixed-key", index), KeyState::Fixed(keys));

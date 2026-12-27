@@ -19,10 +19,14 @@ impl ServerSearchView {
     pub(super) fn body(&self, cx: &mut Context<Self>) -> AnyElement {
         let content = match &self.stage {
             Stage::Before => self.before(cx),
-            Stage::Lost => {
-                Self::ended_early(strings::SEARCH_LOST, strings::SEARCH_LOST_DETAIL.into(), cx)
+            Stage::Lost => Self::ended_early(
+                strings::SEARCH_LOST.get(),
+                strings::SEARCH_LOST_DETAIL.into(),
+                cx,
+            ),
+            Stage::Failed(reason) => {
+                Self::ended_early(strings::SEARCH_FAILED.get(), reason.clone(), cx)
             }
-            Stage::Failed(reason) => Self::ended_early(strings::SEARCH_FAILED, reason.clone(), cx),
             _ if !self.found.is_empty() => self.hits(cx),
             Stage::Running => {
                 let bar = progress_bar(0.4, cx);
@@ -35,9 +39,11 @@ impl ServerSearchView {
                     cx,
                 )
             }
-            Stage::Stopped => {
-                Self::ended_early(strings::SEARCH_LOST_DETAIL, SharedString::default(), cx)
-            }
+            Stage::Stopped => Self::ended_early(
+                strings::SEARCH_LOST_DETAIL.get(),
+                SharedString::default(),
+                cx,
+            ),
             Stage::Done | Stage::Full => self.nothing(cx),
         };
         div()

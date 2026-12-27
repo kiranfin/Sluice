@@ -31,7 +31,7 @@ impl TerminalDock {
 }
 
 /// The places with the button that leads there.
-const PLACES: [(TerminalPlace, &str, &str, &str); 3] = [
+const PLACES: [(TerminalPlace, &str, &str, strings::Text); 3] = [
     (
         TerminalPlace::Left,
         "terminal-to-left",

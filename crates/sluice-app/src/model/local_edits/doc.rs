@@ -55,7 +55,7 @@ impl<'a> Doc<'a> {
     pub fn origin(self) -> &'a str {
         match self {
             Self::Server(edit) => &edit.server_name,
-            Self::Local(_) => strings::THIS_PC,
+            Self::Local(_) => strings::THIS_PC.get(),
         }
     }
 

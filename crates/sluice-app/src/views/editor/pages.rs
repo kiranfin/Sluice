@@ -96,11 +96,11 @@ impl EditorView {
             EditState::AwaitsRoot => {
                 let look = (
                     "editor-save-root",
-                    strings::SAVE_AS_ROOT,
+                    strings::SAVE_AS_ROOT.get(),
                     ButtonKind::Secondary,
                 );
                 let root = Self::root_button(look, id, cx);
-                (strings::DENIED.to_owned(), root)
+                (strings::DENIED.into(), root)
             }
             _ => return None,
         };

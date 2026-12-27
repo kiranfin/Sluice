@@ -76,7 +76,7 @@ impl TerminalWindow {
 impl Render for TerminalWindow {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let server = self.session.read(cx).server(cx);
-        let name = server.map_or_else(|| strings::TERMINAL.to_owned(), |s| s.name.clone());
+        let name = server.map_or_else(|| strings::TERMINAL.into(), |s| s.name.clone());
         let terminal = self.terminal.clone();
         let dock = ActionButton::new("terminal-dock", strings::DOCK, ButtonKind::Secondary)
             .small()

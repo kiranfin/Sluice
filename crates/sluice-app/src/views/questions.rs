@@ -43,12 +43,12 @@ impl EventEmitter<Cancelled> for LoginQuestion {}
 /// What each field is called, and whether what is typed into it is hidden.
 fn labels(question: &Question) -> Vec<(String, bool)> {
     match question {
-        Question::Password => vec![(strings::PASSWORD.to_owned(), true)],
+        Question::Password => vec![(strings::PASSWORD.into(), true)],
         Question::Server { prompts, .. } => prompts
             .iter()
             .map(|prompt| {
                 let label = if prompt.label.is_empty() {
-                    strings::ANSWER
+                    strings::ANSWER.get()
                 } else {
                     &prompt.label
                 };

@@ -100,9 +100,24 @@ impl Form {
         cx.defer_in(window, Servers::refresh_after_choice);
     }
 
+    /// Writes what the form holds in words anew, for another language.
+    pub(in crate::views::servers) fn say_anew(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Servers>,
+    ) {
+        self.hint_password(self.password_saved, window, cx);
+        self.protocols = protocol_choice(self.protocol, window, cx);
+    }
+
     /// An empty password field means "leave the saved one alone".
-    fn hint_password(&self, saved: bool, window: &mut Window, cx: &mut Context<Servers>) {
-        let hint = if saved { strings::PASSWORD_KEPT } else { "" };
+    fn hint_password(&mut self, saved: bool, window: &mut Window, cx: &mut Context<Servers>) {
+        self.password_saved = saved;
+        let hint = if saved {
+            strings::PASSWORD_KEPT.get()
+        } else {
+            ""
+        };
         self.password
             .update(cx, |state, cx| state.set_placeholder(hint, window, cx));
     }

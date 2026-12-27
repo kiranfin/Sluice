@@ -52,7 +52,7 @@ impl SettingsDialog {
             .flex_col()
             .gap(px(10.))
             .child(keep)
-            .child(note(strings::KEEP_VERSIONS_NOTE, cx))
+            .child(note(strings::KEEP_VERSIONS_NOTE.get(), cx))
             .child(form_row(strings::VERSIONS_USED, self.used_line(cx)))
             .children(self.limits(choices, on, cx))
             .into_any_element()
@@ -85,15 +85,15 @@ impl SettingsDialog {
             ),
         ];
         rows.extend(limits.map(|(label, field)| form_row(label, field).into_any_element()));
-        rows.push(note(strings::VERSIONS_LIMIT_NOTE, cx));
+        rows.push(note(strings::VERSIONS_LIMIT_NOTE.get(), cx));
         rows
     }
 
     fn used_line(&self, cx: &mut Context<Self>) -> AnyElement {
         let used = match self.kept.used {
-            _ if self.kept.failed => strings::DELETE_VERSIONS_FAILED.to_owned(),
-            None => strings::VERSIONS_UNREADABLE.to_owned(),
-            Some((0, _)) => strings::VERSIONS_NOTHING.to_owned(),
+            _ if self.kept.failed => strings::DELETE_VERSIONS_FAILED.into(),
+            None => strings::VERSIONS_UNREADABLE.into(),
+            Some((0, _)) => strings::VERSIONS_NOTHING.into(),
             Some((count, bytes)) => strings::versions_used(count, &format::size(bytes)),
         };
         // Also offered for a damaged list, which this puts right.

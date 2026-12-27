@@ -1,5 +1,6 @@
 //! A single line input, and the rows of a form.
 
+use super::text_menu::field_menu;
 use gpui_kit::{
     AnyElement, App, AppContext as _, Context, Entity, FontWeight, InteractiveElement as _,
     IntoElement, ParentElement as _, RenderOnce, SharedString, Styled as _, Window,
@@ -10,7 +11,10 @@ use gpui_kit::{
 };
 
 use super::surfaces::MONO;
-use crate::theme;
+use crate::{
+    strings::{Spoken, Text},
+    theme,
+};
 
 /// Width of the labels of a form, so that all fields start in one line.
 pub(super) const LABEL_WIDTH: f32 = 138.;
@@ -20,15 +24,60 @@ pub type FieldState = InputState;
 /// What a field reports, for example the Enter key.
 pub use gpui_kit::component::input::InputEvent as FieldEvent;
 
+/// What a field shows while it is empty.
+pub enum Hint {
+    /// Stays as it is: an example, a number, or a hint the view sets itself.
+    Fixed(SharedString),
+    /// Follows the language.
+    Told(Text),
+}
+
+impl From<Text> for Hint {
+    fn from(text: Text) -> Self {
+        Self::Told(text)
+    }
+}
+
+impl From<&'static str> for Hint {
+    fn from(text: &'static str) -> Self {
+        Self::Fixed(text.into())
+    }
+}
+
+impl From<String> for Hint {
+    fn from(text: String) -> Self {
+        Self::Fixed(text.into())
+    }
+}
+
 /// A new empty field with a greyed out `hint`; `masked` hides what is typed.
 pub fn field_state<T: 'static>(
-    hint: impl Into<SharedString>,
+    hint: impl Into<Hint>,
     masked: bool,
     window: &mut Window,
     cx: &mut Context<T>,
 ) -> Entity<FieldState> {
     let hint = hint.into();
-    cx.new(|cx| InputState::new(window, cx).placeholder(hint).masked(masked))
+    cx.new(|cx| {
+        let shown = match hint {
+            Hint::Fixed(text) => text,
+            Hint::Told(text) => {
+                follow(text, window, cx);
+                text.into()
+            }
+        };
+        InputState::new(window, cx)
+            .placeholder(shown)
+            .masked(masked)
+    })
+}
+
+/// Says the hint anew whenever the language changes.
+fn follow(hint: Text, window: &Window, cx: &mut Context<InputState>) {
+    cx.observe_global_in::<Spoken>(window, move |field, window, cx| {
+        field.set_placeholder(hint.get(), window, cx);
+    })
+    .detach();
 }
 
 /// Where the label of a field goes.
@@ -132,7 +181,11 @@ impl RenderOnce for TextField {
             })
             .bg(c.bg)
             .when(self.mono, |this| this.font_family(MONO))
-            .child(Input::new(&self.state).appearance(false));
+            .child(
+                Input::new(&self.state)
+                    .context_menu(field_menu(&self.state))
+                    .appearance(false),
+            );
         match self.place {
             Label::None => input.into_any_element(),
             Label::Left => {
@@ -229,3 +282,6 @@ pub fn path_box(path: Option<String>, hint: &'static str, cx: &App) -> AnyElemen
         )
         .into_any_element()
 }
+
+#[cfg(test)]
+mod tests;

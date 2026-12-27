@@ -198,14 +198,14 @@ impl Shell {
         let transfers = self.transfers.read(cx);
         let (count, active) = (transfers.items().len(), transfers.active());
         let clear = (count > active).then(|| {
-            queue::tool("clear-finished", strings::CLEAR_FINISHED)
+            queue::tool("clear-finished", strings::CLEAR_FINISHED.get())
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.transfers.update(cx, Transfers::clear_finished);
                 }))
                 .into_any_element()
         });
         let cancel = (active > 1).then(|| {
-            queue::tool("cancel-all", strings::CANCEL_ALL)
+            queue::tool("cancel-all", strings::CANCEL_ALL.get())
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.transfers.update(cx, Transfers::cancel_all);
                 }))

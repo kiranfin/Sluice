@@ -6,7 +6,7 @@ use gpui_kit::{
     Keystroke, ParentElement as _, Render, ScrollHandle, SharedString, Styled as _, Subscription,
     Window, div,
 };
-use sluice_core::{Bookmark, FileKind, ServerCommand, ServerIcon, ServerId, search};
+use sluice_core::{Bookmark, FileKind, ServerCommand, ServerIcon, ServerId, search_either};
 
 use super::{
     files::{Command, Side},
@@ -46,6 +46,8 @@ pub(crate) enum Picture {
 /// Something that can be found.
 pub(crate) struct Candidate {
     pub(crate) label: SharedString,
+    /// Another name it is found by, which is not shown; empty without one.
+    pub(crate) also: &'static str,
     pub(crate) place: SharedString,
     pub(crate) picture: Picture,
     pub(crate) target: Target,
@@ -128,8 +130,9 @@ impl SearchDialog {
     fn filter(&mut self, cx: &mut Context<Self>) {
         let query = self.field.read(cx).value();
         if let Some(open) = &mut self.open {
-            let labels = open.candidates.iter().map(|one| one.label.as_ref());
-            open.found = search(&query, labels, LIMIT);
+            let names = open.candidates.iter();
+            let names = names.map(|one| [one.label.as_ref(), one.also]);
+            open.found = search_either(&query, names, LIMIT);
             open.chosen = 0;
             self.scroll.scroll_to_item(0);
         }
@@ -196,7 +199,7 @@ impl SearchDialog {
             Self::hits(open, cx),
             open.chosen,
             &self.scroll,
-            strings::SEARCH_EMPTY,
+            strings::SEARCH_EMPTY.get(),
             move |line, window, cx| view.update(cx, |this, cx| this.pick(line, window, cx)),
             cx,
         );

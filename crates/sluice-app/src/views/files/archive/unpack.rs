@@ -196,8 +196,12 @@ impl UnpackView {
             .gap(gpui_kit::px(10.))
             .child(progress_bar(WAITING, cx))
             .child(div().text_color(muted).child(strings::READING_ARCHIVE));
-        let cancel =
-            Self::close_button("dialog-cancel", strings::CANCEL, ButtonKind::Secondary, cx);
+        let cancel = Self::close_button(
+            "dialog-cancel",
+            strings::CANCEL.get(),
+            ButtonKind::Secondary,
+            cx,
+        );
         let dialog = self.dialog(strings::unpack_title(&self.archive), cx);
         dialog.child(body).buttons([cancel]).into_any_element()
     }
@@ -221,8 +225,12 @@ impl UnpackView {
         };
         let confirm = ActionButton::new("dialog-confirm", label, kind)
             .on_click(cx.listener(|this, _, _, cx| this.unpack(cx)));
-        let cancel =
-            Self::close_button("dialog-cancel", strings::CANCEL, ButtonKind::Secondary, cx);
+        let cancel = Self::close_button(
+            "dialog-cancel",
+            strings::CANCEL.get(),
+            ButtonKind::Secondary,
+            cx,
+        );
         let mut dialog = self
             .dialog(strings::unpack_title(&self.archive), cx)
             .child(lead)
@@ -237,7 +245,12 @@ impl UnpackView {
 
     fn refusal(&self, reason: &str, entry: Option<&str>, cx: &mut Context<Self>) -> AnyElement {
         let muted = theme::current(cx).colors.muted;
-        let close = Self::close_button("dialog-confirm", strings::CLOSE, ButtonKind::Primary, cx);
+        let close = Self::close_button(
+            "dialog-confirm",
+            strings::CLOSE.get(),
+            ButtonKind::Primary,
+            cx,
+        );
         let mut dialog = self
             .dialog(strings::not_unpacked_title(&self.archive), cx)
             .child(

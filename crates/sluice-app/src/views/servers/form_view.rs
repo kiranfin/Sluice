@@ -84,13 +84,13 @@ impl Servers {
     }
 
     fn login_row(&self, cx: &mut Context<Self>) -> AnyElement {
-        let mut choices = vec![(Way::Password, strings::LOGIN_PASSWORD)];
+        let mut choices = vec![(Way::Password, strings::LOGIN_PASSWORD.get())];
         // Keys belong to SSH.
         if self.form.protocol == Protocol::Sftp {
-            choices.push((Way::KeyFile, strings::LOGIN_KEY));
-            choices.push((Way::Agent, strings::LOGIN_AGENT));
+            choices.push((Way::KeyFile, strings::LOGIN_KEY.get()));
+            choices.push((Way::Agent, strings::LOGIN_AGENT.get()));
         }
-        choices.push((Way::Ask, strings::LOGIN_ASK));
+        choices.push((Way::Ask, strings::LOGIN_ASK.get()));
         let chosen = match (self.form.login, self.form.ask) {
             (LoginChoice::KeyFile, _) => Way::KeyFile,
             (LoginChoice::Agent, _) => Way::Agent,
@@ -119,8 +119,8 @@ impl Servers {
             LoginChoice::Agent => Some(self.agent_rows(cx)),
             LoginChoice::KeyFile => Some(chosen_path(
                 "choose-key",
-                strings::LOGIN_KEY,
-                (self.form.key.as_ref(), strings::NO_KEY_FILE),
+                strings::LOGIN_KEY.get(),
+                (self.form.key.as_ref(), strings::NO_KEY_FILE.get()),
                 (false, |form, path| form.key = Some(path)),
                 cx,
             )),
@@ -141,8 +141,8 @@ impl Servers {
     fn folder_rows(&self, cx: &mut Context<Self>) -> [AnyElement; 2] {
         let local = chosen_path(
             "choose-local-dir",
-            strings::FIELD_LOCAL_DIR,
-            (self.form.local_dir.as_ref(), strings::HOME_FOLDER),
+            strings::FIELD_LOCAL_DIR.get(),
+            (self.form.local_dir.as_ref(), strings::HOME_FOLDER.get()),
             (true, |form, path| form.local_dir = Some(path)),
             cx,
         );
@@ -177,8 +177,8 @@ impl Servers {
         Self::ticked_rows(
             (
                 "live-server",
-                strings::LIVE_SERVER,
-                strings::LIVE_SERVER_NOTE,
+                strings::LIVE_SERVER.get(),
+                strings::LIVE_SERVER_NOTE.get(),
             ),
             self.form.ticks.production,
             |form| &mut form.ticks.production,

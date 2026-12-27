@@ -50,7 +50,7 @@ impl EditorView {
         if edits.keep_draft(id, &text).is_err()
             && let Some(open) = self.file_mut(id)
         {
-            open.trouble = Some(strings::COPY_NOT_WRITTEN);
+            open.trouble = Some(strings::COPY_NOT_WRITTEN.get());
             cx.notify();
         }
     }

@@ -51,10 +51,10 @@ fn main(label: &'static str, kind: ButtonKind, answer: Answer) -> Button {
 
 pub(super) fn conflict(edit: &Edit, kept: bool) -> Wording {
     let (id, name, server) = (edit.id, edit.name(), edit.server_name.as_str());
-    let dismiss = (strings::CANCEL, Answer::Hold(id));
+    let dismiss = (strings::CANCEL.get(), Answer::Hold(id));
     let EditState::Conflict(Some(found)) = &edit.state else {
         let again = main(
-            strings::RECREATE,
+            strings::RECREATE.get(),
             ButtonKind::Primary,
             Answer::Overwrite(id),
         );
@@ -74,12 +74,12 @@ pub(super) fn conflict(edit: &Edit, kept: bool) -> Wording {
     let now_there = strings::on_server_now(&when, &format::size(found.size));
     let overwrite = (
         "dialog-overwrite",
-        strings::OVERWRITE,
+        strings::OVERWRITE.get(),
         ButtonKind::Danger,
         Answer::Overwrite(id),
     );
     let keep = main(
-        strings::KEEP_BOTH,
+        strings::KEEP_BOTH.get(),
         ButtonKind::Primary,
         Answer::KeepBoth(id),
     );
@@ -109,12 +109,16 @@ pub(super) fn direct(edit: &Edit, offers_root: bool) -> Wording {
     let names = [edit.name().to_owned()];
     let answer = Answer::WriteDirectly(edit.id);
     let mut body = vec![strings::direct_body(reason).into()];
-    let mut buttons = vec![main(strings::WRITE_DIRECTLY, ButtonKind::Danger, answer)];
+    let mut buttons = vec![main(
+        strings::WRITE_DIRECTLY.get(),
+        ButtonKind::Danger,
+        answer,
+    )];
     if offers_root {
         body.push(strings::ROOT_WRITES_BESIDE.into());
         buttons.push((
             "dialog-root",
-            strings::SAVE_AS_ROOT,
+            strings::SAVE_AS_ROOT.get(),
             ButtonKind::Secondary,
             Answer::UseRoot(edit.id),
         ));
@@ -124,7 +128,7 @@ pub(super) fn direct(edit: &Edit, offers_root: bool) -> Wording {
         title: strings::direct_title(&names, &edit.server_name),
         body,
         buttons,
-        dismiss: (strings::CANCEL, Answer::Hold(edit.id)),
+        dismiss: (strings::CANCEL.get(), Answer::Hold(edit.id)),
         differences: None,
         wide: offers_root,
         live: false,
@@ -144,8 +148,8 @@ pub(super) fn root(edit: &Edit) -> Wording {
     Wording {
         title,
         body: vec![body.into()],
-        buttons: vec![main(label, ButtonKind::Primary, Answer::UseRoot(id))],
-        dismiss: (strings::CANCEL, Answer::DeclineRoot(id)),
+        buttons: vec![main(label.get(), ButtonKind::Primary, Answer::UseRoot(id))],
+        dismiss: (strings::CANCEL.get(), Answer::DeclineRoot(id)),
         differences: None,
         wide: false,
         live: false,
@@ -154,7 +158,7 @@ pub(super) fn root(edit: &Edit) -> Wording {
 
 pub(super) fn finish(edit: &Edit) -> Wording {
     let end = main(
-        strings::FINISH_EDIT,
+        strings::FINISH_EDIT.get(),
         ButtonKind::Danger,
         Answer::Finish(true),
     );
@@ -162,7 +166,7 @@ pub(super) fn finish(edit: &Edit) -> Wording {
         title: strings::finish_title(edit.name()),
         body: vec![strings::FINISH_BODY.into()],
         buttons: vec![end],
-        dismiss: (strings::CANCEL, Answer::Finish(false)),
+        dismiss: (strings::CANCEL.get(), Answer::Finish(false)),
         differences: None,
         wide: false,
         live: false,
@@ -172,7 +176,7 @@ pub(super) fn finish(edit: &Edit) -> Wording {
 fn discard(id: u64) -> Button {
     (
         "dialog-discard",
-        strings::DISCARD,
+        strings::DISCARD.get(),
         ButtonKind::SecondaryDanger,
         Answer::Discard(id),
     )
@@ -181,13 +185,17 @@ fn discard(id: u64) -> Button {
 /// Unsaved text of a file of this PC.
 pub(super) fn leftover_local(edit: &LocalEdit) -> Wording {
     let id = edit.id;
-    let resume = main(strings::RESUME, ButtonKind::Primary, Answer::Resume(id));
+    let resume = main(
+        strings::RESUME.get(),
+        ButtonKind::Primary,
+        Answer::Resume(id),
+    );
     let path = edit.path.display().to_string();
     Wording {
         title: strings::leftover_local_title(edit.name()),
         body: vec![strings::leftover_local_body(&path).into()],
         buttons: vec![resume, discard(id)],
-        dismiss: (strings::LATER, Answer::Later(id)),
+        dismiss: (strings::LATER.get(), Answer::Later(id)),
         differences: None,
         wide: false,
         live: false,
@@ -197,7 +205,11 @@ pub(super) fn leftover_local(edit: &LocalEdit) -> Wording {
 pub(super) fn leftover(edit: &Edit, server_known: bool) -> Wording {
     let (id, server) = (edit.id, edit.server_name.as_str());
     let (body, buttons) = if server_known {
-        let resume = main(strings::RESUME, ButtonKind::Primary, Answer::Resume(id));
+        let resume = main(
+            strings::RESUME.get(),
+            ButtonKind::Primary,
+            Answer::Resume(id),
+        );
         let body = strings::leftover_body(server, edit.remote.as_str());
         (body, vec![resume, discard(id)])
     } else {
@@ -208,7 +220,7 @@ pub(super) fn leftover(edit: &Edit, server_known: bool) -> Wording {
         title: strings::leftover_title(edit.name()),
         body: vec![body.into()],
         buttons,
-        dismiss: (strings::LATER, Answer::Later(id)),
+        dismiss: (strings::LATER.get(), Answer::Later(id)),
         differences: None,
         wide: false,
         live: false,

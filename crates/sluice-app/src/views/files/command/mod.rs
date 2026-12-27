@@ -105,7 +105,7 @@ impl Command {
         }
     }
 
-    pub(crate) fn label(self) -> &'static str {
+    pub(crate) fn label(self) -> strings::Text {
         match self {
             Self::UploadAll => strings::UPLOAD_ALL,
             Self::Compare => strings::COMPARE,
@@ -227,7 +227,7 @@ impl Command {
 
     /// Its line in a menu.
     pub(crate) fn line(self, files: &Entity<Files>, enabled: bool, cx: &App) -> MenuLine {
-        self.line_as(self.label(), files, enabled, cx)
+        self.line_as(self.label().get(), files, enabled, cx)
     }
 
     /// Its line in a menu that says more precisely what it does here.

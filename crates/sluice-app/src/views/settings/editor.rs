@@ -26,7 +26,7 @@ impl SettingsDialog {
             EditWith::BuiltIn => page
                 .child(form_row(strings::EDITOR_SIZE, size))
                 .child(self.wrap_row(cx))
-                .child(note(strings::EDIT_WITH_SLUICE_NOTE, cx)),
+                .child(note(strings::EDIT_WITH_SLUICE_NOTE.get(), cx)),
             EditWith::External => page.children(self.program(cx)),
         }
         .into_any_element()
@@ -61,11 +61,11 @@ impl SettingsDialog {
             .children(reset);
         let path = div()
             .flex()
-            .child(path_box(shown, strings::EDITOR_DEFAULT, cx));
+            .child(path_box(shown, strings::EDITOR_DEFAULT.get(), cx));
         [
             form_row(strings::EDITOR_PROGRAM, path),
             buttons.into_any_element(),
-            note(strings::EDITOR_NOTE, cx),
+            note(strings::EDITOR_NOTE.get(), cx),
         ]
     }
 

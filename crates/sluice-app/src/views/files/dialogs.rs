@@ -13,7 +13,8 @@ use super::{Files, side::Side};
 use crate::{
     components::{ActionButton, ButtonKind, Dialog},
     model::Place,
-    strings, theme,
+    strings::{self, Text},
+    theme,
     views::compare::Deletion,
 };
 
@@ -64,13 +65,13 @@ struct Wording {
 }
 
 impl Wording {
-    fn danger(title: String, body: &'static str, confirm: &'static str) -> Self {
+    fn danger(title: String, body: Text, confirm: Text) -> Self {
         Self {
             direct: Vec::new(),
             title: title.into(),
             body: body.into(),
             names: Vec::new(),
-            confirm: (confirm, ButtonKind::Danger),
+            confirm: (confirm.get(), ButtonKind::Danger),
             cancel: true,
             live: false,
         }
@@ -116,7 +117,7 @@ impl Question {
                 title: title.clone(),
                 body: body.clone(),
                 names: names.clone(),
-                confirm: (strings::OK, ButtonKind::Primary),
+                confirm: (strings::OK.get(), ButtonKind::Primary),
                 cancel: false,
                 live: false,
             },

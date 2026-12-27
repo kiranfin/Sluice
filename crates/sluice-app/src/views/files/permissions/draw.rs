@@ -46,8 +46,8 @@ impl PermissionsView {
         let view = cx.entity();
         TickGrid::new(
             "right",
-            strings::RIGHTS_MAY,
-            strings::RIGHTS_WHO,
+            strings::RIGHTS_MAY.map(strings::Text::get),
+            strings::RIGHTS_WHO.map(strings::Text::get),
             self.ticks(),
             move |index, window, cx| {
                 view.update(cx, |this, cx| this.tick(index, window, cx));
@@ -85,7 +85,7 @@ impl PermissionsView {
         .map(|(id, label, field)| {
             let change = ModeChange::from_octal(&field.read(cx).value());
             let meant = change.map(|change| change.apply(0));
-            number_row(id, label, field, meant, cx)
+            number_row(id, label.get(), field, meant, cx)
         });
         div()
             .flex()
@@ -118,7 +118,13 @@ impl Render for PermissionsView {
         let view = cx.entity();
         let title = strings::permissions_title(&names);
         let meant = self.common.changed(self.change).mode();
-        let number = number_row("rights-number", strings::AS_NUMBER, &self.number, meant, cx);
+        let number = number_row(
+            "rights-number",
+            strings::AS_NUMBER.get(),
+            &self.number,
+            meant,
+            cx,
+        );
         let mut dialog = Dialog::new(title, &self.focus, move |_, cx| {
             view.update(cx, Self::cancel);
         })

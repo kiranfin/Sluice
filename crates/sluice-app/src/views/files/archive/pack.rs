@@ -149,10 +149,10 @@ impl PackView {
         let usable =
             self.subject.folder.join(&target).is_some() && !target.chars().any(char::is_control);
         if !usable {
-            return Err(Some(strings::ARCHIVE_NAME_UNUSABLE));
+            return Err(Some(strings::ARCHIVE_NAME_UNUSABLE.get()));
         }
         if self.subject.taken.contains(&target) {
-            return Err(Some(strings::ARCHIVE_NAME_TAKEN));
+            return Err(Some(strings::ARCHIVE_NAME_TAKEN.get()));
         }
         Ok(target)
     }
@@ -234,7 +234,7 @@ impl PackView {
         let confirm = ActionButton::new("dialog-confirm", strings::PACK, ButtonKind::Primary)
             .enabled(target.is_ok())
             .on_click(cx.listener(|this, _, _, cx| this.pack(cx)));
-        let cancel = Self::close_button(strings::CANCEL, cx);
+        let cancel = Self::close_button(strings::CANCEL.get(), cx);
         let mut dialog = self.dialog(cx).child(field);
         if let Some(wrong) = wrong {
             dialog = dialog.child(div().text_color(bad).child(wrong));
@@ -258,23 +258,23 @@ impl PackView {
     }
 
     fn too_many(&self, cx: &mut Context<Self>) -> AnyElement {
-        let lead = strings::TOO_MANY_NAMES.to_owned();
-        let words = Self::words(lead, strings::PACK_THE_FOLDER, cx);
-        let close = Self::close_button(strings::CLOSE, cx);
+        let lead = strings::TOO_MANY_NAMES.into();
+        let words = Self::words(lead, strings::PACK_THE_FOLDER.get(), cx);
+        let close = Self::close_button(strings::CLOSE.get(), cx);
         let dialog = self.dialog(cx).child(words);
         dialog.buttons([close]).into_any_element()
     }
 
     fn no_zip(&self, cx: &mut Context<Self>) -> AnyElement {
         let lead = strings::missing_program(&self.subject.server, "zip");
-        let words = Self::words(lead, strings::TAR_WORKS, cx);
+        let words = Self::words(lead, strings::TAR_WORKS.get(), cx);
         let back = ActionButton::new("dialog-confirm", strings::PACK_AS_TAR, ButtonKind::Primary)
             .on_click(cx.listener(|this, _, _, cx| {
                 this.stage = Stage::Form;
                 this.wants_keyboard = true;
                 cx.notify();
             }));
-        let cancel = Self::close_button(strings::CANCEL, cx);
+        let cancel = Self::close_button(strings::CANCEL.get(), cx);
         let dialog = self.dialog(cx).child(words);
         dialog.buttons([back, cancel]).into_any_element()
     }

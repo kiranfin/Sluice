@@ -125,23 +125,23 @@ impl KeyQuestion {
 
     fn unknown(&self, name: &str, key: &HostKey, cx: &Context<Self>) -> Dialog {
         let (body, label) = if key.is_certificate() {
-            let label = strings::CERTIFICATE_LABEL.to_owned();
+            let label = strings::CERTIFICATE_LABEL.into();
             (strings::UNKNOWN_CERTIFICATE_BODY, label)
         } else {
             let label = strings::fingerprint_label(&algorithm(key));
             (strings::UNKNOWN_BODY, label)
         };
-        let blocks = vec![text(body), fingerprint(label, &key.fingerprint, cx)];
+        let blocks = vec![text(body.get()), fingerprint(label, &key.fingerprint, cx)];
         let session = self.session.clone();
         let trust = ActionButton::new("trust", strings::TRUST_AND_CONNECT, ButtonKind::Primary)
             .on_click(move |_, _, cx| session.update(cx, Session::trust));
         let heading = strings::unknown_title(name);
-        self.dialog(strings::UNKNOWN_SERVER, cx)
+        self.dialog(strings::UNKNOWN_SERVER.get(), cx)
             .width(UNKNOWN_WIDTH)
             .child(message(MessageKind::Question, heading, blocks, cx))
             .buttons([
                 trust,
-                Self::leave(strings::CANCEL, ButtonKind::Secondary, cx),
+                Self::leave(strings::CANCEL.get(), ButtonKind::Secondary, cx),
             ])
     }
 
@@ -162,7 +162,7 @@ impl KeyQuestion {
         let blocks = vec![
             text(body),
             shown_before(previous, cx),
-            fingerprint(strings::REPORTED_NOW.to_owned(), &presented.fingerprint, cx),
+            fingerprint(strings::REPORTED_NOW.into(), &presented.fingerprint, cx),
             check.into_any_element(),
         ];
         let session = self.session.clone();
@@ -170,12 +170,12 @@ impl KeyQuestion {
             .enabled(confirmed)
             .on_click(move |_, _, cx| session.update(cx, Session::trust));
         // Staying away is the main button: accepting a changed key is the exception.
-        self.dialog(strings::CONNECTION_STOPPED, cx)
+        self.dialog(strings::CONNECTION_STOPPED.get(), cx)
             .width(CHANGED_WIDTH)
             .child(message(MessageKind::Warning, heading, blocks, cx))
             .buttons([
                 accept,
-                Self::leave(strings::STAY_DISCONNECTED, ButtonKind::Primary, cx),
+                Self::leave(strings::STAY_DISCONNECTED.get(), ButtonKind::Primary, cx),
             ])
     }
 }
@@ -188,21 +188,21 @@ fn change_wording(
 ) -> (&'static str, String, &'static str) {
     if matches!(previous, Previous::Certificate { .. }) {
         (
-            strings::LOST_CERTIFICATE_BODY,
+            strings::LOST_CERTIFICATE_BODY.get(),
             strings::lost_certificate_title(name),
-            strings::ACCEPT_NEW_CERTIFICATE,
+            strings::ACCEPT_NEW_CERTIFICATE.get(),
         )
     } else if presented.is_certificate() {
         (
-            strings::CHANGED_CERTIFICATE_BODY,
+            strings::CHANGED_CERTIFICATE_BODY.get(),
             strings::changed_certificate_title(name),
-            strings::ACCEPT_NEW_CERTIFICATE,
+            strings::ACCEPT_NEW_CERTIFICATE.get(),
         )
     } else {
         (
-            strings::CHANGED_BODY,
+            strings::CHANGED_BODY.get(),
             strings::changed_title(name),
-            strings::ACCEPT_NEW_KEY,
+            strings::ACCEPT_NEW_KEY.get(),
         )
     }
 }

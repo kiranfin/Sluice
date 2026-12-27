@@ -131,7 +131,7 @@ impl Shell {
             .pr(px(8.))
             .text_size(px(12.))
             .text_color(muted)
-            .child(strings::SERVER)
+            .child(strings::SERVERS)
             .child(div().flex().children(tools))
     }
 

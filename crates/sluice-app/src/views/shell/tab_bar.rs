@@ -19,7 +19,7 @@ impl Shell {
     /// The server of a tab, or that it has none.
     pub(super) fn tab_name(&self, index: usize, cx: &App) -> String {
         let server = self.tabs.list[index].session.read(cx).server(cx);
-        server.map_or_else(|| strings::NEW_TAB.to_owned(), |server| server.name.clone())
+        server.map_or_else(|| strings::NEW_TAB.into(), |server| server.name.clone())
     }
 
     fn tab_item(&self, index: usize, cx: &App) -> TabItem {
@@ -37,7 +37,7 @@ impl Shell {
             Some(_) => TabSign::Offline,
         };
         let state = server.map_or_else(
-            || strings::NO_SERVER_CHOSEN.to_owned(),
+            || strings::NO_SERVER_CHOSEN.into(),
             |server| {
                 let account = format!("{}@{}", server.user, server.host);
                 let folders = tab.files.read(cx).folders(cx);

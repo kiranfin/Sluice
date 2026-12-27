@@ -78,11 +78,11 @@ impl Servers {
         vec![
             form_block(
                 strings::MORE_PAIRS,
-                listed(pairs, ("no-pairs", strings::NO_PAIRS), cx),
+                listed(pairs, ("no-pairs", strings::NO_PAIRS.get()), cx),
             ),
             form_block(
                 strings::MARKED,
-                listed(marks, ("no-marks", strings::NOTHING_MARKED), cx),
+                listed(marks, ("no-marks", strings::NOTHING_MARKED.get()), cx),
             ),
         ]
     }

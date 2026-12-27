@@ -4,7 +4,8 @@ use gpui_kit::{
     AnyElement, Context, Entity, IntoElement as _, ParentElement as _, Styled as _, Window, div, px,
 };
 use sluice_core::{
-    Accent, ColorScheme, Density, EditWith, EditorFontSize, Panes, TerminalPlace, Typeface,
+    Accent, ColorScheme, Density, EditWith, EditorFontSize, LanguageChoice, Panes, TerminalPlace,
+    Typeface,
 };
 
 use super::{
@@ -12,7 +13,7 @@ use super::{
     accent::OwnAccent,
     options::{
         ACCENTS, AccentPick, DENSITIES, EDIT_WITH, EDITOR_SIZES, LARGEST_VERSION, PANES, PLACES,
-        VERSIONS_PER_FILE, VERSIONS_TOTAL, schemes,
+        VERSIONS_PER_FILE, VERSIONS_TOTAL, languages, schemes,
     },
 };
 use crate::{
@@ -27,6 +28,7 @@ const PAGES_WIDTH: f32 = 150.;
 
 /// The select fields, which live as long as the dialog is open.
 pub(super) struct Choices {
+    language: Choice<LanguageChoice>,
     scheme: Choice<ColorScheme>,
     accent: Choice<AccentPick>,
     /// The color wheel, while the accent is one's own.
@@ -51,6 +53,7 @@ impl Choices {
         let catalog = catalog.read(cx);
         let settings = catalog.settings();
         let (look, panes) = (settings.appearance.clone(), settings.layout.panes);
+        let language = settings.language;
         let place = settings.layout.terminal_place;
         let (edit_with, size) = (settings.edit_with, settings.editor_font_size);
         let limits = settings.versions;
@@ -72,6 +75,7 @@ impl Choices {
         let typefaces = [Typeface::Geist, Typeface::SegoeUi, Typeface::Figtree]
             .map(|face| (face, face.family()));
         Self {
+            language: choice!(languages(), language, language),
             scheme: choice!(schemes, look.scheme, appearance.scheme),
             accent,
             wheel,
@@ -113,11 +117,11 @@ impl SettingsDialog {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let options = [
-            (SettingsPage::Look, strings::PAGE_LOOK),
-            (SettingsPage::Layout, strings::PAGE_LAYOUT),
-            (SettingsPage::Editor, strings::PAGE_EDITOR),
-            (SettingsPage::Versions, strings::PAGE_VERSIONS),
-            (SettingsPage::Keys, strings::PAGE_KEYS),
+            (SettingsPage::Look, strings::PAGE_LOOK.get()),
+            (SettingsPage::Layout, strings::PAGE_LAYOUT.get()),
+            (SettingsPage::Editor, strings::PAGE_EDITOR.get()),
+            (SettingsPage::Versions, strings::PAGE_VERSIONS.get()),
+            (SettingsPage::Keys, strings::PAGE_KEYS.get()),
         ];
         let view = cx.entity();
         let list = Segmented::new("settings-page", &options, page, move |picked, _, cx| {
@@ -152,6 +156,10 @@ impl SettingsDialog {
     fn look(choices: &Choices, cx: &mut Context<Self>) -> AnyElement {
         let wheel = choices.wheel.as_ref().map(OwnAccent::row);
         let rows = [
+            Some(form_row(
+                strings::LANGUAGE,
+                choices.language.element("choice-language"),
+            )),
             Some(form_row(
                 strings::SCHEME,
                 choices.scheme.element("choice-scheme"),

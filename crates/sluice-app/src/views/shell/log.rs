@@ -117,7 +117,7 @@ impl Shell {
         } else {
             let files = &self.tabs.front().files;
             files.update(cx, |files, cx| {
-                files.say(strings::TOO_MANY_LOGS.to_owned(), None, cx);
+                files.say(strings::TOO_MANY_LOGS, None, cx);
             });
         }
     }

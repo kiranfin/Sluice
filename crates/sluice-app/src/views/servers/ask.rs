@@ -139,7 +139,7 @@ impl Servers {
         let why = self.why_nothing_to_import();
         let fine = ActionButton::new("dialog-confirm", strings::OK, ButtonKind::Primary)
             .on_click(cx.listener(|this, _, window, cx| this.close_question(window, cx)));
-        self.asking(strings::NOTHING_TO_IMPORT.to_owned(), why, cx)
+        self.asking(strings::NOTHING_TO_IMPORT.into(), why, cx)
             .buttons([fine])
     }
 }

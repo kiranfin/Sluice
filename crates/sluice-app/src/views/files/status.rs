@@ -48,7 +48,7 @@ impl Files {
     fn difference(&self, cx: &App) -> Option<(String, bool)> {
         let said = |text: &str| (text.to_owned(), false);
         if self.joined(cx).is_none() {
-            return self.apart(cx).then(|| said(strings::NOT_LINKED));
+            return self.apart(cx).then(|| said(strings::NOT_LINKED.get()));
         }
         let count = self.pending_count(cx);
         if count > 0 {
@@ -60,9 +60,9 @@ impl Files {
             return None;
         }
         Some(if self.has_unchecked_folders(cx) {
-            (strings::FILES_UP_TO_DATE.to_owned(), true)
+            (strings::FILES_UP_TO_DATE.into(), true)
         } else {
-            said(strings::UP_TO_DATE)
+            said(strings::UP_TO_DATE.get())
         })
     }
 

@@ -110,6 +110,8 @@ impl<T: Clone + PartialEq + 'static> Choice<T> {
             .child(
                 Select::new(&self.state)
                     .small()
+                    // Only shows if the chosen value is gone; the toolkit's word is English.
+                    .placeholder("")
                     .h(px(HEIGHT))
                     .menu_max_h(px(LIST_HEIGHT))
                     .disabled(!enabled),

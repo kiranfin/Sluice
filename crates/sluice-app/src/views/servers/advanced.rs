@@ -133,8 +133,8 @@ impl Servers {
         Self::ticked_rows(
             (
                 "keep-versions",
-                strings::SERVER_KEEPS_VERSIONS,
-                strings::SERVER_VERSIONS_NOTE,
+                strings::SERVER_KEEPS_VERSIONS.get(),
+                strings::SERVER_VERSIONS_NOTE.get(),
             ),
             self.form.ticks.versions,
             |form| &mut form.ticks.versions,

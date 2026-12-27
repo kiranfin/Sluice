@@ -31,12 +31,12 @@ impl Menu {
 
     fn name(self) -> (&'static str, &'static str) {
         match self {
-            Self::File => ("menu-file", strings::MENU_FILE),
-            Self::Edit => ("menu-edit", strings::MENU_EDIT),
-            Self::View => ("menu-view", strings::MENU_VIEW),
-            Self::Server => ("menu-server", strings::SERVER),
-            Self::Transfer => ("menu-transfer", strings::MENU_TRANSFER),
-            Self::Help => ("menu-help", strings::MENU_HELP),
+            Self::File => ("menu-file", strings::MENU_FILE.get()),
+            Self::Edit => ("menu-edit", strings::MENU_EDIT.get()),
+            Self::View => ("menu-view", strings::MENU_VIEW.get()),
+            Self::Server => ("menu-server", strings::SERVER.get()),
+            Self::Transfer => ("menu-transfer", strings::MENU_TRANSFER.get()),
+            Self::Help => ("menu-help", strings::MENU_HELP.get()),
         }
     }
 }

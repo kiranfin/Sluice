@@ -154,15 +154,15 @@ impl Shell {
             view.update(cx, |this, cx| this.answer_run(false, window, cx));
         });
         let folder = request.folder.as_ref();
-        let folder = folder.map_or(strings::HOME_ON_SERVER, |folder| folder.as_str());
+        let folder = folder.map_or(strings::HOME_ON_SERVER.get(), |folder| folder.as_str());
         let muted = theme::current(cx).colors.muted;
         let body = div()
             .flex()
             .flex_col()
             .gap(px(8.))
             .child(div().text_color(muted).child(strings::live_body(&server)))
-            .child(fact(strings::COMMAND_LINE, &request.command.line, cx))
-            .child(fact(strings::COMMAND_FOLDER, folder, cx));
+            .child(fact(strings::COMMAND_LINE.get(), &request.command.line, cx))
+            .child(fact(strings::COMMAND_FOLDER.get(), folder, cx));
         let dialog = dialog.width(QUESTION_WIDTH).live(true).child(body);
         Some(dialog.buttons([confirm, cancel]).into_any_element())
     }

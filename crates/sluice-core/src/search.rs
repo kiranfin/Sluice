@@ -48,12 +48,27 @@ pub fn search<'a>(
     texts: impl IntoIterator<Item = &'a str>,
     limit: usize,
 ) -> Vec<usize> {
+    search_either(query, texts.into_iter().map(|text| [text, ""]), limit)
+}
+
+/// As [`search`], for what goes by two names, such as a command of the app in both of its
+/// languages. All typed words have to be in one of the two, and the better fit counts.
+#[must_use]
+pub fn search_either<'a>(
+    query: &str,
+    names: impl IntoIterator<Item = [&'a str; 2]>,
+    limit: usize,
+) -> Vec<usize> {
     let query = query.trim().to_lowercase();
     let words: Vec<&str> = query.split_whitespace().collect();
-    let mut found: Vec<(Fit, usize)> = texts
+    let better = |names: [&str; 2]| {
+        let fits = names.map(|name| fit(&query, &words, &name.to_lowercase()));
+        fits.into_iter().flatten().min()
+    };
+    let mut found: Vec<(Fit, usize)> = names
         .into_iter()
         .enumerate()
-        .filter_map(|(at, text)| Some((fit(&query, &words, &text.to_lowercase())?, at)))
+        .filter_map(|(at, names)| Some((better(names)?, at)))
         .collect();
     found.sort_by_key(|&(fit, _)| fit);
     found.into_iter().take(limit).map(|(_, at)| at).collect()
@@ -112,6 +127,15 @@ mod tests {
     fn found(query: &str) -> Vec<&'static str> {
         let positions = search(query, TEXTS, TEXTS.len());
         positions.into_iter().map(|at| TEXTS[at]).collect()
+    }
+
+    #[test]
+    fn either_of_two_names_finds_it_and_the_better_fit_counts() {
+        let names = [["Delete folder", "Ordner löschen"], ["Löschen", "Delete"]];
+        assert_eq!(search_either("lösch", names, 9), [1, 0]);
+        assert_eq!(search_either("ordner", names, 9), [0]);
+        // Words of both names together are not one name.
+        assert_eq!(search_either("ordner delete", names, 9), [0usize; 0]);
     }
 
     #[test]

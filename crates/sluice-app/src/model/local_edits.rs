@@ -104,7 +104,7 @@ impl Edits {
             Err(error) => {
                 tracing::error!(%error, "no folder for unsaved text");
                 let name = path.display().to_string();
-                return self.tell(strings::not_opened(&name, strings::NO_COPY), cx);
+                return self.tell(strings::not_opened(&name, strings::NO_COPY.get()), cx);
             }
         };
         self.next_id += 1;

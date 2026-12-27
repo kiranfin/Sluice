@@ -54,7 +54,7 @@ impl Transfers {
             .collect();
         for id in ids {
             if let Some(item) = self.item(id) {
-                item.give_up(strings::SERVER_GONE);
+                item.give_up(strings::SERVER_GONE.get());
             }
         }
         cx.notify();

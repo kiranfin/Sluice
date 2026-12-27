@@ -100,7 +100,7 @@ pub use remote_path::RemotePath;
 pub use retry::{PARALLEL_TRANSFERS, retry_delay};
 pub use route::{RouteError, may_jump_through, reached_through, route};
 pub use saves::{MOST_AT_ONCE, Saved, Verdict, save_target};
-pub use search::{keeps, marked, search};
+pub use search::{keeps, marked, search, search_either};
 pub use server_command::{CommandError, CommandId, ServerCommand};
 pub use server_icon::ServerIcon;
 pub use server_search::{
