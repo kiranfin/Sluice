@@ -62,6 +62,13 @@ impl Column {
         }
     }
 
+    /// Reads the folder again and selects `name`, which has just appeared in it.
+    pub fn read_and_reveal(&mut self, name: String, cx: &mut Context<Self>) {
+        if let Some(place) = self.place.clone() {
+            self.visit(place, Some(name), cx);
+        }
+    }
+
     fn reveal_or_tell(&mut self, name: String, cx: &mut Context<Self>) {
         self.reveal(&name, cx);
         let left_out =

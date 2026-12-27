@@ -40,6 +40,8 @@ impl Files {
             Command::Compare => self.joined(cx).is_some(),
             Command::Upload => from == Some(Side::Local) && self.can_send(Side::Remote, cx),
             Command::Download => from == Some(Side::Remote) && self.can_send(Side::Local, cx),
+            Command::Unpack => self.unpackable(cx).is_some(),
+            Command::Pack => self.packable(cx).is_some(),
             Command::Rename => selected == 1,
             Command::Delete => selected > 0,
             Command::Permissions => self.has_rights_to_change(cx),
@@ -80,6 +82,8 @@ impl Files {
             Command::TerminalHere => self.open_terminal_here(cx),
             Command::Edit => self.edit_selection(cx),
             Command::FollowLog => self.follow_selection(cx),
+            Command::Unpack => self.ask_unpack(cx),
+            Command::Pack => self.ask_pack(window, cx),
             Command::NewFolder => self
                 .view(self.active)
                 .update(cx, |view, cx| view.start_folder(window, cx)),
@@ -137,6 +141,12 @@ impl Files {
             lines.extend(self.finish_line(cx));
             if self.followable(cx).is_some() {
                 lines.push(line(Command::FollowLog));
+            }
+            if self.unpackable(cx).is_some() {
+                lines.push(line(Command::Unpack));
+            }
+            if self.speaks_sftp(cx) {
+                lines.push(line(Command::Pack));
             }
         }
         if let Some(differences) = self.differences_line(cx) {

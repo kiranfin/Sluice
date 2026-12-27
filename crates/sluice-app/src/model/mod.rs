@@ -1,5 +1,6 @@
 //! State of the app, without any layout.
 
+mod archives;
 mod catalog;
 mod column;
 mod comparison;
@@ -19,6 +20,7 @@ mod tabs;
 mod terminal;
 mod transfers;
 
+pub use archives::{ArchiveEnded, ArchiveRun, ArchiveTask, ArchiveWork, Archives};
 pub use catalog::Catalog;
 pub use column::{Column, ColumnEvent};
 pub use comparison::Review;

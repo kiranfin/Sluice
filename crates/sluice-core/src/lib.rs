@@ -4,6 +4,7 @@ mod accent;
 mod aftermath;
 mod agent_key;
 mod appearance;
+mod archive;
 mod compare;
 mod contrast;
 mod copied;
@@ -55,6 +56,10 @@ pub use accent::{AccentColor, Hsv, READABLE};
 pub use aftermath::{Aftermath, Due, Uploads};
 pub use agent_key::{AgentKey, key_kind};
 pub use appearance::{Accent, Appearance, ColorScheme, Density, Typeface};
+pub use archive::{
+    ArchiveContents, ArchiveKind, ArchiveReading, ListingFormat, MOST_ARCHIVE_ENTRIES,
+    MOST_PACKED_LETTERS, NAMED_ENTRIES, Refusal, bare_name, fits_one_command, free_name, named_as,
+};
 pub use compare::{Mark, Stamp, compare};
 pub use contrast::{CONTRAST_LIMIT, Contrast, Note};
 pub use copied::{path_lines, scp_command};

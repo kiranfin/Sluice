@@ -193,6 +193,11 @@ impl Shell {
             lines.push(MenuLine::Separator);
         }
         lines.extend(self.run_lines(cx));
+        lines.extend([
+            self.command_line(Command::Pack, cx),
+            self.command_line(Command::Unpack, cx),
+            MenuLine::Separator,
+        ]);
         let idle = matches!(self.tabs.front().session.read(cx).phase(), Phase::Idle);
         let leave = |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
             this.leave(this.tabs.front, Leave::Disconnect, window, cx);

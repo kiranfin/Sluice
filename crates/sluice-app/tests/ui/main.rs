@@ -6,6 +6,7 @@ mod common;
 
 mod after_upload;
 mod agent;
+mod archives;
 mod browse;
 mod commands;
 mod compare;

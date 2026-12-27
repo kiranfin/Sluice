@@ -17,12 +17,16 @@ use std::{
 use secrecy::{ExposeSecret as _, SecretString};
 use sluice_core::{Entry, RemotePath, Replaced, SearchQuestion, Stamp, TerminalSize};
 use sluice_remote::{
-    Control, DirectWrite, Execution, Job, Keep, ModeJob, ModeReport, ModeRun, Pending, Phase,
-    Receipt, RemoteError, RemoteFs, Replace, Searching, Shell, Unkept, Writing,
+    Archiving, Control, DirectWrite, Execution, Job, Keep, Listed, ModeJob, ModeReport, ModeRun,
+    PackJob, Pending, Phase, Receipt, RemoteError, RemoteFs, Replace, Searching, Shell, Unkept,
+    UnpackJob, Writing,
 };
 
 use super::sudo::{Sudo, Word};
-use super::{follows::Follows, login::FakeLogin, runs::Runs, searches::Searches, shells::Shells};
+use super::{
+    archives::Archives, follows::Follows, login::FakeLogin, runs::Runs, searches::Searches,
+    shells::Shells,
+};
 
 /// When the seeded files were last changed.
 pub const SEEDED: i64 = 1_790_000_000;
@@ -98,6 +102,7 @@ pub struct FakeServer {
     pub runs: Runs,
     pub follows: Follows,
     pub searches: Searches,
+    pub archives: Archives,
     pub sudo: Sudo,
     /// Of every transfer that started, so that a test can let bytes move.
     controls: Mutex<Vec<Arc<Control>>>,
@@ -125,6 +130,7 @@ impl Default for FakeServer {
             runs: Runs::default(),
             follows: Follows::default(),
             searches: Searches::default(),
+            archives: Archives::default(),
             sudo: Sudo::default(),
             controls: Mutex::default(),
             gate: Mutex::default(),
@@ -477,6 +483,19 @@ impl RemoteFs for FakeFiles {
 
     fn search(&self, folder: RemotePath, question: SearchQuestion) -> Searching {
         self.server.searches.search(&folder, question)
+    }
+
+    fn list_archive(&self, _: RemotePath, name: String) -> Pending<Listed> {
+        let server = self.server.clone();
+        Box::pin(async move { Ok(server.archives.list(&name)) })
+    }
+
+    fn unpack(&self, job: UnpackJob) -> Archiving {
+        self.server.archives.unpack(job)
+    }
+
+    fn pack(&self, job: PackJob) -> Archiving {
+        self.server.archives.pack(job)
     }
 
     fn follow(&self, path: RemotePath) -> Pending<Execution> {

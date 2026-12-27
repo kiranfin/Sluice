@@ -14,7 +14,7 @@ use crate::{
 };
 
 /// The commands the search offers, if they would do something right now.
-const COMMANDS: [Command; 18] = [
+const COMMANDS: [Command; 20] = [
     Command::UploadAll,
     Command::Compare,
     Command::SearchServer,
@@ -22,6 +22,8 @@ const COMMANDS: [Command; 18] = [
     Command::Download,
     Command::Edit,
     Command::FollowLog,
+    Command::Unpack,
+    Command::Pack,
     Command::Rename,
     Command::Delete,
     Command::NewFolder,

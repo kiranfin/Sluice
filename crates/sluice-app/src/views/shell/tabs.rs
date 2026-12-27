@@ -70,7 +70,11 @@ impl Shell {
         }
         let files = cx.new(|cx| {
             let (services, catalog) = (self.services.clone(), self.catalog.clone());
-            let shared = (self.transfers.clone(), self.edits.clone());
+            let shared = (
+                self.transfers.clone(),
+                self.edits.clone(),
+                self.archives.clone(),
+            );
             Files::new(services, catalog, session.clone(), shared, window, cx)
         });
         let prompt = cx.new(|cx| Prompt::new(session.clone(), window, cx));

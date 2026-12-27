@@ -22,6 +22,7 @@ use tokio::net::TcpStream;
 
 pub(crate) use auth::held_keys;
 pub use auth::{Credential, HeldKey};
+pub(crate) use exec::archive as unpacking;
 pub(crate) use line::Line;
 
 use crate::{Questions, RemoteError, Stream, Target};

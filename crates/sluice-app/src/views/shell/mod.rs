@@ -3,6 +3,7 @@
 
 mod after_status;
 mod after_upload;
+mod archiving;
 mod closing;
 mod connect;
 mod dock;
@@ -48,7 +49,7 @@ use super::{
 };
 use crate::{
     components::{OpenMenu, strip},
-    model::{Catalog, Edits, Phase, Transfers},
+    model::{Archives, Catalog, Edits, Phase, Transfers},
     services::Services,
     theme,
 };
@@ -71,6 +72,8 @@ pub struct Shell {
     running: Running,
     /// The followed files.
     following: Following,
+    /// What is packed and unpacked on the servers.
+    archives: Entity<Archives>,
     tabs: Tabs,
     /// What the lower area shows.
     lower: Lower,
@@ -142,6 +145,7 @@ impl Shell {
         let place = catalog.read(cx).settings().layout.terminal_place;
         let running = Running::new(&services, &catalog, &transfers, cx);
         Self::follow_uploads(&transfers, &running.runs, window, cx);
+        let archives = Self::follow_archives(window, cx);
         let mut this = Self {
             services,
             catalog,
@@ -149,6 +153,7 @@ impl Shell {
             edits,
             running,
             following,
+            archives,
             tabs: Tabs::default(),
             lower: Lower::default(),
             terminal_dock: TerminalDock::new(place),

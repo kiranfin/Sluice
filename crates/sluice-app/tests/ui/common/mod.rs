@@ -1,5 +1,6 @@
 //! An app with an invented server, its own data folder and passwords in memory.
 
+pub mod archives;
 mod desktop;
 pub mod fakes;
 mod follows;

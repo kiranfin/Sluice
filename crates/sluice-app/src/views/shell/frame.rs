@@ -38,6 +38,7 @@ impl Render for Shell {
             .gap(px(8.))
             .children(self.problem(cx))
             .children(self.edit_notice(cx))
+            .children(self.archive_strip(cx))
             .child(div().flex_1().min_h_0().child(self.with_lower(content, cx)))
             .into_any_element();
         let page = div()

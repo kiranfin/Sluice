@@ -7,8 +7,8 @@ use sluice_core::{Entry, RemotePath, SearchQuestion, TerminalSize};
 use tokio::runtime::Handle;
 
 use crate::{
-    Control, Execution, Job, ModeJob, ModeReport, ModeRun, Pending, Receipt, RemoteError, RemoteFs,
-    Searching, Shell, chmod, ops, search,
+    Archiving, Control, Execution, Job, Listed, ModeJob, ModeReport, ModeRun, PackJob, Pending,
+    Receipt, RemoteError, RemoteFs, Searching, Shell, UnpackJob, archive, chmod, ops, search,
     ssh::root::{self, RootWord},
     transfer::{self, Pool},
     wire::{Dialer, Wire},
@@ -113,6 +113,29 @@ impl<D: Dialer> RemoteFs for Files<D> {
             search::search(&pool, &browse, folder, question, events).await;
         });
         searching
+    }
+
+    fn list_archive(&self, folder: RemotePath, name: String) -> Pending<Listed> {
+        let pool = Arc::clone(&self.pool);
+        run(&self.runtime, async move {
+            archive::list(&pool, folder, name).await
+        })
+    }
+
+    fn unpack(&self, job: UnpackJob) -> Archiving {
+        let (archiving, peer) = Archiving::pair();
+        let pool = Arc::clone(&self.pool);
+        self.runtime
+            .spawn(async move { archive::unpack(&pool, job, peer).await });
+        archiving
+    }
+
+    fn pack(&self, job: PackJob) -> Archiving {
+        let (archiving, peer) = Archiving::pair();
+        let pool = Arc::clone(&self.pool);
+        self.runtime
+            .spawn(async move { archive::pack(&pool, job, peer).await });
+        archiving
     }
 
     fn root_password(&self, password: Option<SecretString>) -> bool {

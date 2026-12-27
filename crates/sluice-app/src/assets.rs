@@ -17,6 +17,7 @@ const ICONS: &[(&str, &[u8])] = embedded!(
     "icons",
     "ask.svg",
     "back.svg",
+    "box.svg",
     "cart.svg",
     "check.svg",
     "close.svg",

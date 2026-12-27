@@ -35,6 +35,17 @@ Work on the server.
 - A found name leads to its folder, a found line opens the file there. The result is still there
   when the search is opened again.
 - Over FTP and FTPS, and where a login runs no commands, names can be searched.
+- "Entpacken …" unpacks a `.zip`, `.tar.gz` or `.tgz` on an SFTP server without downloading
+  it. Sluice first says what is in it and then unpacks into a new folder beside it, "shop", else
+  "shop (2)", so nothing is ever replaced. Too little room on the server is warned about.
+- An archive is refused if it leads out of its folder (by a path or a link), writes below
+  something that is no folder, has control characters in a name or is encrypted. Special rights
+  of files are dropped.
+- "Packen …" makes a `.tar.gz` or `.zip` of what is selected, everything as it is or without the
+  ignored names of the server. A name that exists is refused. Where `zip` is missing,
+  `.tar.gz` is offered.
+- A strip above the lists shows how far it is and stops it, one job per server. Stopping, an
+  error and a lost connection remove what was started. Closing the tab and quitting ask first.
 
 ## 0.12.0
 

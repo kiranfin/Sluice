@@ -10,7 +10,7 @@ use sluice_core::ServerId;
 use super::Shell;
 use crate::{
     components::{ActionButton, ButtonKind, Dialog},
-    model::{Edit, Phase, Session, Transfers},
+    model::{ArchiveRun, ArchiveWork, Edit, Phase, Session, Transfers},
     strings, theme,
     views::editor::EditorView,
 };
@@ -33,6 +33,15 @@ pub(super) enum About {
 pub(super) struct Closing {
     about: About,
     body: SharedString,
+    /// Set if a job on a server would be broken off; then whether that server is a live one.
+    job: Option<bool>,
+}
+
+/// Why closing or quitting asks while this job runs.
+pub(super) fn job_reason(run: &ArchiveRun) -> String {
+    let task = &run.task;
+    let unpacking = task.work == ArchiveWork::Unpack;
+    strings::archiving_still(&task.archive, unpacking, &task.server_name)
 }
 
 impl Shell {
@@ -84,6 +93,7 @@ impl Shell {
             if commands > 0 {
                 reasons.push(strings::leave_while_running(commands));
             }
+            reasons.extend(self.archives.read(cx).of(&server).map(job_reason));
         }
         reasons
     }
@@ -118,11 +128,32 @@ impl Shell {
         self.closing = Some(Closing {
             about,
             body: reasons.join(" ").into(),
+            job: self.broken_off(about, cx),
         });
         let focus = self.closing_focus.clone();
         // After this frame, so that the dialog is there to take the keyboard.
         window.defer(cx, move |window, cx| focus.focus(window, cx));
         cx.notify();
+    }
+
+    /// Whether a job would be broken off, and then whether it runs on a live server.
+    fn broken_off(&self, about: About, cx: &Context<Self>) -> Option<bool> {
+        let archives = self.archives.read(cx);
+        let live = |run: &ArchiveRun| {
+            let server = self.catalog.read(cx).server(&run.task.server);
+            server.is_some_and(|server| server.production)
+        };
+        match about {
+            About::Quit => {
+                let mut runs = archives.all().peekable();
+                runs.peek()?;
+                Some(runs.any(live))
+            }
+            About::Tab(id, _) => {
+                let server = self.connected_alone(self.tabs.position(id)?, cx)?;
+                archives.of(&server).map(live)
+            }
+        }
     }
 
     /// Gives up the connection of a tab without asking.
@@ -135,7 +166,7 @@ impl Shell {
         cx.notify();
     }
 
-    /// Ends what needs the connection of the tab: edits, commands and logs.
+    /// Ends what needs the connection of the tab: edits, commands, logs and jobs.
     fn end_work(&mut self, index: usize, cx: &mut Context<Self>) {
         self.editor.update(cx, EditorView::keep_draft);
         if let Some(server) = self.connected_alone(index, cx) {
@@ -147,6 +178,8 @@ impl Shell {
             self.following
                 .logs
                 .update(cx, |logs, cx| logs.close_for(&server, cx));
+            self.archives
+                .update(cx, |archives, cx| archives.stop(&server, cx));
         }
     }
 
@@ -225,9 +258,17 @@ impl Shell {
         let body = div()
             .text_color(theme::current(cx).colors.muted)
             .child(closing.body.clone());
+        let (label, keep) = match (closing.job, closing.about) {
+            (None, _) => (label, strings::CANCEL),
+            (Some(_), About::Quit) => (strings::STOP_AND_QUIT, strings::KEEP_OPEN),
+            (Some(_), About::Tab(_, Leave::Close)) => (strings::STOP_AND_CLOSE, strings::KEEP_OPEN),
+            (Some(_), About::Tab(_, Leave::Disconnect)) => {
+                (strings::STOP_AND_DISCONNECT, strings::KEEP_OPEN)
+            }
+        };
         let confirm = ActionButton::new("dialog-confirm", label, ButtonKind::Danger)
             .on_click(cx.listener(|this, _, window, cx| this.answer_close(true, window, cx)));
-        let cancel = ActionButton::new("dialog-cancel", strings::CANCEL, ButtonKind::Secondary)
+        let cancel = ActionButton::new("dialog-cancel", keep, ButtonKind::Secondary)
             .on_click(cx.listener(|this, _, window, cx| this.answer_close(false, window, cx)));
         let view = cx.entity();
         let dialog = Dialog::new(title, &self.closing_focus, move |window, cx| {
@@ -235,6 +276,7 @@ impl Shell {
         });
         Some(
             dialog
+                .live(closing.job == Some(true))
                 .child(body)
                 .buttons([confirm, cancel])
                 .into_any_element(),

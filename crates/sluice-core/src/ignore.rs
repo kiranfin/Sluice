@@ -36,9 +36,10 @@ impl IgnoreRules {
         self.0.join(", ")
     }
 
-    /// The names and patterns, one by one.
-    pub(crate) fn patterns(&self) -> &[String] {
-        &self.0
+    /// The names as patterns for `find`, in which only `*` keeps its meaning.
+    #[must_use]
+    pub fn find_patterns(&self) -> Vec<String> {
+        self.0.iter().map(|name| as_find_pattern(name)).collect()
     }
 
     /// Whether an entry called `name` is left out.
@@ -49,6 +50,18 @@ impl IgnoreRules {
             .iter()
             .any(|pattern| wildcard(&pattern.to_lowercase(), &name))
     }
+}
+
+/// `pattern` with everything `find` reads in its own way taken literally, except `*`.
+pub(crate) fn as_find_pattern(pattern: &str) -> String {
+    let mut escaped = String::with_capacity(pattern.len());
+    for letter in pattern.chars() {
+        if matches!(letter, '?' | '[' | ']' | '\\') {
+            escaped.push('\\');
+        }
+        escaped.push(letter);
+    }
+    escaped
 }
 
 /// Whether `name` fits `pattern`, in which `*` stands for any text.

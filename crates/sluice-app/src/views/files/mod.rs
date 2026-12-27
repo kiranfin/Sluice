@@ -1,5 +1,6 @@
 //! This PC on the left, the server on the right, and everything that can be done with them.
 
+mod archive;
 mod change;
 mod clipboard;
 mod column;
@@ -44,9 +45,10 @@ use sluice_remote::RemoteFs;
 use crate::views::versions::Subject;
 use crate::{
     components::{Limits, OpenMenu, Split},
-    model::{Catalog, Column, Edits, Phase, Place, Session, Transfers, Versions},
+    model::{Archives, Catalog, Column, Edits, Phase, Place, Session, Transfers, Versions},
     services::Services,
 };
+use archive::ArchiveAsk;
 use column::ColumnView;
 pub(crate) use command::Command;
 use comparison::Comparing;
@@ -88,6 +90,7 @@ pub(crate) struct Files {
     session: Entity<Session>,
     transfers: Entity<Transfers>,
     edits: Entity<Edits>,
+    archives: Entity<Archives>,
     local: Entity<ColumnView>,
     remote: Entity<ColumnView>,
     /// The column that menus and keys apply to.
@@ -105,6 +108,8 @@ pub(crate) struct Files {
     question: Option<Question>,
     /// The dialog for rights, below any question.
     permissions: Option<rights::Permissions>,
+    /// The dialog for unpacking or packing, below any question.
+    archive: Option<ArchiveAsk>,
     /// Whether the dialog on screen lost the keyboard to the one before it.
     refocus: bool,
     comparing: Option<Comparing>,
@@ -134,7 +139,7 @@ impl Files {
         services: Services,
         catalog: Entity<Catalog>,
         session: Entity<Session>,
-        (transfers, edits): (Entity<Transfers>, Entity<Edits>),
+        (transfers, edits, archives): (Entity<Transfers>, Entity<Edits>, Entity<Archives>),
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -154,6 +159,7 @@ impl Files {
             session,
             transfers,
             edits,
+            archives,
             local,
             remote,
             active: Side::Local,
@@ -164,6 +170,7 @@ impl Files {
             said: None,
             question: None,
             permissions: None,
+            archive: None,
             refocus: false,
             comparing: None,
             covered: None,

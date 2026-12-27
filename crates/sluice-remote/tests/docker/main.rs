@@ -8,6 +8,7 @@ mod test_server;
 mod account;
 mod support;
 
+mod archive;
 mod codes;
 mod commands;
 mod compare;

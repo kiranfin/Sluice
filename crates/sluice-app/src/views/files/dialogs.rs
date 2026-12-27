@@ -161,7 +161,7 @@ impl Files {
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let wording = self.wording(cx);
-        let open = wording.is_some() || self.permissions.is_some();
+        let open = wording.is_some() || self.permissions.is_some() || self.archive.is_some();
         match (open, self.dialog_return.is_some()) {
             (true, false) => self.enter_dialog(window, cx),
             (false, true) => {
@@ -176,12 +176,15 @@ impl Files {
         }
         let rights = self.permissions.as_ref();
         let rights = rights.map(|open| open.view.clone().into_any_element());
+        let archive = self.archive.as_ref();
+        let archive = archive.map(|open| open.view.clone().into_any_element());
         wording
             .map(|wording| {
                 self.asked_direct.clone_from(&wording.direct);
                 self.draw(wording, cx)
             })
             .or(rights)
+            .or(archive)
     }
 
     fn wording(&self, cx: &Context<Self>) -> Option<Wording> {

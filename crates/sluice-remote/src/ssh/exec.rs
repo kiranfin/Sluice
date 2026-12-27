@@ -1,6 +1,7 @@
 //! Programs on the server without a terminal: a command in the login shell, whose input is
 //! closed, and the scripts of Sluice.
 
+pub(crate) mod archive;
 mod find;
 mod marker;
 mod script;

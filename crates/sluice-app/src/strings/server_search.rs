@@ -126,7 +126,7 @@ pub fn refused_folders(count: usize) -> String {
 }
 
 /// A number with a point between its thousands.
-fn grouped_digits(number: usize) -> String {
+pub(super) fn grouped_digits(number: usize) -> String {
     if number < 1000 {
         return number.to_string();
     }

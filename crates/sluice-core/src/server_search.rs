@@ -2,7 +2,10 @@
 
 use std::ops::Range;
 
-use crate::{EntryKind, IgnoreRules, RemotePath, ignore::wildcard};
+use crate::{
+    EntryKind, IgnoreRules, RemotePath,
+    ignore::{as_find_pattern, wildcard},
+};
 
 /// A search that finds more is too wide to be read.
 pub const MOST_HITS: usize = 1000;
@@ -106,8 +109,7 @@ impl SearchQuestion {
     /// The ignored names as patterns for `find`.
     #[must_use]
     pub fn left_out_patterns(&self) -> Vec<String> {
-        let patterns = self.left_out.patterns();
-        patterns.iter().map(|name| as_find_pattern(name)).collect()
+        self.left_out.find_patterns()
     }
 
     /// The text as it is, in small letters, in capitals and with a first capital. `BusyBox`
@@ -185,18 +187,6 @@ impl SearchQuestion {
         let at = small.find(&piece)?;
         Some(origin[at].start..origin[at + piece.len() - 1].end)
     }
-}
-
-/// `pattern` with everything `find` reads in its own way taken literally, except `*`.
-fn as_find_pattern(pattern: &str) -> String {
-    let mut escaped = String::with_capacity(pattern.len());
-    for letter in pattern.chars() {
-        if matches!(letter, '?' | '[' | ']' | '\\') {
-            escaped.push('\\');
-        }
-        escaped.push(letter);
-    }
-    escaped
 }
 
 /// Takes hits in until the search has enough.

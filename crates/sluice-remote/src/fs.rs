@@ -6,8 +6,8 @@ use secrecy::SecretString;
 use sluice_core::{Entry, HostKey, RemotePath, SearchQuestion, TerminalSize};
 
 use crate::{
-    Control, Execution, Gate, Job, ModeJob, ModeReport, ModeRun, Questions, Receipt, RemoteError,
-    Searching, Shell, Target,
+    Archiving, Control, Execution, Gate, Job, Listed, ModeJob, ModeReport, ModeRun, PackJob,
+    Questions, Receipt, RemoteError, Searching, Shell, Target, UnpackJob,
     ssh::{Credential, HeldKey},
 };
 
@@ -74,6 +74,16 @@ pub trait RemoteFs: Any + Send + Sync {
     /// Looks through `folder` and everything below it for what `question` asks. Without
     /// commands on the server, only names are looked at. Letting go of the result stops it.
     fn search(&self, folder: RemotePath, question: SearchQuestion) -> Searching;
+
+    /// Lists what the archive `name` of `folder` holds and judges whether it may be
+    /// unpacked. FTP and FTPS cannot.
+    fn list_archive(&self, folder: RemotePath, name: String) -> Pending<Listed>;
+
+    /// Unpacks an archive into a new folder beside it. Nothing is ever replaced.
+    fn unpack(&self, job: UnpackJob) -> Archiving;
+
+    /// Packs files and folders into a new archive beside them. Nothing is ever replaced.
+    fn pack(&self, job: PackJob) -> Archiving;
 
     /// Keeps the password for `sudo` as long as this connection, or forgets it. `false` for
     /// one that `sudo` could not take.
