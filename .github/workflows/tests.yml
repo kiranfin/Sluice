@@ -1,16 +1,17 @@
 name: Tests
 
-# Every branch runs these on push. `main` runs them through release.yml, so that
+# Pull requests run these, and "Run workflow" does by hand. A push to a branch does not, as
+# the free minutes of the account are few. `main` runs them through release.yml, so that
 # nothing is released that did not pass.
 on:
-  push:
-    branches-ignore: [main]
+  pull_request:
+  workflow_dispatch:
   workflow_call:
 
 permissions:
   contents: read
 
-# A newer push to a branch makes the run of the older one pointless. Runs for
+# A newer push to a pull request makes the run of the older one pointless. Runs for
 # `main` are never cancelled, each of them belongs to a release.
 concurrency:
   group: tests-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
