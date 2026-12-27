@@ -12,7 +12,7 @@ use sluice_remote::{Control, Job, Phase, Receipt, RemoteError};
 use super::{
     Arrived, Pace, TransferItem, Transfers, UploadEnded,
     batch::{Batch, End},
-    needs_attention,
+    find, needs_attention,
 };
 
 /// How often the progress on screen is brought up to date.
@@ -51,10 +51,9 @@ impl Transfers {
     ) {
         let now = cx.background_executor().now();
         // A restarted entry has a new control; then this answer is stale.
-        let current = self
-            .items
-            .iter_mut()
-            .find(|item| item.id == id && Arc::ptr_eq(&item.control, control));
+        // Only the list is borrowed, as the run is counted beside it.
+        let current = find(&mut self.items, id);
+        let current = current.filter(|item| Arc::ptr_eq(&item.control, control));
         let Some(item) = current else {
             return;
         };
@@ -75,7 +74,7 @@ impl Transfers {
             let local = receipt.local;
             cx.emit(Arrived { server, job, local });
             if let Some(next) = next {
-                self.enqueue(next, cx);
+                self.enqueue(next, true, cx);
             }
         }
         self.open |= troubled;

@@ -19,10 +19,11 @@ impl CompareRow {
     /// What a screen reader says for the line.
     pub(super) fn said(&self) -> SharedString {
         let path = format!("{}{}", self.folders, self.name);
+        let path = sluice_core::shown_name(&path);
         let here = said_side(strings::THIS_PC.get(), &self.here);
         let there = said_side(strings::SERVER.get(), &self.there);
         spoken([
-            path.as_str(),
+            path.as_ref(),
             self.note.as_deref().unwrap_or_default(),
             self.status.word().get(),
             &here,

@@ -8,11 +8,11 @@ use gpui_kit::{
 use jiff::tz::TimeZone;
 use sluice_core::{Difference, EntryKind, FileKind, Stamp, State};
 
-use super::{CompareView, Done};
+use super::{CompareEvent, CompareView, Done};
 use crate::{
     components::{
-        CompareRow, CompareSide, FilterChip, Status, Tick, compare_header, compare_list,
-        filter_chips, strip, warning_strip,
+        ActionButton, ButtonKind, CompareRow, CompareSide, FilterChip, Status, Tick,
+        compare_header, compare_list, filter_chips, strip, warning_strip,
     },
     format,
     model::Review,
@@ -82,6 +82,22 @@ impl CompareView {
         )
     }
 
+    /// What went wrong, with the way to log in again where only that helps.
+    fn trouble(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let text = self.trouble.clone()?;
+        let reconnect = self.files.login_is_lost().then(|| {
+            ActionButton::new(
+                "compare-reconnect",
+                strings::RECONNECT,
+                ButtonKind::Secondary,
+            )
+            .small()
+            .on_click(cx.listener(|_, _, _, cx| cx.emit(CompareEvent::Reconnect)))
+            .into_any_element()
+        });
+        Some(strip(text, reconnect, cx))
+    }
+
     pub(super) fn results(&self, done: &Done, cx: &mut Context<Self>) -> AnyElement {
         let view = cx.entity();
         let review = &done.review;
@@ -115,7 +131,7 @@ impl CompareView {
             cx,
         );
         let list = self.list(review.len(), cx);
-        let trouble = self.trouble.clone().map(|text| strip(text, None, cx));
+        let trouble = self.trouble(cx);
         div()
             .flex_1()
             .min_h_0()

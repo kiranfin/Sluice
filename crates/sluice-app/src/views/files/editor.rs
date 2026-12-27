@@ -75,9 +75,11 @@ impl ColumnView {
     /// Types a new name into the row of the selected entry.
     pub(super) fn start_rename(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let model = self.model.read(cx);
-        let Ok([entry]) = <[Entry; 1]>::try_from(model.selection()) else {
+        let selection = model.selection();
+        let [entry] = selection.as_slice() else {
             return;
         };
+        let entry = entry.clone();
         let row = model
             .shown()
             .iter()

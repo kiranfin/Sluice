@@ -53,6 +53,8 @@ pub const REFRESH: Text = Text::new("Aktualisieren", "Refresh");
 pub const SHOW_HIDDEN: Text = Text::new("Versteckte Dateien", "Hidden files");
 /// Picks another local folder.
 pub const CHOOSE_FOLDER: Text = Text::new("Ordner wählen", "Choose folder");
+/// Shown in place of a folder the user stopped waiting for.
+pub const GIVEN_UP: Text = Text::new("Abgebrochen.", "Cancelled.");
 /// Shown while a folder is read.
 pub const LOADING: Text = Text::new("Lädt …", "Loading …");
 /// Shown in a folder without entries.

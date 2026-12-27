@@ -37,7 +37,7 @@ impl Files {
         });
         self.question = Some(Question::MoveTo {
             from,
-            entries,
+            entries: entries.to_vec(),
             field,
             _enter: enter,
         });

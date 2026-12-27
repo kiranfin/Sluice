@@ -41,7 +41,7 @@ impl News {
             return Some(Self::Held(text, single));
         }
         if let Some(trouble) = &report.trouble {
-            let text = strings::saves_not_sent(&trouble.names, &trouble.reason);
+            let text = strings::saves_not_sent(&trouble.names, &trouble.reason, trouble.again);
             return Some(Self::Trouble(text));
         }
         let arrived = &report.arrived;
@@ -91,8 +91,19 @@ impl Shell {
         let mut connected: Vec<_> = connected.collect();
         let mut seen = HashSet::new();
         connected.retain(|(server, _)| seen.insert(server.clone()));
+        // Anything but idle may still get there, and then what waits goes up.
+        let coming: Vec<ServerId> = self
+            .tabs
+            .list
+            .iter()
+            .filter_map(|tab| {
+                let session = tab.session.read(cx);
+                let idle = matches!(session.phase(), Phase::Idle | Phase::Connected(_));
+                session.chosen().filter(|_| !idle).cloned()
+            })
+            .collect();
         let saves = &self.running.saves;
-        saves.update(cx, |saves, cx| saves.follow(connected, cx));
+        saves.update(cx, |saves, cx| saves.follow(connected, &coming, cx));
     }
 
     /// What the status bar says about it for the server in front.

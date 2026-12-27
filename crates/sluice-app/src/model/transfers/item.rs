@@ -1,6 +1,6 @@
 //! One entry of the queue.
 
-use std::{sync::Arc, time::Instant};
+use std::{path::PathBuf, sync::Arc, time::Instant};
 
 use gpui_kit::SharedString;
 use sluice_core::{Rate, ServerId};
@@ -206,10 +206,14 @@ impl TransferItem {
         u8::try_from(percent.min(100)).unwrap_or(100)
     }
 
-    /// Whether `job` of `server` would write into the same file. Downloads from different
-    /// servers can, uploads cannot.
+    /// Whether `job` of `server` would write into the same file.
     pub(super) fn same_target(&self, server: &ServerId, job: &Job) -> bool {
-        same_target((&self.server, &self.job), (server, job))
+        Target::of(&self.server, &self.job) == Target::of(server, job)
+    }
+
+    /// The file it writes into.
+    pub(super) fn target(&self) -> Target {
+        Target::of(&self.server, &self.job)
     }
 
     pub(super) fn restart(&mut self) {
@@ -233,11 +237,20 @@ fn queued() -> Arc<Control> {
     Arc::new(Control::patient())
 }
 
-fn same_target((server, job): (&ServerId, &Job), (other, next): (&ServerId, &Job)) -> bool {
-    match (job, next) {
-        (Job::Upload { to, .. }, Job::Upload { to: place, .. }) => server == other && to == place,
-        (Job::Download { to, .. }, Job::Download { to: place, .. }) => to == place,
-        _ => false,
+/// The file a transfer writes into. Downloads from different servers can end in one file,
+/// uploads to different servers cannot.
+#[derive(Debug, PartialEq, Eq, Hash)]
+pub(super) enum Target {
+    Server(ServerId, String),
+    Here(PathBuf),
+}
+
+impl Target {
+    pub(super) fn of(server: &ServerId, job: &Job) -> Self {
+        match job {
+            Job::Upload { to, .. } => Self::Server(server.clone(), to.as_str().to_owned()),
+            Job::Download { to, .. } => Self::Here(to.clone()),
+        }
     }
 }
 
@@ -258,15 +271,15 @@ mod tests {
             replace: Replace::Any,
             keep: None,
         };
-        assert!(same_target((&web, &upload), (&web, &upload)));
-        assert!(!same_target((&web, &upload), (&db, &upload)));
+        assert_eq!(Target::of(&web, &upload), Target::of(&web, &upload));
+        assert_ne!(Target::of(&web, &upload), Target::of(&db, &upload));
 
         let download = Job::Download {
             from: RemotePath::parse("/srv/index.html"),
             to: "site/index.html".into(),
             root: false,
         };
-        assert!(same_target((&web, &download), (&db, &download)));
+        assert_eq!(Target::of(&web, &download), Target::of(&db, &download));
     }
 
     #[test]

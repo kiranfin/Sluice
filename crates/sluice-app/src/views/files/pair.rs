@@ -6,7 +6,7 @@ use std::{
 };
 
 use gpui_kit::{App, Context};
-use sluice_core::{Entry, EntryKind, Links, Mark, RemotePath, ServerProfile};
+use sluice_core::{Entry, Links, Mark, RemotePath, ServerProfile};
 use sluice_remote::Job;
 
 use super::{Files, side::Side};
@@ -101,10 +101,7 @@ impl Files {
     /// Whether folders on screen exist on both sides, which are not looked into.
     pub(super) fn has_unchecked_folders(&self, cx: &App) -> bool {
         let local = self.column(Side::Local, cx).read(cx);
-        local
-            .listed()
-            .iter()
-            .any(|entry| entry.kind == EntryKind::Folder && local.mark(&entry.name).is_none())
+        local.differing().unchecked_folders
     }
 
     /// Whether the server links folders, but not the two on screen.

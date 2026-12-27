@@ -61,6 +61,23 @@
 - The search (Ctrl+K) also finds "Mit externem Programm bearbeiten".
 - Folders of this PC are written with backslashes everywhere, and "Schließen" in the editor is
   as wide as its word.
+- A broken connection no longer leaves a tab half dead. Lists are read again over a new
+  connection, a refused login is not tried over and over, and the password for sudo is asked for
+  again.
+- What could not be uploaded on save because the connection was gone is remembered and sent once
+  it is back. A file that is newer on the server still wins.
+- A comparison says that nothing was sent and keeps its ticks, the server search keeps what it
+  found and offers to search again, moving files says what was moved and offers no undo, and
+  packing or unpacking says that nobody knows how it ended.
+- Connecting, a folder that takes long and gathering what to copy can be cancelled.
+- Folders with tens of thousands of entries stay usable. A click or an arrow key takes a few
+  hundredths of a second in a folder of 50,000 instead of a fifth, and filtering, selecting all
+  and copying a long list no longer hold up the window.
+- Control characters in names, such as one that turns the writing around, are shown as a sign
+  instead of taking effect. Names that differ only in case keep one order.
+- A file that another program holds open is named as such, not as a missing permission. Saving
+  in the editor on a full drive leaves the file as it was.
+- All damaged data files are named, not only the first.
 
 ## 0.14.1
 

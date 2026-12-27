@@ -262,6 +262,24 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn a_save_that_was_cut_off_leaves_the_file_as_it_was() {
+        let folder = TempFolder::new("store-cut-off");
+        let store = Store::new(folder.path().to_owned());
+        let mut settings = Settings {
+            show_hidden: true,
+            ..Settings::default()
+        };
+        store.save("settings.json", &settings).unwrap();
+        // What a killed Sluice leaves behind: half of the new content, not yet renamed.
+        fs::write(folder.path().join("settings.json.new"), "{\"show_h").unwrap();
+
+        assert_eq!(store.load::<Settings>("settings.json").unwrap(), settings);
+        settings.show_hidden = false;
+        store.save("settings.json", &settings).unwrap();
+        assert_eq!(store.load::<Settings>("settings.json").unwrap(), settings);
+    }
+
+    #[test]
     fn a_file_held_by_another_instance_is_waited_for_and_then_given_up() {
         let folder = TempFolder::new("store-busy");
         let store = Store::new(folder.path().to_owned());

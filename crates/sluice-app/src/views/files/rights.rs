@@ -33,7 +33,7 @@ impl Files {
             return;
         };
         let focus = self.dialog_focus.clone();
-        let view = cx.new(|cx| PermissionsView::new(folder, entries, focus, window, cx));
+        let view = cx.new(|cx| PermissionsView::new(folder, entries.to_vec(), focus, window, cx));
         let events = cx.subscribe(&view, |this, _, event, cx| match event {
             PermissionsEvent::Apply(job, run) => this.change_rights(job.clone(), run.clone(), cx),
             PermissionsEvent::Close => {

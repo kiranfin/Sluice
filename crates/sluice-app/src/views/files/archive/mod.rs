@@ -4,7 +4,7 @@
 mod pack;
 mod unpack;
 
-use std::sync::Arc;
+use std::{rc::Rc, sync::Arc};
 
 use gpui_kit::{AnyView, App, AppContext as _, Context, Entity, Subscription, Window};
 use sluice_core::{ArchiveKind, Entry, EntryKind, RemotePath, ServerProfile};
@@ -35,7 +35,7 @@ pub(super) enum AskEvent {
 
 impl Files {
     /// The server folder and the names picked in it, if the server can run programs.
-    fn picked_on_server(&self, cx: &App) -> Option<(RemotePath, Vec<Entry>)> {
+    pub(super) fn picked_on_server(&self, cx: &App) -> Option<(RemotePath, Rc<Vec<Entry>>)> {
         if !self.speaks_sftp(cx) {
             return None;
         }
@@ -59,7 +59,7 @@ impl Files {
     /// What is picked on the server, to be packed.
     pub(super) fn packable(&self, cx: &App) -> Option<(RemotePath, Vec<String>)> {
         let (folder, entries) = self.picked_on_server(cx)?;
-        let names = entries.into_iter().map(|entry| entry.name).collect();
+        let names = entries.iter().map(|entry| entry.name.clone()).collect();
         Some((folder, names))
     }
 
@@ -186,6 +186,10 @@ impl Files {
                 self.say(strings::made(&task.makes), None, cx);
             }
             ArchiveEvent::Stopped => self.say(strings::ARCHIVE_STOPPED, None, cx),
+            ArchiveEvent::Failed(ArchiveFailure::Remote(error)) if error.is_offline() => {
+                self.note = Some(strings::end_unknown(task.work, &task.archive).into());
+                self.show_made(task, cx);
+            }
             ArchiveEvent::Failed(failure) => self.tell_failed(task, failure, window, cx),
             // A job does not end with how far it is.
             ArchiveEvent::Progress { .. } => {}

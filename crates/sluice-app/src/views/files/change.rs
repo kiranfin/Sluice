@@ -1,6 +1,6 @@
 //! Deleting, renaming and creating folders.
 
-use std::{fs, path::Path};
+use std::{fs, path::Path, rc::Rc};
 
 use gpui_kit::{Context, SharedString};
 use sluice_core::Entry;
@@ -24,7 +24,7 @@ pub(super) fn local_refused(error: &std::io::Error) -> String {
 
 impl Files {
     /// The column with a selection, its folder and the selected entries.
-    pub(super) fn selection(&self, cx: &gpui_kit::App) -> Option<(Side, Place, Vec<Entry>)> {
+    pub(super) fn selection(&self, cx: &gpui_kit::App) -> Option<(Side, Place, Rc<Vec<Entry>>)> {
         self.visible_sides(cx).iter().find_map(|&side| {
             let column = self.column(side, cx);
             let column = column.read(cx);
@@ -39,7 +39,7 @@ impl Files {
             self.question = Some(Question::Delete {
                 side,
                 folder,
-                entries,
+                entries: entries.to_vec(),
             });
             cx.notify();
         }

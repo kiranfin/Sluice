@@ -1,7 +1,10 @@
 //! The way to one account: a new login for every connection, or one connection that all
 //! share.
 
-use std::sync::Arc;
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+};
 
 use sluice_core::HostKey;
 use tokio::sync::Mutex;
@@ -27,6 +30,9 @@ pub(crate) struct Line {
     trusted: HostKey,
     credential: Credential,
     connections: Use,
+    /// The server refused a further login, so no other one is tried: several in a row can
+    /// lock the account out.
+    refused: AtomicBool,
 }
 
 impl Line {
@@ -51,6 +57,7 @@ impl Line {
             trusted,
             credential,
             connections,
+            refused: AtomicBool::new(false),
         };
         Ok((line, first))
     }
@@ -99,8 +106,17 @@ impl Line {
 
     /// A further login that nobody watches.
     async fn log_in(&self) -> Result<Arc<Connection>, RemoteError> {
-        let connection = Connection::open(&self.target, &self.trusted, &self.credential);
-        connection.await.map(Arc::new)
+        if self.refused.load(Ordering::Acquire) {
+            return Err(RemoteError::AuthRejected);
+        }
+        let connection = Connection::open(&self.target, &self.trusted, &self.credential).await;
+        if matches!(
+            connection,
+            Err(RemoteError::AuthRejected | RemoteError::AgentKeysRejected { .. })
+        ) {
+            self.refused.store(true, Ordering::Release);
+        }
+        connection.map(Arc::new)
     }
 }
 
@@ -131,6 +147,7 @@ mod tests {
             },
             credential: Credential::Password(SecretString::from("made up")),
             connections: Use::Fresh,
+            refused: AtomicBool::new(false),
         }
     }
 
@@ -185,6 +202,21 @@ mod tests {
 
         assert!(!Arc::ptr_eq(&first, &next) && !next.is_closed());
         assert!(!line.is_lost());
+    }
+
+    #[tokio::test]
+    async fn a_refused_login_is_not_tried_again() {
+        let (mut line, _first) = open_line(|_| Use::Fresh).await;
+        let right = Credential::Password(SecretString::from(PASSWORD));
+        line.credential = Credential::Password(SecretString::from("changed since"));
+        let refused = line.connection().await;
+        assert!(matches!(refused, Err(RemoteError::AuthRejected)));
+
+        // It would work now, so another refusal shows that the server was not asked.
+        line.credential = right;
+        let again = line.connection().await;
+
+        assert!(matches!(again, Err(RemoteError::AuthRejected)));
     }
 
     #[tokio::test]

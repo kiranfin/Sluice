@@ -1,7 +1,7 @@
 //! The words of each question.
 
 use gpui_kit::{Entity, SharedString};
-use sluice_core::EntryKind;
+use sluice_core::{EntryKind, shown_name};
 
 use super::{Question, live, moving};
 use crate::{
@@ -57,7 +57,7 @@ impl Question {
     pub(super) fn wording(&self, server: &str, kept: bool) -> Wording {
         match self {
             Self::Delete { side, entries, .. } => {
-                let names: Vec<String> = entries.iter().map(|entry| entry.name.clone()).collect();
+                let names: Vec<String> = entries.iter().map(|entry| shown(&entry.name)).collect();
                 let (body, confirm, from) = match side {
                     Side::Local => (strings::DELETE_ON_PC, strings::TO_BIN, None),
                     Side::Remote => (
@@ -69,7 +69,7 @@ impl Question {
                 Wording::danger(strings::delete_title(&names, from), body, confirm)
             }
             Self::Overwrite { plan, upload } => {
-                let names: Vec<String> = plan.newer_targets().map(str::to_owned).collect();
+                let names: Vec<String> = plan.newer_targets().map(shown).collect();
                 let body = match (upload, kept) {
                     (true, true) => strings::OVERWRITE_SERVER_KEPT,
                     (true, false) => strings::OVERWRITE_SERVER,
@@ -95,9 +95,14 @@ impl Question {
     }
 }
 
+/// A name as a question may say it.
+fn shown(name: &str) -> String {
+    shown_name(name).into_owned()
+}
+
 /// The question before something that only the server has is deleted.
 fn compared_wording(deletions: &[Deletion], server: &str) -> Wording {
-    let lines: Vec<String> = deletions.iter().map(|one| one.line.clone()).collect();
+    let lines: Vec<String> = deletions.iter().map(|one| shown(&one.line)).collect();
     let title = strings::delete_title(&lines, Some(server));
     let mut wording = Wording::danger(title, strings::DELETE_ON_SERVER, strings::DELETE_FOR_GOOD);
     if deletions.iter().any(|one| one.kind == EntryKind::Folder) {
@@ -107,8 +112,14 @@ fn compared_wording(deletions: &[Deletion], server: &str) -> Wording {
     let named: Vec<String> = deletions
         .iter()
         .map(|one| match one.kind {
-            EntryKind::Folder => format!("{}{}", one.line, strings::folder_holds(one.contains)),
-            EntryKind::File => one.line.clone(),
+            EntryKind::Folder => {
+                format!(
+                    "{}{}",
+                    shown(&one.line),
+                    strings::folder_holds(one.contains)
+                )
+            }
+            EntryKind::File => shown(&one.line),
         })
         .collect();
     wording.names = shortened(&named);

@@ -119,10 +119,26 @@ impl Catalog {
                 tracing::error!(%error, "loading failed");
                 if !self.damaged.contains(&file) {
                     self.damaged.push(file);
-                    self.problem.get_or_insert_with(|| told(&error));
+                    self.problem = Some(self.told(&error));
                 }
                 None
             }
+        }
+    }
+
+    /// What the user is told about a data file. Files that cannot be read are named
+    /// together, so that the latest does not hide the others.
+    fn told(&self, error: &StoreError) -> SharedString {
+        match error {
+            StoreError::Read { file, .. } | StoreError::Damaged { file, .. } => {
+                let mut files = self.damaged.clone();
+                if !files.contains(file) {
+                    files.push(file);
+                }
+                strings::unreadable(&files).into()
+            }
+            StoreError::Busy { file } => strings::busy(file).into(),
+            StoreError::Write { file, .. } => strings::unsaved(file).into(),
         }
     }
 
@@ -139,20 +155,9 @@ impl Catalog {
             }
             Err(error) => {
                 tracing::error!(%error, "saving failed");
-                self.problem = Some(told(&error));
+                self.problem = Some(self.told(&error));
                 None
             }
         }
-    }
-}
-
-/// What the user is told about a data file.
-fn told(error: &StoreError) -> SharedString {
-    match error {
-        StoreError::Read { file, .. } | StoreError::Damaged { file, .. } => {
-            strings::unreadable(file).into()
-        }
-        StoreError::Busy { file } => strings::busy(file).into(),
-        StoreError::Write { file, .. } => strings::unsaved(file).into(),
     }
 }

@@ -160,6 +160,15 @@ pub fn and_more(count: usize) -> String {
     }
 }
 
+/// An upload from the comparison that did not begin.
+#[must_use]
+pub fn nothing_sent(reason: &str) -> String {
+    match language() {
+        German => format!("{reason} Es wurde nichts hochgeladen, die Haken bleiben."),
+        English => format!("{reason} Nothing was uploaded, the ticks stay."),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

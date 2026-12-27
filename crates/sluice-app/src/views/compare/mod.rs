@@ -56,6 +56,8 @@ pub(crate) enum CompareEvent {
     Upload(Box<Plan>),
     Delete(Vec<Deletion>),
     Differences(Box<Versions>),
+    /// Log in to the server again; the view goes on afterwards.
+    Reconnect,
 }
 
 enum Stage {
@@ -87,7 +89,9 @@ pub(crate) struct CompareView {
     marking: Option<HashSet<String>>,
     /// Whether ticked lines are being deleted, which the buttons wait for.
     deleting: bool,
-    /// What went wrong with deleting.
+    /// Whether the server is asked whether it is there before an upload.
+    checking: bool,
+    /// What went wrong with deleting or uploading.
     trouble: Option<SharedString>,
     uploads: Uploads,
     /// The running comparison and the drawing of its progress; dropping them stops both.
@@ -119,6 +123,7 @@ impl CompareView {
             current: 0,
             marking: None,
             deleting: false,
+            checking: false,
             trouble: None,
             work: None,
         };

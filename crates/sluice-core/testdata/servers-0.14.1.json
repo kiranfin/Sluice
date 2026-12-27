@@ -1,0 +1,76 @@
+[
+  {
+    "id": "18f0a1b2c3d4-0",
+    "name": "Webseite",
+    "group": "Kunden",
+    "production": true,
+    "protocol": "sftp",
+    "host": "example.org",
+    "port": 2222,
+    "user": "deploy",
+    "login": {
+      "method": "agent",
+      "key": {
+        "fingerprint": "SHA256:made-up",
+        "comment": "laptop"
+      }
+    },
+    "jump": "18f0a1b2c3d4-1",
+    "local_dir": "C:\\Projekte\\Webseite",
+    "remote_dir": "/var/www",
+    "web_address": "https://example.org",
+    "commands": [
+      {
+        "id": "18f0a1b2c3d4-2",
+        "name": "Bauen",
+        "line": "make",
+        "folder": "/var/www"
+      }
+    ],
+    "after_upload": "18f0a1b2c3d4-2",
+    "more_pairs": [
+      {
+        "name": "Bilder",
+        "local": "C:\\Projekte\\Bilder",
+        "remote": "/var/www/bilder",
+        "web_address": null
+      }
+    ],
+    "bookmarks": [],
+    "ignore": [
+      ".git"
+    ],
+    "upload_on_save": true,
+    "no_versions": true,
+    "icon": "globe",
+    "color": 3,
+    "last_connected": 1760000000
+  },
+  {
+    "id": "18f0a1b2c3d4-1",
+    "name": "Sprungbrett",
+    "group": null,
+    "production": false,
+    "protocol": "sftp",
+    "host": "jump.example.org",
+    "port": 22,
+    "user": "jump",
+    "login": {
+      "method": "password"
+    },
+    "jump": null,
+    "local_dir": null,
+    "remote_dir": null,
+    "web_address": null,
+    "commands": [],
+    "after_upload": null,
+    "more_pairs": [],
+    "bookmarks": [],
+    "ignore": [],
+    "upload_on_save": false,
+    "no_versions": false,
+    "icon": "server",
+    "color": 0,
+    "last_connected": null
+  }
+]

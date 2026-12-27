@@ -1,6 +1,8 @@
 //! The first cell of a row of a file list: its icon and its name, or the field for one.
 
-use std::ops::Range;
+use std::{borrow::Cow, ops::Range};
+
+use sluice_core::shown_name;
 
 use super::{
     FieldState, FileEntry,
@@ -24,6 +26,14 @@ const MARK_ALPHA: f32 = 0.34;
 /// What Escape does while a name is typed.
 pub(super) type CancelHandler = Box<dyn Fn(&mut Window, &mut App)>;
 
+/// A name as it is drawn, whatever the server called the file.
+pub(super) fn shown(name: SharedString) -> SharedString {
+    match shown_name(&name) {
+        Cow::Borrowed(_) => name,
+        Cow::Owned(changed) => changed.into(),
+    }
+}
+
 /// `name` with a color behind the parts a filter found.
 pub(super) fn marked_name(name: SharedString, marked: Vec<Range<usize>>, cx: &App) -> StyledText {
     let color = theme::current(cx).colors.status_changed;
@@ -37,7 +47,7 @@ pub(super) fn marked_name(name: SharedString, marked: Vec<Range<usize>>, cx: &Ap
         ),
         ..HighlightStyle::default()
     };
-    StyledText::new(name).with_highlights(marked.into_iter().map(|range| (range, mark)))
+    StyledText::new(shown(name)).with_highlights(marked.into_iter().map(|range| (range, mark)))
 }
 
 /// The first cell, for the icon and the name or its field.

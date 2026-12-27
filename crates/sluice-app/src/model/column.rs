@@ -7,7 +7,7 @@ mod travel;
 
 use std::{collections::HashMap, rc::Rc, time::Instant};
 
-use gpui_kit::{Context, Entity, EventEmitter, SharedString, UniformListScrollHandle};
+use gpui_kit::{Context, Entity, EventEmitter, SharedString, Task, UniformListScrollHandle};
 use sluice_core::{Entry, History, Mark, SortOrder, TypeAhead, Way};
 
 use super::{
@@ -16,6 +16,7 @@ use super::{
     selection::{Pick, Selection},
 };
 
+pub use order::Differing;
 pub use travel::Origin as ColumnOrigin;
 
 /// What the user did in a column.
@@ -49,8 +50,13 @@ pub struct Column {
     filter: Option<String>,
     selected: Selection,
     marks: Rc<HashMap<String, Mark>>,
+    revision: u64,
+    differing: Differing,
     /// Counts the reads of the folder on screen, so that only the latest answer counts.
     request: u64,
+    /// Runs until a read has taken long enough to offer to stop waiting.
+    waiting: Option<Task<()>>,
+    slow: bool,
     /// The same for typed folders, which are read before the list changes.
     typed: u64,
     /// The folders before and after the one on screen.
@@ -82,7 +88,11 @@ impl Column {
             filter: None,
             selected: Selection::default(),
             marks: Rc::default(),
+            revision: 0,
+            differing: Differing::default(),
             request: 0,
+            waiting: None,
+            slow: false,
             typed: 0,
             history: History::default(),
             travelling: None,
@@ -109,6 +119,12 @@ impl Column {
         &self.listing
     }
 
+    /// Whether the folder has not answered for so long that waiting can be stopped.
+    #[must_use]
+    pub fn is_slow(&self) -> bool {
+        self.slow
+    }
+
     /// What the list shows, sorted and filtered. Only this can be selected.
     #[must_use]
     pub fn shown(&self) -> Rc<Vec<Entry>> {
@@ -129,12 +145,20 @@ impl Column {
 
     /// The selected entries in the order they are shown.
     #[must_use]
-    pub fn selection(&self) -> Vec<Entry> {
-        self.shown
-            .iter()
-            .filter(|entry| self.selected.contains(&entry.name))
-            .cloned()
-            .collect()
+    pub fn selection(&self) -> Rc<Vec<Entry>> {
+        self.selected.entries(&self.shown)
+    }
+
+    /// Goes up whenever what is listed changes, not when it is only selected or filtered.
+    #[must_use]
+    pub fn revision(&self) -> u64 {
+        self.revision
+    }
+
+    /// What of the list differs from the other side.
+    #[must_use]
+    pub fn differing(&self) -> Differing {
+        self.differing
     }
 
     /// The selection as it is now, to build on or to come back to.

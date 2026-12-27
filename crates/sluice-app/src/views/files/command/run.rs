@@ -1,7 +1,6 @@
 //! What each command needs, what it does, and the menu of the right mouse button.
 
 use gpui_kit::{App, Context, Window};
-use sluice_core::EntryKind;
 
 use super::{
     super::Files, super::column::ColumnView, super::copy::Sending, super::side::Side, Command,
@@ -31,7 +30,7 @@ impl Files {
             Command::SelectAll => !column.shown().is_empty(),
             Command::Deselect => selected > 0,
             Command::Preview => self.previewable(cx).is_some(),
-            Command::Edit => !self.editable(cx).is_empty(),
+            Command::Edit => self.can_edit(cx),
             Command::FollowLog => self.followable(cx).is_some(),
             // It only reads, so it need not wait for a change to end.
             Command::SearchServer => self.search_folder(cx).is_some(),
@@ -42,7 +41,7 @@ impl Files {
             Command::Upload => from == Some(Side::Local) && self.can_send(Side::Remote, cx),
             Command::Download => from == Some(Side::Remote) && self.can_send(Side::Local, cx),
             Command::Unpack => self.unpackable(cx).is_some(),
-            Command::Pack => self.packable(cx).is_some(),
+            Command::Pack => self.picked_on_server(cx).is_some(),
             Command::Rename => selected == 1,
             Command::Move | Command::Delete => selected > 0,
             Command::Permissions => self.has_rights_to_change(cx),
@@ -59,7 +58,9 @@ impl Files {
 
     /// How many entries "upload all" would send.
     pub(crate) fn pending_count(&self, cx: &App) -> usize {
-        self.joined(cx).map_or(0, |_| self.pending(cx).len())
+        let local = self.column(Side::Local, cx).read(cx);
+        let uploadable = local.differing().uploadable;
+        self.joined(cx).map_or(0, |_| uploadable)
     }
 
     /// Does it, unless it is not possible right now.
@@ -119,7 +120,7 @@ impl Files {
         if let Some((side, from, entries)) = self.selection(cx)
             && let Some(into) = self.place(side.other(), cx)
         {
-            self.copy(&from, entries, &into, cx);
+            self.copy(&from, entries.to_vec(), &into, cx);
         }
     }
 
@@ -229,8 +230,6 @@ impl Files {
 
     /// Whether everything that differs is a file, for the wording.
     pub(in crate::views::files) fn only_files_pending(&self, cx: &App) -> bool {
-        self.pending(cx)
-            .iter()
-            .all(|entry| entry.kind != EntryKind::Folder)
+        !self.column(Side::Local, cx).read(cx).differing().folders
     }
 }

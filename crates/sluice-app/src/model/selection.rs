@@ -1,6 +1,10 @@
 //! Which entries of a list are selected, and how clicks and arrow keys change that.
 
-use std::collections::BTreeSet;
+use std::{
+    cell::RefCell,
+    collections::{BTreeSet, HashSet},
+    rc::Rc,
+};
 
 use sluice_core::Entry;
 
@@ -49,7 +53,25 @@ pub struct Selection {
     names: BTreeSet<String>,
     anchor: Option<String>,
     cursor: Option<String>,
+    gathered: Gathered,
 }
+
+/// The selected entries of a list as they were last gathered. The screen asks for them many
+/// times a frame, and there may be many thousands.
+#[derive(Debug, Clone, Default)]
+struct Gathered(RefCell<Option<Pair>>);
+
+/// The list they were taken from, and what was taken.
+type Pair = (Rc<Vec<Entry>>, Rc<Vec<Entry>>);
+
+// It follows from the rest, so it makes no difference between two selections.
+impl PartialEq for Gathered {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+
+impl Eq for Gathered {}
 
 fn position(shown: &[Entry], name: Option<&String>) -> Option<usize> {
     name.and_then(|name| shown.iter().position(|entry| entry.name == *name))
@@ -73,15 +95,37 @@ impl Selection {
         *self = Self::default();
     }
 
+    /// The selected entries in the order of `shown`.
+    #[must_use]
+    pub fn entries(&self, shown: &Rc<Vec<Entry>>) -> Rc<Vec<Entry>> {
+        let mut gathered = self.gathered.0.borrow_mut();
+        if let Some((from, taken)) = gathered.as_ref()
+            && Rc::ptr_eq(from, shown)
+        {
+            return Rc::clone(taken);
+        }
+        let chosen = shown.iter().filter(|entry| self.contains(&entry.name));
+        let taken: Rc<Vec<Entry>> = Rc::new(chosen.cloned().collect());
+        *gathered = Some((Rc::clone(shown), Rc::clone(&taken)));
+        taken
+    }
+
     /// Selects everything in `shown`.
     pub fn all(&mut self, shown: &[Entry]) {
+        self.gathered = Gathered::default();
         self.names = shown.iter().map(|entry| entry.name.clone()).collect();
     }
 
     /// Forgets what is no longer in `entries`.
     pub fn retain(&mut self, entries: &[Entry]) {
-        self.names
-            .retain(|name| entries.iter().any(|entry| entry.name == *name));
+        if self.names.is_empty() {
+            return;
+        }
+        // Looked up by name: with everything selected, a long list must not be walked for
+        // each of them.
+        let there: HashSet<&str> = entries.iter().map(|entry| entry.name.as_str()).collect();
+        self.names.retain(|name| there.contains(name.as_str()));
+        self.gathered = Gathered::default();
     }
 
     /// The entry the keys are on.
@@ -98,6 +142,7 @@ impl Selection {
 
     /// A selected entry has another name now.
     pub fn renamed(&mut self, from: &str, to: &str) {
+        self.gathered = Gathered::default();
         if self.names.remove(from) {
             self.names.insert(to.to_owned());
             self.anchor = Some(to.to_owned());
@@ -110,6 +155,7 @@ impl Selection {
     #[must_use]
     pub fn framed(before: &Self, (from, to): (usize, usize), how: Frame, shown: &[Entry]) -> Self {
         let mut framed = before.clone();
+        framed.gathered = Gathered::default();
         if how == Frame::Replace {
             framed.names.clear();
         }
@@ -135,6 +181,7 @@ impl Selection {
 
     /// Applies a click on `name` in the list `shown`.
     pub fn pick(&mut self, name: &str, how: Pick, shown: &[Entry]) {
+        self.gathered = Gathered::default();
         let start = position(shown, self.anchor.as_ref());
         let end = position(shown, Some(&name.to_owned()));
         self.cursor = Some(name.to_owned());
@@ -159,6 +206,7 @@ impl Selection {
     /// Moves `by` entries down, or up if negative, and picks there as `how` says; without
     /// it only the keys move and the selection stays. Returns the new position in `shown`.
     pub fn step(&mut self, by: isize, how: Option<Pick>, shown: &[Entry]) -> Option<usize> {
+        self.gathered = Gathered::default();
         let last = shown.len().checked_sub(1)?;
         // Without an entry to start from, the keys come in from the end they move away from.
         let start = position(shown, self.cursor.as_ref());

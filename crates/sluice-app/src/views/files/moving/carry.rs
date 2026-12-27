@@ -48,6 +48,8 @@ enum Refused {
     /// The folder has an entry of that name.
     Taken,
     Failed(SharedString),
+    /// The server did not answer.
+    Offline(SharedString),
 }
 
 /// What became of the entries of a move.
@@ -58,6 +60,8 @@ pub(super) struct Report {
     taken: Vec<String>,
     /// The entry that stopped the move, and why.
     failed: Option<(String, SharedString)>,
+    /// The connection broke, so what moved cannot be taken back.
+    pub(super) offline: bool,
     /// Never tried, after the one that failed.
     left: Vec<String>,
 }
@@ -109,7 +113,12 @@ impl Mover {
                     RemoteError::AlreadyExists => Refused::Taken,
                     other => {
                         tracing::warn!(error = %other, "moving failed");
-                        Refused::Failed(strings::remote_error(&other))
+                        let reason = strings::remote_error(&other);
+                        if other.is_offline() {
+                            Refused::Offline(reason)
+                        } else {
+                            Refused::Failed(reason)
+                        }
                     }
                 }),
             _ => Err(Refused::Failed(strings::FOLDER_FAILED.into())),
@@ -136,6 +145,11 @@ pub(super) async fn carry_out(mover: Mover, wanted: Move) -> Report {
             Err(Refused::Taken) => report.taken.push(entry.name),
             Err(Refused::Failed(reason)) => {
                 report.failed = Some((entry.name, reason));
+                break;
+            }
+            Err(Refused::Offline(reason)) => {
+                report.failed = Some((entry.name, reason));
+                report.offline = true;
                 break;
             }
         }
@@ -173,6 +187,7 @@ mod tests {
             taken: vec!["b".to_owned()],
             failed: Some(("c".to_owned(), "Nope.".into())),
             left: vec!["d".to_owned(), "e".to_owned()],
+            offline: false,
         };
 
         let said = report.trouble("img").unwrap_or_default();

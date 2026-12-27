@@ -161,6 +161,23 @@ pub enum RemoteError {
 }
 
 impl RemoteError {
+    /// Whether the server did not answer, so that the same request may work later.
+    #[must_use]
+    pub fn is_offline(&self) -> bool {
+        matches!(self, Self::Disconnected | Self::Unreachable(_))
+    }
+
+    /// Whether the connection is the trouble and not what was asked, so that a new one may
+    /// do it.
+    #[must_use]
+    pub fn is_connection_lost(&self) -> bool {
+        self.is_offline()
+            || matches!(
+                self,
+                Self::AuthRejected | Self::HostKeyChanged { .. } | Self::AgentKeysRejected { .. }
+            )
+    }
+
     /// A failure of a file of this PC.
     pub(crate) fn local(error: impl Into<Box<dyn std::error::Error + Send + Sync>>) -> Self {
         // An error of Windows keeps its kind, which says what to tell the user.

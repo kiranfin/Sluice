@@ -22,13 +22,18 @@ impl Files {
             Phase::Connected(files) if self.shown != Some(attempt) => {
                 self.shown = Some(attempt);
                 if let Some(server) = server {
+                    self.hand_to_comparison(&server, &files, cx);
                     self.open_folders(&server, files, cx);
                 }
             }
             Phase::Connected(_) => {}
             other => {
-                self.shown = None;
-                self.forget_work();
+                let again = !matches!(other, Phase::Idle);
+                // Connecting anew goes back to where the user was.
+                if self.shown.take().is_some() && again {
+                    self.resume = self.folders(cx).or(self.resume.take());
+                }
+                self.forget_work(again, cx);
                 self.wait(&other, cx);
             }
         }
@@ -105,13 +110,17 @@ impl Files {
         });
     }
 
-    /// Drops what only made sense for the connection that is gone.
-    fn forget_work(&mut self) {
+    /// Drops what only made sense for the connection that is gone. `again` if the same
+    /// server is being connected to, which a comparison waits for with its ticks.
+    fn forget_work(&mut self, again: bool, cx: &mut Context<Self>) {
+        self.stop_preparing(cx);
         self.busy = None;
         self.note = None;
         self.question = None;
         self.forget_server_undo();
-        self.comparing = None;
+        if !again {
+            self.comparing = None;
+        }
         self.drop_permissions();
         self.archive = None;
     }
@@ -126,7 +135,7 @@ impl Files {
         self.column(Side::Remote, cx)
             .update(cx, |column, _| column.forget_way());
         self.shown = None;
-        self.forget_work();
+        self.forget_work(false, cx);
         // Its folder belongs to the server that is left.
         self.search = None;
     }

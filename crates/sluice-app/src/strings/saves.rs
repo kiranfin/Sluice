@@ -80,12 +80,17 @@ pub fn left_alone(count: Option<usize>) -> String {
 
 /// Saved files that could not be sent off.
 #[must_use]
-pub fn saves_not_sent(names: &[String], reason: &str) -> String {
-    match (language(), names) {
+pub fn saves_not_sent(names: &[String], reason: &str, again: bool) -> String {
+    let said = match (language(), names) {
         (German, [name]) => format!("{name} nicht hochgeladen: {reason}"),
         (German, _) => format!("{} Dateien nicht hochgeladen: {reason}", names.len()),
         (English, [name]) => format!("{name} not uploaded: {reason}"),
         (English, _) => format!("{} files not uploaded: {reason}", names.len()),
+    };
+    match language() {
+        German if again => format!("{said} Wird erneut versucht."),
+        English if again => format!("{said} Will try again."),
+        _ => said,
     }
 }
 

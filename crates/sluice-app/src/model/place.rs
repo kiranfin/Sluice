@@ -114,7 +114,7 @@ pub(super) async fn read(source: Source, place: Place) -> Found {
         (Source::Remote(files), Place::Remote(folder)) => {
             files.list(folder).await.map_err(|error| match error {
                 RemoteError::NotFound => Listing::Missing,
-                gone @ RemoteError::Disconnected => Listing::Lost(strings::remote_error(&gone)),
+                gone if gone.is_connection_lost() => Listing::Lost(strings::remote_error(&gone)),
                 other => Listing::Failed(strings::remote_error(&other)),
             })
         }

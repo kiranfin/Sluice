@@ -29,6 +29,10 @@ pub(super) struct Watched {
     pub(super) pending: Noticed,
     /// Saved while the queue was still writing their target.
     pub(super) held: HashSet<PathBuf>,
+    /// Saved, but the server could not be reached for them.
+    pub(super) unsent: HashSet<PathBuf>,
+    /// The server is being connected to anew; what is saved meanwhile waits for that.
+    pub(super) parked: bool,
     /// What was read of each file that is in the queue, by where it goes.
     pub(super) queued: HashMap<String, Seen>,
     /// Targets the user allows to be written into, until the connection ends.
@@ -38,6 +42,7 @@ pub(super) struct Watched {
     pub(super) round: Option<Task<()>>,
     pub(super) reading: Option<Task<()>>,
     pub(super) fade: Option<Task<()>>,
+    pub(super) retry: Option<Task<()>>,
     pub(super) listening: Option<Task<()>>,
     /// The watching ends when this goes.
     pub(super) guard: Option<Box<dyn Any + Send>>,
@@ -53,6 +58,8 @@ impl Watched {
             known: None,
             pending: Noticed::default(),
             held: HashSet::new(),
+            unsent: HashSet::new(),
+            parked: false,
             queued: HashMap::new(),
             direct: HashSet::new(),
             report: Report::default(),
@@ -60,8 +67,28 @@ impl Watched {
             round: None,
             reading: None,
             fade: None,
+            retry: None,
             listening: None,
             guard: None,
+        }
+    }
+
+    /// Takes the connection it goes on with.
+    pub(super) fn connected_with(&mut self, files: Arc<dyn RemoteFs>) {
+        self.parked = false;
+        if Arc::ptr_eq(&self.files, &files) {
+            return;
+        }
+        self.files = files;
+        self.direct.clear();
+        self.requeue();
+    }
+
+    /// Looks again at what could not be sent.
+    pub(super) fn requeue(&mut self) {
+        self.retry = None;
+        for path in self.unsent.drain() {
+            self.pending.paths.entry(path).or_default();
         }
     }
 

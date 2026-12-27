@@ -123,7 +123,10 @@ impl Files {
             let side = Side::of(&wanted.from);
             self.column(side, cx)
                 .update(cx, crate::model::Column::refresh);
-            if !report.moved.is_empty() {
+            if report.offline {
+                // Neither this move nor an earlier one can be taken back right now.
+                self.forget_server_undo();
+            } else if !report.moved.is_empty() {
                 self.say_moved(wanted, &report.moved, purpose, cx);
             }
         }

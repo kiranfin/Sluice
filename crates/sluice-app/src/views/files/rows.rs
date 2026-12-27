@@ -176,10 +176,7 @@ impl Selected {
             [one] => one.name.clone().into(),
             many => strings::selected(many.len()).into(),
         };
-        Self {
-            entries: Rc::new(entries),
-            chip,
-        }
+        Self { entries, chip }
     }
 }
 

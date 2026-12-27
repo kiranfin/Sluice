@@ -41,7 +41,13 @@ impl Files {
                 .into_any_element()
         });
         let text = line.map(|(text, _)| div().min_w_0().truncate().child(text).into_any_element());
-        text.into_iter().chain(look).collect()
+        let stop = self.preparing.is_some().then(|| {
+            ActionButton::new("stop-preparing", strings::CANCEL, ButtonKind::Secondary)
+                .small()
+                .on_click(cx.listener(|this, _, _, cx| this.stop_preparing(cx)))
+                .into_any_element()
+        });
+        text.into_iter().chain(look).chain(stop).collect()
     }
 
     /// How the folders differ, and whether that only speaks for the files on screen.

@@ -15,6 +15,7 @@ mod compare;
 mod ftp;
 mod jump;
 mod logs;
+mod lost;
 mod permissions;
 mod relogin;
 mod search;

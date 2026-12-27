@@ -62,7 +62,7 @@ impl Files {
         if !entries.iter().all(shows) {
             return None;
         }
-        entries.into_iter().next().map(|first| (side, first))
+        entries.first().map(|first| (side, first.clone()))
     }
 
     /// Whether the one selected file is a picture that is written as text.

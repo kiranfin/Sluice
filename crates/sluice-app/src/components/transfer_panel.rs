@@ -9,7 +9,7 @@ use gpui_kit::{
 };
 use sluice_core::FileKind;
 
-use super::{GUTTER, Scrolled};
+use super::{GUTTER, Scrolled, file_name::shown};
 use super::{file_icon, spoken::spoken};
 use crate::{strings, theme};
 
@@ -160,10 +160,12 @@ fn progress_cell(percent: u8, fill: Rgba, cx: &App) -> Div {
 /// What a screen reader says for a line. The progress is left out, as it would be read
 /// again with every step.
 fn said(transfer: &Transfer) -> SharedString {
+    let name = sluice_core::shown_name(&transfer.name);
+    let target = sluice_core::shown_name(&transfer.target);
     spoken([
-        transfer.name.as_ref(),
+        name.as_ref(),
         &transfer.server,
-        &transfer.target,
+        &target,
         &transfer.size,
         &transfer.status,
     ])
@@ -185,7 +187,7 @@ fn row(index: usize, transfer: Transfer, cx: &App) -> AnyElement {
         .gap(px(8.))
         .text_color(c.text)
         .child(file_icon(transfer.kind, cx))
-        .child(div().min_w_0().truncate().child(transfer.name));
+        .child(div().min_w_0().truncate().child(shown(transfer.name)));
     let progress = progress_cell(transfer.percent.min(100), fill, cx);
     let words = div()
         .min_w_0()
@@ -201,7 +203,10 @@ fn row(index: usize, transfer: Transfer, cx: &App) -> AnyElement {
     line([
         name.into_any_element(),
         div().truncate().child(transfer.server).into_any_element(),
-        div().truncate().child(transfer.target).into_any_element(),
+        div()
+            .truncate()
+            .child(shown(transfer.target))
+            .into_any_element(),
         div().child(transfer.size).into_any_element(),
         progress.into_any_element(),
         status.into_any_element(),

@@ -15,12 +15,19 @@ pub const KEYS_UNREADABLE: Text = Text::new(
     "The remembered server keys can't be read. Sluice doesn't connect without them.",
 );
 
-/// A data file could not be read.
+/// Data files could not be read. All of them are named, so that none is overlooked.
 #[must_use]
-pub fn unreadable(file: &str) -> String {
+pub fn unreadable(files: &[&str]) -> String {
+    let (names, one) = (files.join(", "), files.len() == 1);
     match language() {
-        German => format!("{file} konnte nicht gelesen werden. Sluice ändert die Datei nicht."),
-        English => format!("{file} couldn't be read. Sluice leaves the file as it is."),
+        German if one => {
+            format!("{names} konnte nicht gelesen werden. Sluice ändert die Datei nicht.")
+        }
+        German => {
+            format!("{names} konnten nicht gelesen werden. Sluice ändert die Dateien nicht.")
+        }
+        English if one => format!("{names} couldn't be read. Sluice leaves the file as it is."),
+        English => format!("{names} couldn't be read. Sluice leaves these files as they are."),
     }
 }
 

@@ -13,7 +13,9 @@ use sluice_core::FileKind;
 
 use super::{GUTTER, Scrolled, Sweep, Swept};
 use super::{
-    IconButton, Status, file_icon, status_text,
+    IconButton, Status, file_icon,
+    file_name::shown,
+    status_text,
     tick_box::{Tick, tick_box},
 };
 use crate::{strings, theme};
@@ -159,8 +161,13 @@ impl RenderOnce for CompareRow {
         let text = div()
             .flex()
             .min_w_0()
-            .child(div().min_w_0().truncate().child(self.folders))
-            .child(div().flex_shrink_0().text_color(c.text).child(self.name))
+            .child(div().min_w_0().truncate().child(shown(self.folders)))
+            .child(
+                div()
+                    .flex_shrink_0()
+                    .text_color(c.text)
+                    .child(shown(self.name)),
+            )
             .children(self.note.map(|note| div().flex_shrink_0().child(note)));
         let name = path_cell()
             .overflow_hidden()

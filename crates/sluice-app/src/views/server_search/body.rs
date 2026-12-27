@@ -19,12 +19,12 @@ impl ServerSearchView {
     pub(super) fn body(&self, cx: &mut Context<Self>) -> AnyElement {
         let content = match &self.stage {
             Stage::Before => self.before(cx),
-            Stage::Lost => Self::ended_early(
+            Stage::Lost if self.found.is_empty() => Self::ended_early(
                 strings::SEARCH_LOST.get(),
                 strings::SEARCH_LOST_DETAIL.into(),
                 cx,
             ),
-            Stage::Failed(reason) => {
+            Stage::Failed(reason) if self.found.is_empty() => {
                 Self::ended_early(strings::SEARCH_FAILED.get(), reason.clone(), cx)
             }
             _ if !self.found.is_empty() => self.hits(cx),
@@ -44,7 +44,8 @@ impl ServerSearchView {
                 SharedString::default(),
                 cx,
             ),
-            Stage::Done | Stage::Full => self.nothing(cx),
+            // With hits, the two that could not go on are told below them.
+            Stage::Done | Stage::Full | Stage::Lost | Stage::Failed(_) => self.nothing(cx),
         };
         div()
             .flex_1()

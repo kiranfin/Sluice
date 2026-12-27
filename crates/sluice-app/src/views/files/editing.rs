@@ -36,6 +36,14 @@ fn is_editable(entry: &Entry) -> bool {
 }
 
 impl Files {
+    /// Whether "Bearbeiten" would open anything, without gathering what.
+    pub(super) fn can_edit(&self, cx: &App) -> bool {
+        self.selection(cx).is_some_and(|(_, place, entries)| {
+            let reachable = matches!(place, Place::Local(_)) || self.connection(cx).is_some();
+            reachable && entries.iter().any(is_editable)
+        })
+    }
+
     /// The selected files that the editor takes. A server needs its connection for that.
     pub(super) fn editable(&self, cx: &App) -> Editable {
         let Some((_, place, entries)) = self.selection(cx) else {

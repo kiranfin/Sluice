@@ -98,7 +98,13 @@ impl SortOrder {
     }
 
     fn compare(self, a: &Entry, b: &Entry) -> Ordering {
-        let by_name = || a.name.to_lowercase().cmp(&b.name.to_lowercase());
+        // Letter by letter, so that sorting a long list makes no copies of the names. Names
+        // that only differ in case keep one order, however the server listed them.
+        let by_name = || {
+            lowercase(&a.name)
+                .cmp(lowercase(&b.name))
+                .then(a.name.cmp(&b.name))
+        };
         let chosen = match self.key {
             SortKey::Name => by_name(),
             SortKey::Modified => a.modified.cmp(&b.modified),
@@ -112,6 +118,10 @@ impl SortOrder {
         };
         chosen.then_with(by_name)
     }
+}
+
+fn lowercase(name: &str) -> impl Iterator<Item = char> {
+    name.chars().flat_map(char::to_lowercase)
 }
 
 /// The entries a list shows: hidden ones only on request, folders always first.
@@ -181,5 +191,16 @@ mod tests {
         let by_date = SortOrder::default().clicked(SortKey::Modified);
         let shown = visible(&sample(), false, by_date);
         assert_eq!(names(&shown), ["logs", "zebra.txt", "Apple.txt"]);
+    }
+
+    #[test]
+    fn names_that_only_differ_in_case_keep_one_order() {
+        let file = |name: &str| entry(name, EntryKind::File, 1, 1);
+        let one = [file("readme"), file("README")];
+        let other = [file("README"), file("readme")];
+        for listed in [one, other] {
+            let shown = visible(&listed, false, SortOrder::default());
+            assert_eq!(names(&shown), ["README", "readme"]);
+        }
     }
 }

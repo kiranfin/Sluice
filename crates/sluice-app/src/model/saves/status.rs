@@ -145,6 +145,8 @@ impl Saves {
         watched.paused = !watched.paused;
         watched.pending = Noticed::default();
         watched.held.clear();
+        watched.unsent.clear();
+        watched.retry = None;
         watched.quiet = None;
         watched.round = None;
         cx.notify();

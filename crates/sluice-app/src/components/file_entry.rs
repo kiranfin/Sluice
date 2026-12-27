@@ -46,8 +46,9 @@ impl FileEntry {
         let folder = (self.kind == FileKind::Folder).then(|| strings::SPOKEN_FOLDER.get());
         let status = self.status.map(|status| status.word().get());
         let hidden = self.hidden.then(|| strings::SPOKEN_HIDDEN.get());
+        let name = sluice_core::shown_name(&self.name);
         spoken([
-            self.name.as_ref(),
+            name.as_ref(),
             folder.unwrap_or_default(),
             &self.size,
             &self.date,

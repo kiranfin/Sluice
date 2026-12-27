@@ -26,11 +26,16 @@ impl ColumnView {
             Listing::Idle if self.offers_connections(cx) => self.welcome(cx),
             Listing::Idle => notice(strings::NOT_CONNECTED, false, None, cx),
             Listing::Loading => {
-                let text = match self.session.read(cx).phase() {
-                    Phase::Connecting if self.side == Side::Remote => strings::CONNECTING,
-                    _ => strings::LOADING,
+                let phase = self.session.read(cx).phase();
+                let connecting = self.side == Side::Remote && matches!(phase, Phase::Connecting);
+                let text = if connecting {
+                    strings::CONNECTING
+                } else {
+                    strings::LOADING
                 };
-                notice(text, false, None, cx)
+                let offered = connecting || self.model.read(cx).is_slow();
+                let cancel = offered.then(|| self.cancel_wait(connecting, cx));
+                notice(text, false, cancel, cx)
             }
             Listing::Failed(message) | Listing::Lost(message) => {
                 let ways = match self.session.read(cx).phase() {
@@ -55,6 +60,21 @@ impl ColumnView {
             }
             Listing::Ready => self.list(window, cx),
         }
+    }
+
+    /// Stops waiting for the server or the folder.
+    fn cancel_wait(&self, connecting: bool, cx: &mut Context<Self>) -> AnyElement {
+        let id = self.side.id("local-wait-cancel", "remote-wait-cancel");
+        ActionButton::new(id, strings::CANCEL, ButtonKind::Secondary)
+            .small()
+            .on_click(cx.listener(move |this, _, _, cx| {
+                if connecting {
+                    this.session.update(cx, Session::disconnect);
+                } else {
+                    this.model.update(cx, Column::give_up);
+                }
+            }))
+            .into_any_element()
     }
 
     fn clear_filter(&self, cx: &mut Context<Self>) -> AnyElement {

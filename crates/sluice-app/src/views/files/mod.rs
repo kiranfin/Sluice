@@ -107,6 +107,8 @@ pub(crate) struct Files {
     shown: Option<u64>,
     /// What runs right now and has to finish before the next change.
     busy: Option<&'static str>,
+    /// The look through what is to be copied, and whether it is an upload.
+    preparing: Option<(gpui_kit::Task<()>, bool)>,
     /// Something to tell the user, until they close it.
     note: Option<SharedString>,
     /// A short word about what just happened.
@@ -128,6 +130,10 @@ pub(crate) struct Files {
     dialog_focus: FocusHandle,
     /// Where the keyboard goes back to once the dialog on screen closes.
     dialog_return: Option<FocusHandle>,
+    /// Runs while the next comparison waits, with whether one has been asked for since.
+    compare_pause: Option<(gpui_kit::Task<()>, bool)>,
+    /// The lists the marks were last worked out from, by their revisions.
+    compared: [u64; 2],
     /// Columns that are read again soon: this PC and the server.
     stale: [bool; 2],
     /// Whether the tab is the one on screen.
@@ -176,6 +182,7 @@ impl Files {
             menu: None,
             shown: None,
             busy: None,
+            preparing: None,
             note: None,
             said: None,
             question: None,
@@ -188,6 +195,8 @@ impl Files {
             preview: None,
             dialog_focus: cx.focus_handle(),
             dialog_return: None,
+            compare_pause: None,
+            compared: [0; 2],
             stale: [false; 2],
             front: true,
             changing: 0,

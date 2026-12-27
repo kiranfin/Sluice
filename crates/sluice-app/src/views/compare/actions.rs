@@ -1,8 +1,10 @@
 //! What the user wants done with the ticked lines.
 
-use std::collections::HashSet;
+use std::{collections::HashSet, sync::Arc};
 
 use gpui_kit::{Context, SharedString};
+use sluice_core::RemotePath;
+use sluice_remote::RemoteFs;
 
 use super::{CompareEvent, CompareView, Deletion};
 use crate::{
@@ -63,6 +65,33 @@ impl CompareView {
             })
             .collect();
         cx.emit(CompareEvent::Delete(deletions));
+    }
+
+    /// The folder on the server that is compared.
+    pub(crate) fn folder(&self) -> &RemotePath {
+        &self.compared.remote
+    }
+
+    /// The server is asked whether it is there; the buttons wait until it has answered.
+    pub(crate) fn checking(&mut self, cx: &mut Context<Self>) {
+        self.checking = true;
+        self.trouble = None;
+        cx.notify();
+    }
+
+    /// Nothing was sent, and the ticks stay.
+    pub(crate) fn not_sent(&mut self, reason: &str, cx: &mut Context<Self>) {
+        self.checking = false;
+        self.trouble = Some(strings::nothing_sent(reason).into());
+        cx.notify();
+    }
+
+    /// Goes on with a newer connection to the same server.
+    pub(crate) fn adopt(&mut self, files: Arc<dyn RemoteFs>, cx: &mut Context<Self>) {
+        self.files = files;
+        self.checking = false;
+        self.trouble = None;
+        cx.notify();
     }
 
     /// Deleting has begun; the buttons wait until [`Self::deleted`].

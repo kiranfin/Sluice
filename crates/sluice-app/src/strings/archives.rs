@@ -5,7 +5,7 @@ use sluice_core::ArchiveContents;
 use sluice_core::UiLanguage::{English, German};
 
 use super::server_search::grouped_digits;
-use crate::format;
+use crate::{format, model::ArchiveWork};
 
 /// The commands in the menus and the search.
 pub const UNPACK_MENU: Text = Text::new("Entpacken …", "Extract …");
@@ -230,6 +230,25 @@ pub const STOP_AND_DISCONNECT: Text = Text::new("Abbrechen und trennen", "Cancel
 pub const STOP_AND_QUIT: Text = Text::new("Abbrechen und beenden", "Cancel and exit");
 /// See above.
 pub const KEEP_OPEN: Text = Text::new("Weiter offen lassen", "Keep open");
+
+/// The connection broke while the server was packing or unpacking.
+#[must_use]
+pub fn end_unknown(work: ArchiveWork, archive: &str) -> String {
+    match (language(), work) {
+        (German, ArchiveWork::Unpack) => format!(
+            "Die Verbindung wurde getrennt. Ob {archive} fertig entpackt ist, ist nicht bekannt."
+        ),
+        (German, ArchiveWork::Pack) => format!(
+            "Die Verbindung wurde getrennt. Ob {archive} fertig gepackt ist, ist nicht bekannt."
+        ),
+        (English, ArchiveWork::Unpack) => format!(
+            "The connection was lost. Whether {archive} has been unpacked completely is not known."
+        ),
+        (English, ArchiveWork::Pack) => format!(
+            "The connection was lost. Whether {archive} has been packed completely is not known."
+        ),
+    }
+}
 
 #[cfg(test)]
 mod tests {

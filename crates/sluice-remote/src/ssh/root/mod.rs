@@ -36,6 +36,18 @@ impl RootWord {
         true
     }
 
+    /// Hands on what a request came to, and forgets the password if the connection broke
+    /// under it: whoever goes on with a new one is asked again.
+    pub(crate) fn forget_if_broken<T>(
+        &self,
+        done: Result<T, RemoteError>,
+    ) -> Result<T, RemoteError> {
+        if done.as_ref().err().is_some_and(RemoteError::is_offline) {
+            self.keep(None);
+        }
+        done
+    }
+
     /// Whether one is kept.
     pub(crate) fn holds(&self) -> bool {
         self.get().is_some()

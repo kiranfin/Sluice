@@ -1,6 +1,8 @@
 //! Going to folders and reading them.
 
-use gpui_kit::Context;
+use std::time::Duration;
+
+use gpui_kit::{Context, Task};
 use sluice_core::{Entry, EntryKind};
 
 use super::{
@@ -8,6 +10,10 @@ use super::{
     Column, ColumnEvent,
     travel::Arrival,
 };
+use crate::strings;
+
+/// How long a folder is waited for before stopping is offered.
+const SLOW: Duration = Duration::from_secs(2);
 
 impl Column {
     /// Shows `place`, read from `source`.
@@ -22,6 +28,7 @@ impl Column {
         self.request += 1;
         self.typed += 1;
         self.travelling = None;
+        self.stop_counting();
         self.place = None;
         self.filter = None;
         self.entries.clear();
@@ -139,9 +146,43 @@ impl Column {
 
     /// Reads the folder again, keeping what is on screen until the answer is there.
     pub fn refresh(&mut self, cx: &mut Context<Self>) {
-        if self.listing != Listing::Idle {
-            self.fetch(cx);
+        if self.listing == Listing::Idle {
+            return;
         }
+        // Another try after an error waits like the first one.
+        if matches!(self.listing, Listing::Failed(_) | Listing::Lost(_)) {
+            self.listing = Listing::Loading;
+            self.arrange(cx);
+        }
+        self.fetch(cx);
+    }
+
+    /// Stops waiting for the folder. An answer that still comes is ignored.
+    pub fn give_up(&mut self, cx: &mut Context<Self>) {
+        if self.listing != Listing::Loading {
+            return;
+        }
+        self.request += 1;
+        self.stop_counting();
+        self.listing = Listing::Failed(strings::GIVEN_UP.get().into());
+        self.arrange(cx);
+    }
+
+    fn stop_counting(&mut self) {
+        self.waiting = None;
+        self.slow = false;
+    }
+
+    fn count_wait(cx: &mut Context<Self>) -> Task<()> {
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(SLOW).await;
+            let slow = |this: &mut Self, cx: &mut Context<Self>| {
+                this.slow = true;
+                cx.notify();
+            };
+            // The column is gone when the window closes; then nobody waits for this.
+            this.update(cx, slow).ok();
+        })
     }
 
     pub(super) fn fetch(&mut self, cx: &mut Context<Self>) {
@@ -150,6 +191,10 @@ impl Column {
         };
         self.request += 1;
         let request = self.request;
+        self.stop_counting();
+        if self.listing == Listing::Loading {
+            self.waiting = Some(Self::count_wait(cx));
+        }
         let found = cx
             .background_executor()
             .spawn(read(self.source.clone(), place));
@@ -166,6 +211,7 @@ impl Column {
         if request != self.request {
             return;
         }
+        self.stop_counting();
         match found {
             Ok(entries) => {
                 self.selected.retain(&entries);

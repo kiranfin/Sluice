@@ -1,5 +1,7 @@
 //! How the file view keeps up with its columns, its connection and the rest of the app.
 
+use std::time::Duration;
+
 use gpui_kit::{Context, Entity, Pixels, Point, Window};
 
 use super::{
@@ -11,6 +13,11 @@ use crate::{
     model::{Catalog, Column, ColumnEvent, Edits, Place, Session, Transfers, Uploaded},
     strings,
 };
+
+/// From this many entries on, comparing again and again would be felt.
+const LONG: usize = 2000;
+/// How long after comparing such a list the next comparison waits.
+const PAUSE: Duration = Duration::from_millis(100);
 
 impl Files {
     /// Keeps the view up to date with what happens outside it. A tab in the back only follows
@@ -26,14 +33,14 @@ impl Files {
         cx.observe_in(catalog, window, |this, _, window, cx| {
             this.keep_active_visible(window, cx);
             if this.front {
-                this.compare(cx);
+                this.compare_soon(cx);
             }
             cx.notify();
         })
         .detach();
         cx.observe(transfers, |this, _, cx| {
             if this.front {
-                this.compare(cx);
+                this.compare_soon(cx);
                 cx.notify();
             }
         })
@@ -53,10 +60,47 @@ impl Files {
         .detach();
     }
 
+    /// Compares at once. With a long list, not again for a moment afterwards: a long queue
+    /// reports many ends a second, and every comparison walks the list. What arrives
+    /// meanwhile is taken in then.
+    fn compare_soon(&mut self, cx: &mut Context<Self>) {
+        if let Some(missed) = self.compare_pause.as_mut() {
+            missed.1 = true;
+            return;
+        }
+        self.compare(cx);
+        if self.column(Side::Local, cx).read(cx).entries().len() < LONG {
+            return;
+        }
+        let pause = cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(PAUSE).await;
+            let after = |this: &mut Self, cx: &mut Context<Self>| {
+                let Some((pause, missed)) = this.compare_pause.take() else {
+                    return;
+                };
+                pause.detach();
+                if missed {
+                    this.compare_soon(cx);
+                    cx.notify();
+                }
+            };
+            // Nobody waits for it once the view is gone.
+            this.update(cx, after).ok();
+        });
+        self.compare_pause = Some((pause, false));
+    }
+
     pub(super) fn listen(view: &Entity<ColumnView>, window: &mut Window, cx: &mut Context<Self>) {
         let model = view.read(cx).model();
         cx.observe(&model, |this, _, cx| {
-            this.compare(cx);
+            // A click or an arrow key leaves both lists as they are, and comparing long
+            // ones is not free.
+            let listed =
+                [Side::Local, Side::Remote].map(|side| this.column(side, cx).read(cx).revision());
+            if listed != this.compared {
+                this.compared = listed;
+                this.compare(cx);
+            }
             cx.notify();
         })
         .detach();

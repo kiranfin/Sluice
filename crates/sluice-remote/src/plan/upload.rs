@@ -1,6 +1,7 @@
 //! Planning an upload: walk this PC, look at the server.
 
 use std::{
+    collections::HashMap,
     fs,
     path::{Path, PathBuf},
 };
@@ -13,7 +14,8 @@ use crate::{Job, RemoteError, RemoteFs, Replace, Writing};
 /// A server folder and what it holds now.
 struct Target {
     path: RemotePath,
-    entries: Vec<Entry>,
+    /// By name, as a folder may hold many thousands.
+    entries: HashMap<String, Entry>,
 }
 
 impl Target {
@@ -31,6 +33,8 @@ impl Target {
             }
             Err(error) => return Err(error),
         };
+        let entries = entries.into_iter();
+        let entries = entries.map(|entry| (entry.name.clone(), entry)).collect();
         Ok(Self { path, entries })
     }
 }
@@ -85,7 +89,7 @@ impl Upload<'_> {
             self.plan.skip(name, Skip::UnsafeName);
             return Ok(());
         };
-        let existing = target.entries.iter().find(|entry| entry.name == name);
+        let existing = target.entries.get(name);
         if existing.is_some_and(|entry| (entry.kind == EntryKind::Folder) != metadata.is_dir()) {
             self.plan.skip(name, Skip::Clash);
             return Ok(());
@@ -119,7 +123,7 @@ impl Upload<'_> {
             self.plan.folders.push(Folder::Server(to.clone()));
             Target {
                 path: to,
-                entries: Vec::new(),
+                entries: HashMap::new(),
             }
         };
         for child in children {
