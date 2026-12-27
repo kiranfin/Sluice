@@ -2,15 +2,21 @@
 //! take and how to get rid of them.
 
 use gpui_kit::{
-    AnyElement, Context, InteractiveElement as _, IntoElement as _, ParentElement as _,
+    AnyElement, App, Context, InteractiveElement as _, IntoElement as _, ParentElement as _,
     Styled as _, Window, base::TestSupportExt as _, div, px,
 };
 
 use super::{SettingsDialog, pages::Choices};
 use crate::{
-    components::{ActionButton, ButtonKind, CheckRow, Dialog, form_row},
+    components::{ActionButton, ButtonKind, CheckRow, Dialog, GroupHeading, form_row},
     format, strings, theme,
 };
+
+/// A line that explains what is above it.
+fn note(text: &'static str, cx: &App) -> AnyElement {
+    let muted = theme::current(cx).colors.muted;
+    div().text_color(muted).child(text).into_any_element()
+}
 
 /// What the page knows about the versions that are kept.
 #[derive(Default)]
@@ -21,6 +27,8 @@ pub(super) struct Kept {
     pub(super) asking: bool,
     /// Deleting them did not work.
     failed: bool,
+    /// Whether the limits are unfolded.
+    limits_open: bool,
 }
 
 impl SettingsDialog {
@@ -39,10 +47,29 @@ impl SettingsDialog {
             this.change(move |settings| settings.versions.keep = !on, cx);
         });
         let keep = CheckRow::new("keep-versions", strings::KEEP_VERSIONS, on, flip);
-        let note = |text| {
-            let muted = theme::current(cx).colors.muted;
-            div().text_color(muted).child(text).into_any_element()
-        };
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(10.))
+            .child(keep)
+            .child(note(strings::KEEP_VERSIONS_NOTE, cx))
+            .child(form_row(strings::VERSIONS_USED, self.used_line(cx)))
+            .children(self.limits(choices, on, cx))
+            .into_any_element()
+    }
+
+    /// The heading "Erweitert" and, once it is unfolded, how much may be kept.
+    fn limits(&self, choices: &Choices, on: bool, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let open = self.kept.limits_open;
+        let toggle = cx.listener(|this, _, _, cx| {
+            this.kept.limits_open = !this.kept.limits_open;
+            cx.notify();
+        });
+        let heading = GroupHeading::new("versions-advanced", strings::ADVANCED, !open, toggle);
+        let mut rows = vec![heading.into_any_element()];
+        if !open {
+            return rows;
+        }
         let limits = [
             (
                 strings::VERSIONS_PER_FILE,
@@ -57,16 +84,9 @@ impl SettingsDialog {
                 choices.total.element_enabled("choice-total", on),
             ),
         ];
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(10.))
-            .child(keep)
-            .child(note(strings::KEEP_VERSIONS_NOTE))
-            .children(limits.map(|(label, field)| form_row(label, field)))
-            .child(note(strings::VERSIONS_LIMIT_NOTE))
-            .child(form_row(strings::VERSIONS_USED, self.used_line(cx)))
-            .into_any_element()
+        rows.extend(limits.map(|(label, field)| form_row(label, field).into_any_element()));
+        rows.push(note(strings::VERSIONS_LIMIT_NOTE, cx));
+        rows
     }
 
     fn used_line(&self, cx: &mut Context<Self>) -> AnyElement {

@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.14.1
+
+Fewer things in sight.
+
+- The server form shows what a connection needs. "Verbinden über", the web address, further
+  folder pairs, ignored names, upload on save, earlier versions and commands are folded under
+  "Erweitert", whose heading says how many of them are in use. It opens by itself if one of them
+  is wrong.
+- On the server side of the right click menu, "Log ansehen", "Terminal hier öffnen", "Mit
+  externem Programm bearbeiten", "Packen …", "scp-Befehl kopieren" and "Zugriffsrechte …" are in
+  the submenu "Erweitert". The menus below the title bar, the search and the shortcuts are as
+  before.
+- In the settings, the limits of the earlier versions are folded under "Erweitert".
+
 ## 0.14.0
 
 Editor and pictures.

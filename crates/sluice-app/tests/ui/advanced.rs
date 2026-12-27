@@ -1,5 +1,5 @@
-//! "Erweitert" in the server form and the right click menu: folded until it is needed, and
-//! never hiding what is wrong.
+//! "Erweitert" in the server form, the right click menu and the settings: folded until it is
+//! needed, and never hiding what is wrong.
 
 use crate::common::{App, World};
 use gpui_kit::{TestAppContext, test::TestWindowExt as _};
@@ -210,4 +210,27 @@ fn on_this_pc_the_other_program_is_offered_directly(cx: &mut TestAppContext) {
         )
     });
     assert_eq!(offered, (true, false));
+}
+
+#[gpui_kit::test]
+fn the_limits_of_the_versions_are_folded_until_asked_for(cx: &mut TestAppContext) {
+    let world = World::new();
+    let mut app = connected(&world, cx);
+    let versions_page = |app: &mut App<'_>| {
+        app.press("ctrl-,");
+        app.click(("settings-page", 3_usize));
+    };
+
+    versions_page(&mut app);
+    assert!(!app.has("choice-per-file"));
+    assert!(app.has("keep-versions") && app.has("versions-delete"));
+    app.click("versions-advanced");
+    assert!(app.has("choice-per-file") && app.has("choice-largest") && app.has("choice-total"));
+
+    app.click("settings-close");
+    versions_page(&mut app);
+    assert!(
+        !app.has("choice-per-file"),
+        "folded again on the next visit"
+    );
 }
