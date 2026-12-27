@@ -26,6 +26,8 @@ pub const FOLLOW_AGAIN: &str = "Wieder verfolgen";
 /// How a log stands.
 pub const LOG_RUNNING: &str = "Läuft";
 /// See above.
+pub const LOG_RUNNING_AS_ROOT: &str = "Läuft mit sudo";
+/// See above.
 pub const LOG_INTERRUPTED: &str = "Unterbrochen";
 /// See above.
 pub const LOG_NOT_FOUND: &str = "Nicht gefunden";

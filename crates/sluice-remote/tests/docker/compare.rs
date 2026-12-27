@@ -7,8 +7,8 @@ use std::{fs, path::Path, sync::Arc};
 
 use sluice_core::{CompareRules, IgnoreRules, RemotePath, ServerId, State, Synced};
 use sluice_remote::{
-    Comparison, Control, Folder, Job, RemoteError, RemoteFs, Replace, Scan, Skip, compare_tree,
-    plan_upload,
+    Comparison, Control, Folder, Job, RemoteError, RemoteFs, Replace, Scan, Skip, Writing,
+    compare_tree, plan_upload,
 };
 
 use crate::account::{ALL, Account, PUREFTPD};
@@ -88,7 +88,7 @@ impl Site {
         Job::Upload {
             from: from.to_owned(),
             to: to.expect("name"),
-            direct: false,
+            writing: Writing::Beside,
             replace,
             keep: None,
         }

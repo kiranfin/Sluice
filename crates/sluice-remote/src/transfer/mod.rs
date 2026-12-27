@@ -3,6 +3,7 @@
 mod control;
 mod copy;
 mod download;
+mod local;
 mod pool;
 mod run;
 mod turn;
@@ -14,7 +15,9 @@ use std::path::PathBuf;
 use sluice_core::{RemotePath, Stamp};
 
 pub use control::{Control, Phase};
+pub(crate) use local::{open_source, part_beside, put_in_place, remove_part};
 pub(crate) use pool::Pool;
+pub(crate) use upload::no_room;
 pub use upload::{Keep, Unkept};
 
 use crate::{
@@ -31,9 +34,8 @@ pub enum Job {
         from: PathBuf,
         /// Where it goes.
         to: RemotePath,
-        /// Write into the file itself instead of a temporary one. Only on the user's word:
-        /// an interrupted transfer then leaves half a file.
-        direct: bool,
+        /// How the content gets into its place.
+        writing: Writing,
         /// What may be replaced.
         replace: Replace,
         /// Save the old file on this PC first.
@@ -45,7 +47,34 @@ pub enum Job {
         from: RemotePath,
         /// Where it goes.
         to: PathBuf,
+        /// Read it with `sudo`, because the account may not.
+        root: bool,
     },
+}
+
+impl Job {
+    /// Whether only `sudo` can do it.
+    pub(crate) fn needs_root(&self) -> bool {
+        matches!(
+            self,
+            Self::Upload {
+                writing: Writing::Root,
+                ..
+            } | Self::Download { root: true, .. }
+        )
+    }
+}
+
+/// How an upload gets the content into its place. Anything but the first only on the user's
+/// word.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Writing {
+    /// Into a temporary file beside the target, which then takes its place.
+    Beside,
+    /// Into the file itself: an interrupted transfer then leaves half a file.
+    Direct,
+    /// Beside the target, with `sudo`.
+    Root,
 }
 
 /// What an upload may replace.
@@ -57,6 +86,17 @@ pub enum Replace {
     Only(Stamp),
     /// Nothing: the name has to be free.
     Nothing,
+}
+
+impl Replace {
+    /// Whether what is there now may be replaced.
+    pub(crate) fn allows(self, found: Option<Stamp>) -> bool {
+        match self {
+            Self::Any => true,
+            Self::Only(expected) => found == Some(expected),
+            Self::Nothing => found.is_none(),
+        }
+    }
 }
 
 /// Both sides as a finished transfer left them.
@@ -80,14 +120,16 @@ pub(crate) async fn transfer<D: Dialer>(
         Job::Upload {
             from,
             to,
-            direct,
+            writing,
             replace,
             keep,
         } => {
+            // A job for `sudo` does not come this way, so anything else writes beside.
+            let direct = writing == Writing::Direct;
             let task = upload::Upload::new(from, to, direct, replace, keep);
             run::run(pool, task, control).await
         }
-        Job::Download { from, to } => {
+        Job::Download { from, to, .. } => {
             run::run(pool, download::Download::new(from, to), control).await
         }
     }

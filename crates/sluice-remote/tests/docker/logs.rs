@@ -65,7 +65,7 @@ async fn server(sandbox: &Sandbox, line: String) -> String {
 }
 
 /// How many programs on the server have `text` in their arguments.
-async fn running(sandbox: &Sandbox, text: &str) -> String {
+pub async fn running(sandbox: &Sandbox, text: &str) -> String {
     // The brackets keep the search from finding itself.
     let pattern = text.replacen('/', "[/]", 1);
     let count = format!(
@@ -76,14 +76,14 @@ async fn running(sandbox: &Sandbox, text: &str) -> String {
 }
 
 /// Waits until no program names `text` any more.
-async fn nothing_stays(sandbox: &Sandbox, text: &str) {
+pub async fn nothing_stays(sandbox: &Sandbox, text: &str) {
     for _ in 0..50 {
         if running(sandbox, text).await == "0\n" {
             return;
         }
         sleep(Duration::from_millis(100)).await;
     }
-    panic!("a program of the log stays behind");
+    panic!("a program stays behind");
 }
 
 #[tokio::test]

@@ -4,7 +4,7 @@ use gpui_kit::{AnyElement, AppContext as _, Context, Entity, IntoElement as _, W
 
 use super::Shell;
 use crate::{
-    model::{Catalog, Edits, Transfers, Versions},
+    model::{Catalog, Edits, Logs, Transfers, Versions},
     services::Services,
     views::{
         diff::{DiffView, Opener, RestoreShown},
@@ -12,6 +12,7 @@ use crate::{
         files::Command,
         search::{Picked, SearchDialog},
         settings::SettingsDialog,
+        sudo::{SudoDialog, TerminalWanted},
         versions::{Subject, VersionsEvent, VersionsView},
     },
 };
@@ -39,9 +40,21 @@ impl Shell {
         (settings, search)
     }
 
+    /// The editor and what `sudo` asks for, which lies above it.
+    pub(super) fn editor_dialogs(
+        edits: &Entity<Edits>,
+        catalog: &Entity<Catalog>,
+        logs: &Entity<Logs>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> (Entity<EditorView>, Entity<SudoDialog>) {
+        let editor = Self::editor_dialog(edits, catalog, window, cx);
+        (editor, Self::sudo_dialog(catalog, edits, logs, window, cx))
+    }
+
     /// The editor, which takes what it cannot do to the files of the front tab. The window
     /// is also drawn again whenever an edit changes.
-    pub(super) fn editor_dialog(
+    fn editor_dialog(
         edits: &Entity<Edits>,
         catalog: &Entity<Catalog>,
         window: &mut Window,
@@ -57,6 +70,32 @@ impl Shell {
         })
         .detach();
         editor
+    }
+
+    /// What `sudo` asks for, above the editor and the log that need it.
+    fn sudo_dialog(
+        catalog: &Entity<Catalog>,
+        edits: &Entity<Edits>,
+        logs: &Entity<Logs>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Entity<SudoDialog> {
+        let (catalog, edits, logs) = (catalog.clone(), edits.clone(), logs.clone());
+        let sudo = cx.new(|cx| SudoDialog::new(catalog, edits, logs, window, cx));
+        cx.observe(&sudo, |_, _, cx| cx.notify()).detach();
+        cx.subscribe_in(
+            &sudo,
+            window,
+            |this, _, wanted: &TerminalWanted, window, cx| {
+                // The terminal belongs to the tab in front.
+                let front = this.tabs.front().session.read(cx).chosen();
+                if front == Some(&wanted.server) {
+                    this.terminal_here(wanted.folder.clone(), window, cx);
+                }
+            },
+        )
+        .detach();
+        sudo
     }
 
     /// The views of the differences and of the earlier versions, which lead to each other.
@@ -144,6 +183,8 @@ impl Shell {
         let prompt = Some(tab.prompt.clone().into_any_element());
         let login = Some(tab.questions.clone().into_any_element());
         let edit = self.edit_dialog(window, cx);
+        // Always there, so that it can give the keyboard back.
+        let sudo = Some(self.sudo.clone().into_any_element());
         // Below every question. Always there, so that it can give the keyboard back.
         let editor = Some(self.editor.clone().into_any_element());
         [
@@ -159,6 +200,7 @@ impl Shell {
             prompt,
             login,
             edit,
+            sudo,
             self.paste_dialog(cx),
             self.run_dialog(cx),
             self.closing_dialog(cx),

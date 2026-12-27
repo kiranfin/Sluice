@@ -9,7 +9,7 @@ use std::{
 
 use gpui_kit::Task;
 use sluice_core::Stamp;
-use sluice_remote::{Job, PlannedFile, RemoteFs, Replace};
+use sluice_remote::{Job, PlannedFile, RemoteFs, Replace, Writing};
 
 use super::{
     disk::{Found, Rules, Seen},
@@ -101,7 +101,11 @@ impl Watched {
             size: file.now.stamp.size,
             replaces_newer: None,
             job: Job::Upload {
-                direct: self.direct.contains(file.target.as_str()),
+                writing: if self.direct.contains(file.target.as_str()) {
+                    Writing::Direct
+                } else {
+                    Writing::Beside
+                },
                 replace: replaced.map_or(Replace::Nothing, Replace::Only),
                 from: file.local,
                 to: file.target,

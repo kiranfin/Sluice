@@ -83,7 +83,7 @@ impl EditorView {
                 self.end(cx);
             }
             // It stays open and says why.
-            EditState::Failed(_) | EditState::Held => open.closing = false,
+            EditState::Failed(_) | EditState::Held | EditState::AwaitsRoot => open.closing = false,
             _ => {}
         }
     }

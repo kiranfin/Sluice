@@ -2,12 +2,14 @@
 
 use std::{any::Any, sync::Arc, time::Duration};
 
+use secrecy::SecretString;
 use sluice_core::{Entry, RemotePath, TerminalSize};
 use tokio::runtime::Handle;
 
 use crate::{
     Control, Execution, Job, ModeJob, ModeReport, ModeRun, Pending, Receipt, RemoteError, RemoteFs,
     Shell, chmod, ops,
+    ssh::root::{self, RootWord},
     transfer::{self, Pool},
     wire::{Dialer, Wire},
 };
@@ -34,6 +36,8 @@ pub(crate) struct Files<D: Dialer> {
     runtime: Handle,
     browse: Arc<D::Wire>,
     pool: Arc<Pool<D>>,
+    /// The password for sudo, once the user has typed it.
+    root: Arc<RootWord>,
 }
 
 impl<D: Dialer> Files<D> {
@@ -42,6 +46,7 @@ impl<D: Dialer> Files<D> {
             runtime,
             browse: Arc::new(browse),
             pool: Arc::new(Pool::new(dialer)),
+            root: Arc::default(),
         }
     }
 
@@ -85,8 +90,40 @@ impl<D: Dialer> RemoteFs for Files<D> {
 
     fn transfer(&self, job: Job, control: Arc<Control>) -> Pending<Receipt> {
         let pool = Arc::clone(&self.pool);
+        if !job.needs_root() {
+            return run(&self.runtime, async move {
+                transfer::transfer(&pool, job, &control).await
+            });
+        }
+        let word = Arc::clone(&self.root);
         run(&self.runtime, async move {
-            transfer::transfer(&pool, job, &control).await
+            let open = || {
+                let dialer = pool.dialer();
+                let (job, word, control) = (job.clone(), word.clone(), control.clone());
+                async move { root::transfer(dialer.ssh().await?, job, word, &control).await }
+            };
+            with_room(&pool, open).await
+        })
+    }
+
+    fn root_password(&self, password: Option<SecretString>) -> bool {
+        self.root.keep(password)
+    }
+
+    fn knows_root_password(&self) -> bool {
+        self.root.holds()
+    }
+
+    fn follow_as_root(&self, path: RemotePath) -> Pending<Execution> {
+        let pool = Arc::clone(&self.pool);
+        let word = Arc::clone(&self.root);
+        run(&self.runtime, async move {
+            let open = || {
+                let dialer = pool.dialer();
+                let (path, word) = (path.clone(), word.clone());
+                async move { dialer.ssh().await?.follow_as_root(&path, word).await }
+            };
+            with_room(&pool, open).await
         })
     }
 

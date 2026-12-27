@@ -82,7 +82,11 @@ async fn item(
             .filter(|known| Stamp::of(known).is_newer_than(Stamp::of(&entry)))
             .map(|known| known.size);
         plan.files.push(PlannedFile {
-            job: Job::Download { from: source, to },
+            job: Job::Download {
+                from: source,
+                to,
+                root: false,
+            },
             name: entry.name,
             size: entry.size,
             replaces_newer,

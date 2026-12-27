@@ -16,7 +16,7 @@ use crate::{Execution, RemoteError};
 /// writes the last lines and then what is added, and ends once its input closes, so that no
 /// `tail` stays behind on a quiet file: `tail` takes over the process of the script, which
 /// a second one kills when nothing more can be read.
-const FOLLOW: &str = r#"echo "$1"; echo "$1" >&2; LC_ALL=C; export LC_ALL; if [ -e "$2" ]; then [ -r "$2" ] || { echo sluice-denied >&2; exit 0; }; else echo sluice-missing >&2; fi; exec 3<&0; { cat >/dev/null; kill $$; } <&3 >/dev/null 2>&1 & exec 3<&-; exec tail -n 500 -F -- "$2""#;
+pub(in crate::ssh) const FOLLOW: &str = r#"echo "$1"; echo "$1" >&2; LC_ALL=C; export LC_ALL; if [ -e "$2" ]; then [ -r "$2" ] || { echo sluice-denied >&2; exit 0; }; else echo sluice-missing >&2; fi; exec 3<&0; { cat >/dev/null; kill $$; } <&3 >/dev/null 2>&1 & exec 3<&-; exec tail -n 500 -F -- "$2""#;
 
 /// How long a script may take to start, which includes the login shell reading its files.
 const START_WAIT: Duration = Duration::from_secs(15);
@@ -31,7 +31,8 @@ impl Connection {
         self.script(FOLLOW, &[path.as_str()]).await
     }
 
-    async fn script(
+    /// Runs one of the scripts of Sluice, whose first word becomes the marker.
+    pub(in crate::ssh) async fn script(
         self: Arc<Self>,
         script: &str,
         words: &[&str],

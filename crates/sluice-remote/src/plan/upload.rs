@@ -8,7 +8,7 @@ use std::{
 use sluice_core::{CompareRules, Entry, EntryKind, RemotePath, Stamp, list_folder};
 
 use super::{Folder, Plan, PlannedFile, Skip};
-use crate::{Job, RemoteError, RemoteFs, Replace};
+use crate::{Job, RemoteError, RemoteFs, Replace, Writing};
 
 /// A server folder and what it holds now.
 struct Target {
@@ -148,7 +148,7 @@ impl Upload<'_> {
             job: Job::Upload {
                 from: source.to_owned(),
                 to,
-                direct: false,
+                writing: Writing::Beside,
                 replace: Replace::Any,
                 keep: None,
             },

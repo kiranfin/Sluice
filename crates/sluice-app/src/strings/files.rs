@@ -113,6 +113,14 @@ pub fn local_error(error: &io::Error) -> gpui_kit::SharedString {
     }
 }
 
+/// Why only writing into the file itself would work.
+fn direct_error(reason: DirectWrite) -> &'static str {
+    match reason {
+        DirectWrite::ClosedFolder => "Der Ordner erlaubt keine Zwischendatei.",
+        DirectWrite::Permissions => "Die Zugriffsrechte der Datei lassen sich nicht übernehmen.",
+    }
+}
+
 /// Why something on the server failed.
 #[must_use]
 pub fn remote_error(error: &RemoteError) -> gpui_kit::SharedString {
@@ -149,17 +157,15 @@ pub fn remote_error(error: &RemoteError) -> gpui_kit::SharedString {
              Öffne das Ziel selbst."
             .into(),
         RemoteError::NoShell => "Der Server bietet keine Shell an.".into(),
+        RemoteError::NeedsRootPassword { .. }
+        | RemoteError::NoRoot(_)
+        | RemoteError::BrokenSudoers(_) => super::sudo_error(error).into(),
         RemoteError::PermissionDenied => "Du hast keinen Zugriff auf diesen Ordner.".into(),
         RemoteError::ChmodUnsupported => "Dieser Server kann keine Rechte ändern.".into(),
         RemoteError::NotFound => NO_SUCH_FOLDER.into(),
         RemoteError::Disconnected => "Die Verbindung wurde getrennt.".into(),
         RemoteError::AlreadyExists => "Dort gibt es schon etwas mit diesem Namen.".into(),
-        RemoteError::NeedsDirectWrite(DirectWrite::ClosedFolder) => {
-            "Der Ordner erlaubt keine Zwischendatei.".into()
-        }
-        RemoteError::NeedsDirectWrite(DirectWrite::Permissions) => {
-            "Die Zugriffsrechte der Datei lassen sich nicht übernehmen.".into()
-        }
+        RemoteError::NeedsDirectWrite(reason) => direct_error(*reason).into(),
         RemoteError::SetAside(path) => format!(
             "Die Verbindung ist beim Ersetzen abgebrochen. Die bisherige Datei kann auf dem \
              Server unter {path} liegen."

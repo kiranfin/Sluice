@@ -17,6 +17,8 @@ pub enum Page {
     Loading,
     /// It did not arrive; the text says why.
     Unloaded(SharedString),
+    /// The account may not read it, and `sudo` could.
+    Denied,
     /// A text editor would damage it.
     NotText,
     /// Its text, as it was opened.

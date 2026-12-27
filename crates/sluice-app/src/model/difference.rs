@@ -16,6 +16,8 @@ pub use patch::Patches;
 pub enum Origin {
     /// A file on a server.
     Server(Arc<dyn RemoteFs>, RemotePath),
+    /// A file on a server that only `sudo` may read.
+    Rooted(Arc<dyn RemoteFs>, RemotePath),
     /// A file on this PC.
     Local(PathBuf),
 }
@@ -107,13 +109,14 @@ async fn content(
     }
     let (path, scratch) = match &version.source {
         Origin::Local(path) => (path.clone(), None),
-        Origin::Server(files, remote) => {
+        Origin::Server(files, remote) | Origin::Rooted(files, remote) => {
             let folder = Workspace::create(data)?;
             let to = folder.path("server");
             let scratch = Scratch(Some(folder));
             let job = Job::Download {
                 from: remote.clone(),
                 to: to.clone(),
+                root: matches!(version.source, Origin::Rooted(..)),
             };
             files.transfer(job, Arc::clone(control)).await?;
             (to, Some(scratch))

@@ -7,7 +7,7 @@ use sluice_core::{EditWith, FileState, Opening, RemotePath, SaveWatch, ServerId,
 use sluice_remote::{Job, Receipt, RemoteError, RemoteFs};
 
 use super::{Edit, EditState, Edits, Page, TooLarge, workspace::Workspace};
-use crate::strings;
+use crate::{model::SudoProblem, strings};
 
 impl Edits {
     /// Fetches the file `remote` of `size` bytes and opens it where the settings say. A file
@@ -96,6 +96,8 @@ impl Edits {
         };
         match edit.state {
             EditState::Downloading => {}
+            // The question about it is already open.
+            EditState::AwaitsRoot if !edit.has_arrived() => {}
             EditState::Left | EditState::Parked => self.take_up(id, cx),
             _ if edit.built_in => self.show_copy(id, cx),
             _ => self.launch(id, cx),
@@ -117,6 +119,7 @@ impl Edits {
         let job = Job::Download {
             from: edit.remote.clone(),
             to: edit.file(),
+            root: edit.uses_root(),
         };
         let work = files.transfer(job, Arc::clone(&edit.control));
         cx.spawn(async move |this, cx| {
@@ -135,6 +138,11 @@ impl Edits {
         result: &Result<Receipt, RemoteError>,
         cx: &mut Context<Self>,
     ) {
+        if let Err(error) = result
+            && self.locked(id, error, cx)
+        {
+            return;
+        }
         // Cancelled edits are already gone.
         let Some(edit) = self.item_mut(id) else {
             return;
@@ -156,6 +164,27 @@ impl Edits {
         let notice = strings::not_opened(edit.name(), &problem);
         self.forget(id);
         self.tell(notice, cx);
+    }
+
+    /// Takes a file that only `sudo` may read, if that is why it did not arrive. The
+    /// built-in editor says so on its page; for another program it is a question.
+    fn locked(&mut self, id: u64, error: &RemoteError, cx: &mut Context<Self>) -> bool {
+        let problem = SudoProblem::of(error);
+        let denied = matches!(error, RemoteError::PermissionDenied) && self.offers_root(id, cx);
+        if problem.is_none() && !denied {
+            return false;
+        }
+        let Some(edit) = self.item_mut(id) else {
+            return false;
+        };
+        edit.page = edit.built_in.then_some(Page::Denied);
+        match problem {
+            Some(problem) => self.ask_sudo(id, problem, cx),
+            None if edit.built_in => edit.state = EditState::Open,
+            None => edit.state = EditState::AwaitsRoot,
+        }
+        cx.notify();
+        true
     }
 
     /// The copy is on this PC: into the editor with it.

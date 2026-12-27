@@ -5,7 +5,7 @@ use std::{io::SeekFrom, sync::Arc};
 use russh_sftp::client::{SftpSession, error::Error as SftpError, fs::DirEntry};
 use russh_sftp::protocol::{FileAttributes, FileType, OpenFlags, StatusCode};
 use sluice_core::{Entry, EntryKind, RemotePath, TerminalSize};
-use tokio::io::AsyncSeekExt;
+use tokio::io::{AsyncSeekExt, AsyncWriteExt as _};
 
 use crate::{
     Execution, RemoteError, Shell,
@@ -32,6 +32,10 @@ impl Dialer for Line {
 
     async fn dial(&self) -> Result<SftpWire, RemoteError> {
         SftpWire::over(self.connection().await?).await
+    }
+
+    async fn ssh(&self) -> Result<Arc<Connection>, RemoteError> {
+        Line::connection(self).await
     }
 
     async fn shell(
@@ -252,6 +256,22 @@ impl Wire for SftpWire {
             }
             other => self.explain(other),
         })
+    }
+
+    async fn may_write(&self, path: &RemotePath) -> Result<bool, RemoteError> {
+        // Without the flags to create or empty it, so that nothing changes.
+        let opened = self
+            .session
+            .open_with_flags(path.as_str(), OpenFlags::WRITE);
+        match opened.await.map_err(|error| self.explain(error)) {
+            Ok(mut file) => {
+                let closed = file.shutdown().await;
+                closed.map_err(|error| RemoteError::Protocol(error.to_string()))?;
+                Ok(true)
+            }
+            Err(RemoteError::PermissionDenied) => Ok(false),
+            Err(error) => Err(error),
+        }
     }
 
     async fn reader(&self, path: &RemotePath, offset: u64) -> Result<Reader, RemoteError> {

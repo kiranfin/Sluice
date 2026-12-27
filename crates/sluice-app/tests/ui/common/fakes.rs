@@ -21,6 +21,7 @@ use sluice_remote::{
     ssh::{Credential, HeldKey},
 };
 
+use super::sudo::Word;
 use super::{
     FINGERPRINT, PASSWORD,
     login::FakeLogin,
@@ -249,7 +250,11 @@ impl Connector for FakeConnector {
                 ask_code(questions, &server, &hangs_up, code).await?;
             }
             let login = Arc::new(FakeLogin::new(account, &server));
-            let files = FakeFiles { server, login };
+            let files = FakeFiles {
+                server,
+                login,
+                root: Word::default(),
+            };
             proven.map(|()| Arc::new(files) as Arc<dyn RemoteFs>)
         })
     }

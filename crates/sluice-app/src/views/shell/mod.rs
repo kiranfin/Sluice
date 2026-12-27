@@ -43,6 +43,7 @@ use super::{
     search::SearchDialog,
     servers::{Servers, ServersEvent},
     settings::SettingsDialog,
+    sudo::SudoDialog,
     versions::VersionsView,
 };
 use crate::{
@@ -87,6 +88,8 @@ pub struct Shell {
     diff: Entity<DiffView>,
     /// The earlier versions of a server file.
     versions: Entity<VersionsView>,
+    /// What `sudo` asks for.
+    sudo: Entity<SudoDialog>,
     /// The open menu of the title line.
     menu: Option<(Menu, OpenMenu)>,
     /// The menu that was open when the button went down on a menu title.
@@ -126,7 +129,8 @@ impl Shell {
         Self::follow_queue_end(&transfers, window, cx);
         Self::follow_login_wishes(&transfers, window, cx);
         let edits = cx.new(|_| Edits::new(services.clone(), catalog.clone()));
-        let editor = Self::editor_dialog(&edits, &catalog, window, cx);
+        let following = Following::new(window, cx);
+        let (editor, sudo) = Self::editor_dialogs(&edits, &catalog, &following.logs, window, cx);
         let (diff, versions) = Self::version_dialogs(&services, &catalog, &transfers, cx);
         Self::follow_servers(&catalog, &servers, window, cx);
         let view = cx.entity().downgrade();
@@ -138,7 +142,6 @@ impl Shell {
         let place = catalog.read(cx).settings().layout.terminal_place;
         let running = Running::new(&services, &catalog, &transfers, cx);
         Self::follow_uploads(&transfers, &running.runs, window, cx);
-        let following = Following::new(window, cx);
         let mut this = Self {
             services,
             catalog,
@@ -156,6 +159,7 @@ impl Shell {
             editor,
             diff,
             versions,
+            sudo,
             menu: None,
             pressed_menu: None,
             context: None,
@@ -168,11 +172,16 @@ impl Shell {
             _keys: keys,
             _closed_windows: terminal_window::follow_closing(cx.entity().downgrade(), cx),
         };
-        this.restore_tabs(window, cx);
-        if this.catalog.read(cx).servers().is_empty() {
-            this.manage(None, window, cx);
-        }
+        this.begin(window, cx);
         this
+    }
+
+    /// The tabs of last time, or the form for a first server.
+    fn begin(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.restore_tabs(window, cx);
+        if self.catalog.read(cx).servers().is_empty() {
+            self.manage(None, window, cx);
+        }
     }
 
     /// Follows what is saved about servers and settings, and the form that changes it.

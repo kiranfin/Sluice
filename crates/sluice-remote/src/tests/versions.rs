@@ -5,7 +5,7 @@ use std::{fs, path::Path};
 use sluice_core::{ServerId, Store, Vault, VersionRules};
 
 use super::{Job, Memory, RemoteError, Replace, TempFolder, path, pattern, run};
-use crate::{DirectWrite, Keep, Unkept};
+use crate::{DirectWrite, Keep, Unkept, Writing};
 
 /// Larger than the part that is written again when resuming.
 const LARGE: usize = 8 * 1024 * 1024;
@@ -24,7 +24,11 @@ fn upload(from: &Path, to: &str, direct: bool, keep: &Keep) -> Job {
     Job::Upload {
         from: from.to_owned(),
         to: path(to),
-        direct,
+        writing: if direct {
+            Writing::Direct
+        } else {
+            Writing::Beside
+        },
         replace: Replace::Any,
         keep: Some(keep.clone()),
     }

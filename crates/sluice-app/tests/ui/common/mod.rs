@@ -9,6 +9,7 @@ mod rights;
 mod runs;
 pub mod server;
 mod shells;
+pub mod sudo;
 mod watch;
 
 use std::{fs, path::PathBuf, sync::Arc, time::Duration};

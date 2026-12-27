@@ -2,6 +2,7 @@
 
 use std::{fs, sync::Arc};
 
+use crate::Writing;
 use sluice_core::Stamp;
 
 use super::{
@@ -24,7 +25,7 @@ fn replacing(server: &Memory, source: &std::path::Path) -> Job {
     Job::Upload {
         from: source.to_owned(),
         to: path("/a"),
-        direct: false,
+        writing: Writing::Beside,
         replace: Replace::Only(Stamp {
             size: item.data.len() as u64,
             modified: item.node.modified,

@@ -2,13 +2,13 @@
 
 use gpui_kit::{
     AnyElement, App, Context, Div, InteractiveElement as _, IntoElement as _, ParentElement as _,
-    Role, StatefulInteractiveElement as _, Styled as _, base::TestSupportExt as _, div, px,
+    Rgba, Role, StatefulInteractiveElement as _, Styled as _, base::TestSupportExt as _, div, px,
 };
 use sluice_core::{Protocol, TimeLeft};
 
 use super::{Shell, queue};
 use crate::{
-    components::{connection_dot, live_chip},
+    components::{connection_dot, live_chip, root_known},
     format,
     model::Phase,
     strings, theme,
@@ -22,6 +22,15 @@ pub(super) fn part() -> Div {
         .items_center()
         .gap(px(8.))
         .px(px(10.))
+}
+
+/// How safe the way to the server is.
+fn safety(protocol: Protocol, bad: Rgba) -> Div {
+    match protocol {
+        Protocol::Sftp => part().child(strings::SAFE_SFTP),
+        Protocol::Ftps => part().child(strings::SAFE_FTPS),
+        Protocol::Ftp => part().text_color(bad).child(strings::HOW_FTP),
+    }
 }
 
 /// A piece that gives its room away before any other when the window is narrow.
@@ -44,11 +53,7 @@ impl Shell {
             (Phase::Connecting, _) => strings::CONNECTING.to_owned(),
             _ => strings::NOT_CONNECTED.to_owned(),
         };
-        let how = server.map(|server| match server.protocol {
-            Protocol::Sftp => part().child(strings::SAFE_SFTP),
-            Protocol::Ftps => part().child(strings::SAFE_FTPS),
-            Protocol::Ftp => part().text_color(bad).child(strings::HOW_FTP),
-        });
+        let how = server.map(|server| safety(server.protocol, bad));
         let words = div()
             .id("connection-status")
             .test_support()
@@ -62,6 +67,7 @@ impl Shell {
             .child(connection_dot(live, cx))
             .child(words)
             .children(chip);
+        let known = self.root_status(cx);
         let edit = self.edit_status(cx);
         // What the editor has matters more than how the folders stand.
         let folders = if self.shows_files(cx) && edit.is_none() {
@@ -84,6 +90,7 @@ impl Shell {
             .text_color(muted)
             .child(connection)
             .children(how)
+            .children(known)
             .child(yielding().children(folders))
             .children(edit)
             .children(saving)
@@ -92,6 +99,18 @@ impl Shell {
             .children(running)
             .children(waiting)
             .into_any_element()
+    }
+
+    /// Says that the password for `sudo` is kept, while it is.
+    fn root_status(&self, cx: &App) -> Option<AnyElement> {
+        let session = self.tabs.front().session.read(cx);
+        let kept = matches!(session.phase(), Phase::Connected(files)
+            if session.is_live() && files.knows_root_password());
+        kept.then(|| {
+            part()
+                .child(root_known("status-root", cx))
+                .into_any_element()
+        })
     }
 
     /// What is under way, how fast and for how long.

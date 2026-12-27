@@ -1,12 +1,12 @@
 //! What one connection can do, in the smallest steps. Transfers, deleting and the rest are
 //! built from these once, for every protocol.
 
-use std::future::Future;
+use std::{future::Future, sync::Arc};
 
 use sluice_core::{Entry, RemotePath, TerminalSize};
 use tokio::io::{AsyncRead, AsyncWrite};
 
-use crate::{Execution, RemoteError, Shell};
+use crate::{Execution, RemoteError, Shell, ssh::Connection};
 
 /// What a path leads to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -92,6 +92,12 @@ pub(crate) trait Wire: Send + Sync + 'static {
     /// Reads from `offset` on.
     fn reader(&self, path: &RemotePath, offset: u64) -> impl Answer<Reader>;
 
+    /// Whether the file itself can be opened for writing, asked without touching it. Where
+    /// that cannot be asked, the writing has to show it.
+    fn may_write(&self, _path: &RemotePath) -> impl Answer<bool> {
+        std::future::ready(Ok(true))
+    }
+
     /// Writes from `offset` on; from the start, the file is emptied first.
     fn writer(&self, path: &RemotePath, offset: u64) -> impl Answer<Writer>;
 }
@@ -111,6 +117,11 @@ pub(crate) trait Dialer: Send + Sync + 'static {
     /// over from this one.
     fn same_account(&self, _other: &Self) -> bool {
         false
+    }
+
+    /// The SSH connection that `sudo` runs on. FTP and FTPS have none.
+    fn ssh(&self) -> impl Future<Output = Result<Arc<Connection>, RemoteError>> + Send {
+        std::future::ready(Err(RemoteError::NoShell))
     }
 
     /// Starts a shell over a connection of its own, in `folder` if one is given.

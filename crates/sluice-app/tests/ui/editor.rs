@@ -164,13 +164,13 @@ fn a_failed_upload_keeps_the_editor_open_until_it_is_saved_again(cx: &mut TestAp
     let world = world(b"old");
     let mut app = connected(&world, cx);
     edit(&mut app, CONF);
-    let refused = &world.server().refused;
-    refused.lock().unwrap().insert("nginx.conf".into());
+    let lost = &world.server().lost;
+    lost.store(true, Ordering::Relaxed);
 
     retype_all(&mut app, "new");
     app.click("editor-end");
     assert!(app.has("editor-save"));
-    refused.lock().unwrap().clear();
+    lost.store(false, Ordering::Relaxed);
     app.click("editor-save");
 
     assert_eq!(world.server().content(REMOTE), b"new");
@@ -214,12 +214,12 @@ fn a_download_can_be_cancelled(cx: &mut TestAppContext) {
 fn a_failed_download_can_be_tried_again(cx: &mut TestAppContext) {
     let world = world(b"text");
     let mut app = connected(&world, cx);
-    let refused = &world.server().refused;
-    refused.lock().unwrap().insert("nginx.conf".into());
+    let lost = &world.server().lost;
+    lost.store(true, Ordering::Relaxed);
 
     edit(&mut app, CONF);
     assert!(app.has("editor-unloaded"));
-    refused.lock().unwrap().clear();
+    lost.store(false, Ordering::Relaxed);
     app.click("editor-retry");
 
     assert!(app.has("editor-save"));

@@ -17,6 +17,8 @@ impl Edits {
         let of_state = |edit: &Edit| match edit.state {
             EditState::Conflict(_) => Some((0, EditQuestion::Conflict(edit.id))),
             EditState::AwaitsDirect(_) => Some((1, EditQuestion::Direct(edit.id))),
+            // The built-in editor offers it on its own page.
+            EditState::AwaitsRoot if !edit.built_in => Some((1, EditQuestion::Root(edit.id))),
             EditState::Left => Some((2, EditQuestion::Leftover(edit.id))),
             _ => None,
         };

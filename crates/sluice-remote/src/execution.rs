@@ -53,15 +53,34 @@ impl ExecutionEvents {
     }
 }
 
+/// How a command is asked to end.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Stop {
+    /// With the signal to end, which a program may take its time over.
+    Ask,
+    /// At once. A `sudo` that waits for its password counts anything else as a failed
+    /// login.
+    Kill,
+}
+
 /// Asks a command to end. Letting go of it leaves the command running.
 #[derive(Debug, Clone)]
-pub struct Stopper(mpsc::UnboundedSender<()>);
+pub struct Stopper(mpsc::UnboundedSender<Stop>);
 
 impl Stopper {
     /// Sends the signal to end.
     pub fn stop(&self) {
+        self.send(Stop::Ask);
+    }
+
+    /// Ends it without asking.
+    pub fn kill(&self) {
+        self.send(Stop::Kill);
+    }
+
+    fn send(&self, stop: Stop) {
         // Fails only once the command has ended, which its events say.
-        let _ = self.0.send(());
+        let _ = self.0.send(stop);
     }
 }
 
@@ -99,8 +118,8 @@ pub struct Execution {
 /// The other end of an [`Execution`], for whoever runs it.
 #[derive(Debug)]
 pub struct ExecutionPeer {
-    /// Each time the user asks it to end.
-    pub stops: mpsc::UnboundedReceiver<()>,
+    /// Each time it is asked to end.
+    pub stops: mpsc::UnboundedReceiver<Stop>,
     /// What is sent to it. It ends once the input is closed.
     pub input: mpsc::Receiver<Vec<u8>>,
     /// Takes the reports.

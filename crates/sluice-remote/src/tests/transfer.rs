@@ -6,6 +6,7 @@ use super::{
     Control, DirectWrite, Job, Memory, RemoteError, RemoteFs as _, Replace, TempFolder, download,
     files, path, pattern, run, upload,
 };
+use crate::Writing;
 
 /// Larger than the part that is written again when resuming.
 const LARGE: usize = 20 * 1024 * 1024;
@@ -107,12 +108,26 @@ async fn a_folder_without_room_for_a_temporary_file_asks_before_writing_directly
     let direct = Job::Upload {
         from: source,
         to: path("/app.conf"),
-        direct: true,
+        writing: Writing::Direct,
         replace: Replace::Any,
         keep: None,
     };
     run(&server, direct).await.unwrap();
     assert_eq!(server.data("/app.conf").unwrap(), b"new");
+}
+
+#[tokio::test]
+async fn a_closed_file_in_a_closed_folder_is_not_offered_to_be_written_directly() {
+    let (server, folder) = (Memory::new(), TempFolder::new());
+    server.file("/app.conf", b"old");
+    server.rights("/app.conf", 0o444, None);
+    server.state().closed.insert("/".into());
+    let source = folder.file("app.conf", b"new");
+
+    let refused = run(&server, upload(&source, "/app.conf")).await;
+
+    assert!(matches!(refused, Err(RemoteError::PermissionDenied)));
+    assert_eq!(server.data("/app.conf").unwrap(), b"old");
 }
 
 #[tokio::test]
@@ -197,7 +212,7 @@ fn guarded(source: &std::path::Path, replace: Replace) -> Job {
     Job::Upload {
         from: source.to_owned(),
         to: path("/a"),
-        direct: false,
+        writing: Writing::Beside,
         replace,
         keep: None,
     }

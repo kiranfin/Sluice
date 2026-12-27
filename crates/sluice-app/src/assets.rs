@@ -41,6 +41,7 @@ const ICONS: &[(&str, &[u8])] = embedded!(
     "globe.svg",
     "home.svg",
     "image.svg",
+    "lock.svg",
     "logo-back.svg",
     "logo-out.svg",
     "maximize.svg",

@@ -9,7 +9,7 @@ use std::{
 };
 
 use sluice_core::{Difference, EntryKind, RemotePath, State};
-use sluice_remote::{Folder, Job, Plan, PlannedFile, Replace};
+use sluice_remote::{Folder, Job, Plan, PlannedFile, Replace, Writing};
 
 /// The differences of two folders, with ticks and a filter.
 pub struct Review {
@@ -216,7 +216,7 @@ impl Review {
                 job: Job::Upload {
                     from: self.local_path(&one.path),
                     to,
-                    direct: false,
+                    writing: Writing::Beside,
                     replace: one.server.map_or(Replace::Nothing, Replace::Only),
                     keep: None,
                 },

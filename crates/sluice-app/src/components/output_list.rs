@@ -182,6 +182,15 @@ fn output_row(index: usize, row: OutputRow, cx: &App) -> AnyElement {
 
 /// What stands in place of the list while there is nothing to list.
 pub fn output_said(text: impl Into<SharedString>, cx: &App) -> AnyElement {
+    output_offer(text, None, cx)
+}
+
+/// Like [`output_said`], with a button below for what can be done about it.
+pub fn output_offer(
+    text: impl Into<SharedString>,
+    offer: Option<AnyElement>,
+    cx: &App,
+) -> AnyElement {
     let text: SharedString = text.into();
     let muted = theme::current(cx).colors.muted;
     div()
@@ -197,5 +206,6 @@ pub fn output_said(text: impl Into<SharedString>, cx: &App) -> AnyElement {
         .gap(px(6.))
         .text_color(muted)
         .children(text.lines().map(|line| div().child(line.to_owned())))
+        .children(offer)
         .into_any_element()
 }

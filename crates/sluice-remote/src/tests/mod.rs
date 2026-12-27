@@ -19,7 +19,9 @@ use std::{
 use sluice_core::{CompareRules, IgnoreRules, RemotePath, ServerId, Synced};
 use tokio::runtime::Handle;
 
-use crate::{Control, DirectWrite, Job, Receipt, RemoteError, RemoteFs, Replace, files::Files};
+use crate::{
+    Control, DirectWrite, Job, Receipt, RemoteError, RemoteFs, Replace, Writing, files::Files,
+};
 use memory::{Memory, MemoryDialer};
 
 /// A folder below the system temp folder, removed when dropped.
@@ -103,7 +105,7 @@ fn upload(from: &Path, to: &str) -> Job {
     Job::Upload {
         from: from.to_owned(),
         to: path(to),
-        direct: false,
+        writing: Writing::Beside,
         replace: Replace::Any,
         keep: None,
     }
@@ -113,5 +115,6 @@ fn download(from: &str, to: &Path) -> Job {
     Job::Download {
         from: path(from),
         to: to.to_owned(),
+        root: false,
     }
 }

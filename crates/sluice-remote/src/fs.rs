@@ -2,6 +2,7 @@
 
 use std::{any::Any, future::Future, pin::Pin, sync::Arc};
 
+use secrecy::SecretString;
 use sluice_core::{Entry, HostKey, RemotePath, TerminalSize};
 
 use crate::{
@@ -66,6 +67,16 @@ pub trait RemoteFs: Any + Send + Sync {
     /// execution is closed. Says on the error output what happens to the file, in the words
     /// that `sluice_core::tail_note` reads. FTP and FTPS cannot.
     fn follow(&self, path: RemotePath) -> Pending<Execution>;
+
+    /// Like [`RemoteFs::follow`], with `sudo`, for a file the account may not read.
+    fn follow_as_root(&self, path: RemotePath) -> Pending<Execution>;
+
+    /// Keeps the password for `sudo` as long as this connection, or forgets it. `false` for
+    /// one that `sudo` could not take.
+    fn root_password(&self, password: Option<SecretString>) -> bool;
+
+    /// Whether a password for `sudo` is kept.
+    fn knows_root_password(&self) -> bool;
 }
 
 /// How a server proves that it is the one that is meant.

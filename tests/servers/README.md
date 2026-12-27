@@ -36,6 +36,13 @@ server with address `inner`, port 22, and choose the first under "Verbinden übe
 `sluice-files` on `openssh`, with the same password, may only transfer files. A command there
 answers nothing, which Sluice has to tell from a command that did nothing.
 
+## sudo
+
+On `openssh`, three further accounts with the same password may use `sudo`: `sluice-sudo` is
+asked for it, `sluice-rs` too but gets `sudo-rs`, and `sluice-free` is not asked. `sluice` may
+not use it. To try it by hand, log in as `sluice-sudo`, go to `/etc` and open
+`sluice-test.conf`, which only root may read.
+
 ## Server commands and upload on save
 
 Commands run in the login shell of the account, so any line works on `openssh`, such as

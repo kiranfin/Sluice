@@ -26,9 +26,9 @@ mod wire;
 mod tests;
 
 pub use chmod::{Inside, Miss, Missed, ModeJob, ModeReport, ModeRun};
-pub use error::{DirectWrite, RemoteError};
+pub use error::{DirectWrite, NoRoot, RemoteError};
 pub use execution::{
-    Execution, ExecutionEvent, ExecutionEvents, ExecutionPeer, Finish, Input, Stopper,
+    Execution, ExecutionEvent, ExecutionEvents, ExecutionPeer, Finish, Input, Stop, Stopper,
 };
 pub use fs::{Connector, Identity, Pending, RemoteFs};
 pub use gate::{Gate, Passage, Stream};
@@ -39,7 +39,7 @@ pub use plan::{
 pub use questions::{Asked, Prompt, Question, Questions, Reply};
 pub use shell::{Shell, ShellInput, ShellOutput, ShellPeer, ShellRequest};
 pub use target::Target;
-pub use transfer::{Control, Job, Keep, Phase, Receipt, Replace, Unkept, is_temporary};
+pub use transfer::{Control, Job, Keep, Phase, Receipt, Replace, Unkept, Writing, is_temporary};
 
 pub use russh_sftp;
 

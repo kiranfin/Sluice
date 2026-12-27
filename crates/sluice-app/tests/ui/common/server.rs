@@ -14,12 +14,14 @@ use std::{
     time::{Duration, UNIX_EPOCH},
 };
 
+use secrecy::{ExposeSecret as _, SecretString};
 use sluice_core::{Entry, RemotePath, Replaced, Stamp, TerminalSize};
 use sluice_remote::{
     Control, DirectWrite, Execution, Job, Keep, ModeJob, ModeReport, ModeRun, Pending, Phase,
-    Receipt, RemoteError, RemoteFs, Replace, Shell, Unkept,
+    Receipt, RemoteError, RemoteFs, Replace, Shell, Unkept, Writing,
 };
 
+use super::sudo::{Sudo, Word};
 use super::{follows::Follows, login::FakeLogin, runs::Runs, shells::Shells};
 
 /// When the seeded files were last changed.
@@ -95,6 +97,7 @@ pub struct FakeServer {
     pub shells: Shells,
     pub runs: Runs,
     pub follows: Follows,
+    pub sudo: Sudo,
     /// Of every transfer that started, so that a test can let bytes move.
     controls: Mutex<Vec<Arc<Control>>>,
     gate: Mutex<Gate>,
@@ -120,6 +123,7 @@ impl Default for FakeServer {
             shells: Shells::default(),
             runs: Runs::default(),
             follows: Follows::default(),
+            sudo: Sudo::default(),
             controls: Mutex::default(),
             gate: Mutex::default(),
         };
@@ -320,7 +324,7 @@ impl FakeServer {
             Job::Upload {
                 from,
                 to,
-                direct,
+                writing,
                 replace,
                 keep,
             } => {
@@ -336,7 +340,7 @@ impl FakeServer {
                 if !allowed {
                     return Err(RemoteError::Changed(found));
                 }
-                if self.direct_only.load(Ordering::Relaxed) && !direct {
+                if self.direct_only.load(Ordering::Relaxed) && *writing == Writing::Beside {
                     return Err(RemoteError::NeedsDirectWrite(DirectWrite::ClosedFolder));
                 }
                 let unkept = keep.as_ref().map(|keep| self.keep(keep, to));
@@ -346,7 +350,7 @@ impl FakeServer {
                     ..self.store(from, to.as_str(), read)
                 })
             }
-            Job::Download { from, to } => {
+            Job::Download { from, to, .. } => {
                 let node = self.node(from.as_str()).ok_or(RemoteError::NotFound)?;
                 fs::write(to, self.content(from.as_str())).unwrap();
                 // Like the real transfer, the copy keeps the time of the server.
@@ -376,6 +380,8 @@ fn receipt(size: u64, here: i64, there: i64) -> Receipt {
 pub struct FakeFiles {
     pub server: Arc<FakeServer>,
     pub login: Arc<FakeLogin>,
+    /// The password for `sudo` this connection keeps.
+    pub root: Word,
 }
 
 impl RemoteFs for FakeFiles {
@@ -441,6 +447,7 @@ impl RemoteFs for FakeFiles {
     fn transfer(&self, job: Job, control: Arc<Control>) -> Pending<Receipt> {
         let server = self.server.clone();
         let login = self.login.clone();
+        let root = self.root.clone();
         Box::pin(async move {
             server.wait_if(&server.queued).await;
             control.enter(Phase::Running);
@@ -451,6 +458,7 @@ impl RemoteFs for FakeFiles {
             };
             server.wait_if(&server.held).await;
             login.wait(&server, &control).await?;
+            server.sudo.check(&job, &root)?;
             server.copy(&job, read, &control)
         })
     }
@@ -468,5 +476,24 @@ impl RemoteFs for FakeFiles {
     fn follow(&self, path: RemotePath) -> Pending<Execution> {
         let server = self.server.clone();
         Box::pin(async move { Ok(server.follows.follow(&path)) })
+    }
+
+    fn follow_as_root(&self, path: RemotePath) -> Pending<Execution> {
+        let server = self.server.clone();
+        let root = self.root.clone();
+        Box::pin(async move {
+            server.sudo.enter(&root)?;
+            Ok(server.follows.follow(&path))
+        })
+    }
+
+    fn root_password(&self, password: Option<SecretString>) -> bool {
+        let typed = password.map(|password| password.expose_secret().to_owned());
+        *self.root.lock().unwrap() = typed;
+        true
+    }
+
+    fn knows_root_password(&self) -> bool {
+        self.root.lock().unwrap().is_some()
     }
 }

@@ -12,7 +12,7 @@ use sluice_remote::Finish;
 use super::super::{Shell, queue::tool};
 use crate::{
     components::{
-        ActionButton, ButtonKind, OutputRow, Segmented, TextField, output_list, output_said,
+        ActionButton, ButtonKind, OutputRow, Segmented, TextField, output_list, output_offer,
     },
     model::{Log, LogState},
     strings, theme,
@@ -65,14 +65,26 @@ impl Shell {
             .into_any_element()
     }
 
-    fn log_lines(&self, id: u64, cx: &App) -> AnyElement {
+    fn root_offer(&self, id: u64, cx: &mut Context<Self>) -> AnyElement {
+        let live = self.log_connection(cx).is_some();
+        let follow = ActionButton::new("log-root", strings::FOLLOW_AS_ROOT, ButtonKind::Secondary)
+            .icon("lock")
+            .small()
+            .enabled(live)
+            .on_click(cx.listener(move |this, _, _, cx| this.follow_as_root(id, cx)));
+        follow.into_any_element()
+    }
+
+    fn log_lines(&self, id: u64, cx: &mut Context<Self>) -> AnyElement {
         let logs = self.following.logs.clone();
         let Some(log) = logs.read(cx).get(id) else {
             return div().into_any_element();
         };
         // Notes alone leave the place to the words about how the file stands.
         if log.view.is_empty() || !log.view.has_lines() {
-            return output_said(instead(log), cx);
+            let (words, offered) = (instead(log), offers_root(log));
+            let offer = offered.then(|| self.root_offer(id, cx));
+            return output_offer(words, offer, cx);
         }
         let row = move |index, cx: &App| row(logs.read(cx).get(id)?, index);
         output_list(self.following.list.clone(), row, cx)
@@ -169,7 +181,7 @@ impl Shell {
         let why = match &log.state {
             LogState::Following => return None,
             _ if log.view.last_note() == Some(&TailNote::Denied) => return None,
-            LogState::Ended(Finish::NoCommands) => return None,
+            LogState::Ended(Finish::NoCommands) | LogState::AwaitsRoot => return None,
             LogState::Ended(Finish::Lost) => Some(strings::LOG_CONNECTION_LOST),
             LogState::Ended(_) => Some(strings::LOG_ENDED),
             LogState::Refused(_) => None,
@@ -208,6 +220,12 @@ enum Mood {
     Bad,
 }
 
+/// Whether `sudo` could read what the account may not.
+fn offers_root(log: &Log) -> bool {
+    let denied = log.view.last_note() == Some(&TailNote::Denied);
+    log.state == LogState::AwaitsRoot || (denied && !log.root)
+}
+
 fn state_of(log: &Log) -> (SharedString, Mood) {
     if log.view.is_paused() {
         let paused = strings::log_paused(log.view.waiting());
@@ -215,9 +233,12 @@ fn state_of(log: &Log) -> (SharedString, Mood) {
     }
     let text = match (&log.state, log.view.last_note()) {
         (LogState::Refused(_) | LogState::Ended(Finish::NoCommands), _) => strings::NOT_RUN,
-        (_, Some(TailNote::Denied)) => strings::LOG_NOT_READABLE,
+        (LogState::AwaitsRoot, _) | (_, Some(TailNote::Denied)) => strings::LOG_NOT_READABLE,
         (LogState::Ended(_), _) => strings::LOG_INTERRUPTED,
         (LogState::Following, Some(TailNote::Missing | TailNote::Gone)) => strings::LOG_NOT_FOUND,
+        (LogState::Following, _) if log.root => {
+            return (strings::LOG_RUNNING_AS_ROOT.into(), Mood::Plain);
+        }
         (LogState::Following, _) => return (strings::LOG_RUNNING.into(), Mood::Plain),
     };
     (text.into(), Mood::Bad)
@@ -228,7 +249,9 @@ fn instead(log: &Log) -> SharedString {
     match (&log.state, log.view.last_note()) {
         (LogState::Refused(why), _) => why.clone(),
         (LogState::Ended(Finish::NoCommands), _) => strings::NO_COMMANDS.into(),
-        (_, Some(TailNote::Denied)) => strings::log_denied(log.path.name()).into(),
+        (LogState::AwaitsRoot, _) | (_, Some(TailNote::Denied)) => {
+            strings::log_denied(log.path.name()).into()
+        }
         _ if log.view.has_lines() => strings::NOTHING_FITS.into(),
         (_, Some(TailNote::Missing | TailNote::Gone)) => {
             strings::log_missing(log.path.as_str()).into()

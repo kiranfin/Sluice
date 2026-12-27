@@ -1,7 +1,7 @@
 //! Keeping back what an output says before its marker has come.
 
 /// Follows one of the two outputs.
-pub(super) struct Marker {
+pub(in crate::ssh) struct Marker {
     sign: Vec<u8>,
     /// What may still be the start of the sign.
     held: Vec<u8>,
@@ -10,7 +10,7 @@ pub(super) struct Marker {
 
 /// What a piece of output turns out to be.
 #[derive(Debug, PartialEq, Eq)]
-pub(super) enum Passed {
+pub(in crate::ssh) enum Passed {
     /// Nothing to show, or nothing yet.
     Nothing,
     /// Output of the command.
@@ -24,7 +24,7 @@ const START: &[u8] = b"\n";
 const NO_FOLDER: &[u8] = b"-nofolder\n";
 
 impl Marker {
-    pub(super) fn new(sign: &str) -> Self {
+    pub(in crate::ssh) fn new(sign: &str) -> Self {
         Self {
             sign: sign.as_bytes().to_vec(),
             held: Vec::new(),
@@ -32,11 +32,11 @@ impl Marker {
         }
     }
 
-    pub(super) fn has_passed(&self) -> bool {
+    pub(in crate::ssh) fn has_passed(&self) -> bool {
         self.passed
     }
 
-    pub(super) fn pass(&mut self, data: &[u8]) -> Passed {
+    pub(in crate::ssh) fn pass(&mut self, data: &[u8]) -> Passed {
         if self.passed {
             return Passed::Output(data.to_vec());
         }

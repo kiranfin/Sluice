@@ -13,6 +13,19 @@ Work on the server.
   followed as soon as it appears. After a lost connection "Wieder verfolgen" starts again.
 - Up to three logs per server, 10,000 lines each, kept in memory only. A log only reads, so live
   servers ask nothing, and closing the tab ends its logs.
+- Files of root can be edited with `sudo` on SFTP servers. A file that may not be read offers
+  "Mit sudo öffnen" (for another program this is a question), a refused save "Mit sudo
+  speichern", and the question about writing directly offers it as a second way. A log of a
+  file that may not be read offers "Mit sudo verfolgen".
+- Saving with `sudo` keeps what any upload keeps: owner, rights and links stay, a file that
+  changed on the server is a conflict, the old content is kept as an earlier version on this PC
+  and the new one takes its place in one step. A sudoers file is checked first.
+- The password of `sudo` is asked once per connection, kept in memory only and forgotten on
+  disconnecting. A wrong one is never tried again by itself. The editor says "Mit sudo" and the
+  status bar that the password is known. An account that may not use `sudo` is told so, and
+  where `sudo` wants a terminal, Sluice leads there.
+- A file that is closed in a closed folder is no longer offered to be written directly, which
+  could only fail.
 
 ## 0.12.0
 

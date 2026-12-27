@@ -18,6 +18,12 @@ pub const PASSWORD: &str = "sluice-test-password-7f3a";
 pub const CLOSED_USER: &str = "sluice-closed";
 /// The account of the `openssh` server that transfers files and runs no commands.
 pub const FILES_USER: &str = "sluice-files";
+/// The account of the `openssh` server that may use `sudo` with its password.
+pub const SUDO_USER: &str = "sluice-sudo";
+/// The same with `sudo-rs` in place of `sudo`.
+pub const SUDO_RS_USER: &str = "sluice-rs";
+/// The account of the `openssh` server whose `sudo` asks for no password.
+pub const FREE_SUDO_USER: &str = "sluice-free";
 /// The server behind `openssh`, by the name it has there.
 pub const INNER_HOST: &str = "inner";
 /// The account of the `codes` server that logs in with a key and a code.

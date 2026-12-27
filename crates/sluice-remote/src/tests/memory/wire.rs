@@ -272,6 +272,13 @@ impl Wire for MemoryWire {
         }))
     }
 
+    async fn may_write(&self, path: &RemotePath) -> Result<bool, RemoteError> {
+        let state = self.state()?;
+        let there = state.items.get(&Self::real(&state, path.as_str()));
+        let mode = there.and_then(|item| item.node.permissions);
+        Ok(mode.is_none_or(|mode| mode & 0o200 != 0))
+    }
+
     async fn writer(&self, path: &RemotePath, offset: u64) -> Result<Writer, RemoteError> {
         let mut state = self.state()?;
         if offset > 0 && !state.continues_uploads {

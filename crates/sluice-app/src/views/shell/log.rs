@@ -131,6 +131,13 @@ impl Shell {
         Some((session.chosen()?.clone(), Arc::clone(files)))
     }
 
+    fn follow_as_root(&mut self, id: u64, cx: &mut Context<Self>) {
+        if let Some((_, files)) = self.log_connection(cx) {
+            let logs = &self.following.logs;
+            logs.update(cx, |logs, cx| logs.follow_as_root(id, files, cx));
+        }
+    }
+
     fn follow_again(&mut self, id: u64, cx: &mut Context<Self>) {
         if let Some((_, files)) = self.log_connection(cx) {
             let logs = &self.following.logs;

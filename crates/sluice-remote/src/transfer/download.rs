@@ -3,18 +3,18 @@
 use std::{
     io::SeekFrom,
     path::{Path, PathBuf},
-    time::{Duration, UNIX_EPOCH},
 };
 
 use sluice_core::{RemotePath, Stamp};
 use tokio::{
-    fs::{self, File, OpenOptions},
+    fs::{File, OpenOptions},
     io::AsyncSeekExt,
 };
 
 use super::{
     Control, Receipt, Task,
     copy::{CopyError, copy},
+    local::{put_in_place, remove_part, target_of},
     part_name,
 };
 use crate::{
@@ -34,16 +34,6 @@ pub(super) struct Sent {
     target: PathBuf,
     written: PathBuf,
     source: Stamp,
-}
-
-/// The file a link stands for, so that the link stays one.
-async fn target_of(path: &Path) -> Result<PathBuf, RemoteError> {
-    match fs::symlink_metadata(path).await {
-        Ok(metadata) if metadata.is_symlink() => {
-            fs::canonicalize(path).await.map_err(RemoteError::local)
-        }
-        _ => Ok(path.to_owned()),
-    }
 }
 
 impl Download {
@@ -119,45 +109,14 @@ impl<W: Wire> Task<W> for Download {
     }
 
     async fn commit(&mut self, _: &W, sent: Sent) -> Result<Receipt, RemoteError> {
-        let file = File::options()
-            .write(true)
-            .open(&sent.written)
-            .await
-            .map_err(RemoteError::local)?;
-        let arrived = file.metadata().await.map_err(RemoteError::local)?.len();
-        if arrived != sent.source.size {
-            return Err(RemoteError::Incomplete {
-                expected: sent.source.size,
-                actual: arrived,
-            });
-        }
-        let time = sent
-            .source
-            .modified
-            .and_then(|seconds| u64::try_from(seconds).ok())
-            .map(|seconds| UNIX_EPOCH + Duration::from_secs(seconds));
-        if let Some(time) = time {
-            file.into_std()
-                .await
-                .set_modified(time)
-                .map_err(RemoteError::local)?;
-        }
-        fs::rename(&sent.written, &sent.target)
-            .await
-            .map_err(RemoteError::local)?;
+        let receipt = put_in_place(&sent.written, &sent.target, sent.source).await?;
         self.part = None;
-        Ok(Receipt {
-            local: sent.source,
-            server: sent.source,
-            unkept: None,
-        })
+        Ok(receipt)
     }
 
     async fn discard_local(&mut self) {
-        if let Some((part, _)) = self.part.take()
-            && let Err(error) = fs::remove_file(&part).await
-        {
-            tracing::warn!(%error, path = %part.display(), "temporary file left behind");
+        if let Some((part, _)) = self.part.take() {
+            remove_part(&part).await;
         }
     }
 }

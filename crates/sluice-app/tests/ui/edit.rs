@@ -170,12 +170,12 @@ fn a_failed_upload_keeps_the_copy_and_can_be_repeated(cx: &mut TestAppContext) {
     let world = world();
     let mut app = connected(&world, cx);
     let copy = edit(&mut app, &world, NOTES);
-    let refused = &world.server().refused;
-    refused.lock().unwrap().insert("notes.txt".into());
+    let lost = &world.server().lost;
+    lost.store(true, Ordering::Relaxed);
 
     save(&mut app, &copy, "mine");
     assert_eq!(fs::read_to_string(&copy).unwrap(), "mine");
-    refused.lock().unwrap().clear();
+    lost.store(false, Ordering::Relaxed);
     app.click("edit-retry");
 
     assert_eq!(world.server().size(REMOTE), Some(4));
@@ -186,8 +186,8 @@ fn finishing_with_unsent_changes_asks_and_keeps_them(cx: &mut TestAppContext) {
     let world = world();
     let mut app = connected(&world, cx);
     let copy = edit(&mut app, &world, NOTES);
-    let refused = &world.server().refused;
-    refused.lock().unwrap().insert("notes.txt".into());
+    let lost = &world.server().lost;
+    lost.store(true, Ordering::Relaxed);
     save(&mut app, &copy, "mine");
 
     app.click("edit-done");

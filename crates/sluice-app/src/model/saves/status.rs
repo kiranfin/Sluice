@@ -9,7 +9,7 @@ use std::{
 
 use gpui_kit::{Context, Task};
 use sluice_core::{RemotePath, ServerId};
-use sluice_remote::{Job, RemoteFs};
+use sluice_remote::{Job, RemoteFs, Writing};
 
 use super::{
     Saves,
@@ -40,9 +40,9 @@ impl Saves {
         let transferred = Seen::transferred(arrived.local);
         let (local, seen, ours) = match &arrived.job {
             Job::Upload {
-                from, to, direct, ..
+                from, to, writing, ..
             } => {
-                if *direct {
+                if *writing == Writing::Direct {
                     watched.direct.insert(to.as_str().to_owned());
                 }
                 let queued = watched.queued.remove(to.as_str());

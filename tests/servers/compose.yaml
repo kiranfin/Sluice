@@ -15,6 +15,10 @@ services:
       SLUICE_TEST_CLOSED_USER: sluice-closed
       # An account that only transfers files and runs no commands.
       SLUICE_TEST_FILES_USER: sluice-files
+      # Accounts that may use sudo: with a password, the same with sudo-rs, and without one.
+      SLUICE_TEST_SUDO_USER: sluice-sudo
+      SLUICE_TEST_RS_USER: sluice-rs
+      SLUICE_TEST_FREE_USER: sluice-free
     volumes:
       - ./generated:/generated
     ports:

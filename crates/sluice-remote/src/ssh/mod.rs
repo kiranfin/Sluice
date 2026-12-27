@@ -4,6 +4,7 @@ mod auth;
 mod exec;
 mod host_key;
 mod line;
+pub(crate) mod root;
 mod shell;
 mod socket;
 #[cfg(test)]

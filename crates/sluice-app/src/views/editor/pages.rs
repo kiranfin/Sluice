@@ -48,6 +48,7 @@ impl EditorView {
         match edit.page() {
             Some(Page::Loading) | None => Self::loading(edit, cx),
             Some(Page::Unloaded(reason)) => Self::unloaded(edit, reason.clone(), cx),
+            Some(Page::Denied) => Self::denied(edit, cx),
             Some(Page::NotText) => Self::not_text(edit, cx),
             Some(Page::Text(file)) => {
                 let large = Opening::of(file.text.len() as u64) != Opening::Colored;
@@ -58,25 +59,73 @@ impl EditorView {
 
     /// The bar above the text after an upload that did not arrive.
     fn not_sent(edit: &Edit, cx: &Context<Self>) -> Option<AnyElement> {
-        let EditState::Failed(reason) = &edit.state else {
-            return None;
-        };
         let id = edit.id;
-        let again = ActionButton::new(
-            "editor-resend",
-            strings::EDITOR_RETRY,
-            ButtonKind::Secondary,
-        )
-        .on_click(cx.listener(move |this, _, window, cx| {
-            this.edits.update(cx, |edits, cx| edits.upload(id, cx));
-            this.take_keyboard(window, cx);
-        }));
+        let (reason, button) = match &edit.state {
+            EditState::Failed(reason) => {
+                let again = ActionButton::new(
+                    "editor-resend",
+                    strings::EDITOR_RETRY,
+                    ButtonKind::Secondary,
+                );
+                let again = again.on_click(cx.listener(move |this, _, window, cx| {
+                    this.edits.update(cx, |edits, cx| edits.upload(id, cx));
+                    this.take_keyboard(window, cx);
+                }));
+                (reason.to_string(), again)
+            }
+            EditState::AwaitsRoot => {
+                let look = (
+                    "editor-save-root",
+                    strings::SAVE_AS_ROOT,
+                    ButtonKind::Secondary,
+                );
+                let root = Self::root_button(look, id, cx);
+                (strings::DENIED.to_owned(), root)
+            }
+            _ => return None,
+        };
         let bar = strip(
-            strings::not_sent(reason),
-            Some(again.into_any_element()),
+            strings::not_sent(&reason),
+            Some(button.into_any_element()),
             cx,
         );
         Some(div().p(px(6.)).child(bar).into_any_element())
+    }
+
+    /// The button that goes on with `sudo`.
+    fn root_button(
+        (button, label, kind): (&'static str, &'static str, ButtonKind),
+        id: u64,
+        cx: &Context<Self>,
+    ) -> ActionButton {
+        ActionButton::new(button, label, kind)
+            .icon("lock")
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.edits.update(cx, |edits, cx| edits.use_root(id, cx));
+                this.take_keyboard(window, cx);
+            }))
+    }
+
+    /// The page of a file that only `sudo` may read.
+    fn denied(edit: &Edit, cx: &Context<Self>) -> AnyElement {
+        let id = edit.id;
+        let again = ActionButton::new("editor-retry", strings::EDITOR_RETRY, ButtonKind::Secondary)
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.edits.update(cx, |edits, cx| edits.reload(id, cx));
+            }));
+        let look = (
+            "editor-open-root",
+            strings::OPEN_AS_ROOT,
+            ButtonKind::Primary,
+        );
+        let root = Self::root_button(look, id, cx);
+        let color = theme::current(cx).colors.muted;
+        middle("editor-denied", cx)
+            .child(icon("lock", color).size(px(28.)))
+            .child(heading(strings::not_loaded_title(edit.name()), cx))
+            .child(sentence(strings::DENIED.into()))
+            .child(buttons([again, root]))
+            .into_any_element()
     }
 
     fn text(&self, edit: &Edit, large: bool, cx: &Context<Self>) -> AnyElement {

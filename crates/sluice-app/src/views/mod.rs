@@ -12,6 +12,7 @@ mod search;
 mod servers;
 mod settings;
 mod shell;
+mod sudo;
 mod terminal;
 mod trust;
 mod versions;

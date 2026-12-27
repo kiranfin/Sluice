@@ -14,8 +14,9 @@ use tokio::sync::mpsc;
 use tokio::time::{Instant, sleep_until};
 
 use super::{Connection, protocol};
-use crate::{Execution, ExecutionEvent, ExecutionPeer, Finish, RemoteError};
-use marker::{Marker, Passed};
+use crate::{Execution, ExecutionEvent, ExecutionPeer, Finish, RemoteError, Stop};
+pub(super) use marker::{Marker, Passed};
+pub(super) use script::FOLLOW;
 
 /// Goes to the folder and becomes the login shell, which runs the line. Its words: the
 /// marker, the folder or nothing, the announcement and the line. `sh` runs it, because the
@@ -64,7 +65,7 @@ impl Connection {
 }
 
 /// A word that no output holds by chance.
-fn new_marker() -> String {
+pub(super) fn new_marker() -> String {
     format!("sluice-{}", unique_id())
 }
 
@@ -117,9 +118,13 @@ async fn run(
             }
             asked = stops.recv(), if stoppable => {
                 stoppable = false;
-                if asked.is_some() {
+                if let Some(asked) = asked {
                     state.stop();
-                    if let Err(error) = write.signal(Sig::TERM).await {
+                    let signal = match asked {
+                        Stop::Ask => Sig::TERM,
+                        Stop::Kill => Sig::KILL,
+                    };
+                    if let Err(error) = write.signal(signal).await {
                         tracing::warn!(%error, "the signal to end was not sent");
                     }
                 }

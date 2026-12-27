@@ -212,6 +212,10 @@ impl Session {
 
     /// Drops what only counted for the login that is over.
     fn forget_way(&mut self) {
+        // What still holds the old connection gets no root rights with it any more.
+        if let Phase::Connected(files) = &self.phase {
+            files.root_password(None);
+        }
         self.way.clear();
         self.step = 0;
         self.gate = None;

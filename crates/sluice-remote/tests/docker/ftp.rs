@@ -10,7 +10,7 @@ use crate::support::{Sandbox, pattern};
 use sluice_core::{EntryKind, HostKey};
 use sluice_remote::{
     Connector, Control, Identity, Job, NetworkConnector, Questions, RemoteError, Replace, Skip,
-    plan_download,
+    Writing, plan_download,
 };
 
 fn modified(path: &Path) -> u64 {
@@ -42,6 +42,7 @@ async fn a_round_trip_keeps_content_time_and_permissions() {
         let download = Job::Download {
             from: target.clone(),
             to: back.clone(),
+            root: false,
         };
         account.run(download).await.expect("download");
 
@@ -122,7 +123,7 @@ async fn a_read_only_folder_asks_for_direct_writing() {
         let direct = Job::Upload {
             from: source.clone(),
             to: target.clone(),
-            direct: true,
+            writing: Writing::Direct,
             replace: Replace::Any,
             keep: None,
         };

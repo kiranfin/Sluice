@@ -1,6 +1,6 @@
 //! Saving the old file on this PC before an upload replaces it.
 
-use sluice_core::{RemotePath, Replaced, ServerId, Stamp, Vault, VersionRules};
+use sluice_core::{Draft, RemotePath, Replaced, ServerId, Stamp, Vault, VersionRules};
 use tokio::{fs::File, io::AsyncReadExt as _};
 
 use super::{Upload, place::stamp_of};
@@ -43,10 +43,10 @@ impl Keep {
         old: Node,
     ) -> Result<Option<Unkept>, RemoteError> {
         let largest = self.rules.largest();
-        let too_large = Ok(Some(Unkept::TooLarge(self.rules.largest_mb)));
-        if old.size > largest {
-            return too_large;
-        }
+        let draft = match self.draft(old.size)? {
+            Ok(draft) => draft,
+            Err(unkept) => return Ok(Some(unkept)),
+        };
         let reader = match wire.reader(target, 0).await {
             // We know the file is there, so both mean that it is kept from us.
             Err(RemoteError::PermissionDenied | RemoteError::NotFound) => {
@@ -54,7 +54,6 @@ impl Keep {
             }
             opened => opened?,
         };
-        let draft = self.vault.draft().map_err(no_room)?;
         let mut file = File::create(draft.path()).await.map_err(no_room)?;
         // One more than allowed tells a file that has grown meanwhile.
         let mut reader = reader.take(largest + 1);
@@ -69,7 +68,7 @@ impl Keep {
         let arrived = file.metadata().await.map_err(no_room)?.len();
         drop(file);
         if arrived > largest {
-            return too_large;
+            return Ok(Some(self.too_large()));
         }
         if arrived < old.size {
             return Err(RemoteError::Incomplete {
@@ -77,8 +76,31 @@ impl Keep {
                 actual: arrived,
             });
         }
+        self.store(draft, path, old.modified).await?;
+        Ok(None)
+    }
+
+    fn too_large(&self) -> Unkept {
+        Unkept::TooLarge(self.rules.largest_mb)
+    }
+
+    /// Where the old content of this size goes, unless it is too large to be kept.
+    pub(crate) fn draft(&self, size: u64) -> Result<Result<Draft, Unkept>, RemoteError> {
+        if size > self.rules.largest() {
+            return Ok(Err(self.too_large()));
+        }
+        self.vault.draft().map(Ok).map_err(no_room)
+    }
+
+    /// Takes a complete old content of `path` into the versions.
+    pub(crate) async fn store(
+        &self,
+        draft: Draft,
+        path: &RemotePath,
+        modified: Option<i64>,
+    ) -> Result<(), RemoteError> {
         let (vault, server, rules) = (self.vault.clone(), self.server.clone(), self.rules);
-        let (path, modified) = (path.clone(), old.modified);
+        let path = path.clone();
         let kept = tokio::task::spawn_blocking(move || {
             let replaced = Replaced {
                 server: &server,
@@ -87,8 +109,7 @@ impl Keep {
             };
             vault.keep(&draft, replaced, rules)
         });
-        kept.await.map_err(no_room)?.map_err(no_room)?;
-        Ok(None)
+        kept.await.map_err(no_room)?.map_err(no_room)
     }
 }
 
@@ -120,6 +141,7 @@ impl Upload {
     }
 }
 
-fn no_room(error: impl std::fmt::Display) -> RemoteError {
+/// The old content could not be saved, so nothing may be replaced.
+pub(crate) fn no_room(error: impl std::fmt::Display) -> RemoteError {
     RemoteError::NoVersion(error.to_string())
 }

@@ -9,7 +9,7 @@ use jiff::tz::TimeZone;
 
 use super::{EditorView, Open};
 use crate::{
-    components::{ActionButton, ButtonKind, TextButton},
+    components::{ActionButton, ButtonKind, TextButton, root_mark},
     format,
     model::{Edit, EditState, Page},
     strings, theme,
@@ -70,6 +70,7 @@ impl EditorView {
             ),
             part("editor-size", format::size(bytes).into()),
         ];
+        parts.extend(edit.uses_root().then(|| root_mark("editor-root", cx)));
         parts.push(Self::save_state(open, edit, cx));
         parts.extend(Self::buttons(open, edit, cx));
         parts
@@ -83,7 +84,9 @@ impl EditorView {
             _ if open.trouble.is_some() => (open.trouble.unwrap_or_default().into(), c.bad),
             _ if dirty => (strings::UNSAVED.into(), c.muted),
             // Why is said above the text.
-            EditState::Failed(_) | EditState::Held => (strings::NOT_SENT.into(), c.bad),
+            EditState::Failed(_) | EditState::Held | EditState::AwaitsRoot => {
+                (strings::NOT_SENT.into(), c.bad)
+            }
             _ => match edit.uploaded_at {
                 Some(at) => {
                     let when = format::clock(at, &TimeZone::system());

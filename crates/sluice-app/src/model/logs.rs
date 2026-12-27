@@ -3,9 +3,13 @@
 
 use std::{sync::Arc, time::Duration};
 
-use gpui_kit::{AsyncApp, Context, SharedString, WeakEntity};
+use gpui_kit::{AsyncApp, Context, EventEmitter, SharedString, WeakEntity};
 use sluice_core::{LogFilter, LogView, RemotePath, ServerId};
-use sluice_remote::{Execution, ExecutionEvent, ExecutionEvents, Finish, Input, RemoteFs};
+use sluice_remote::{
+    Execution, ExecutionEvent, ExecutionEvents, Finish, Input, RemoteError, RemoteFs,
+};
+
+use super::{RootJob, SudoAsk, SudoProblem};
 
 /// How many files of one server can be followed at once.
 const MOST_LOGS: usize = 3;
@@ -24,6 +28,8 @@ pub enum LogState {
     Ended(Finish),
     /// It could not be started; the message says why.
     Refused(SharedString),
+    /// `sudo` could not go on without the user.
+    AwaitsRoot,
 }
 
 /// One followed file.
@@ -38,6 +44,8 @@ pub struct Log {
     pub view: LogView,
     /// How following it stands.
     pub state: LogState,
+    /// Whether it is followed with `sudo`.
+    pub root: bool,
     /// Counts the times it was followed, so that an earlier one no longer reports.
     round: u64,
     /// Keeps `tail` running; letting go of it ends that.
@@ -50,6 +58,8 @@ pub struct Logs {
     all: Vec<Log>,
     next_id: u64,
 }
+
+impl EventEmitter<SudoAsk> for Logs {}
 
 impl Logs {
     /// The logs of a server.
@@ -90,6 +100,7 @@ impl Logs {
             path,
             view: LogView::default(),
             state: LogState::Following,
+            root: false,
             round: 0,
             input: None,
         });
@@ -101,6 +112,13 @@ impl Logs {
     pub fn follow_again(&mut self, id: u64, files: Arc<dyn RemoteFs>, cx: &mut Context<Self>) {
         self.change(id, cx, |log| log.view.again());
         self.follow(id, files, cx);
+    }
+
+    /// Follows a file with `sudo` from now on. Also the next try once the password is
+    /// known.
+    pub fn follow_as_root(&mut self, id: u64, files: Arc<dyn RemoteFs>, cx: &mut Context<Self>) {
+        self.change(id, cx, |log| log.root = true);
+        self.follow_again(id, files, cx);
     }
 
     /// Ends a log and forgets its lines.
@@ -138,8 +156,13 @@ impl Logs {
         };
         log.round += 1;
         log.state = LogState::Following;
-        let (round, path) = (log.round, log.path.clone());
-        cx.spawn(async move |this, cx| match files.follow(path).await {
+        let round = log.round;
+        let work = if log.root {
+            files.follow_as_root(log.path.clone())
+        } else {
+            files.follow(log.path.clone())
+        };
+        cx.spawn(async move |this, cx| match work.await {
             Ok(Execution {
                 input, mut events, ..
             }) => {
@@ -149,10 +172,11 @@ impl Logs {
                 }
             }
             Err(error) => {
-                let why = crate::strings::remote_error(&error);
+                let refuse = |this: &mut Self, cx: &mut Context<Self>| {
+                    this.refuse((id, round), &error, files, cx);
+                };
                 // Nobody is left to tell once the window is gone.
-                this.update(cx, |this, cx| this.refuse((id, round), why, cx))
-                    .ok();
+                this.update(cx, refuse).ok();
             }
         })
         .detach();
@@ -219,10 +243,28 @@ impl Logs {
         true
     }
 
-    fn refuse(&mut self, of: (u64, u64), why: SharedString, cx: &mut Context<Self>) {
-        if let Some(log) = self.current(of) {
-            log.state = LogState::Refused(why);
-            cx.notify();
-        }
+    /// Notes why a file is not followed. What only `sudo` lacks is asked for.
+    fn refuse(
+        &mut self,
+        of: (u64, u64),
+        error: &RemoteError,
+        files: Arc<dyn RemoteFs>,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(log) = self.current(of) else {
+            return;
+        };
+        cx.notify();
+        let Some(problem) = SudoProblem::of(error) else {
+            log.state = LogState::Refused(crate::strings::remote_error(error));
+            return;
+        };
+        log.state = LogState::AwaitsRoot;
+        cx.emit(SudoAsk {
+            job: RootJob::Log(log.id),
+            server: log.server.clone(),
+            files,
+            problem,
+        });
     }
 }

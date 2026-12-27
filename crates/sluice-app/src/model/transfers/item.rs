@@ -6,6 +6,7 @@ use gpui_kit::SharedString;
 use sluice_core::{Rate, ServerId};
 use sluice_remote::{
     Control, DirectWrite, Job, Phase, PlannedFile, Receipt, RemoteError, RemoteFs, Replace, Unkept,
+    Writing,
 };
 
 use crate::strings;
@@ -103,16 +104,18 @@ impl TransferItem {
     pub(super) fn follow_up(&mut self, receipt: &Receipt) -> Option<Request> {
         let mut next = *self.again.take()?;
         if let (
-            Job::Upload { direct, .. },
+            Job::Upload { writing, .. },
             Job::Upload {
-                direct: now,
+                writing: now,
                 replace,
                 keep: None,
                 ..
             },
         ) = (&self.job, &mut next.planned.job)
         {
-            *now |= *direct;
+            if *writing == Writing::Direct {
+                *now = Writing::Direct;
+            }
             if *replace != Replace::Any {
                 *replace = Replace::Only(receipt.server);
             }
@@ -219,8 +222,8 @@ impl TransferItem {
     }
 
     pub(super) fn write_directly(&mut self) {
-        if let Job::Upload { direct, .. } = &mut self.job {
-            *direct = true;
+        if let Job::Upload { writing, .. } = &mut self.job {
+            *writing = Writing::Direct;
         }
     }
 }
@@ -251,7 +254,7 @@ mod tests {
         let upload = Job::Upload {
             from: "site/index.html".into(),
             to: RemotePath::parse("/srv/index.html"),
-            direct: false,
+            writing: Writing::Beside,
             replace: Replace::Any,
             keep: None,
         };
@@ -261,6 +264,7 @@ mod tests {
         let download = Job::Download {
             from: RemotePath::parse("/srv/index.html"),
             to: "site/index.html".into(),
+            root: false,
         };
         assert!(same_target((&web, &download), (&db, &download)));
     }

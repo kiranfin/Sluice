@@ -6,7 +6,7 @@
 use std::{fs, path::PathBuf, sync::Arc};
 
 use sluice_core::{RemotePath, ServerId, Store, Vault, VersionRules};
-use sluice_remote::{Control, Job, Keep, RemoteFs, Replace};
+use sluice_remote::{Control, Job, Keep, RemoteFs, Replace, Writing};
 
 use crate::account::{ALL, Account, PUREFTPD};
 use crate::support::{Proxy, Sandbox, TempFolder, pattern};
@@ -45,6 +45,7 @@ async fn there(files: &Arc<dyn RemoteFs>, path: &RemotePath, local: &TempFolder)
     let download = Job::Download {
         from: path.clone(),
         to: back.clone(),
+        root: false,
     };
     run(files, download).await;
     content(&back)
@@ -62,7 +63,11 @@ async fn replace_and_restore(
     let job = Job::Upload {
         from: local.file("new", new),
         to: target.clone(),
-        direct,
+        writing: if direct {
+            Writing::Direct
+        } else {
+            Writing::Beside
+        },
         replace: Replace::Any,
         keep: Some(keep.clone()),
     };

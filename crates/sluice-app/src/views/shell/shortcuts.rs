@@ -33,6 +33,7 @@ impl Shell {
     pub(super) fn asks_first(&self, cx: &Context<Self>) -> bool {
         let tab = self.tabs.front();
         let about_tab = tab.session.read(cx).awaits_user()
+            || self.sudo.read(cx).is_open(cx)
             || tab.files.read(cx).has_question()
             || tab.files.read(cx).is_comparing()
             || self.transfers.read(cx).awaiting_direct().next().is_some();

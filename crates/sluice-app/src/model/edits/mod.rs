@@ -5,6 +5,7 @@ mod compare;
 mod download;
 mod end;
 mod item;
+mod root;
 mod upload;
 mod watch;
 mod workspace;
@@ -21,7 +22,7 @@ pub use item::{Edit, EditState};
 
 pub(super) use self::workspace::Workspace;
 use self::workspace::leftovers;
-use super::Catalog;
+use super::{Catalog, SudoAsk};
 use crate::{services::Services, strings};
 
 /// A save has arrived on a server.
@@ -37,6 +38,8 @@ pub enum EditQuestion {
     Conflict(u64),
     /// The folder takes no temporary file.
     Direct(u64),
+    /// Only `sudo` could go on, with a file for another program.
+    Root(u64),
     /// Ending it would leave changes that are not on the server.
     Finish(u64),
     /// An earlier run left changes behind.
@@ -59,6 +62,7 @@ pub struct Edits {
 }
 
 impl EventEmitter<Uploaded> for Edits {}
+impl EventEmitter<SudoAsk> for Edits {}
 
 impl Edits {
     /// Starts with what an earlier run left behind.

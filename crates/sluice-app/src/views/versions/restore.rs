@@ -4,7 +4,7 @@ use std::path::Path;
 
 use gpui_kit::{Context, SharedString};
 use sluice_core::{RemotePath, ServerId, Stamp};
-use sluice_remote::{Job, PlannedFile, Replace};
+use sluice_remote::{Job, PlannedFile, Replace, Writing};
 
 use super::{Subject, VersionsView};
 use crate::{
@@ -72,7 +72,7 @@ impl VersionsView {
                     job: Job::Upload {
                         from: copy.file().to_owned(),
                         to: subject.path.clone(),
-                        direct: false,
+                        writing: Writing::Beside,
                         replace: Replace::Any,
                         keep: None,
                     },

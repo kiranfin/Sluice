@@ -36,6 +36,7 @@ mod queue;
 mod quit;
 mod search;
 mod servers;
+mod sudo;
 mod tab_strip;
 mod tabs;
 mod terminal;

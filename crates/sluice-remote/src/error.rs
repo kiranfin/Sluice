@@ -11,6 +11,19 @@ pub enum DirectWrite {
     Permissions,
 }
 
+/// Why sudo does not run anything here.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NoRoot {
+    /// The account may not use it, or not for this.
+    NotAllowed,
+    /// It only runs in a terminal.
+    NeedsTerminal,
+    /// The server has none.
+    Missing,
+    /// It said something else, or nothing for too long.
+    Unanswered,
+}
+
 /// Everything that can go wrong, in the terms the app needs to react.
 #[derive(Debug, thiserror::Error)]
 pub enum RemoteError {
@@ -83,6 +96,18 @@ pub enum RemoteError {
     /// The server does not say clearly enough where a link leads.
     #[error("the link cannot be followed")]
     LinkUnfollowed,
+    /// sudo asks for the password of the account and none that works is known.
+    #[error("sudo asks for the password")]
+    NeedsRootPassword {
+        /// The one that was known did not work and has been forgotten.
+        rejected: bool,
+    },
+    /// sudo cannot be used.
+    #[error("sudo cannot be used: {0:?}")]
+    NoRoot(NoRoot),
+    /// `visudo` refuses the new sudoers file, so nothing was changed; holds what it says.
+    #[error("visudo refuses the file: {0}")]
+    BrokenSudoers(String),
     /// The server takes logins but offers no shell.
     #[error("the server offers no shell")]
     NoShell,

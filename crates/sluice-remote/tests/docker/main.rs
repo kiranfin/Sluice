@@ -18,5 +18,6 @@ mod permissions;
 mod relogin;
 mod shell;
 mod ssh;
+mod sudo;
 mod transfer;
 mod versions;

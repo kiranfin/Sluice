@@ -6,6 +6,7 @@ use gpui_kit::{
     Window, base::Button, div, prelude::FluentBuilder as _, px,
 };
 
+use super::icon;
 use crate::theme;
 
 /// How much a button draws the eye.
@@ -29,6 +30,7 @@ pub struct ActionButton {
     id: ElementId,
     label: SharedString,
     kind: ButtonKind,
+    icon: Option<&'static str>,
     small: bool,
     enabled: bool,
     shrinking: bool,
@@ -42,11 +44,19 @@ impl ActionButton {
             id: id.into(),
             label: label.into(),
             kind,
+            icon: None,
             small: false,
             enabled: true,
             shrinking: false,
             on_click: None,
         }
+    }
+
+    /// For an action whose sign says something that its words should not have to.
+    #[must_use]
+    pub fn icon(mut self, name: &'static str) -> Self {
+        self.icon = Some(name);
+        self
     }
 
     /// For lines that are too low for the usual size.
@@ -128,6 +138,10 @@ impl RenderOnce for ActionButton {
             })
             .active(|style| style.opacity(0.8))
             .when_some(self.on_click, Button::on_click)
+            .gap(px(6.))
+            .when_some(self.icon, |this, name| {
+                this.child(icon(name, text).size(px(14.)))
+            })
             .map(|this| {
                 if self.shrinking {
                     this.child(div().min_w_0().truncate().child(self.label))

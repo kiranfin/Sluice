@@ -43,6 +43,9 @@ pub(super) struct Record {
     pub(super) uploaded: Option<FileState>,
     /// Whether the editor inside Sluice has it.
     pub(super) built_in: bool,
+    /// Whether it is read and written with `sudo`: a later run must not replace it without,
+    /// which could take the file away from its owner.
+    pub(super) root: bool,
 }
 
 /// The folder of one edit, held as long as this value lives.

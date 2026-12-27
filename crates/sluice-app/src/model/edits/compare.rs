@@ -35,7 +35,11 @@ impl Edits {
             old: Version {
                 title: strings::server_now(&edit.server_name).into(),
                 stamp: Some(found),
-                source: Origin::Server(files, edit.remote.clone()),
+                source: if edit.uses_root() {
+                    Origin::Rooted(files, edit.remote.clone())
+                } else {
+                    Origin::Server(files, edit.remote.clone())
+                },
             },
             new: Version {
                 title: strings::YOUR_VERSION.into(),
