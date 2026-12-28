@@ -1,6 +1,7 @@
 //! Screens of the app. They lay out components and forward what the user does.
 
 mod areas;
+mod changelog;
 mod compare;
 mod diff;
 mod editor;
@@ -19,6 +20,7 @@ mod shell;
 mod sudo;
 mod terminal;
 mod trust;
+mod updates;
 mod versions;
 
 pub use shell::Shell;

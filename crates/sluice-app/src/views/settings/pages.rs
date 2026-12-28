@@ -122,6 +122,7 @@ impl SettingsDialog {
             (SettingsPage::Editor, strings::PAGE_EDITOR.get()),
             (SettingsPage::Versions, strings::PAGE_VERSIONS.get()),
             (SettingsPage::Keys, strings::PAGE_KEYS.get()),
+            (SettingsPage::Updates, strings::PAGE_UPDATES.get()),
         ];
         let view = cx.entity();
         let list = Segmented::new("settings-page", &options, page, move |picked, _, cx| {
@@ -143,6 +144,7 @@ impl SettingsDialog {
             SettingsPage::Editor => self.editor(choices, cx),
             SettingsPage::Versions => self.versions(choices, cx),
             SettingsPage::Keys => self.keys(cx),
+            SettingsPage::Updates => self.update_page(cx),
         };
         div()
             .h(px(HEIGHT))

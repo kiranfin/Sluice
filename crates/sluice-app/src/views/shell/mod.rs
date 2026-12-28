@@ -35,6 +35,7 @@ mod tabs;
 mod terminal_place;
 mod terminal_window;
 mod toolbar;
+mod updating;
 
 use gpui_kit::{
     AnyElement, AnyWindowHandle, App, AppContext as _, Context, Entity, FocusHandle, Subscription,
@@ -44,6 +45,7 @@ use sluice_core::ServerId;
 
 use super::{
     areas,
+    changelog::Changelog,
     diff::DiffView,
     editor::EditorView,
     overview::Overview,
@@ -67,6 +69,7 @@ use running::Running;
 use sidebar::Sidebar;
 use tabs::Tabs;
 use terminal_place::TerminalDock;
+use updating::Updating;
 
 /// Root view of the app.
 pub struct Shell {
@@ -97,6 +100,8 @@ pub struct Shell {
     search: Entity<SearchDialog>,
     /// Every key there is.
     overview: Entity<Overview>,
+    /// What changed in every version.
+    changelog: Entity<Changelog>,
     /// The editor inside Sluice, which lies over the page while a file is open in it.
     editor: Entity<EditorView>,
     /// The differences of two versions, over whatever asked for them.
@@ -105,6 +110,8 @@ pub struct Shell {
     versions: Entity<VersionsView>,
     /// What `sudo` asks for.
     sudo: Entity<SudoDialog>,
+    /// Newer versions of Sluice.
+    updating: Updating,
     /// The open menu of the title line.
     menu: Option<(Menu, OpenMenu)>,
     /// The menu that was open when the button went down on a menu title.
@@ -131,26 +138,24 @@ impl Shell {
     pub fn new(services: Services, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let catalog = Self::load(&services, cx);
         let transfers = cx.new(|cx| Transfers::new(catalog.clone(), cx));
+        let updating = Self::updating(&services, &catalog, window, cx);
         let (settings, search, overview) =
-            Self::dialogs(&services, &catalog, &transfers, window, cx);
+            Self::dialogs(&services, &catalog, &transfers, &updating.model, window, cx);
+        let changelog = Self::changelog_dialog(cx);
         let servers = cx.new(|cx| Servers::new(services.clone(), catalog.clone(), window, cx));
         Self::follow_other_instances(window, cx);
         Self::guard_closing(window, cx);
-        cx.observe(&transfers, |_, _, cx| cx.notify()).detach();
-        Self::follow_queue_end(&transfers, window, cx);
-        Self::follow_login_wishes(&transfers, window, cx);
+        Self::follow_transfers(&transfers, window, cx);
         let edits = cx.new(|_| Edits::new(services.clone(), catalog.clone()));
         let following = Following::new(window, cx);
         let running = Running::new(&services, &catalog, &transfers, cx);
-        let logs = &following.logs;
-        let (editor, sudo) =
-            Self::editor_dialogs(&edits, &catalog, &running.saves, logs, window, cx);
+        let (saves, logs) = (&running.saves, &following.logs);
+        let (editor, sudo) = Self::editor_dialogs(&edits, &catalog, saves, logs, window, cx);
         let (diff, versions) = Self::version_dialogs(&services, &catalog, &transfers, cx);
         Self::follow_servers(&catalog, &servers, window, cx);
         let keys = Self::follow_keys(cx);
         let place = catalog.read(cx).settings().layout.terminal_place;
         Self::follow_uploads(&transfers, &running.runs, window, cx);
-        let archives = Self::follow_archives(window, cx);
         let mut this = Self {
             services,
             catalog,
@@ -158,7 +163,7 @@ impl Shell {
             edits,
             running,
             following,
-            archives,
+            archives: Self::follow_archives(window, cx),
             tabs: Tabs::default(),
             lower: Lower::default(),
             sidebar: Sidebar::new(cx),
@@ -169,10 +174,12 @@ impl Shell {
             settings,
             search,
             overview,
+            changelog,
             editor,
             diff,
             versions,
             sudo,
+            updating,
             menu: None,
             pressed_menu: None,
             context: None,
@@ -219,6 +226,17 @@ impl Shell {
             this.managed(event, window, cx);
         })
         .detach();
+    }
+
+    /// Follows the queue: what it shows, how it ends and whom it asks to log in.
+    fn follow_transfers(
+        transfers: &Entity<Transfers>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        cx.observe(transfers, |_, _, cx| cx.notify()).detach();
+        Self::follow_queue_end(transfers, window, cx);
+        Self::follow_login_wishes(transfers, window, cx);
     }
 
     /// Another instance may have saved something while this one was in the background.

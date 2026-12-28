@@ -148,8 +148,8 @@ fn theme_language_and_a_key_are_changed(cx: &mut TestAppContext) {
     let before = background(&mut app);
 
     app.press("ctrl-,");
-    // From the first page past the other four to the fields of the page: language, theme.
-    for _ in 0..6 {
+    // From the first page past the other five to the fields of the page: language, theme.
+    for _ in 0..7 {
         app.press("tab");
     }
     app.press("down");

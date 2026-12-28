@@ -5,6 +5,7 @@ mod aftermath;
 mod agent_key;
 mod appearance;
 mod archive;
+mod changelog;
 mod compare;
 mod contrast;
 mod copied;
@@ -34,6 +35,7 @@ mod permissions;
 mod picture;
 mod profile;
 mod rate;
+mod release;
 mod remote_path;
 mod retry;
 mod route;
@@ -67,6 +69,7 @@ pub use archive::{
     ArchiveContents, ArchiveKind, ArchiveReading, ListingFormat, MOST_ARCHIVE_ENTRIES,
     MOST_PACKED_LETTERS, NAMED_ENTRIES, Refusal, bare_name, fits_one_command, free_name, named_as,
 };
+pub use changelog::{NoteBlock, VersionNotes, release_notes, versions_noted};
 pub use compare::{Mark, Stamp, compare};
 pub use contrast::{CONTRAST_LIMIT, Contrast, Note};
 pub use copied::{path_lines, scp_command};
@@ -100,6 +103,9 @@ pub use picture::{
 };
 pub use profile::{Login, Protocol, ServerId, ServerProfile, unique_id};
 pub use rate::{Rate, TimeLeft};
+pub use release::{
+    PROJECT_PAGE, Release, SIGNATURE_FILE, SUMS_FILE, Version, checksum_of, is_offered,
+};
 pub use remote_path::RemotePath;
 pub use retry::{PARALLEL_TRANSFERS, retry_delay};
 pub use route::{RouteError, may_jump_through, reached_through, route};

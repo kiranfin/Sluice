@@ -4,14 +4,15 @@ use gpui_kit::{AnyElement, AppContext as _, Context, Entity, IntoElement as _, W
 
 use super::Shell;
 use crate::{
-    model::{Catalog, Edits, Logs, SavedHere, Saves, Transfers, Versions},
+    model::{Catalog, Edits, Logs, SavedHere, Saves, Transfers, Updates, Versions},
     services::Services,
     views::{
+        changelog::Changelog,
         diff::{DiffView, Opener, RestoreShown},
         editor::{EditorEvent, EditorView},
         overview::{ChangeKeys, Overview},
         search::{Picked, SearchDialog},
-        settings::{SettingsDialog, SettingsPage},
+        settings::{SettingsDialog, SettingsEvent, SettingsPage},
         sudo::{SudoDialog, TerminalWanted},
         versions::{Subject, VersionsEvent, VersionsView},
     },
@@ -23,6 +24,7 @@ impl Shell {
         services: &Services,
         catalog: &Entity<Catalog>,
         transfers: &Entity<Transfers>,
+        updates: &Entity<Updates>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> (
@@ -32,9 +34,11 @@ impl Shell {
     ) {
         let settings = cx.new(|cx| {
             let editor = services.editor.clone();
-            SettingsDialog::new(catalog.clone(), transfers.clone(), editor, cx)
+            let updates = updates.clone();
+            SettingsDialog::new(catalog.clone(), transfers.clone(), updates, editor, cx)
         });
         cx.observe(&settings, |_, _, cx| cx.notify()).detach();
+        Self::follow_settings_dialog(&settings, window, cx);
         let search = cx.new(|cx| SearchDialog::new(window, cx));
         cx.observe(&search, |_, _, cx| cx.notify()).detach();
         cx.subscribe_in(&search, window, |this, _, picked: &Picked, window, cx| {
@@ -42,6 +46,30 @@ impl Shell {
         })
         .detach();
         (settings, search, Self::overview(window, cx))
+    }
+
+    /// What changed in every version.
+    pub(super) fn changelog_dialog(cx: &mut Context<Self>) -> Entity<Changelog> {
+        let changelog = cx.new(Changelog::new);
+        cx.observe(&changelog, |_, _, cx| cx.notify()).detach();
+        changelog
+    }
+
+    /// What the settings and the about dialog lead to.
+    fn follow_settings_dialog(
+        settings: &Entity<SettingsDialog>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        cx.subscribe_in(settings, window, |this, _, event, window, cx| match event {
+            SettingsEvent::Changelog => this.show_changelog(window, cx),
+        })
+        .detach();
+    }
+
+    pub(super) fn show_changelog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.changelog
+            .update(cx, |changelog, cx| changelog.show(window, cx));
     }
 
     /// The overview of the keys, which leads to their page of the settings.
@@ -190,6 +218,8 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Vec<AnyElement> {
+        // Drawn above the views, below every question.
+        let update = self.update_dialog(window, cx);
         let tab = self.tabs.front();
         let manager = self
             .managing
@@ -200,6 +230,8 @@ impl Shell {
         let search = search.then(|| self.search.clone().into_any_element());
         let overview = self.overview.read(cx).is_open();
         let overview = overview.then(|| self.overview.clone().into_any_element());
+        let changelog = self.changelog.read(cx).is_open();
+        let changelog = changelog.then(|| self.changelog.clone().into_any_element());
         let comparison = tab
             .files
             .update(cx, |files, cx| files.comparison(window, cx));
@@ -227,12 +259,14 @@ impl Shell {
             settings,
             search,
             overview,
+            changelog,
             server_search,
             preview,
             editor,
             comparison,
             versions,
             diff,
+            update,
             question,
             keys,
             prompt,

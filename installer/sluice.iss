@@ -49,3 +49,12 @@ Root: HKCU; Subkey: "Software\Classes\AppUserModelId\kiranfin.Sluice"; Flags: do
 
 [Run]
 Filename: "{app}\Sluice.exe"; Description: "{cm:LaunchProgram,Sluice}"; Flags: nowait postinstall skipifsilent
+; After an update that Sluice itself started, it opens again.
+Filename: "{app}\Sluice.exe"; Flags: nowait; Check: StartedBySluice
+
+[Code]
+// Sluice calls Setup with /SILENT and /SLUICEUPDATE=1, nobody else does.
+function StartedBySluice: Boolean;
+begin
+  Result := WizardSilent and (ExpandConstant('{param:SLUICEUPDATE|0}') = '1');
+end;

@@ -83,6 +83,8 @@ A fast, calm SFTP, FTPS and FTP client for Windows 11, written in Rust with
   field has a name. Sluice cannot announce news by itself yet, the UI toolkit offers no way.
 - **Servers in order.** Put them into groups that fold away, or duplicate one that is almost
   the same.
+- **Stays current.** At the start Sluice looks for a newer release, shows what changed and
+  installs it when you say so, after checking its signature.
 - **German and English.** Sluice speaks the language of Windows, German there and English
   everywhere else. The settings can fix either one.
 - **Your servers come with you.** "Import servers …" offers the saved servers of FileZilla and
@@ -134,6 +136,12 @@ download arrived unchanged, compare its hash with the one in `SHA256SUMS.txt` of
 
     Get-FileHash .\Sluice-<version>-setup.exe -Algorithm SHA256
 
+From 1.1.0 on, the installed program updates itself. It offers a newer release at the start,
+loads the installer, checks that `SHA256SUMS.txt` is signed with the key built into Sluice and
+that the installer is the one listed there, then closes, installs and opens again. The portable
+program only tells you and opens the release page. "Check for updates" under "Help" looks at
+once.
+
 ## Build from source
 
     cargo run -p sluice-app
@@ -167,6 +175,11 @@ Before an upload replaces a file on a server, Sluice copies the old content to `
 folder and lists it in `versions.json`. These are plain, unencrypted copies. Switch this off for a
 server whose files hold passwords or keys, or altogether in the settings, where "Delete all" also
 removes what has been kept.
+
+At each start Sluice asks `api.github.com` for the latest release of this project. The request
+carries no account, token or data about you beyond what any web request shows, such as your IP
+address. Switch it off under Settings, Updates. An installer that is loaded for an update lies in
+`updates` in the data folder until the next start.
 
 For its Windows messages Sluice writes one registry key,
 `HKCU\Software\Classes\AppUserModelId\kiranfin.Sluice`. Uninstalling removes it; the portable

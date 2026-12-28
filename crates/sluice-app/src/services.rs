@@ -1,5 +1,8 @@
 //! Everything outside the app that it needs, so that tests can swap it.
 
+#[cfg(feature = "driver")]
+mod local_releases;
+mod updates;
 mod watcher;
 
 use std::{
@@ -17,6 +20,7 @@ use sluice_remote::{Connector, NetworkConnector};
 
 use crate::secrets::{SecretStore, WindowsSecrets};
 
+pub use updates::{Installer, UpdateServices, WindowsInstaller};
 pub use watcher::{Changes, DiskWatcher, FolderWatcher, Noticed};
 
 /// The outside world of the app.
@@ -46,6 +50,8 @@ pub struct Services {
     pub draw_program: PathBuf,
     /// The language of Windows, which Sluice speaks unless the settings say otherwise.
     pub system_language: UiLanguage,
+    /// Finds newer versions of Sluice and sets them up.
+    pub updates: UpdateServices,
 }
 
 /// Where deleted files of this PC go, so that nothing is lost by one click.
@@ -109,6 +115,21 @@ impl Editor for WindowsEditor {
     }
 }
 
+/// GitHub, or for a script a folder that stands in for it.
+fn update_services() -> UpdateServices {
+    let updates = UpdateServices::system();
+    #[cfg(feature = "driver")]
+    if let Some(folder) = std::env::var_os("SLUICE_RELEASES") {
+        let local = local_releases::LocalReleases(folder.into());
+        return UpdateServices {
+            key: local.key(),
+            releases: Arc::new(local),
+            ..updates
+        };
+    }
+    updates
+}
+
 /// The data folder: `SLUICE_DATA_DIR` if set, otherwise `%APPDATA%\Sluice`.
 #[must_use]
 pub fn data_folder() -> PathBuf {
@@ -140,6 +161,7 @@ impl Services {
             home: folder("USERPROFILE").unwrap_or_else(|| PathBuf::from(r"C:\")),
             draw_program: std::env::current_exe()?,
             system_language: UiLanguage::of_locale(&sys_locale::get_locale().unwrap_or_default()),
+            updates: update_services(),
         })
     }
 }

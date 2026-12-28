@@ -59,6 +59,7 @@ impl Shell {
         self.editor.update(cx, EditorView::keep_draft);
         let reasons = self.quit_reasons(cx);
         if reasons.is_empty() {
+            self.hand_over_setup(cx);
             return true;
         }
         self.ask(About::Quit, &reasons, window, cx);
@@ -123,6 +124,7 @@ impl Shell {
             // The shell is gone only if the window already is.
             this.update(cx, |this, cx| {
                 this.quitting = Quitting::Ready;
+                this.hand_over_setup(cx);
                 cx.quit();
             })
             .ok();

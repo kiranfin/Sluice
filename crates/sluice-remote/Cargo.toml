@@ -23,6 +23,7 @@ thiserror.workspace = true
 tokio.workspace = true
 tokio-rustls.workspace = true
 tracing.workspace = true
+ureq.workspace = true
 
 [dev-dependencies]
 # Lets tests skip the pauses between retries.

@@ -208,7 +208,10 @@ impl Shell {
         };
         match closing.about {
             About::Quit if yes => self.clear_up_and_quit(cx),
-            About::Quit => self.give_back_keyboard(window, cx),
+            About::Quit => {
+                self.give_up_setup(cx);
+                self.give_back_keyboard(window, cx);
+            }
             About::Tab(id, how) => {
                 if let Some(index) = self.tabs.position(id).filter(|_| yes) {
                     self.finish_leave(index, how, window, cx);

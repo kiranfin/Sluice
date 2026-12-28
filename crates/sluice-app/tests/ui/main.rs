@@ -4,6 +4,7 @@
 
 mod common;
 
+mod about;
 mod advanced;
 mod after_upload;
 mod agent;
@@ -58,6 +59,7 @@ mod tabs;
 mod terminal;
 mod terminal_window;
 mod transfer;
+mod updates;
 mod upload_on_save;
 mod versions;
 mod way;

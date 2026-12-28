@@ -13,12 +13,13 @@ pub mod server;
 mod shells;
 mod spoken;
 pub mod sudo;
+pub mod updates;
 mod watch;
 
 use std::{
     fs,
     path::{Path, PathBuf},
-    sync::Arc,
+    sync::{Arc, Mutex},
     time::Duration,
 };
 
@@ -32,8 +33,13 @@ use gpui_kit::{
     test::{ClickOptions, TestWindowExt},
 };
 use server::FakeServer;
-use sluice_app::{app, services::Services, views::Shell};
+use sluice_app::{
+    app,
+    services::{Services, UpdateServices},
+    views::Shell,
+};
 use sluice_core::{ServerId, Store, UiLanguage};
+use updates::{FakeInstaller, FakeReleases};
 pub use watch::FakeWatcher;
 
 pub const PASSWORD: &str = "made-up-password";
@@ -64,6 +70,10 @@ pub struct World {
     pub bin: Arc<FakeBin>,
     pub editor: Arc<FakeEditor>,
     pub watcher: Arc<FakeWatcher>,
+    pub releases: Arc<FakeReleases>,
+    pub installer: Arc<FakeInstaller>,
+    /// The installer that would start once Sluice has ended.
+    pub setup: Arc<Mutex<Option<PathBuf>>>,
     /// What Windows speaks. German, so that the tests do not depend on the PC.
     pub windows_speaks: UiLanguage,
 }
@@ -79,6 +89,9 @@ impl World {
             bin: Arc::default(),
             editor: Arc::default(),
             watcher: Arc::default(),
+            releases: Arc::default(),
+            installer: Arc::default(),
+            setup: Arc::default(),
             windows_speaks: UiLanguage::German,
         }
     }
@@ -193,6 +206,12 @@ impl World {
             home: self.folder.0.join("home"),
             draw_program: env!("CARGO_BIN_EXE_sluice-app").into(),
             system_language: self.windows_speaks,
+            updates: UpdateServices {
+                releases: self.releases.clone(),
+                installer: self.installer.clone(),
+                key: self.releases.public_key(),
+                pending: self.setup.clone(),
+            },
         };
         cx.update(app::init);
         // Inside the same root as the real window, which is what keeps Tab in a dialog.

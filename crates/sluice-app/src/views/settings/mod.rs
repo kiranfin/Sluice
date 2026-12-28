@@ -7,19 +7,20 @@ mod keys;
 mod options;
 mod pages;
 mod schemes;
+mod updates;
 mod versions;
 
 use std::sync::Arc;
 
 use gpui_kit::{
-    AnyElement, Context, Entity, FocusHandle, InteractiveElement as _, IntoElement,
-    ParentElement as _, Render, Styled as _, Window, base::TestSupportExt as _, div,
+    AnyElement, Context, Entity, EventEmitter, FocusHandle, InteractiveElement as _, IntoElement,
+    ParentElement as _, Render, Styled as _, Window, base::TestSupportExt as _, div, px,
 };
-use sluice_core::Settings;
+use sluice_core::{PROJECT_PAGE, Settings};
 
 use crate::{
-    components::{ActionButton, ButtonKind, Dialog, logo, said},
-    model::{Catalog, Transfers},
+    components::{ActionButton, ButtonKind, Dialog, Link, logo, said},
+    model::{Catalog, Transfers, Updates},
     services::Editor,
     strings, theme,
 };
@@ -39,6 +40,7 @@ pub(crate) enum SettingsPage {
     Editor,
     Versions,
     Keys,
+    Updates,
 }
 
 /// What the dialog on screen is about.
@@ -50,10 +52,19 @@ enum Open {
     About,
 }
 
+/// What the dialogs ask the window for.
+pub(crate) enum SettingsEvent {
+    /// Show what changed in every version.
+    Changelog,
+}
+
+impl EventEmitter<SettingsEvent> for SettingsDialog {}
+
 /// The settings and about dialogs of the window, at most one of them.
 pub(crate) struct SettingsDialog {
     catalog: Entity<Catalog>,
     transfers: Entity<Transfers>,
+    updates: Entity<Updates>,
     /// Opens a new color scheme.
     editor: Arc<dyn Editor>,
     open: Option<Open>,
@@ -70,14 +81,17 @@ impl SettingsDialog {
     pub(crate) fn new(
         catalog: Entity<Catalog>,
         transfers: Entity<Transfers>,
+        updates: Entity<Updates>,
         editor: Arc<dyn Editor>,
         cx: &mut Context<Self>,
     ) -> Self {
         cx.observe(&catalog, |_, _, cx| cx.notify()).detach();
         cx.observe(&transfers, |_, _, cx| cx.notify()).detach();
+        cx.observe(&updates, |_, _, cx| cx.notify()).detach();
         Self {
             catalog,
             transfers,
+            updates,
             editor,
             open: None,
             focus: cx.focus_handle(),
@@ -185,6 +199,29 @@ impl SettingsDialog {
             .child(logo(ABOUT_LOGO, cx).id("about-logo").test_support())
             .child(said(strings::version(env!("CARGO_PKG_VERSION"))))
             .child(said(strings::ABOUT_TEXT).text_color(muted))
+            .child(said(strings::DEVELOPED_BY).text_color(muted))
+            .child(Self::about_links(cx))
+            .into_any_element()
+    }
+
+    fn about_links(cx: &mut Context<Self>) -> AnyElement {
+        let page = Link::new("about-github", "github.com/kiranfin/Sluice", |_, _, cx| {
+            cx.open_url(PROJECT_PAGE);
+        });
+        let changelog = Link::new(
+            "about-changelog",
+            strings::CHANGELOG,
+            cx.listener(|this, _, window, cx| {
+                this.close(window, cx);
+                cx.emit(SettingsEvent::Changelog);
+            }),
+        );
+        div()
+            .flex()
+            .items_center()
+            .gap(px(16.))
+            .child(page)
+            .child(changelog)
             .into_any_element()
     }
 }
