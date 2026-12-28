@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Appearance, LanguageChoice, Layout, Shortcuts, SortOrder, VersionRules};
+use crate::{Appearance, LanguageChoice, Layout, Shortcuts, SortOrder, VersionRules, WindowPlace};
 
 /// Where server files are edited.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -84,6 +84,8 @@ pub struct Settings {
     pub language: LanguageChoice,
     /// Sizes of the window's areas and which of them are shown.
     pub layout: Layout,
+    /// Where the main window was; without it the window opens in the middle.
+    pub window: Option<WindowPlace>,
     /// Where "edit" opens a server file.
     pub edit_with: EditWith,
     /// The program server files are edited with; without one Sluice decides by the file.

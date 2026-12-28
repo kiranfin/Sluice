@@ -13,6 +13,7 @@ use crate::{
     model::{Archives, Edit, Edits, Runs, Transfers},
     strings,
     views::editor::EditorView,
+    window_place,
 };
 
 /// The longest a cancelled transfer may take before Sluice quits anyway, so that a server
@@ -55,6 +56,8 @@ impl Shell {
             Quitting::ClearingUp => return false,
             Quitting::No => {}
         }
+        // Now, because a quit that has to clear up first ends without the window at hand.
+        self.remember_window(window, cx);
         // What was just typed is kept before anything is asked.
         self.editor.update(cx, EditorView::keep_draft);
         let reasons = self.quit_reasons(cx);
@@ -64,6 +67,14 @@ impl Shell {
         }
         self.ask(About::Quit, &reasons, window, cx);
         false
+    }
+
+    /// Saves where the window is, for the next start.
+    fn remember_window(&self, window: &Window, cx: &mut Context<Self>) {
+        let place = window_place::of(window, cx);
+        self.catalog.update(cx, |catalog, cx| {
+            catalog.change_settings(move |settings| settings.window = Some(place), cx);
+        });
     }
 
     fn quit_reasons(&self, cx: &Context<Self>) -> Vec<String> {

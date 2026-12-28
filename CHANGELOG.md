@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.1
+
+- Sluice opens where you closed it: with the same size, on the same screen, and maximized if it
+  was. Before, every start showed a window of the same size in the middle.
+
 ## 1.1.0
 
 Sluice updates itself and says who made it and what changed.

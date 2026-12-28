@@ -71,6 +71,20 @@ fn the_server_list_collapses_still_connects_and_stays_so(cx: &mut TestAppContext
 }
 
 #[gpui_kit::test]
+fn the_size_of_the_window_is_saved_when_it_closes(cx: &mut TestAppContext) {
+    let world = World::new();
+    let mut app = connected(&world, cx);
+    app.resize(1300., 800.);
+
+    assert!(app.cx.simulate_close());
+    app.settle();
+
+    assert_eq!(App::saved_setting(&world, "/window/width"), 1300);
+    assert_eq!(App::saved_setting(&world, "/window/height"), 800);
+    assert_eq!(App::saved_setting(&world, "/window/maximized"), false);
+}
+
+#[gpui_kit::test]
 fn the_color_wheel_changes_the_accent_and_saves_it(cx: &mut TestAppContext) {
     let world = World::new();
     let mut app = connected(&world, cx);
