@@ -18,6 +18,11 @@ This version still has to be installed by hand. Updates come by themselves from 
   and marks the one you have.
 - "About Sluice" names who made it and links to the project on GitHub.
 
+## 1.0.1
+
+Nothing changes in the app. A test of the live log that could fail by chance now waits for
+both outputs of `tail`.
+
 ## 1.0.0
 
 English, the keyboard, the mouse and staying usable when something breaks.
