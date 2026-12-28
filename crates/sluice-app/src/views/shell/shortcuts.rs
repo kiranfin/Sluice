@@ -47,6 +47,8 @@ impl Shell {
             || self.settings.read(cx).is_open()
             || self.search.read(cx).is_open()
             || self.overview.read(cx).is_open()
+            || self.changelog.read(cx).is_open()
+            || self.updating.dialog.read(cx).is_open()
             || self.diff.read(cx).is_open()
             || self.versions.read(cx).is_open()
             || (!tab.detached.is_detached() && tab.terminal.read(cx).asks())
@@ -226,6 +228,8 @@ impl Shell {
             Action::Overview => self
                 .overview
                 .update(cx, |overview, cx| overview.show(window, cx)),
+            Action::Changelog => self.show_changelog(window, cx),
+            Action::CheckUpdates => self.check_for_updates(cx),
         }
     }
 }

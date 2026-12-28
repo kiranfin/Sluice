@@ -67,6 +67,10 @@ impl EditorFontSize {
 /// Everything in `settings.json`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "each is a switch of its own in the file, not a state of one thing"
+)]
 pub struct Settings {
     /// Whether hidden files are listed.
     pub show_hidden: bool,
@@ -97,6 +101,11 @@ pub struct Settings {
     /// Whether Windows is not told when a long queue has ended. On by default, so the
     /// field says the opposite.
     pub no_queue_message: bool,
+    /// Whether no newer version is looked for at the start. On by default, so the field says
+    /// the opposite.
+    pub no_update_check: bool,
+    /// The version the user does not want to be asked about again.
+    pub skipped_update: Option<String>,
 }
 
 #[cfg(test)]

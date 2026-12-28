@@ -258,6 +258,9 @@ impl Shell {
         };
         vec![
             MenuLine::Item(Self::action_item(Action::Overview, cx)),
+            MenuLine::Separator,
+            MenuLine::Item(Self::action_item(Action::CheckUpdates, cx)),
+            MenuLine::Item(Self::action_item(Action::Changelog, cx)),
             MenuLine::Item(Self::item(strings::ABOUT, about, cx)),
         ]
     }

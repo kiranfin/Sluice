@@ -39,6 +39,9 @@ trash.workspace = true
 embed-resource.workspace = true
 
 [dev-dependencies]
+# Sign the releases that the tests invent.
+aws-lc-rs.workspace = true
+base64.workspace = true
 tokio.workspace = true
 gpui-kit = { workspace = true, features = ["test-support"] }
 

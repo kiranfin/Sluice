@@ -75,6 +75,7 @@ pub fn run() {
             return;
         }
     };
+    let updates = services.updates.clone();
     gpui_kit::application()
         .with_assets(assets::Assets)
         .run(|cx| {
@@ -82,6 +83,8 @@ pub fn run() {
             open_main_window(services, cx);
             cx.activate(true);
         });
+    // Only now nothing of Sluice is open, and its program file can be replaced.
+    updates.start_pending();
 }
 
 /// Prepares the UI toolkit, the bundled fonts and the default theme.
