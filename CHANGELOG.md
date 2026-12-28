@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.1
+
+Nothing changes in the app. A test of the live log that could fail by chance now waits for
+both outputs of `tail`.
+
 ## 1.0.0
 
 English, the keyboard, the mouse and staying usable when something breaks.

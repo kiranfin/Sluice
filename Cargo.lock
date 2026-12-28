@@ -7839,7 +7839,7 @@ dependencies = [
 
 [[package]]
 name = "sluice-app"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "alacritty_terminal",
  "embed-resource",
@@ -7867,7 +7867,7 @@ dependencies = [
 
 [[package]]
 name = "sluice-core"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "base64 0.23.1",
  "quick-xml",
@@ -7879,7 +7879,7 @@ dependencies = [
 
 [[package]]
 name = "sluice-remote"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "aws-lc-rs",
  "futures",
