@@ -39,21 +39,24 @@ pub(super) struct Editor {
 /// Why a typed name cannot be used in a folder that holds `entries`.
 fn refusal(side: Side, name: &str, entries: &[Entry]) -> Option<&'static str> {
     if let Err(error) = check_name(name) {
-        return Some(strings::name_error(error));
+        return Some(strings::name_error(error).get());
     }
-    let taken = entries.iter().any(|entry| match side {
+    taken(side, name, entries).then_some(strings::NAME_TAKEN.get())
+}
+
+fn taken(side: Side, name: &str, entries: &[Entry]) -> bool {
+    entries.iter().any(|entry| match side {
         // Windows does not tell upper from lower case.
         Side::Local => entry.name.to_lowercase() == name.to_lowercase(),
         Side::Remote => entry.name == name,
-    });
-    taken.then_some(strings::NAME_TAKEN)
+    })
 }
 
 /// The name of a new folder that no entry has yet.
 fn free_name(side: Side, entries: &[Entry]) -> String {
-    let mut name = strings::NEW_FOLDER.to_owned();
+    let mut name: String = strings::NEW_FOLDER.into();
     let mut number = 2;
-    while refusal(side, &name, entries) == Some(strings::NAME_TAKEN) {
+    while taken(side, &name, entries) {
         name = format!("{} ({number})", strings::NEW_FOLDER);
         number += 1;
     }
@@ -72,9 +75,11 @@ impl ColumnView {
     /// Types a new name into the row of the selected entry.
     pub(super) fn start_rename(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let model = self.model.read(cx);
-        let Ok([entry]) = <[Entry; 1]>::try_from(model.selection()) else {
+        let selection = model.selection();
+        let [entry] = selection.as_slice() else {
             return;
         };
+        let entry = entry.clone();
         let row = model
             .shown()
             .iter()
@@ -262,12 +267,12 @@ mod tests {
         let entries = [Entry::file("Index.html", 1, None)];
         assert_eq!(
             refusal(Side::Local, "index.html", &entries),
-            Some(strings::NAME_TAKEN)
+            Some(strings::NAME_TAKEN.get())
         );
         assert_eq!(refusal(Side::Remote, "index.html", &entries), None);
         assert_eq!(
             refusal(Side::Remote, "", &entries),
-            Some(strings::name_error(NameError::Empty))
+            Some(strings::name_error(NameError::Empty).get())
         );
     }
 

@@ -171,6 +171,44 @@ async fn ignored_names_stay_out_when_asked() {
 
 #[tokio::test]
 #[ignore = "needs the Docker test servers"]
+async fn a_name_that_would_be_read_as_two_packs_nothing_else() {
+    // Line by line, "shop/x\n.env" would take the ".env" beside the folder along.
+    let site = r#"mkdir shop && echo secret > .env && echo y > "shop/$(printf 'x\n.env')""#;
+    for (port, archive) in [
+        (test_server::SSH_PORT, "a.zip"),
+        (test_server::BUSYBOX_PORT, "a.tar.gz"),
+    ] {
+        let sandbox = Sandbox::new(port).await;
+        shell(&sandbox, site).await;
+        let job = pack_job(&sandbox.folder, &["shop"], archive);
+        let event = end(sandbox.files.pack(job).events).await.0;
+        assert!(
+            matches!(
+                event,
+                ArchiveEvent::Failed(ArchiveFailure::Refused(Refusal::ControlName(_)))
+            ),
+            "{port} {event:?}"
+        );
+        assert_eq!(shell(&sandbox, "ls -A").await, ".env\nshop\n", "{port}");
+    }
+
+    // GNU tar takes its list apart by zero bytes, and packs the name as it is.
+    let sandbox = Sandbox::new(test_server::SSH_PORT).await;
+    shell(&sandbox, site).await;
+    let job = pack_job(&sandbox.folder, &["shop"], "a.tar.gz");
+    let event = end(sandbox.files.pack(job).events).await.0;
+    assert!(matches!(event, ArchiveEvent::Done), "{event:?}");
+    let there = shell(&sandbox, "tar -tzf a.tar.gz --quoting-style=escape").await;
+    assert!(
+        !there
+            .lines()
+            .any(|line| line.ends_with(" .env") || line == ".env")
+    );
+    assert_eq!(there.lines().count(), 2, "{there}");
+}
+
+#[tokio::test]
+#[ignore = "needs the Docker test servers"]
 async fn nothing_that_is_there_is_replaced() {
     for port in SERVERS {
         let sandbox = Sandbox::new(port).await;

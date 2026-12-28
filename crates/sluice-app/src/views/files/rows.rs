@@ -1,6 +1,6 @@
 //! The rows of a column: what they show, and what can be done with them by mouse.
 
-use std::ops::Range;
+use std::{ops::Range, rc::Rc};
 
 use gpui_kit::{AnyElement, App, Context, Pixels, Point, SharedString, Window};
 use jiff::tz::TimeZone;
@@ -12,12 +12,14 @@ use super::{
     side::{Dragged, Side},
 };
 use crate::{
-    components::{FileEntry, FileRow, Status, file_list},
-    format, strings,
+    components::{Cursor, FileEntry, FileRow, Status, file_list},
+    format,
+    model::Column,
+    strings,
 };
 
 impl ColumnView {
-    pub(super) fn list(&self, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn list(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let column = self.model.read(cx);
         let shown = column.shown();
         // A new folder has a row of its own, above the ones that exist.
@@ -25,6 +27,9 @@ impl ColumnView {
         let count = shown.len() + added;
         let id = self.side().list_id();
         let (now, zone) = (crate::model::now(), TimeZone::system());
+        let ringed = self.ringed(window, cx);
+        // Once for all rows: every selected one carries the whole selection.
+        let selection = Selected::of(column);
         let rows = cx.processor(
             move |this: &mut Self, range: Range<usize>, _, cx: &mut Context<Self>| {
                 range
@@ -42,12 +47,22 @@ impl ColumnView {
                         if this.is_edited(&entry.name, cx) {
                             row.note = Some(strings::OPEN_IN_EDITOR.into());
                         }
-                        Some(this.row((id, index), entry, row, cx))
+                        let cursor = if ringed.as_ref() == Some(&entry.name) {
+                            Cursor::Ringed
+                        } else if column.cursor() == Some(entry.name.as_str()) {
+                            Cursor::Here
+                        } else {
+                            Cursor::Away
+                        };
+                        let row = this.row((id, index), (entry, row), &selection, cx);
+                        Some(row.cursor(cursor))
                     })
                     .collect()
             },
         );
-        file_list(id, count, &column.scroll, rows)
+        let scroll = column.scroll.clone();
+        let list = file_list(id, count, &scroll, rows);
+        self.marking(list, (&scroll, count), cx)
     }
 
     /// Whether a folder is being named that does not exist yet.
@@ -95,17 +110,17 @@ impl ColumnView {
     fn row(
         &self,
         id: (&'static str, usize),
-        entry: &Entry,
-        shown: FileEntry,
+        (entry, shown): (&Entry, FileEntry),
+        selection: &Selected,
         cx: &mut Context<Self>,
     ) -> FileRow {
         let column = self.model.read(cx);
         let chosen = column.is_selected(&entry.name);
         // A selected row takes the whole selection with it.
-        let entries = if chosen {
-            column.selection()
+        let (entries, chip) = if chosen {
+            (Rc::clone(&selection.entries), selection.chip.clone())
         } else {
-            vec![entry.clone()]
+            (Rc::new(vec![entry.clone()]), entry.name.clone().into())
         };
         let place = column.place().cloned();
         let name = entry.name.clone();
@@ -132,17 +147,36 @@ impl ColumnView {
         {
             row = row.droppable(self.target(child, cx));
         }
-        let chip: SharedString = match entries.as_slice() {
-            [one] => one.name.clone().into(),
-            many => strings::selected(many.len()).into(),
-        };
+        // A row the frame has only just marked stays as it was when the button went down,
+        // or the pull over it would turn into dragging it.
+        let anywhere = chosen && self.marking.is_none();
         row.draggable(
             Dragged {
+                tab: self.tab,
                 from: place,
                 entries,
             },
             chip,
+            anywhere,
         )
+    }
+}
+
+/// What is selected in a column, as every selected row carries it.
+struct Selected {
+    entries: Rc<Vec<Entry>>,
+    /// What follows the pointer: the one name, or how many there are.
+    chip: SharedString,
+}
+
+impl Selected {
+    fn of(column: &Column) -> Self {
+        let entries = column.selection();
+        let chip = match entries.as_slice() {
+            [one] => one.name.clone().into(),
+            many => strings::selected(many.len()).into(),
+        };
+        Self { entries, chip }
     }
 }
 

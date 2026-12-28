@@ -59,6 +59,8 @@ pub struct Trouble {
     pub names: Vec<String>,
     /// Why, for the user.
     pub reason: String,
+    /// The connection was the trouble, so they are sent again.
+    pub again: bool,
 }
 
 /// What came of the saves of one server.

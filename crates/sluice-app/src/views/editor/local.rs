@@ -153,8 +153,8 @@ impl EditorView {
     /// The bar above a file that another program has changed or removed.
     pub(super) fn outside_words(outside: &Outside) -> &'static str {
         match outside {
-            Outside::Changed(..) => strings::CHANGED_OUTSIDE,
-            Outside::Gone => strings::GONE_OUTSIDE,
+            Outside::Changed(..) => strings::CHANGED_OUTSIDE.get(),
+            Outside::Gone => strings::GONE_OUTSIDE.get(),
         }
     }
 }

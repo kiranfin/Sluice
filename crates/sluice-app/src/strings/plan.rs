@@ -1,5 +1,7 @@
 //! What a plan does not copy, in words.
 
+use super::{Text, language};
+use sluice_core::UiLanguage::{English, German};
 use sluice_remote::{Plan, Skip};
 
 /// The entries a plan or a comparison leaves out, with the reason.
@@ -10,21 +12,22 @@ pub fn left_out(entries: &[(String, Skip)]) -> String {
         .take(3)
         .map(|(name, why)| {
             let why = match why {
-                Skip::UnsafeName => "unsicherer Name",
-                Skip::LinkedFolder => "Verknüpfung zu einem Ordner",
-                Skip::Clash => "Name schon anders belegt",
-                Skip::Unreadable => "nicht lesbar",
+                Skip::UnsafeName => Text::new("unsicherer Name", "unsafe name"),
+                Skip::LinkedFolder => Text::new("Verknüpfung zu einem Ordner", "link to a folder"),
+                Skip::Clash => Text::new("Name schon anders belegt", "name already in other use"),
+                Skip::Unreadable => Text::new("nicht lesbar", "not readable"),
             };
             format!("{name} ({why})")
         })
         .collect();
     let more = entries.len().saturating_sub(listed.len());
-    let rest = if more > 0 {
-        format!(" und {more} weitere")
-    } else {
-        String::new()
+    let rest = match language() {
+        _ if more == 0 => String::new(),
+        German => format!(" und {more} weitere"),
+        English => format!(" and {more} more"),
     };
-    format!("Ausgelassen: {}{rest}", listed.join(", "))
+    let lead = Text::new("Ausgelassen", "Left out");
+    format!("{lead}: {}{rest}", listed.join(", "))
 }
 
 /// What a plan leaves where it is, if anything.
@@ -37,10 +40,11 @@ pub fn plan_note(plan: &Plan) -> Option<String> {
 }
 
 fn unchanged(count: usize) -> String {
-    if count == 1 {
-        "1 unveränderte Datei nicht erneut gesendet".to_owned()
-    } else {
-        format!("{count} unveränderte Dateien nicht erneut gesendet")
+    match (language(), count) {
+        (German, 1) => "1 unveränderte Datei nicht erneut gesendet".to_owned(),
+        (German, _) => format!("{count} unveränderte Dateien nicht erneut gesendet"),
+        (English, 1) => "1 unchanged file not sent again".to_owned(),
+        (English, _) => format!("{count} unchanged files not sent again"),
     }
 }
 

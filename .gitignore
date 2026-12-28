@@ -11,3 +11,9 @@
 /tests/servers/generated
 /.idea
 /docs/
+
+# Notes and settings for coding assistants, kept on this PC only
+AGENTS.md
+CLAUDE.md
+CLAUDE.local.md
+/.claude/

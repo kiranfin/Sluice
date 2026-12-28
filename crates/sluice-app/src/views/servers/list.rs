@@ -1,8 +1,7 @@
 //! All saved servers on the left of the dialog, and what adds to them and takes from them.
 
 use gpui_kit::{
-    AnyElement, Context, InteractiveElement as _, IntoElement as _, ParentElement as _,
-    StatefulInteractiveElement as _, Styled as _, div, px,
+    AnyElement, App, Context, IntoElement as _, ParentElement as _, Styled as _, div, px,
 };
 use sluice_core::ServerProfile;
 
@@ -10,8 +9,9 @@ use super::{
     Servers,
     ask::{Ask, Next},
 };
+use crate::components::{GUTTER, Scrolled};
 use crate::{
-    components::{ActionButton, ButtonKind, NavEntry, server_icon},
+    components::{ActionButton, ButtonKind, NavEntry, said, server_icon},
     strings, theme,
     views::grouped::{ServerLine, server_lines},
 };
@@ -49,6 +49,18 @@ impl Servers {
             .production(server.production)
     }
 
+    /// The sentence that stands in the list as long as there is no server.
+    fn first_step(&self, cx: &App) -> Option<AnyElement> {
+        let empty = self.catalog.read(cx).servers().is_empty();
+        empty.then(|| {
+            div()
+                .p(px(8.))
+                .text_color(theme::current(cx).colors.muted)
+                .child(said(strings::FIRST_SERVER.get()))
+                .into_any_element()
+        })
+    }
+
     fn list_buttons(&self, cx: &mut Context<Self>) -> [AnyElement; 2] {
         let add = ActionButton::new("new-in-list", strings::NEW, ButtonKind::Secondary)
             .on_click(cx.listener(|this, _, window, cx| this.go(Next::Show(None), window, cx)));
@@ -72,18 +84,17 @@ impl Servers {
 
     pub(super) fn list(&self, cx: &mut Context<Self>) -> AnyElement {
         let background = theme::current(cx).colors.bg;
-        let entries = div()
-            .id("manage-list")
-            .flex_1()
-            .min_h_0()
-            .overflow_y_scroll()
+        let column = div()
             .p(px(5.))
+            .pr(px(GUTTER))
             .rounded(px(10.))
             .bg(background)
             .flex()
             .flex_col()
             .gap(px(1.))
-            .children(self.entries(cx));
+            .children(self.entries(cx))
+            .children(self.first_step(cx));
+        let entries = Scrolled::column("manage-list", column).flex_1().min_h_0();
         div()
             .w(px(WIDTH))
             .flex_shrink_0()

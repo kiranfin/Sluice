@@ -4,52 +4,36 @@
 use std::ops::Range;
 
 use gpui_kit::{
-    AnyElement, App, AppContext as _, ClickEvent, Div, ElementId, Entity, HighlightStyle,
-    InteractiveElement as _, IntoElement, MouseButton, ParentElement as _, Pixels, Point,
-    RenderOnce, Rgba, SharedString, StatefulInteractiveElement as _, Styled as _, StyledText,
-    UniformListScrollHandle, Window,
-    base::Button,
-    base::TestSupportExt as _,
-    component::{Sizable as _, input::Input},
-    div,
-    prelude::FluentBuilder as _,
-    px, uniform_list,
+    AnyElement, App, AppContext as _, ClickEvent, Div, ElementId, Entity, InteractiveElement as _,
+    IntoElement, MouseButton, ParentElement as _, Pixels, Point, RenderOnce, Role, SharedString,
+    StatefulInteractiveElement as _, Styled as _, UniformListScrollHandle, Window, base::Button,
+    div, prelude::FluentBuilder as _, px, uniform_list,
 };
-use sluice_core::{ColumnWidths, FileKind, SortKey};
+use sluice_core::{ColumnWidths, SortKey};
 
 use super::{
-    DragChip, DropTarget, FieldState, Status,
-    column_header::{CELL_PADDING, NAME_MIN, column_box},
-    file_icon, status_text,
+    Cursor, DragChip, DropTarget, FieldState, FileEntry, Scrolled,
+    column_header::{CELL_PADDING, column_box},
+    file_icon,
+    file_name::{CancelHandler, Handle, handle, name_cell, name_field},
+    status_text,
 };
-use crate::theme;
+use crate::theme::{self, HIDDEN_OPACITY};
 
-/// How strong the color behind what a filter found is.
-const MARK_ALPHA: f32 = 0.34;
+/// What is left of the icon of a hidden file. It is a sign beside the name, not read.
+const HIDDEN_ICON: f32 = 0.6;
 
-/// What a row shows about one file or folder, already formatted.
-#[derive(Debug, Clone)]
-pub struct FileEntry {
-    /// File name.
-    pub name: SharedString,
-    /// Parts of the name a filter found, as ranges of bytes.
-    pub marked: Vec<Range<usize>>,
-    /// Decides the icon.
-    pub kind: FileKind,
-    /// Size; empty for folders.
-    pub size: SharedString,
-    /// Last change.
-    pub date: SharedString,
-    /// How it differs from the server, if the list has that column.
-    pub status: Option<Status>,
-    /// Something going on with it, said behind the name.
-    pub note: Option<SharedString>,
-    /// Normally hidden, and therefore dimmed.
-    pub hidden: bool,
+/// The label that follows the pointer, saying `chip`.
+fn chip_of<T>(
+    chip: SharedString,
+) -> impl Fn(&T, Point<Pixels>, &mut Window, &mut App) -> Entity<DragChip> + 'static {
+    move |_, grab, _, cx| {
+        let chip = DragChip::new(chip.clone(), grab, cx);
+        cx.new(|_| chip)
+    }
 }
 
 type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
-type CancelHandler = Box<dyn Fn(&mut Window, &mut App)>;
 /// Adds dragging or dropping to the button of a row.
 type Extra = Box<dyn FnOnce(Button, &App) -> Button>;
 
@@ -59,12 +43,14 @@ pub struct FileRow {
     id: ElementId,
     entry: FileEntry,
     selected: bool,
+    cursor: Cursor,
     with_status: bool,
     widths: ColumnWidths,
     on_click: ClickHandler,
     extras: Vec<Extra>,
     /// The field that takes the place of the name, and what Escape does.
     editing: Option<(Entity<FieldState>, CancelHandler)>,
+    handle: Option<Handle>,
 }
 
 impl FileRow {
@@ -79,11 +65,13 @@ impl FileRow {
             id: id.into(),
             entry,
             selected,
+            cursor: Cursor::Away,
             with_status: false,
             widths: ColumnWidths::default(),
             on_click: Box::new(on_click),
             extras: Vec::new(),
             editing: None,
+            handle: None,
         }
     }
 
@@ -96,6 +84,13 @@ impl FileRow {
         on_cancel: impl Fn(&mut Window, &mut App) + 'static,
     ) -> Self {
         self.editing = Some((field.clone(), Box::new(on_cancel)));
+        self
+    }
+
+    /// Where the keys of the list are.
+    #[must_use]
+    pub fn cursor(mut self, cursor: Cursor) -> Self {
+        self.cursor = cursor;
         self
     }
 
@@ -128,14 +123,22 @@ impl FileRow {
         self
     }
 
-    /// The row can be dragged; `value` arrives where it is let go.
+    /// The row can be dragged; `value` arrives where it is let go. It is taken `anywhere`,
+    /// as a selected row is, or only by its icon and name, so that the rest of it marks.
     #[must_use]
-    pub fn draggable<T: Clone + 'static>(mut self, value: T, chip: SharedString) -> Self {
-        self.extras.push(Box::new(move |row: Button, _: &App| {
-            row.on_drag(value, move |_, grab, _, cx| {
-                cx.new(|_| DragChip::new(chip.clone(), grab))
-            })
-        }));
+    pub fn draggable<T: Clone + 'static>(
+        mut self,
+        value: T,
+        chip: SharedString,
+        anywhere: bool,
+    ) -> Self {
+        if anywhere {
+            self.extras.push(Box::new(move |row: Button, _: &App| {
+                row.on_drag(value, chip_of(chip))
+            }));
+        } else {
+            self.handle = Some(Box::new(move |handle| handle.on_drag(value, chip_of(chip))));
+        }
         self
     }
 
@@ -153,38 +156,37 @@ impl RenderOnce for FileRow {
         let theme = theme::current(cx);
         let c = theme.colors.clone();
         let height = f32::from(theme.appearance.density.row_height());
-        let name = name_cell(self.entry.kind, cx);
+        let name = name_cell(cx);
+        let icon = file_icon(self.entry.kind, cx)
+            .when(self.entry.hidden, |this| this.opacity(HIDDEN_ICON));
         let cells = self.cells(cx);
         if let Some((field, on_cancel)) = self.editing {
-            let name = name.child(name_field(&field, on_cancel, cx));
-            return div()
-                .id(self.id)
-                .w_full()
-                .h(px(height))
-                .flex()
-                .items_center()
-                .overflow_hidden()
-                .line_height(px(18.))
-                .rounded(px(6.))
-                .bg(c.selection)
-                .text_color(c.text)
-                .child(name)
-                .children(cells)
-                .into_any_element();
+            let name = name.child(icon).child(name_field(&field, on_cancel, cx));
+            return editing_row(self.id, height, name, cells, cx);
         }
-        let note = self.entry.note.clone();
-        let text = marked_name(self.entry.name.clone(), self.entry.marked, cx);
-        let name = name
-            .child(div().min_w_0().truncate().child(text))
-            .children(note.map(|note| div().flex_shrink_0().text_color(c.ok).child(note)));
-
+        let said = self.entry.said();
+        let handle = handle(&self.id, &self.entry, self.handle, icon, cx);
+        let name = name.h_full().child(handle);
         let button = Button::new(self.id);
         let button = self
             .extras
             .into_iter()
             .fold(button, |row, extra| extra(row, cx));
+        let ring = if self.cursor == Cursor::Ringed {
+            c.accent.into()
+        } else {
+            gpui_kit::transparent_black()
+        };
         button
-            .accessibility_label(self.entry.name)
+            // The list is one stop of the keyboard, not one for every row.
+            .focusable(false)
+            .accessibility_label(said)
+            .role(Role::ListBoxOption)
+            .aria_selected(self.selected)
+            .when(
+                self.cursor != Cursor::Away,
+                gpui_kit::StatefulInteractiveElement::aria_active_descendant,
+            )
             .selected(self.selected)
             .w_full()
             .h(px(height))
@@ -194,13 +196,14 @@ impl RenderOnce for FileRow {
             .line_height(px(18.))
             .rounded(px(6.))
             .border_1()
-            .border_color(gpui_kit::transparent_black())
-            .focus_visible(move |style| style.border_color(c.accent))
+            .border_color(ring)
             .text_color(if self.selected { c.text } else { c.muted })
-            .when(self.entry.hidden, |this| this.opacity(0.6))
             .map(|this| {
                 if self.selected {
                     this.bg(c.selection)
+                } else if self.entry.hidden {
+                    // Dimmed muted text would be too faint on the hover.
+                    this.hover(move |style| style.bg(c.control).text_color(c.text))
                 } else {
                     this.hover(move |style| style.bg(c.control))
                 }
@@ -212,19 +215,39 @@ impl RenderOnce for FileRow {
     }
 }
 
+/// A row whose name is being typed, which is no button.
+fn editing_row(id: ElementId, height: f32, name: Div, cells: Vec<Div>, cx: &App) -> AnyElement {
+    let c = &theme::current(cx).colors;
+    div()
+        .id(id)
+        .w_full()
+        .h(px(height))
+        .flex()
+        .items_center()
+        .overflow_hidden()
+        .line_height(px(18.))
+        .rounded(px(6.))
+        .bg(c.selection)
+        .text_color(c.text)
+        .child(name)
+        .children(cells)
+        .into_any_element()
+}
+
 impl FileRow {
     /// What stands behind the name: size, date and status.
     fn cells(&self, cx: &App) -> Vec<Div> {
         let entry = &self.entry;
+        let dimmed = |cell: Div| cell.when(entry.hidden, |this| this.opacity(HIDDEN_OPACITY));
         let text = || div().w_full().px(px(CELL_PADDING)).truncate();
-        let size = column_box(SortKey::Size, self.widths.size).child(
+        let size = dimmed(column_box(SortKey::Size, self.widths.size)).child(
             div()
                 .flex()
                 .justify_end()
                 .px(px(CELL_PADDING))
                 .child(div().min_w_0().truncate().child(entry.size.clone())),
         );
-        let date = column_box(SortKey::Modified, self.widths.modified)
+        let date = dimmed(column_box(SortKey::Modified, self.widths.modified))
             .child(text().child(entry.date.clone()));
         let status = self.with_status.then(|| {
             let status = entry.status.map(|status| status_text(status, cx));
@@ -234,68 +257,8 @@ impl FileRow {
     }
 }
 
-/// `name` with a color behind the parts a filter found.
-pub(super) fn marked_name(name: SharedString, marked: Vec<Range<usize>>, cx: &App) -> StyledText {
-    let color = theme::current(cx).colors.status_changed;
-    let mark = HighlightStyle {
-        background_color: Some(
-            Rgba {
-                a: MARK_ALPHA,
-                ..color
-            }
-            .into(),
-        ),
-        ..HighlightStyle::default()
-    };
-    StyledText::new(name).with_highlights(marked.into_iter().map(|range| (range, mark)))
-}
-
-/// The first cell with the icon, which the name or its field follows.
-fn name_cell(kind: FileKind, cx: &App) -> Div {
-    let text = theme::current(cx).colors.text;
-    div()
-        .flex_1()
-        .min_w(px(NAME_MIN))
-        .flex()
-        .items_center()
-        .gap(px(8.))
-        .px(px(CELL_PADDING - 1.))
-        .text_color(text)
-        .child(file_icon(kind, cx))
-}
-
-/// The field for a name. It keeps clicks and keys to itself, so that the list around it
-/// does not select, open or delete while somebody types.
-fn name_field(field: &Entity<FieldState>, on_cancel: CancelHandler, cx: &App) -> impl IntoElement {
-    let c = &theme::current(cx).colors;
-    div()
-        .id("row-name")
-        .test_support()
-        .flex_1()
-        .min_w_0()
-        .h(px(22.))
-        .flex()
-        .items_center()
-        .rounded(px(5.))
-        .border_1()
-        .border_color(c.accent)
-        .bg(c.bg)
-        .occlude()
-        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-        .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
-        .capture_key_down(move |event, window, cx| {
-            if event.keystroke.key == "escape" {
-                cx.stop_propagation();
-                on_cancel(window, cx);
-            }
-        })
-        .child(
-            Input::new(field)
-                .appearance(false)
-                .xsmall()
-                .text_size(px(13.)),
-        )
-}
+/// How far the bar of a file list reaches into the padding around it.
+pub(super) const BAR_OUTSET: f32 = 4.;
 
 /// A scrolling list of `count` rows. `rows` is asked for the visible range only.
 pub fn file_list(
@@ -304,8 +267,9 @@ pub fn file_list(
     scroll: &UniformListScrollHandle,
     rows: impl Fn(Range<usize>, &mut Window, &mut App) -> Vec<FileRow> + 'static,
 ) -> AnyElement {
-    uniform_list(id, count, rows)
-        .track_scroll(scroll)
+    Scrolled::rows(id, uniform_list(id, count, rows), scroll)
         .size_full()
+        // The bar sits in the padding of the panel, so that the rows stay wide.
+        .mr(px(-BAR_OUTSET))
         .into_any_element()
 }

@@ -1,6 +1,6 @@
 //! Two running instances on one data folder.
 
-use std::{fs, path::PathBuf};
+use std::{fs, path::PathBuf, time::Duration};
 
 use gpui_kit::{AppContext as _, Entity, TestAppContext};
 use sluice_core::{HostAddress, HostKey, ServerId, ServerProfile, Store, Trust};
@@ -93,4 +93,33 @@ fn a_server_removed_elsewhere_stays_known_to_who_holds_it(cx: &mut TestAppContex
         assert_eq!(catalog.servers(), []);
         assert!(catalog.server(&ServerId("web".into())).is_some());
     });
+}
+
+#[gpui_kit::test]
+fn every_damaged_file_is_named_and_none_is_overwritten(cx: &mut TestAppContext) {
+    let folder = TempFolder::new();
+    for file in ["servers.json", "settings.json"] {
+        fs::write(folder.0.join(file), "half a file").unwrap();
+    }
+
+    let catalog = folder.open(cx);
+    let told = |catalog: &Catalog| catalog.problem().cloned().unwrap_or_default();
+    let at_start = catalog.read_with(cx, |catalog, _| told(catalog));
+    catalog.update(cx, |catalog, cx| {
+        catalog.save_server(&server("web"), cx);
+        catalog.change_settings(|settings| settings.show_hidden = true, cx);
+    });
+    cx.executor().advance_clock(Duration::from_secs(10));
+    cx.run_until_parked();
+
+    let after_saving = catalog.read_with(cx, |catalog, _| told(catalog));
+    for problem in [at_start, after_saving] {
+        assert!(problem.contains("servers.json, settings.json"), "{problem}");
+    }
+    for file in ["servers.json", "settings.json"] {
+        assert_eq!(
+            fs::read_to_string(folder.0.join(file)).unwrap(),
+            "half a file"
+        );
+    }
 }

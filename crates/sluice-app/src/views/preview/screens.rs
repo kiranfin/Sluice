@@ -55,7 +55,7 @@ impl Why {
             },
             Refusal::Broken(Some(PictureKind::Svg)) => Self::refused(
                 strings::picture_is_broken(name),
-                strings::SVG_NOT_DRAWN.to_owned(),
+                strings::SVG_NOT_DRAWN.into(),
             ),
             Refusal::Broken(Some(kind)) => Self::refused(
                 strings::picture_is_broken(name),
@@ -63,11 +63,11 @@ impl Why {
             ),
             Refusal::Broken(None) => Self::refused(
                 strings::picture_unknown(name),
-                strings::PICTURE_UNKNOWN_BODY.to_owned(),
+                strings::PICTURE_UNKNOWN_BODY.into(),
             ),
             Refusal::TooSlow => Self::refused(
                 strings::picture_too_slow(name),
-                strings::PICTURE_TOO_SLOW_BODY.to_owned(),
+                strings::PICTURE_TOO_SLOW_BODY.into(),
             ),
         }
     }
@@ -115,9 +115,9 @@ impl Why {
 
 fn note_text(note: PictureNote) -> &'static str {
     match note {
-        PictureNote::FirstFrameOnly => strings::FIRST_FRAME_ONLY,
-        PictureNote::ScaledDown => strings::SCALED_DOWN,
-        PictureNote::Incomplete => strings::PICTURE_INCOMPLETE,
+        PictureNote::FirstFrameOnly => strings::FIRST_FRAME_ONLY.get(),
+        PictureNote::ScaledDown => strings::SCALED_DOWN.get(),
+        PictureNote::Incomplete => strings::PICTURE_INCOMPLETE.get(),
     }
 }
 

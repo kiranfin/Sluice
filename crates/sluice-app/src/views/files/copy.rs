@@ -112,18 +112,28 @@ impl Files {
         if self.busy.is_some() {
             return;
         }
-        self.busy = Some(strings::PREPARING);
+        self.busy = Some(strings::PREPARING.get());
         self.note = None;
         self.changing += usize::from(sending.is_some());
         let attempt = self.session.read(cx).attempt();
         let plan = cx.background_executor().spawn(plan);
-        cx.spawn(async move |this, cx| {
+        let preparing = cx.spawn(async move |this, cx| {
             let plan = plan.await;
             // The view is gone when the window closes; then nobody waits for this.
             this.update(cx, |this, cx| this.planned(attempt, sending, plan, cx))
                 .ok();
-        })
-        .detach();
+        });
+        self.preparing = Some((preparing, sending.is_some()));
+        cx.notify();
+    }
+
+    /// Gives up looking through the selection. Nothing has been copied yet.
+    pub(super) fn stop_preparing(&mut self, cx: &mut Context<Self>) {
+        let Some((_, sending)) = self.preparing.take() else {
+            return;
+        };
+        self.changing -= usize::from(sending);
+        self.busy = None;
         cx.notify();
     }
 
@@ -135,6 +145,10 @@ impl Files {
         cx: &mut Context<Self>,
     ) {
         self.changing -= usize::from(sending.is_some());
+        // This is the task that ends here, so it must not be cancelled.
+        if let Some((preparing, _)) = self.preparing.take() {
+            preparing.detach();
+        }
         // The answer of a server the user has left.
         if attempt != self.session.read(cx).attempt() {
             return;
@@ -195,8 +209,7 @@ impl Files {
             for folder in folders {
                 match folder {
                     Folder::Server(path) => remote.make_folder(path).await?,
-                    Folder::Local(path) => fs::create_dir_all(path)
-                        .map_err(|error| RemoteError::Local(error.to_string()))?,
+                    Folder::Local(path) => fs::create_dir_all(path).map_err(RemoteError::Local)?,
                 }
             }
             Ok::<_, RemoteError>(())

@@ -24,7 +24,7 @@ mod transfers;
 
 pub use archives::{ArchiveEnded, ArchiveRun, ArchiveTask, ArchiveWork, Archives};
 pub use catalog::Catalog;
-pub use column::{Column, ColumnEvent};
+pub use column::{Column, ColumnEvent, ColumnOrigin};
 pub use comparison::Review;
 pub use difference::{Difference, Origin, Patches, Unread, Version, Versions};
 pub use edits::{
@@ -43,7 +43,7 @@ pub use place::{Listing, Place, Source};
 pub use restoring::Restoring;
 pub use runs::{Finished, Request, Run, RunState, Runs};
 pub use saves::{Conflict, Off, SaveStatus, Saves, UploadTarget};
-pub use selection::Pick;
+pub use selection::{Frame, Pick, Selection, TO_THE_END};
 pub(crate) use server_search::{Findings, FoundRow, below};
 pub use session::{Phase, SecretKind, SecretRequest, Session, Setback};
 pub use sudo::{RootJob, SudoAsk, SudoProblem};

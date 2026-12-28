@@ -1,14 +1,11 @@
 //! The questions on top of the dialog.
 
-use gpui_kit::{
-    AnyElement, Context, IntoElement as _, ParentElement as _, SharedString, Styled as _, Window,
-    div,
-};
+use gpui_kit::{AnyElement, Context, IntoElement as _, SharedString, Styled as _, Window};
 use sluice_core::{ServerId, reached_through};
 
 use super::Servers;
 use crate::{
-    components::{ActionButton, ButtonKind, Dialog},
+    components::{ActionButton, ButtonKind, Dialog, said},
     strings, theme,
 };
 
@@ -66,7 +63,7 @@ impl Servers {
         let cancel = move |window: &mut Window, cx: &mut gpui_kit::App| {
             view.update(cx, |this, cx| this.close_question(window, cx));
         };
-        let text = div().text_color(muted).child(text.into());
+        let text = said(text).text_color(muted);
         Dialog::new(title, &self.ask_focus, cancel).child(text)
     }
 
@@ -98,7 +95,7 @@ impl Servers {
         let dialog = match used {
             Some(used) => {
                 let muted = theme::current(cx).colors.muted;
-                let rest = div().text_color(muted).child(strings::REMOVE_BODY);
+                let rest = said(strings::REMOVE_BODY).text_color(muted);
                 self.asking(title, used, cx).child(rest)
             }
             None => self.asking(title, strings::REMOVE_BODY, cx),
@@ -139,7 +136,7 @@ impl Servers {
         let why = self.why_nothing_to_import();
         let fine = ActionButton::new("dialog-confirm", strings::OK, ButtonKind::Primary)
             .on_click(cx.listener(|this, _, window, cx| this.close_question(window, cx)));
-        self.asking(strings::NOTHING_TO_IMPORT.to_owned(), why, cx)
+        self.asking(strings::NOTHING_TO_IMPORT.into(), why, cx)
             .buttons([fine])
     }
 }

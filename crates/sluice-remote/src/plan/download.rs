@@ -2,7 +2,7 @@
 //! checked before it becomes part of a local path.
 
 use std::{
-    collections::HashSet,
+    collections::{HashMap, HashSet},
     path::{Path, PathBuf},
 };
 
@@ -14,7 +14,8 @@ use crate::{Job, RemoteError, RemoteFs};
 /// A folder of this PC and what it holds now.
 struct Target {
     path: PathBuf,
-    entries: Vec<Entry>,
+    /// By name in lower case, as a folder may hold many thousands.
+    entries: HashMap<String, Entry>,
     /// Names already planned, in lower case: Windows does not tell them apart.
     taken: HashSet<String>,
 }
@@ -26,9 +27,11 @@ impl Target {
             plan.folders.push(Folder::Local(path.clone()));
             Vec::new()
         });
+        let entries = entries.into_iter();
+        let entries = entries.map(|entry| (entry.name.to_lowercase(), entry));
         Self {
             path,
-            entries,
+            entries: entries.collect(),
             taken: HashSet::new(),
         }
     }
@@ -67,10 +70,7 @@ async fn item(
         return Ok(());
     };
     let folded = name.to_lowercase();
-    let existing = target
-        .entries
-        .iter()
-        .find(|known| known.name.to_lowercase() == folded);
+    let existing = target.entries.get(&folded);
     let clash = existing.is_some_and(|known| known.kind != entry.kind);
     if clash || !target.taken.insert(folded) {
         plan.skip(name, Skip::Clash);

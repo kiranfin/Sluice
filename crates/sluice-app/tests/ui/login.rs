@@ -1,8 +1,8 @@
 //! A server that asks for more than the password: a one-time code.
 
-use std::{fs, path::Path, sync::atomic::Ordering, time::Duration};
+use std::{sync::atomic::Ordering, time::Duration};
 
-use crate::common::{self, App, PASSWORD, World};
+use crate::common::{self, App, PASSWORD, World, written};
 use gpui_kit::TestAppContext;
 
 /// Nothing else in the data folder could hold this by chance.
@@ -27,17 +27,6 @@ fn connecting<'a>(world: &World, cx: &'a mut TestAppContext) -> App<'a> {
 fn answer(app: &mut App, code: &str) {
     app.fill("answer-0", code);
     app.press("enter");
-}
-
-/// Whether any file below `folder` contains `text`.
-fn written(folder: &Path, text: &str) -> bool {
-    fs::read_dir(folder).unwrap().any(|entry| {
-        let path = entry.unwrap().path();
-        if path.is_dir() {
-            return written(&path, text);
-        }
-        String::from_utf8_lossy(&fs::read(path).unwrap()).contains(text)
-    })
 }
 
 #[gpui_kit::test]

@@ -1,13 +1,13 @@
 //! The text button of dialogs, forms and messages.
 
 use gpui_kit::{
-    App, ClickEvent, ElementId, FontWeight, InteractiveElement as _, IntoElement,
-    ParentElement as _, RenderOnce, SharedString, StatefulInteractiveElement as _, Styled as _,
-    Window, base::Button, div, prelude::FluentBuilder as _, px,
+    App, ClickEvent, ElementId, FocusHandle, FontWeight, InteractiveElement as _, IntoElement,
+    ParentElement as _, RenderOnce, Rgba, SharedString, StatefulInteractiveElement as _,
+    Styled as _, Window, base::Button, div, prelude::FluentBuilder as _, px,
 };
 
 use super::{icon, icon::hint, live::live_edge};
-use crate::theme;
+use crate::theme::{self, Palette};
 
 /// How much a button draws the eye.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -20,6 +20,18 @@ pub enum ButtonKind {
     SecondaryDanger,
     /// The main action, when it destroys something.
     Danger,
+}
+
+impl ButtonKind {
+    /// The background and the letters.
+    fn colors(self, c: &Palette) -> (Rgba, Rgba) {
+        match self {
+            Self::Primary => (c.primary, c.primary_ink),
+            Self::Secondary => (c.control, c.text),
+            Self::SecondaryDanger => (c.control, c.bad),
+            Self::Danger => (c.danger, c.danger_ink),
+        }
+    }
 }
 
 type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
@@ -37,6 +49,8 @@ pub struct ActionButton {
     /// How far from the left the mark of a live server sits, if it has one.
     edge: Option<f32>,
     tooltip: Option<SharedString>,
+    /// The keyboard can be put on it from outside.
+    focus: Option<FocusHandle>,
     on_click: Option<ClickHandler>,
 }
 
@@ -53,6 +67,7 @@ impl ActionButton {
             shrinking: false,
             edge: None,
             tooltip: None,
+            focus: None,
             on_click: None,
         }
     }
@@ -99,6 +114,13 @@ impl ActionButton {
         self
     }
 
+    /// So that the keyboard can be put on it.
+    #[must_use]
+    pub(crate) fn track_focus(mut self, focus: &FocusHandle) -> Self {
+        self.focus = Some(focus.clone());
+        self
+    }
+
     /// Called on click, Enter or Space.
     #[must_use]
     pub fn on_click(
@@ -113,14 +135,14 @@ impl ActionButton {
 impl RenderOnce for ActionButton {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let c = theme::current(cx).colors.clone();
-        let (background, text) = match self.kind {
-            ButtonKind::Primary => (c.primary, c.primary_ink),
-            ButtonKind::Secondary => (c.control, c.text),
-            ButtonKind::SecondaryDanger => (c.control, c.bad),
-            ButtonKind::Danger => (c.danger, c.danger_ink),
-        };
+        let (background, text) = self.kind.colors(&c);
         let solid = matches!(self.kind, ButtonKind::Primary | ButtonKind::Danger);
-        Button::new(self.id)
+        let button = Button::new(self.id);
+        let button = match &self.focus {
+            Some(focus) => button.track_focus(focus),
+            None => button,
+        };
+        button
             .accessibility_label(self.label.clone())
             .map(|this| {
                 if self.small {

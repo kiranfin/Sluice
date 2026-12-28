@@ -29,8 +29,8 @@ impl ServerSearchView {
     fn asking(&self, cx: &mut Context<Self>) -> AnyElement {
         let view = cx.entity();
         let options = [
-            (LookIn::Names, strings::SEARCH_NAMES),
-            (LookIn::Contents, strings::SEARCH_CONTENTS),
+            (LookIn::Names, strings::SEARCH_NAMES.get()),
+            (LookIn::Contents, strings::SEARCH_CONTENTS.get()),
         ];
         let off = self.names_only().then_some(LookIn::Contents);
         let choice = Segmented::new("search-in", &options, self.look_in, move |value, w, cx| {
@@ -74,7 +74,7 @@ impl ServerSearchView {
         let why = self.names_only().then(|| {
             let color = theme::current(cx).colors.status_changed;
             let text = match self.protocol {
-                Protocol::Sftp => strings::NO_COMMANDS_NAMES_ONLY.to_owned(),
+                Protocol::Sftp => strings::NO_COMMANDS_NAMES_ONLY.into(),
                 other => strings::ftp_names_only(strings::protocol_name(other)),
             };
             let line = div().min_w_0().truncate().text_size(px(12.));

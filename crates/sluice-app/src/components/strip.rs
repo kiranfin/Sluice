@@ -4,7 +4,7 @@ use gpui_kit::{
     AnyElement, App, IntoElement as _, ParentElement as _, SharedString, Styled as _, div, px,
 };
 
-use super::icon::icon;
+use super::{icon::icon, said::said};
 use crate::theme;
 
 /// `text` as an error with an optional button at its end.
@@ -22,7 +22,7 @@ pub fn strip(text: impl Into<SharedString>, action: Option<AnyElement>, cx: &App
         .rounded(px(11.))
         .bg(c.panel)
         .text_color(c.bad)
-        .child(div().flex_1().min_w_0().child(text.into()))
+        .child(said(text).flex_1().min_w_0())
         .children(action)
         .into_any_element()
 }
@@ -46,7 +46,7 @@ pub fn warning_strip(
         .rounded(px(10.))
         .bg(c.control)
         .child(icon("warn", c.status_changed))
-        .child(div().flex_1().min_w_0().child(text.into()))
+        .child(said(text).flex_1().min_w_0())
         .children(action)
         .into_any_element()
 }

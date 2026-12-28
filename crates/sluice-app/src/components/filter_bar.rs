@@ -1,5 +1,6 @@
 //! The field above a list that narrows it to what is typed.
 
+use super::text_menu::field_menu;
 use gpui_kit::{
     AnyElement, App, Entity, Focusable as _, InteractiveElement as _, IntoElement as _,
     MouseButton, ParentElement as _, SharedString, Styled as _, Window, base::TestSupportExt as _,
@@ -34,7 +35,12 @@ pub fn filter_bar(
         .bg(c.bg)
         // A right click in the field is not one in the list below it.
         .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
-        .child(Input::new(state).appearance(false).text_size(px(13.)));
+        .child(
+            Input::new(state)
+                .context_menu(field_menu(state))
+                .appearance(false)
+                .text_size(px(13.)),
+        );
     let hits = div()
         .min_w(px(76.))
         .flex()

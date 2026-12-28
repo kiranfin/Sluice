@@ -14,6 +14,7 @@ mod file_kind;
 mod filezilla;
 mod folders;
 mod groups;
+mod history;
 mod ignore;
 mod import;
 mod jump;
@@ -46,12 +47,15 @@ mod shell_quote;
 mod shortcut;
 mod ssh_config;
 mod store;
+#[cfg(test)]
+mod store_formats;
 mod synced;
 mod tab_names;
 mod tail_note;
 mod terminal;
 mod text_file;
 mod tree;
+mod ui_language;
 mod versions;
 mod web_address;
 
@@ -72,6 +76,7 @@ pub use file_kind::{FileKind, is_packed};
 pub use filezilla::{Import, ImportError, parse_sitemanager};
 pub use folders::{Bookmark, FolderPair};
 pub use groups::{ServerGroup, grouped};
+pub use history::{History, LONGEST_WAY, Way};
 pub use ignore::IgnoreRules;
 pub use import::{ImportedServer, not_yet_saved, toggle_pick};
 pub use jump::TypeAhead;
@@ -85,7 +90,7 @@ pub use log_buffer::{LevelFilter, LogBuffer, LogFilter, LogRow};
 pub use log_level::{LogLevel, goes_on, log_level};
 pub use log_view::LogView;
 pub use login_prompt::{asks_for_password, server_message, server_prompt, split_prompt};
-pub use names::{NameError, check_name};
+pub use names::{NameError, check_name, shown_name, shown_text};
 pub use output::{Output, OutputLine};
 pub use permissions::{CommonMode, ModeChange, closes_folder, octal, symbols};
 pub use picture::{
@@ -99,14 +104,14 @@ pub use remote_path::RemotePath;
 pub use retry::{PARALLEL_TRANSFERS, retry_delay};
 pub use route::{RouteError, may_jump_through, reached_through, route};
 pub use saves::{MOST_AT_ONCE, Saved, Verdict, save_target};
-pub use search::{keeps, marked, search};
+pub use search::{keeps, marked, search, search_either};
 pub use server_command::{CommandError, CommandId, ServerCommand};
 pub use server_icon::ServerIcon;
 pub use server_search::{
     HitCount, LookIn, MOST_FILE_BYTES, MOST_HITS, MOST_HITS_IN_FILE, MOST_LINE_LETTERS, SearchHit,
     SearchQuestion,
 };
-pub use settings::{EditWith, EditorFontSize, Settings};
+pub use settings::{EditWith, EditorFontSize, Motion, Settings};
 pub use shell_quote::shell_quote;
 pub use shortcut::{Binding, Chord, Reach, Shortcuts, Unusable};
 pub use ssh_config::{
@@ -122,5 +127,6 @@ pub use terminal::{
 };
 pub use text_file::{Encoding, LineEnding, Opening, TextFile, TextFormat, Unmappable};
 pub use tree::{CompareRules, Difference, State};
+pub use ui_language::{LanguageChoice, UiLanguage};
 pub use versions::{Draft, KeptVersion, Replaced, Vault, VersionList, VersionRules};
 pub use web_address::is_web_address;

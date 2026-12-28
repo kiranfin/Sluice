@@ -4,6 +4,7 @@ use gpui_kit::{
     AnyElement, App, IntoElement as _, ParentElement as _, SharedString, Styled as _, div, px,
 };
 
+use super::said::said;
 use crate::theme;
 
 /// A centered message with an optional way out. `bad` colors it as an error.
@@ -24,11 +25,7 @@ pub fn notice(
         .px(px(24.))
         .pb(px(40.))
         .text_center()
-        .child(
-            div()
-                .text_color(if bad { c.bad } else { c.muted })
-                .child(message.into()),
-        )
+        .child(said(message).text_color(if bad { c.bad } else { c.muted }))
         .children(action)
         .into_any_element()
 }

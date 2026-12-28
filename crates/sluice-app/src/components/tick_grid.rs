@@ -57,7 +57,7 @@ impl TickGrid {
             .focus_visible(move |style| style.border_color(c.accent))
             .hover(move |style| style.bg(c.control))
             .on_click(move |_, window, cx| on_click(index, window, cx))
-            .child(tick_box(tick, cx));
+            .child(tick_box(tick, false, cx));
         div().w(px(COLUMN_WIDTH)).flex_shrink_0().child(button)
     }
 }

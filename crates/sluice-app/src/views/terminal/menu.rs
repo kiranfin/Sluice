@@ -35,7 +35,7 @@ impl TerminalView {
     /// Where the terminal can be, with its place ticked.
     fn place_lines(&self, cx: &Context<Self>) -> Vec<MenuLine> {
         if self.detached {
-            return vec![Self::ask(strings::DOCK, || TerminalEvent::Dock, cx)];
+            return vec![Self::ask(strings::DOCK.get(), || TerminalEvent::Dock, cx)];
         }
         let now = self.catalog.read(cx).settings().layout.terminal_place;
         let places = [
@@ -55,7 +55,11 @@ impl TerminalView {
             })
             .into();
         lines.push(MenuLine::Separator);
-        lines.push(Self::ask(strings::DETACH, || TerminalEvent::Detach, cx));
+        lines.push(Self::ask(
+            strings::DETACH.get(),
+            || TerminalEvent::Detach,
+            cx,
+        ));
         lines
     }
 

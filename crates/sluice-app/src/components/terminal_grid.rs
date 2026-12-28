@@ -107,7 +107,11 @@ pub fn terminal_grid(
     on_paint: impl FnOnce(GridGeometry, &mut Window, &mut App) + 'static,
 ) -> impl IntoElement {
     canvas(
-        |bounds, window, _| GridGeometry::measure(bounds, window),
+        |bounds, window, cx| {
+            // The terminal moves by whole lines, so the wheel is not spread over frames here.
+            super::keep_wheel_raw(bounds, window, cx);
+            GridGeometry::measure(bounds, window)
+        },
         move |_, geometry, window, cx| {
             paint::grid(&content, &geometry, window, cx);
             on_paint(geometry, window, cx);

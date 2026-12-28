@@ -11,6 +11,8 @@ use std::{
 use sluice_core::{IgnoreRules, Links, RemotePath, ServerProfile, Stamp, save_target};
 use sluice_remote::is_temporary;
 
+use super::Off;
+
 /// A file of this PC as it was read.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Seen {
@@ -83,10 +85,10 @@ impl Rules {
     }
 
     /// A folder of a pair that is gone or cannot be read.
-    pub(super) fn unreadable(&self) -> Option<PathBuf> {
+    pub(super) fn unreadable(&self) -> Option<Off> {
         let mut folders = self.links.local_folders();
         let broken = folders.find(|folder| fs::read_dir(folder).is_err());
-        broken.map(Path::to_path_buf)
+        broken.map(|folder| Off::folder(folder.to_path_buf()))
     }
 
     /// Every file that could go up.

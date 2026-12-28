@@ -60,7 +60,7 @@ impl EditorView {
             // Asked about before it comes here.
             Err(NotSaved::Unmappable(_)) => {}
             Err(NotSaved::Copy) => {
-                open.trouble = Some(strings::COPY_NOT_WRITTEN);
+                open.trouble = Some(strings::COPY_NOT_WRITTEN.get());
                 open.closing = false;
             }
         }

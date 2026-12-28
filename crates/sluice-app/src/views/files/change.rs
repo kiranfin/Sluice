@@ -1,6 +1,6 @@
 //! Deleting, renaming and creating folders.
 
-use std::{fs, path::Path};
+use std::{fs, path::Path, rc::Rc};
 
 use gpui_kit::{Context, SharedString};
 use sluice_core::Entry;
@@ -13,12 +13,18 @@ fn rename_local(from: &Path, to: &Path, only_case: bool) -> Result<(), String> {
     if !only_case && to.exists() {
         return Err(strings::NAME_TAKEN.into());
     }
-    fs::rename(from, to).map_err(|error| strings::local_change_error(&error))
+    fs::rename(from, to).map_err(|error| local_refused(&error))
+}
+
+/// What to say when something on this PC could not be changed.
+pub(super) fn local_refused(error: &std::io::Error) -> String {
+    tracing::warn!(%error, "a change on this PC failed");
+    strings::local_reason(error).into()
 }
 
 impl Files {
     /// The column with a selection, its folder and the selected entries.
-    pub(super) fn selection(&self, cx: &gpui_kit::App) -> Option<(Side, Place, Vec<Entry>)> {
+    pub(super) fn selection(&self, cx: &gpui_kit::App) -> Option<(Side, Place, Rc<Vec<Entry>>)> {
         self.visible_sides(cx).iter().find_map(|&side| {
             let column = self.column(side, cx);
             let column = column.read(cx);
@@ -33,7 +39,7 @@ impl Files {
             self.question = Some(Question::Delete {
                 side,
                 folder,
-                entries,
+                entries: entries.to_vec(),
             });
             cx.notify();
         }
@@ -49,12 +55,12 @@ impl Files {
                     for entry in entries {
                         bin.discard(&folder.join(&entry.name)).map_err(|error| {
                             tracing::warn!(%error, "moving to the recycle bin failed");
-                            strings::change_failed(&entry.name, strings::NOT_DISCARDED)
+                            strings::change_failed(&entry.name, strings::NOT_DISCARDED.get())
                         })?;
                     }
                     Ok(())
                 };
-                self.change(Some(strings::DELETING), side, work, |_, _| {}, cx);
+                self.change(Some(strings::DELETING.get()), side, work, |_, _| {}, cx);
             }
             Place::Remote(folder) => {
                 let Some((_, files)) = self.connection(cx) else {
@@ -73,7 +79,7 @@ impl Files {
                     }
                     Ok(())
                 };
-                self.change(Some(strings::DELETING), side, work, |_, _| {}, cx);
+                self.change(Some(strings::DELETING.get()), side, work, |_, _| {}, cx);
             }
         }
     }
@@ -135,9 +141,8 @@ impl Files {
             Place::Local(folder) => {
                 let new = folder.join(&name);
                 let work = async move {
-                    fs::create_dir_all(new).map_err(|error| {
-                        strings::change_failed(&name, &strings::local_change_error(&error))
-                    })
+                    fs::create_dir_all(new)
+                        .map_err(|error| strings::change_failed(&name, &local_refused(&error)))
                 };
                 self.change(None, side, work, |_, _| {}, cx);
             }

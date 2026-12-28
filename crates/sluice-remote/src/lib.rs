@@ -5,6 +5,7 @@
 //! secret is sent.
 
 mod archive;
+mod browse;
 mod chmod;
 mod error;
 mod execution;

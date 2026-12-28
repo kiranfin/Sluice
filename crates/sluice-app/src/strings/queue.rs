@@ -1,18 +1,25 @@
 //! Texts about the queue as a whole: how fast it goes and the message once it has ended.
 
+use super::{Text, language};
 use sluice_core::TimeLeft;
+use sluice_core::UiLanguage::{English, German};
 
 use crate::model::Ended;
 
 /// Name of the box in the settings.
-pub const QUEUE_MESSAGE: &str = "Windows-Meldung nach langen Übertragungen und Befehlen";
+pub const QUEUE_MESSAGE: Text = Text::new(
+    "Windows-Meldung nach langen Übertragungen und Befehlen",
+    "Windows notification after long transfers and commands",
+);
 
 /// Status bar: how many transfers are under way, how fast and for how long.
 #[must_use]
 pub fn under_way(count: usize, speed: Option<&str>, left: Option<TimeLeft>) -> String {
-    let mut parts = vec![match count {
-        1 => "1 Übertragung".to_owned(),
-        _ => format!("{count} Übertragungen"),
+    let mut parts = vec![match (language(), count) {
+        (German, 1) => "1 Übertragung".to_owned(),
+        (German, _) => format!("{count} Übertragungen"),
+        (English, 1) => "1 transfer".to_owned(),
+        (English, _) => format!("{count} transfers"),
     }];
     parts.extend(speed.map(str::to_owned));
     parts.extend(left.map(time_left));
@@ -22,9 +29,11 @@ pub fn under_way(count: usize, speed: Option<&str>, left: Option<TimeLeft>) -> S
 /// How many transfers only wait for the user to log in again.
 #[must_use]
 pub fn awaiting_login(count: usize) -> String {
-    match count {
-        1 => "1 Übertragung wartet auf Anmeldung".into(),
-        _ => format!("{count} Übertragungen warten auf Anmeldung"),
+    match (language(), count) {
+        (German, 1) => "1 Übertragung wartet auf Anmeldung".into(),
+        (German, _) => format!("{count} Übertragungen warten auf Anmeldung"),
+        (English, 1) => "1 transfer is waiting for sign-in".into(),
+        (English, _) => format!("{count} transfers are waiting for sign-in"),
     }
 }
 
@@ -35,29 +44,44 @@ pub fn at_speed(state: &str, speed: &str) -> String {
 }
 
 fn time_left(left: TimeLeft) -> String {
-    match left {
-        TimeLeft::Soon => "gleich fertig".into(),
-        TimeLeft::HalfMinute => "noch etwa 30 Sek.".into(),
-        TimeLeft::Minutes(minutes) => format!("noch etwa {minutes} Min."),
-        TimeLeft::Hours(hours) => format!("noch etwa {hours} Std."),
+    match language() {
+        German => match left {
+            TimeLeft::Soon => "gleich fertig".into(),
+            TimeLeft::HalfMinute => "noch etwa 30 Sek.".into(),
+            TimeLeft::Minutes(minutes) => format!("noch etwa {minutes} Min."),
+            TimeLeft::Hours(hours) => format!("noch etwa {hours} Std."),
+        },
+        English => match left {
+            TimeLeft::Soon => "almost done".into(),
+            TimeLeft::HalfMinute => "about 30 sec left".into(),
+            TimeLeft::Minutes(minutes) => format!("about {minutes} min left"),
+            TimeLeft::Hours(hours) => format!("about {hours} h left"),
+        },
     }
 }
 
 /// Heading of the message.
 #[must_use]
-pub fn queue_ended_title(failed: usize, waiting: usize) -> &'static str {
+pub fn queue_ended_title(failed: usize, waiting: usize) -> Text {
     match (failed, waiting) {
-        (_, 1..) => "Sluice wartet auf dich",
-        (1.., 0) => "Übertragung mit Fehlern",
-        (0, 0) => "Übertragung fertig",
+        (_, 1..) => Text::new("Sluice wartet auf dich", "Sluice is waiting for you"),
+        (1.., 0) => Text::new("Übertragung mit Fehlern", "Transfer with errors"),
+        (0, 0) => Text::new("Übertragung fertig", "Transfer done"),
     }
 }
 
 /// The message itself. It counts files and names the servers, never a file.
 #[must_use]
 pub fn queue_ended_body(ended: &Ended) -> String {
+    match language() {
+        German => ended_german(ended),
+        English => ended_english(ended),
+    }
+}
+
+fn ended_german(ended: &Ended) -> String {
     let (arrived, failed) = (ended.arrived, ended.failed);
-    let names = listed(&ended.servers);
+    let names = listed(&ended.servers, "und");
     let place = match (ended.uploads, ended.downloads) {
         (true, false) => format!("auf {names}"),
         (false, true) => format!("von {names}"),
@@ -79,7 +103,6 @@ pub fn queue_ended_body(ended: &Ended) -> String {
         (ended.logins, "Anmeldung"),
     ];
     for (count, what) in waits.into_iter().filter(|&(count, _)| count > 0) {
-        // Only the first part of the message says which server it is about.
         let who = match (parts.is_empty(), count) {
             (true, 1) => format!("1 Datei für {names} wartet"),
             (true, _) => format!("{count} Dateien für {names} warten"),
@@ -87,6 +110,41 @@ pub fn queue_ended_body(ended: &Ended) -> String {
             (false, _) => format!("{count} warten"),
         };
         parts.push(format!("{who} auf {what}"));
+    }
+    format!("{}.", parts.join(", "))
+}
+
+fn ended_english(ended: &Ended) -> String {
+    let (arrived, failed) = (ended.arrived, ended.failed);
+    let names = listed(&ended.servers, "and");
+    let place = match (ended.uploads, ended.downloads) {
+        (true, false) => format!("on {names}"),
+        (false, true) => format!("from {names}"),
+        _ => format!("({names})"),
+    };
+    let files = |count| match count {
+        1 => "1 file".to_owned(),
+        _ => format!("{count} files"),
+    };
+    let mut parts = Vec::new();
+    if arrived > 0 {
+        parts.push(format!("{} arrived {place}", files(arrived)));
+    }
+    if failed > 0 {
+        parts.push(match arrived {
+            0 => format!("{} did not arrive {place}", files(failed)),
+            _ => format!("{failed} failed"),
+        });
+    }
+    let waits = [(ended.waiting, "your answer"), (ended.logins, "sign-in")];
+    for (count, what) in waits.into_iter().filter(|&(count, _)| count > 0) {
+        let is = if count == 1 { "is" } else { "are" };
+        let who = if parts.is_empty() {
+            format!("{} for {names}", files(count))
+        } else {
+            count.to_string()
+        };
+        parts.push(format!("{who} {is} waiting for {what}"));
     }
     format!("{}.", parts.join(", "))
 }
@@ -99,11 +157,11 @@ fn files_are(count: usize) -> String {
 }
 
 /// Names as one reads them out: `A, B und C`.
-fn listed(names: &[String]) -> String {
+fn listed(names: &[String], and: &str) -> String {
     match names {
         [] => String::new(),
         [name] => name.clone(),
-        [first @ .., last] => format!("{} und {last}", first.join(", ")),
+        [first @ .., last] => format!("{} {and} {last}", first.join(", ")),
     }
 }
 
@@ -187,8 +245,8 @@ mod tests {
 
     #[test]
     fn the_heading_says_what_matters_most() {
-        assert_eq!(queue_ended_title(0, 0), "Übertragung fertig");
-        assert_eq!(queue_ended_title(2, 0), "Übertragung mit Fehlern");
-        assert_eq!(queue_ended_title(2, 1), "Sluice wartet auf dich");
+        assert_eq!(queue_ended_title(0, 0).get(), "Übertragung fertig");
+        assert_eq!(queue_ended_title(2, 0).get(), "Übertragung mit Fehlern");
+        assert_eq!(queue_ended_title(2, 1).get(), "Sluice wartet auf dich");
     }
 }

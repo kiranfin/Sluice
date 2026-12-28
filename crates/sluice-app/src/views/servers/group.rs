@@ -59,7 +59,7 @@ impl Servers {
             .map(|name| entry(name.clone(), name))
             .collect();
         lines.push(MenuLine::Separator);
-        lines.push(entry(strings::NO_GROUP.to_owned(), String::new()));
+        lines.push(entry(strings::NO_GROUP.into(), String::new()));
         let close = |this: &mut Self, cx: &mut Context<Self>| {
             this.group_menu = None;
             cx.notify();

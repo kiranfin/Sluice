@@ -7,6 +7,18 @@ use sluice_core::{Entry, EntryKind, Mark, SortKey, SortOrder, visible};
 
 use super::Column;
 
+/// What of a list differs from the other side, counted once when it changes and not on
+/// every frame.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Differing {
+    /// How many entries "upload all" would send.
+    pub uploadable: usize,
+    /// Whether one of those is a folder.
+    pub folders: bool,
+    /// Whether there are folders on both sides, which are not looked into.
+    pub unchecked_folders: bool,
+}
+
 /// Where an entry stands when sorting by status: what differs comes first, in the order of
 /// the words.
 fn rank(mark: Option<Mark>) -> u8 {
@@ -66,6 +78,7 @@ impl Column {
         if self.arranged.1.key == SortKey::Status {
             self.arrange(cx);
         } else {
+            self.count_differing();
             cx.notify();
         }
     }
@@ -87,7 +100,23 @@ impl Column {
             sort_by_mark(&mut shown, &self.marks, order.descending);
         }
         self.listed = Rc::new(shown);
+        self.revision += 1;
+        self.count_differing();
         self.narrow(cx);
+    }
+
+    fn count_differing(&mut self) {
+        let mut differing = Differing::default();
+        for entry in self.listed.iter() {
+            let folder = entry.kind == EntryKind::Folder;
+            let mark = self.marks.get(&entry.name).copied();
+            if mark.is_some_and(Mark::is_uploadable) {
+                differing.uploadable += 1;
+                differing.folders |= folder;
+            }
+            differing.unchecked_folders |= folder && mark.is_none();
+        }
+        self.differing = differing;
     }
 }
 

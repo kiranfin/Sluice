@@ -8,7 +8,9 @@ use tokio::runtime::Handle;
 
 use crate::{
     Archiving, Control, Execution, Job, Listed, ModeJob, ModeReport, ModeRun, PackJob, Pending,
-    Receipt, RemoteError, RemoteFs, Searching, Shell, UnpackJob, archive, chmod, ops, search,
+    Receipt, RemoteError, RemoteFs, Searching, Shell, UnpackJob, archive,
+    browse::Browse,
+    chmod, ops, search,
     ssh::root::{self, RootWord},
     transfer::{self, Pool},
     wire::{Dialer, Wire},
@@ -34,7 +36,7 @@ const ROOM_PAUSE: Duration = Duration::from_millis(100);
 /// A connected account: one session for browsing, more for transfers.
 pub(crate) struct Files<D: Dialer> {
     runtime: Handle,
-    browse: Arc<D::Wire>,
+    browse: Arc<Browse<D::Wire>>,
     pool: Arc<Pool<D>>,
     /// The password for sudo, once the user has typed it.
     root: Arc<RootWord>,
@@ -44,18 +46,33 @@ impl<D: Dialer> Files<D> {
     pub(crate) fn new(runtime: Handle, browse: D::Wire, dialer: D) -> Self {
         Self {
             runtime,
-            browse: Arc::new(browse),
+            browse: Arc::new(Browse::new(browse)),
             pool: Arc::new(Pool::new(dialer)),
             root: Arc::default(),
         }
     }
 
     /// Runs `work` with the browsing connection.
-    fn browsing<T: Send + 'static, F>(&self, work: impl FnOnce(Arc<D::Wire>) -> F) -> Pending<T>
+    fn browsing<T: Send + 'static, F>(
+        &self,
+        work: impl FnOnce(Arc<D::Wire>) -> F + Send + 'static,
+    ) -> Pending<T>
     where
         F: Future<Output = Result<T, RemoteError>> + Send + 'static,
     {
-        run(&self.runtime, work(Arc::clone(&self.browse)))
+        let (browse, pool) = (Arc::clone(&self.browse), Arc::clone(&self.pool));
+        let root = Arc::clone(&self.root);
+        run(&self.runtime, async move {
+            let done = async {
+                let wire = browse.wire(pool.dialer().as_ref()).await?;
+                let done = work(Arc::clone(&wire)).await;
+                if matches!(done, Err(RemoteError::Disconnected)) {
+                    browse.lost(&wire);
+                }
+                done
+            };
+            root.forget_if_broken(done.await)
+        })
     }
 }
 
@@ -90,19 +107,19 @@ impl<D: Dialer> RemoteFs for Files<D> {
 
     fn transfer(&self, job: Job, control: Arc<Control>) -> Pending<Receipt> {
         let pool = Arc::clone(&self.pool);
+        let word = Arc::clone(&self.root);
         if !job.needs_root() {
             return run(&self.runtime, async move {
-                transfer::transfer(&pool, job, &control).await
+                word.forget_if_broken(transfer::transfer(&pool, job, &control).await)
             });
         }
-        let word = Arc::clone(&self.root);
         run(&self.runtime, async move {
             let open = || {
                 let dialer = pool.dialer();
                 let (job, word, control) = (job.clone(), word.clone(), control.clone());
                 async move { root::transfer(dialer.ssh().await?, job, word, &control).await }
             };
-            with_room(&pool, open).await
+            word.forget_if_broken(with_room(&pool, open).await)
         })
     }
 

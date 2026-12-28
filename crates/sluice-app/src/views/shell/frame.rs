@@ -7,7 +7,10 @@ use gpui_kit::{
 };
 
 use super::Shell;
-use crate::{components::OpenMenu, theme};
+use crate::{
+    components::{OpenMenu, SmoothScroll},
+    theme,
+};
 
 /// The root of a window: the background and the letters everything in it inherits.
 pub(super) fn surface(cx: &App) -> Div {
@@ -47,7 +50,7 @@ impl Render for Shell {
             .pr(px(10.))
             .when(!sidebar, |this| this.pl(px(10.)))
             .child(self.with_side(page, cx));
-        surface(cx)
+        let window_content = surface(cx)
             .relative()
             .child(self.title(cx))
             .child(self.toolbar(window, cx))
@@ -56,11 +59,12 @@ impl Render for Shell {
                     .flex_1()
                     .min_h_0()
                     .flex()
-                    .children(sidebar.then(|| self.sidebar(cx)))
+                    .children(sidebar.then(|| self.sidebar(window, cx)))
                     .child(page),
             )
             .child(self.status_bar(cx))
             .children(dialogs)
-            .children(self.context.as_ref().map(OpenMenu::element))
+            .children(self.context.as_ref().map(OpenMenu::element));
+        SmoothScroll::new(window_content)
     }
 }

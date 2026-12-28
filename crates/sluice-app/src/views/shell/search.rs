@@ -7,7 +7,7 @@ use super::Shell;
 use crate::{
     strings,
     views::{
-        files::{Command, mark_text},
+        files::{Command, Files, mark_text},
         keys::Action,
         search::{Candidate, Picture, Target},
     },
@@ -39,7 +39,7 @@ const COMMANDS: [Command; 21] = [
 ];
 
 /// The window actions the search offers, with their icon.
-const ACTIONS: [(Action, &str); 8] = [
+const ACTIONS: [(Action, &str); 9] = [
     (Action::Editor, "edit"),
     (Action::NewTab, "plus"),
     (Action::Servers, "server"),
@@ -48,11 +48,12 @@ const ACTIONS: [(Action, &str); 8] = [
     (Action::Settings, "config"),
     (Action::ShowHidden, "check"),
     (Action::Terminal, "term"),
+    (Action::Overview, "config"),
 ];
 
 /// A name without the ellipsis of the menus.
-fn plain(label: &'static str) -> SharedString {
-    label.trim_end_matches(" …").into()
+fn plain(label: &'static str) -> &'static str {
+    label.trim_end_matches(" …")
 }
 
 impl Shell {
@@ -77,6 +78,7 @@ impl Shell {
             .into_iter()
             .map(|(side, entry)| Candidate {
                 label: entry.name.clone().into(),
+                also: "",
                 place: side.name_or(&server),
                 picture: Picture::File(FileKind::of(&entry.name, entry.kind == EntryKind::Folder)),
                 target: Target::File(side, entry.name),
@@ -89,6 +91,7 @@ impl Shell {
         marks
             .map(|mark| Candidate {
                 label: mark_text(&mark).into(),
+                also: "",
                 place: strings::HIT_MARK.into(),
                 picture: Picture::Tool("star"),
                 target: Target::Mark(mark),
@@ -101,6 +104,7 @@ impl Shell {
         servers
             .map(|server| Candidate {
                 label: server.name.clone().into(),
+                also: "",
                 place: strings::HIT_SERVER.into(),
                 picture: Picture::Server(server.icon, server.color),
                 target: Target::Server(server.id.clone()),
@@ -113,6 +117,7 @@ impl Shell {
         commands
             .map(|command| Candidate {
                 label: command.name.clone().into(),
+                also: "",
                 place: strings::HIT_SERVER_COMMAND.into(),
                 picture: Picture::Tool("term"),
                 target: Target::ServerCommand(command.clone()),
@@ -121,8 +126,9 @@ impl Shell {
     }
 
     fn command_candidates(&self, cx: &Context<Self>) -> Vec<Candidate> {
-        let command = |label, icon, target| Candidate {
-            label,
+        let command = |name: strings::Text, icon, target| Candidate {
+            label: plain(name.get()).into(),
+            also: plain(name.other()),
             place: strings::HIT_COMMAND.into(),
             picture: Picture::Tool(icon),
             target,
@@ -130,7 +136,7 @@ impl Shell {
         let commands = COMMANDS
             .into_iter()
             .filter(|&one| self.can(one, cx))
-            .map(|one| command(plain(one.label()), one.icon(), Target::Command(one)));
+            .map(|one| command(one.label(), one.icon(), Target::Command(one)));
         let actions = ACTIONS
             .into_iter()
             .filter(|&(one, _)| match one {
@@ -138,8 +144,11 @@ impl Shell {
                 Action::Editor => self.edits.read(cx).editor_holds(),
                 _ => true,
             })
-            .map(|(one, icon)| command(plain(one.label()), icon, Target::Action(one)));
-        commands.chain(actions).collect()
+            .map(|(one, icon)| command(one.label(), icon, Target::Action(one)));
+        let files = self.tabs.front().files.read(cx);
+        let outside = (self.shows_files(cx) && files.can_edit_outside(cx))
+            .then(|| command(strings::EDIT_OUTSIDE_ENTRY, "pop-out", Target::EditOutside));
+        commands.chain(outside).chain(actions).collect()
     }
 
     /// Does what the chosen hit stands for.
@@ -160,6 +169,10 @@ impl Shell {
             }
             Target::ServerCommand(command) => self.run_command(command.clone(), window, cx),
             Target::Action(action) => self.act(*action, false, window, cx),
+            Target::EditOutside => {
+                let files = self.tabs.front().files.clone();
+                files.update(cx, Files::edit_outside);
+            }
         }
         cx.notify();
     }

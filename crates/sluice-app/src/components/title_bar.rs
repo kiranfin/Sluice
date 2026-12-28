@@ -2,7 +2,7 @@
 
 use gpui_kit::{
     AnyElement, App, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _, Rgba,
-    SharedString, StatefulInteractiveElement as _, Styled as _, WindowControlArea, div, px,
+    Role, SharedString, StatefulInteractiveElement as _, Styled as _, WindowControlArea, div, px,
 };
 
 use super::{icon::icon, logo::logo};
@@ -91,7 +91,9 @@ fn window_buttons(cx: &App) -> [AnyElement; 3] {
         (WindowControlArea::Max, "maximize", strings::MAXIMIZE, plain),
         (WindowControlArea::Close, "close", strings::CLOSE, close),
     ]
-    .map(|(area, name, label, hover)| control(area, name, label, hover, c.muted).into_any_element())
+    .map(|(area, name, label, hover)| {
+        control(area, name, label.get(), hover, c.muted).into_any_element()
+    })
 }
 
 /// Windows itself reacts to a click on a control area, so no handler is needed.
@@ -105,6 +107,7 @@ fn control(
     div()
         .id(name)
         .group(name)
+        .role(Role::Button)
         .aria_label(label)
         .w(px(46.))
         .h_full()

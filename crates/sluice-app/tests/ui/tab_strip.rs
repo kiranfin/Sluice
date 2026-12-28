@@ -1,7 +1,7 @@
 //! The tab strip: how tabs are opened, switched and closed.
 
-use crate::common::World;
-use gpui_kit::{TestAppContext, px};
+use crate::common::{App, World};
+use gpui_kit::{TestAppContext, px, test::TestWindowExt as _};
 
 const WEB: (&str, usize) = ("nav-server", 0);
 const DB: (&str, usize) = ("nav-server", 1);
@@ -100,4 +100,38 @@ fn many_tabs_leave_room_for_the_window_buttons(cx: &mut TestAppContext) {
 
     // Three buttons of 46 px and 36 px to move the window.
     assert!(app.room_right_of("new-tab") >= px(174.));
+}
+
+/// What the tabs are called, from the left, without what they say about their state.
+fn servers(app: &mut App<'_>) -> Vec<String> {
+    let count = app.count("tab");
+    app.cx.update(|window, _| {
+        (0..count)
+            .filter_map(|index| window.find(("tab", index)).label().map(str::to_owned))
+            .map(|label| label.split(',').next().unwrap_or_default().to_owned())
+            .collect()
+    })
+}
+
+#[gpui_kit::test]
+fn tabs_keep_their_connection_when_their_order_changes(cx: &mut TestAppContext) {
+    let world = world();
+    let mut app = world.start(cx);
+    app.click(WEB);
+    app.click(DB);
+    assert_eq!(servers(&mut app), ["web", "db"]);
+    let db_rows = app.count("remote-files");
+
+    app.drag(("tab", 1_usize), FIRST);
+
+    assert_eq!(servers(&mut app), ["db", "web"]);
+    assert_eq!(app.count("remote-files"), db_rows, "db stays in front");
+    app.press("ctrl-shift-pagedown");
+    assert_eq!(servers(&mut app), ["web", "db"]);
+    app.press("ctrl-shift-pageup");
+    app.press("ctrl-shift-pageup");
+    assert_eq!(servers(&mut app), ["db", "web"], "it stops at the end");
+    app.click(("tab", 1_usize));
+    assert_eq!(app.count("remote-files"), WEB_ENTRIES);
+    assert_eq!(*world.connector.logins.lock().unwrap(), 2);
 }

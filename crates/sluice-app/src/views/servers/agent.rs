@@ -53,7 +53,7 @@ fn select(
         Keys::Read(held) => held,
         _ => &[],
     };
-    let mut options = vec![(None, strings::AUTOMATIC_KEY.to_owned())];
+    let mut options = vec![(None, strings::AUTOMATIC_KEY.into())];
     options.extend(held.iter().map(|held| {
         let key = &held.key;
         let label = strings::agent_key_label(
@@ -118,6 +118,12 @@ impl Servers {
         .detach();
     }
 
+    /// Writes the list of keys anew, for another language.
+    pub(super) fn renew_agent_keys(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let chosen = self.form.agent_key.as_ref();
+        self.form.agent.choice = select(&self.form.agent.keys, chosen, window, cx);
+    }
+
     fn show_agent_keys(&mut self, keys: Keys, window: &mut Window, cx: &mut Context<Self>) {
         self.form.agent.choice = select(&keys, self.form.agent_key.as_ref(), window, cx);
         self.form.agent.keys = keys;
@@ -171,7 +177,7 @@ impl Servers {
             .gap(px(4.))
             .child(form_row(
                 strings::FIELD_AGENT_KEY,
-                agent.choice.element("agent-key"),
+                agent.choice.element("agent-key", strings::FIELD_AGENT_KEY),
             ))
             .child(form_row("", note))
             .into_any_element()

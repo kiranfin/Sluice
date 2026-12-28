@@ -8,7 +8,7 @@ use gpui_kit::{App, Global};
 use sluice_core::Appearance;
 
 pub use own::OwnSchemes;
-pub use palette::Palette;
+pub use palette::{HIDDEN_OPACITY, Palette};
 
 /// What the app currently looks like.
 #[derive(Debug, Clone)]

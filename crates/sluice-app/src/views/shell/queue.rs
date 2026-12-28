@@ -43,7 +43,7 @@ fn running(item: &TransferItem) -> SharedString {
         strings::DOWNLOADING
     };
     match item.speed() {
-        Some(speed) => strings::at_speed(way, &format::speed(speed)).into(),
+        Some(speed) => strings::at_speed(way.get(), &format::speed(speed)).into(),
         None => way.into(),
     }
 }
@@ -97,7 +97,7 @@ fn remedy(item: &TransferItem, transfers: &Entity<Transfers>) -> Option<AnyEleme
     }
     let (id, transfers) = (item.id, transfers.clone());
     let number = usize::try_from(id).unwrap_or(usize::MAX);
-    let button = tool(("log-in-transfer", number), strings::LOG_IN)
+    let button = tool(("log-in-transfer", number), strings::LOG_IN.get())
         .on_click(move |_, _, cx| transfers.update(cx, |this, cx| this.want_login(id, cx)));
     Some(button.into_any_element())
 }

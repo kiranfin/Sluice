@@ -25,8 +25,11 @@ UninstallDisplayIcon={app}\Sluice.exe
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+; As Windows speaks, without asking. The first language is the one for all others.
+ShowLanguageDialog=no
 
 [Languages]
+Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "german"; MessagesFile: "compiler:Languages\German.isl"
 
 [Tasks]

@@ -1,11 +1,13 @@
 //! Screens of the app. They lay out components and forward what the user does.
 
+mod areas;
 mod compare;
 mod diff;
 mod editor;
 mod files;
 mod grouped;
 mod keys;
+mod overview;
 mod preview;
 mod prompt;
 mod questions;

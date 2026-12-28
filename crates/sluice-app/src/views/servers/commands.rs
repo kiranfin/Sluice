@@ -11,7 +11,7 @@ use super::{Servers, form::listen};
 use crate::{
     components::{
         ActionButton, ButtonKind, FieldEvent, FieldState, TextField, field_state, form_block,
-        form_row,
+        form_row, said,
     },
     strings, theme,
 };
@@ -76,11 +76,6 @@ impl CommandFields {
     }
 }
 
-/// Whether what is wrong with the form is told among the commands.
-pub(super) fn about_commands(error: &str) -> bool {
-    error == strings::NEED_COMMAND || error == strings::BAD_COMMAND
-}
-
 impl Servers {
     /// The section of the commands, or nothing for a protocol that cannot run any.
     pub(super) fn command_rows(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
@@ -108,14 +103,14 @@ impl Servers {
             .border_color(c.line)
             .font_weight(FontWeight::SEMIBOLD)
             .child(strings::COMMANDS_TITLE);
-        let note = div().text_color(c.muted).child(strings::COMMANDS_NOTE);
+        let note = said(strings::COMMANDS_NOTE).text_color(c.muted);
         let mut rows = vec![
             heading.into_any_element(),
             form_block("", list),
             form_row("", note),
         ];
-        let error = self.form.error.filter(|error| about_commands(error));
-        rows.extend(error.map(|error| form_row("", div().text_color(c.bad).child(error))));
+        let error = self.form.error.filter(|error| error.about_commands());
+        rows.extend(error.map(|error| form_row("", div().text_color(c.bad).child(error.text()))));
         rows.extend(self.after_rows(cx));
         rows
     }

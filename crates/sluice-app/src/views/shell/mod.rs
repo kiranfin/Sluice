@@ -9,6 +9,8 @@ mod connect;
 mod dock;
 mod edit_dialog;
 mod editing;
+mod focus;
+mod follow_settings;
 mod frame;
 mod from_editor;
 mod lines;
@@ -25,6 +27,8 @@ mod saving;
 mod search;
 mod shortcuts;
 mod sidebar;
+mod sidebar_keys;
+mod start;
 mod status_bar;
 mod tab_bar;
 mod tabs;
@@ -39,9 +43,10 @@ use gpui_kit::{
 use sluice_core::ServerId;
 
 use super::{
+    areas,
     diff::DiffView,
     editor::EditorView,
-    keys,
+    overview::Overview,
     search::SearchDialog,
     servers::{Servers, ServersEvent},
     settings::SettingsDialog,
@@ -52,7 +57,6 @@ use crate::{
     components::{OpenMenu, strip},
     model::{Archives, Catalog, Edits, Phase, Transfers},
     services::Services,
-    theme,
 };
 use closing::Closing;
 use dock::Lower;
@@ -60,6 +64,7 @@ use log::Following;
 use menus::Menu;
 use quitting::Quitting;
 use running::Running;
+use sidebar::Sidebar;
 use tabs::Tabs;
 use terminal_place::TerminalDock;
 
@@ -78,6 +83,10 @@ pub struct Shell {
     tabs: Tabs,
     /// What the lower area shows.
     lower: Lower,
+    /// The list of the servers.
+    sidebar: Sidebar,
+    /// The keyboard stop of the lower area.
+    lower_focus: FocusHandle,
     /// Where the terminal is.
     terminal_dock: TerminalDock,
     /// Whether the server management lies over the page.
@@ -86,6 +95,8 @@ pub struct Shell {
     /// The settings and about dialogs.
     settings: Entity<SettingsDialog>,
     search: Entity<SearchDialog>,
+    /// Every key there is.
+    overview: Entity<Overview>,
     /// The editor inside Sluice, which lies over the page while a file is open in it.
     editor: Entity<EditorView>,
     /// The differences of two versions, over whatever asked for them.
@@ -118,14 +129,10 @@ impl Shell {
     /// for one.
     #[must_use]
     pub fn new(services: Services, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let catalog = cx.new(|_| Catalog::load(services.store.clone()));
-        // Before the first frame, so that nothing jumps.
-        let loaded = catalog.read(cx);
-        let look = loaded.settings().appearance.clone();
-        theme::apply(look.clone(), loaded.schemes().palette(&look), cx);
-        keys::follow(catalog.read(cx).settings().shortcuts.clone(), cx);
+        let catalog = Self::load(&services, cx);
         let transfers = cx.new(|cx| Transfers::new(catalog.clone(), cx));
-        let (settings, search) = Self::dialogs(&services, &catalog, &transfers, window, cx);
+        let (settings, search, overview) =
+            Self::dialogs(&services, &catalog, &transfers, window, cx);
         let servers = cx.new(|cx| Servers::new(services.clone(), catalog.clone(), window, cx));
         Self::follow_other_instances(window, cx);
         Self::guard_closing(window, cx);
@@ -154,11 +161,14 @@ impl Shell {
             archives,
             tabs: Tabs::default(),
             lower: Lower::default(),
+            sidebar: Sidebar::new(cx),
+            lower_focus: areas::stop(areas::LOWER, cx),
             terminal_dock: TerminalDock::new(place),
             managing: false,
             servers,
             settings,
             search,
+            overview,
             editor,
             diff,
             versions,
@@ -175,16 +185,9 @@ impl Shell {
             _keys: keys,
             _closed_windows: terminal_window::follow_closing(cx.entity().downgrade(), cx),
         };
+        this.keep_keyboard(window, cx);
         this.begin(window, cx);
         this
-    }
-
-    /// The tabs of last time, or the form for a first server.
-    fn begin(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.restore_tabs(window, cx);
-        if self.catalog.read(cx).servers().is_empty() {
-            self.manage(None, window, cx);
-        }
     }
 
     /// Hears every key first, for the shortcuts that work anywhere.
@@ -205,7 +208,7 @@ impl Shell {
         cx: &mut Context<Self>,
     ) {
         cx.observe_in(catalog, window, |this, _, window, cx| {
-            this.follow_settings(cx);
+            this.follow_settings(window, cx);
             this.follow_place(window, cx);
             this.forget_removed(window, cx);
             this.watch_folders(cx);
@@ -226,19 +229,6 @@ impl Shell {
             }
         })
         .detach();
-    }
-
-    /// Puts changed keys, a changed color scheme, row height or font in force.
-    fn follow_settings(&self, cx: &mut Context<Self>) {
-        keys::follow(self.catalog.read(cx).settings().shortcuts.clone(), cx);
-        let catalog = self.catalog.read(cx);
-        let look = catalog.settings().appearance.clone();
-        // The colors also change when the file of an own scheme is read again.
-        let colors = catalog.schemes().palette(&look);
-        let shown = theme::current(cx);
-        if look != shown.appearance || colors != shown.colors {
-            theme::apply(look, colors, cx);
-        }
     }
 
     /// Opens the server management on `server`, or on an empty form.

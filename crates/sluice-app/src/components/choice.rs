@@ -93,13 +93,19 @@ impl<T: Clone + PartialEq + 'static> Choice<T> {
         self
     }
 
-    /// The field, named `id` for tests and scripts.
-    pub fn element(&self, id: impl Into<ElementId>) -> AnyElement {
-        self.element_enabled(id, true)
+    /// The field, named `id` for tests and scripts. `label` is what stands beside it, which
+    /// a screen reader calls it.
+    pub fn element(&self, id: impl Into<ElementId>, label: impl Into<SharedString>) -> AnyElement {
+        self.element_enabled(id, label, true)
     }
 
     /// The same, dimmed and closed unless `enabled`.
-    pub fn element_enabled(&self, id: impl Into<ElementId>, enabled: bool) -> AnyElement {
+    pub fn element_enabled(
+        &self,
+        id: impl Into<ElementId>,
+        label: impl Into<SharedString>,
+        enabled: bool,
+    ) -> AnyElement {
         let field = div().id(id).test_support();
         let field = if self.full_width {
             field.w_full()
@@ -109,7 +115,10 @@ impl<T: Clone + PartialEq + 'static> Choice<T> {
         field
             .child(
                 Select::new(&self.state)
+                    .accessibility_label(label)
                     .small()
+                    // Only shows if the chosen value is gone; the toolkit's word is English.
+                    .placeholder("")
                     .h(px(HEIGHT))
                     .menu_max_h(px(LIST_HEIGHT))
                     .disabled(!enabled),

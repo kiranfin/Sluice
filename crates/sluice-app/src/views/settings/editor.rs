@@ -17,16 +17,20 @@ use crate::{
 impl SettingsDialog {
     pub(super) fn editor(&self, choices: &Choices, cx: &mut Context<Self>) -> AnyElement {
         let with = self.catalog.read(cx).settings().edit_with;
-        let size = choices.editor_size.element("choice-editor-size");
+        let size = choices
+            .editor_size
+            .element("choice-editor-size", strings::EDITOR_SIZE);
         let page = div().flex().flex_col().gap(px(10.)).child(form_row(
             strings::EDIT_WITH,
-            choices.edit_with.element("choice-edit-with"),
+            choices
+                .edit_with
+                .element("choice-edit-with", strings::EDIT_WITH),
         ));
         match with {
             EditWith::BuiltIn => page
                 .child(form_row(strings::EDITOR_SIZE, size))
                 .child(self.wrap_row(cx))
-                .child(note(strings::EDIT_WITH_SLUICE_NOTE, cx)),
+                .child(note(strings::EDIT_WITH_SLUICE_NOTE.get(), cx)),
             EditWith::External => page.children(self.program(cx)),
         }
         .into_any_element()
@@ -61,11 +65,11 @@ impl SettingsDialog {
             .children(reset);
         let path = div()
             .flex()
-            .child(path_box(shown, strings::EDITOR_DEFAULT, cx));
+            .child(path_box(shown, strings::EDITOR_DEFAULT.get(), cx));
         [
             form_row(strings::EDITOR_PROGRAM, path),
             buttons.into_any_element(),
-            note(strings::EDITOR_NOTE, cx),
+            note(strings::EDITOR_NOTE.get(), cx),
         ]
     }
 

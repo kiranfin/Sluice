@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Appearance, Layout, Shortcuts, SortOrder, VersionRules};
+use crate::{Appearance, LanguageChoice, Layout, Shortcuts, SortOrder, VersionRules};
 
 /// Where server files are edited.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -14,6 +14,16 @@ pub enum EditWith {
     BuiltIn,
     /// In another program; saving there uploads the file.
     External,
+}
+
+/// Whether the app moves things that do not have to move.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Motion {
+    /// Lists glide with the wheel.
+    #[default]
+    Full,
+    /// Lists jump, and nothing else moves that does not have to.
+    Reduced,
 }
 
 /// How large the letters of the built-in editor are.
@@ -33,6 +43,14 @@ pub enum EditorFontSize {
 impl EditorFontSize {
     /// All sizes, smallest first.
     pub const ALL: [Self; 4] = [Self::Small, Self::Normal, Self::Large, Self::Larger];
+
+    /// The next larger size or, not `larger`, the next smaller one; the ends stay.
+    #[must_use]
+    pub fn step(self, larger: bool) -> Self {
+        let at = Self::ALL.iter().position(|size| *size == self).unwrap_or(1);
+        let next = if larger { at + 1 } else { at.saturating_sub(1) };
+        Self::ALL.get(next).copied().unwrap_or(self)
+    }
 
     /// The size in pixels.
     #[must_use]
@@ -58,6 +76,8 @@ pub struct Settings {
     pub remote_sort: SortOrder,
     /// Colors, font and row height.
     pub appearance: Appearance,
+    /// The language of the app.
+    pub language: LanguageChoice,
     /// Sizes of the window's areas and which of them are shown.
     pub layout: Layout,
     /// Where "edit" opens a server file.
@@ -72,6 +92,8 @@ pub struct Settings {
     pub shortcuts: Shortcuts,
     /// What of replaced server files is kept on this PC.
     pub versions: VersionRules,
+    /// Whether lists glide with the wheel.
+    pub motion: Motion,
     /// Whether Windows is not told when a long queue has ended. On by default, so the
     /// field says the opposite.
     pub no_queue_message: bool,
@@ -83,11 +105,21 @@ mod tests {
     use crate::{ColorScheme, Density};
 
     #[test]
+    fn the_letters_grow_and_shrink_one_size_at_a_time_and_stop_at_the_ends() {
+        use EditorFontSize::{Large, Larger, Normal, Small};
+        assert_eq!(Normal.step(true), Large);
+        assert_eq!(Normal.step(false), Small);
+        assert_eq!(Larger.step(true), Larger);
+        assert_eq!(Small.step(false), Small);
+    }
+
+    #[test]
     fn missing_values_fall_back_to_the_defaults() {
         let settings: Settings = serde_json::from_str(r#"{"show_hidden":true}"#).unwrap();
         assert!(settings.show_hidden);
         assert_eq!(settings.local_sort, SortOrder::default());
         assert_eq!(settings.appearance, Appearance::default());
+        assert_eq!(settings.language, LanguageChoice::System);
         assert!(settings.layout.sidebar);
     }
 

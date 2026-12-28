@@ -6,12 +6,9 @@ use gpui_kit::{
     AnyElement, Context, IntoElement as _, ParentElement as _, ScrollHandle, Styled as _, div,
 };
 
-use super::{
-    Servers,
-    commands::{ERROR_ROW, about_commands},
-};
+use super::{Servers, commands::ERROR_ROW, draft::FormError};
 use crate::{
-    components::{CheckRow, GroupHeading, TextField, form_row},
+    components::{CheckRow, GroupHeading, TextField, form_row, said},
     strings, theme,
 };
 
@@ -60,11 +57,6 @@ impl Advanced {
     }
 }
 
-/// Whether what is wrong with the form is told under "Erweitert".
-pub(super) fn about_advanced(error: &str) -> bool {
-    error == strings::BAD_WEB_ADDRESS || about_commands(error)
-}
-
 impl Servers {
     /// The heading that folds the part and says how much of it is in use.
     pub(super) fn advanced_heading(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -100,7 +92,7 @@ impl Servers {
         );
         rows.extend(self.save_rows(cx));
         rows.extend(self.versions_rows(cx));
-        if self.form.error.is_some_and(about_commands) {
+        if self.form.error.is_some_and(FormError::about_commands) {
             error = Some(rows.len() + ERROR_ROW);
         }
         rows.extend(self.command_rows(cx));
@@ -111,8 +103,8 @@ impl Servers {
     fn web_error(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let error = self.form.error?;
         let bad = theme::current(cx).colors.bad;
-        let said = form_row("", div().text_color(bad).child(error));
-        (error == strings::BAD_WEB_ADDRESS).then_some(said)
+        let said = form_row("", div().text_color(bad).child(error.text()));
+        (error == FormError::WebAddress).then_some(said)
     }
 
     /// The tick for upload on save, which stays out of reach where it cannot work.
@@ -133,7 +125,7 @@ impl Servers {
         let checked = possible && draft.ticks.upload_on_save;
         let row = CheckRow::new("upload-on-save", strings::UPLOAD_ON_SAVE, checked, flip);
         let muted = theme::current(cx).colors.muted;
-        let note = div().text_color(muted).child(note);
+        let note = said(note).text_color(muted);
         [form_row("", row.enabled(possible)), form_row("", note)]
     }
 
@@ -141,8 +133,8 @@ impl Servers {
         Self::ticked_rows(
             (
                 "keep-versions",
-                strings::SERVER_KEEPS_VERSIONS,
-                strings::SERVER_VERSIONS_NOTE,
+                strings::SERVER_KEEPS_VERSIONS.get(),
+                strings::SERVER_VERSIONS_NOTE.get(),
             ),
             self.form.ticks.versions,
             |form| &mut form.ticks.versions,

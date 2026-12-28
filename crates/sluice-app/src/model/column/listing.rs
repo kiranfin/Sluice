@@ -1,12 +1,19 @@
 //! Going to folders and reading them.
 
-use gpui_kit::Context;
+use std::time::Duration;
+
+use gpui_kit::{Context, Task};
 use sluice_core::{Entry, EntryKind};
 
 use super::{
     super::place::{Found, Listing, Place, Source, read},
     Column, ColumnEvent,
+    travel::Arrival,
 };
+use crate::strings;
+
+/// How long a folder is waited for before stopping is offered.
+const SLOW: Duration = Duration::from_secs(2);
 
 impl Column {
     /// Shows `place`, read from `source`.
@@ -20,6 +27,8 @@ impl Column {
     pub fn clear(&mut self, listing: Listing, cx: &mut Context<Self>) {
         self.request += 1;
         self.typed += 1;
+        self.travelling = None;
+        self.stop_counting();
         self.place = None;
         self.filter = None;
         self.entries.clear();
@@ -50,7 +59,7 @@ impl Column {
     /// Goes to a folder somebody typed. It may not exist, so the list only changes once
     /// it could be read.
     pub fn go_to(&mut self, place: Place, cx: &mut Context<Self>) {
-        self.visit(place, None, cx);
+        self.visit(place, Arrival::Visit(None), cx);
     }
 
     /// Goes to `place` and selects `name` there, at once if it is on screen already.
@@ -58,18 +67,18 @@ impl Column {
         if self.place.as_ref() == Some(&place) && self.listing == Listing::Ready {
             self.reveal_or_tell(name, cx);
         } else {
-            self.visit(place, Some(name), cx);
+            self.visit(place, Arrival::Visit(Some(name)), cx);
         }
     }
 
     /// Reads the folder again and selects `name`, which has just appeared in it.
     pub fn read_and_reveal(&mut self, name: String, cx: &mut Context<Self>) {
         if let Some(place) = self.place.clone() {
-            self.visit(place, Some(name), cx);
+            self.visit(place, Arrival::Visit(Some(name)), cx);
         }
     }
 
-    fn reveal_or_tell(&mut self, name: String, cx: &mut Context<Self>) {
+    pub(super) fn reveal_or_tell(&mut self, name: String, cx: &mut Context<Self>) {
         self.reveal(&name, cx);
         let left_out =
             !self.selected.contains(&name) && self.entries.iter().any(|entry| entry.name == name);
@@ -78,7 +87,8 @@ impl Column {
         }
     }
 
-    fn visit(&mut self, place: Place, wanted: Option<String>, cx: &mut Context<Self>) {
+    /// Reads `place` and only shows it once that worked.
+    pub(super) fn visit(&mut self, place: Place, how: Arrival, cx: &mut Context<Self>) {
         self.typed += 1;
         let (typed, before) = (self.typed, self.place.clone());
         let found = cx
@@ -93,19 +103,8 @@ impl Column {
                     return;
                 }
                 match found {
-                    Ok(entries) => {
-                        this.arrive(place, entries, cx);
-                        if let Some(name) = wanted {
-                            this.reveal_or_tell(name, cx);
-                        }
-                    }
-                    Err(listing) => {
-                        let reason = match listing {
-                            Listing::Failed(reason) => Some(reason),
-                            _ => None,
-                        };
-                        cx.emit(ColumnEvent::Unopened { place, reason });
-                    }
+                    Ok(entries) => this.arrive(place, entries, how, cx),
+                    Err(listing) => this.unopened(place, listing, how, cx),
                 }
             })
             .ok();
@@ -113,28 +112,29 @@ impl Column {
         .detach();
     }
 
-    /// Shows a folder that has already been read.
-    fn arrive(&mut self, place: Place, entries: Vec<Entry>, cx: &mut Context<Self>) {
+    /// Reads `place` and shows it once it arrives.
+    pub fn open(&mut self, place: Place, cx: &mut Context<Self>) {
+        self.record(&place);
+        self.settle_on(place, Listing::Loading, Vec::new(), cx);
+        self.fetch(cx);
+    }
+
+    /// Puts `place` on screen as it is known so far.
+    pub(super) fn settle_on(
+        &mut self,
+        place: Place,
+        listing: Listing,
+        entries: Vec<Entry>,
+        cx: &mut Context<Self>,
+    ) {
         self.leave_for(&place);
         self.place = Some(place);
-        self.request += 1;
+        self.travelling = None;
         self.selected.clear();
         self.scroll.scroll_to_item(0, gpui_kit::ScrollStrategy::Top);
         self.entries = entries;
-        self.listing = Listing::Ready;
+        self.listing = listing;
         self.arrange(cx);
-    }
-
-    /// Reads `place` and shows it once it arrives.
-    pub fn open(&mut self, place: Place, cx: &mut Context<Self>) {
-        self.leave_for(&place);
-        self.place = Some(place);
-        self.listing = Listing::Loading;
-        self.entries.clear();
-        self.selected.clear();
-        self.scroll.scroll_to_item(0, gpui_kit::ScrollStrategy::Top);
-        self.arrange(cx);
-        self.fetch(cx);
     }
 
     /// Another folder starts without the filter of this one.
@@ -146,17 +146,55 @@ impl Column {
 
     /// Reads the folder again, keeping what is on screen until the answer is there.
     pub fn refresh(&mut self, cx: &mut Context<Self>) {
-        if self.listing != Listing::Idle {
-            self.fetch(cx);
+        if self.listing == Listing::Idle {
+            return;
         }
+        // Another try after an error waits like the first one.
+        if matches!(self.listing, Listing::Failed(_) | Listing::Lost(_)) {
+            self.listing = Listing::Loading;
+            self.arrange(cx);
+        }
+        self.fetch(cx);
     }
 
-    fn fetch(&mut self, cx: &mut Context<Self>) {
+    /// Stops waiting for the folder. An answer that still comes is ignored.
+    pub fn give_up(&mut self, cx: &mut Context<Self>) {
+        if self.listing != Listing::Loading {
+            return;
+        }
+        self.request += 1;
+        self.stop_counting();
+        self.listing = Listing::Failed(strings::GIVEN_UP.get().into());
+        self.arrange(cx);
+    }
+
+    fn stop_counting(&mut self) {
+        self.waiting = None;
+        self.slow = false;
+    }
+
+    fn count_wait(cx: &mut Context<Self>) -> Task<()> {
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(SLOW).await;
+            let slow = |this: &mut Self, cx: &mut Context<Self>| {
+                this.slow = true;
+                cx.notify();
+            };
+            // The column is gone when the window closes; then nobody waits for this.
+            this.update(cx, slow).ok();
+        })
+    }
+
+    pub(super) fn fetch(&mut self, cx: &mut Context<Self>) {
         let Some(place) = self.place.clone() else {
             return;
         };
         self.request += 1;
         let request = self.request;
+        self.stop_counting();
+        if self.listing == Listing::Loading {
+            self.waiting = Some(Self::count_wait(cx));
+        }
         let found = cx
             .background_executor()
             .spawn(read(self.source.clone(), place));
@@ -173,6 +211,7 @@ impl Column {
         if request != self.request {
             return;
         }
+        self.stop_counting();
         match found {
             Ok(entries) => {
                 self.selected.retain(&entries);

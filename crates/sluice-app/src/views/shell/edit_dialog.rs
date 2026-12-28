@@ -12,7 +12,7 @@ use self::wording::{
 };
 use super::Shell;
 use crate::{
-    components::{ActionButton, ButtonKind, Dialog, Link},
+    components::{ActionButton, ButtonKind, Dialog, Link, said},
     model::{EditQuestion, EditState},
     strings, theme,
     views::diff::Opener,
@@ -113,7 +113,7 @@ impl Shell {
             ))
         });
         let dialog = wording.body.into_iter().fold(dialog, |dialog, text| {
-            dialog.child(div().text_color(muted).child(text))
+            dialog.child(said(text).text_color(muted))
         });
         let dialog = dialog.live(wording.live);
         let dialog = if wording.wide {

@@ -19,7 +19,7 @@ const MENU_PATH: usize = 48;
 /// A bookmark as a person writes it.
 pub(crate) fn mark_text(mark: &Bookmark) -> String {
     match mark {
-        Bookmark::Local(path) => path.display().to_string(),
+        Bookmark::Local(path) => format::local_path(path),
         Bookmark::Remote(path) => path.clone(),
     }
 }

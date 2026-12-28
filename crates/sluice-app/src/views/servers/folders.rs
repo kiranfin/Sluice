@@ -14,7 +14,7 @@ use crate::{
     components::{
         ActionButton, ButtonKind, FieldState, IconButton, TextField, field_state, form_block, icon,
     },
-    format::short_path,
+    format::{local_path, short_path},
     strings, theme,
 };
 
@@ -78,11 +78,11 @@ impl Servers {
         vec![
             form_block(
                 strings::MORE_PAIRS,
-                listed(pairs, ("no-pairs", strings::NO_PAIRS), cx),
+                listed(pairs, ("no-pairs", strings::NO_PAIRS.get()), cx),
             ),
             form_block(
                 strings::MARKED,
-                listed(marks, ("no-marks", strings::NOTHING_MARKED), cx),
+                listed(marks, ("no-marks", strings::NOTHING_MARKED.get()), cx),
             ),
         ]
     }
@@ -104,7 +104,7 @@ impl Servers {
             .px(px(4.))
             .text_size(px(12.))
             .text_color(c.muted)
-            .child(folder_line("pc", &pair.local.display().to_string(), cx))
+            .child(folder_line("pc", &local_path(&pair.local), cx))
             .child(folder_line("server", &pair.remote, cx));
         div()
             .id(("pair", index))
@@ -131,7 +131,7 @@ impl Servers {
 
     fn mark_row(&self, index: usize, cx: &mut Context<Self>) -> AnyElement {
         let (kind, path) = match &self.form.marks[index] {
-            Bookmark::Local(path) => ("pc", path.display().to_string()),
+            Bookmark::Local(path) => ("pc", local_path(path)),
             Bookmark::Remote(path) => ("server", path.clone()),
         };
         let remove = IconButton::new(
@@ -165,7 +165,8 @@ fn folder_line(side: &'static str, path: &str, cx: &App) -> AnyElement {
             div()
                 .min_w_0()
                 .truncate()
-                .child(short_path(path, FORM_PATH)),
+                // A bookmark may hold a folder name a server chose.
+                .child(sluice_core::shown_name(&short_path(path, FORM_PATH)).into_owned()),
         )
         .into_any_element()
 }

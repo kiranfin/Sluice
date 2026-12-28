@@ -29,6 +29,7 @@ secrecy.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 similar.workspace = true
+sys-locale.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 tracing-subscriber = "0.3"

@@ -11,7 +11,7 @@ use sluice_remote::{ArchiveFailure, Listed, RemoteFs, UnpackJob};
 
 use super::AskEvent;
 use crate::{
-    components::{ActionButton, ButtonKind, Dialog, mono_box, progress_bar, warning_strip},
+    components::{ActionButton, ButtonKind, Dialog, mono_box, progress_bar, said, warning_strip},
     strings, theme,
 };
 
@@ -195,9 +195,13 @@ impl UnpackView {
             .items_center()
             .gap(gpui_kit::px(10.))
             .child(progress_bar(WAITING, cx))
-            .child(div().text_color(muted).child(strings::READING_ARCHIVE));
-        let cancel =
-            Self::close_button("dialog-cancel", strings::CANCEL, ButtonKind::Secondary, cx);
+            .child(said(strings::READING_ARCHIVE).text_color(muted));
+        let cancel = Self::close_button(
+            "dialog-cancel",
+            strings::CANCEL.get(),
+            ButtonKind::Secondary,
+            cx,
+        );
         let dialog = self.dialog(strings::unpack_title(&self.archive), cx);
         dialog.child(body).buttons([cancel]).into_any_element()
     }
@@ -211,9 +215,7 @@ impl UnpackView {
     ) -> AnyElement {
         let muted = theme::current(cx).colors.muted;
         let short = free.filter(|free| *free < contents.bytes);
-        let lead = div()
-            .font_weight(FontWeight::MEDIUM)
-            .child(strings::archive_holds(contents));
+        let lead = said(strings::archive_holds(contents)).font_weight(FontWeight::MEDIUM);
         let into = strings::unpacks_into(target, contents.only_folder.as_deref());
         let (label, kind) = match short {
             Some(_) => (strings::UNPACK_ANYWAY, ButtonKind::Danger),
@@ -221,13 +223,17 @@ impl UnpackView {
         };
         let confirm = ActionButton::new("dialog-confirm", label, kind)
             .on_click(cx.listener(|this, _, _, cx| this.unpack(cx)));
-        let cancel =
-            Self::close_button("dialog-cancel", strings::CANCEL, ButtonKind::Secondary, cx);
+        let cancel = Self::close_button(
+            "dialog-cancel",
+            strings::CANCEL.get(),
+            ButtonKind::Secondary,
+            cx,
+        );
         let mut dialog = self
             .dialog(strings::unpack_title(&self.archive), cx)
             .child(lead)
             .child(first_names(contents))
-            .child(div().text_color(muted).child(into));
+            .child(said(into).text_color(muted));
         if let Some(free) = short {
             let text = strings::too_little_room(free, contents.bytes);
             dialog = dialog.child(warning_strip(text, None, cx));
@@ -237,19 +243,20 @@ impl UnpackView {
 
     fn refusal(&self, reason: &str, entry: Option<&str>, cx: &mut Context<Self>) -> AnyElement {
         let muted = theme::current(cx).colors.muted;
-        let close = Self::close_button("dialog-confirm", strings::CLOSE, ButtonKind::Primary, cx);
+        let close = Self::close_button(
+            "dialog-confirm",
+            strings::CLOSE.get(),
+            ButtonKind::Primary,
+            cx,
+        );
         let mut dialog = self
             .dialog(strings::not_unpacked_title(&self.archive), cx)
-            .child(
-                div()
-                    .font_weight(FontWeight::MEDIUM)
-                    .child(reason.to_owned()),
-            );
+            .child(said(reason.to_owned()).font_weight(FontWeight::MEDIUM));
         if let Some(entry) = entry {
             dialog = dialog.child(mono_box(entry.to_owned(), cx));
         }
         dialog
-            .child(div().text_color(muted).child(strings::NOTHING_CHANGED))
+            .child(said(strings::NOTHING_CHANGED).text_color(muted))
             .buttons([close])
             .into_any_element()
     }
@@ -263,7 +270,7 @@ fn first_names(contents: &ArchiveContents) -> AnyElement {
     div()
         .flex()
         .flex_col()
-        .children(lines.map(|line| div().truncate().child(line)))
+        .children(lines.map(|line| said(line).truncate()))
         .into_any_element()
 }
 

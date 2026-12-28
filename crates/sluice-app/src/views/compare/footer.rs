@@ -20,7 +20,7 @@ impl CompareView {
         }
         let (ticked, hidden) = review.ticked();
         let text = if self.deleting {
-            strings::DELETING.to_owned()
+            strings::DELETING.into()
         } else {
             strings::compare_chosen(ticked, review.count(None), hidden)
         };
@@ -35,13 +35,13 @@ impl CompareView {
         let delete = (deletions > 0).then(|| {
             let label = strings::compare_delete(deletions);
             ActionButton::new("compare-delete", label, ButtonKind::SecondaryDanger)
-                .enabled(!self.deleting)
+                .enabled(!self.deleting && !self.checking)
                 .on_click(cx.listener(|this, _, _, cx| this.delete(cx)))
                 .into_any_element()
         });
         let label = strings::compare_upload(uploads);
         let upload = ActionButton::new("compare-upload", label, ButtonKind::Primary)
-            .enabled(uploads > 0 && !self.deleting)
+            .enabled(uploads > 0 && !self.deleting && !self.checking)
             .on_click(cx.listener(|this, _, _, cx| this.upload(cx)));
         let close = Self::close_button("compare-close", ButtonKind::Secondary, cx);
         std::iter::once(sum.into_any_element())

@@ -116,7 +116,7 @@ fn the_toolbar_and_a_click_on_a_hit_work_too(cx: &mut TestAppContext) {
     let mut app = connected(&world, cx);
 
     app.click("nav-search");
-    app.cx.update(|window, cx| window.input("tastenk", cx));
+    app.cx.update(|window, cx| window.input("layou", cx));
     app.settle();
     assert_eq!(
         app.count("hit"),

@@ -124,9 +124,9 @@ impl Shell {
             }));
         let view = cx.entity();
         let options = [
-            (LevelFilter::All, strings::LEVEL_ALL),
-            (LevelFilter::Problems, strings::LEVEL_PROBLEMS),
-            (LevelFilter::Errors, strings::LEVEL_ERRORS),
+            (LevelFilter::All, strings::LEVEL_ALL.get()),
+            (LevelFilter::Problems, strings::LEVEL_PROBLEMS.get()),
+            (LevelFilter::Errors, strings::LEVEL_ERRORS.get()),
         ];
         let segments = Segmented::new("log-levels", &options, levels, move |levels, _, cx| {
             view.update(cx, |this, cx| this.set_levels(levels, cx));
@@ -161,15 +161,15 @@ impl Shell {
             strings::PAUSE_LOG
         };
         let pause = (following || paused).then(|| {
-            tool("log-pause", label).on_click(cx.listener(move |this, _, _, cx| {
+            tool("log-pause", label.get()).on_click(cx.listener(move |this, _, _, cx| {
                 let logs = &this.following.logs;
                 logs.update(cx, |logs, cx| logs.toggle_pause(id, cx));
             }))
         });
-        let copy = tool("log-copy", strings::COPY_OUTPUT)
+        let copy = tool("log-copy", strings::COPY_OUTPUT.get())
             .enabled(!empty)
             .on_click(cx.listener(move |this, _, _, cx| this.copy_log(id, cx)));
-        let end = tool("log-end", strings::END_LOG)
+        let end = tool("log-end", strings::END_LOG.get())
             .on_click(cx.listener(move |this, _, window, cx| this.end_log(id, window, cx)));
         let tools = pause.into_iter().chain([copy, end]);
         tools.map(ActionButton::into_any_element).collect()
@@ -188,7 +188,7 @@ impl Shell {
         };
         let warn = theme::current(cx).colors.status_changed;
         let live = self.log_connection(cx).is_some();
-        let again = tool("log-again", strings::FOLLOW_AGAIN)
+        let again = tool("log-again", strings::FOLLOW_AGAIN.get())
             .enabled(live)
             .on_click(cx.listener(move |this, _, _, cx| this.follow_again(id, cx)));
         let foot = div()

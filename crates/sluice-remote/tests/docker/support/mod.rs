@@ -5,7 +5,7 @@ use std::{
     path::{Path, PathBuf},
     sync::{
         Arc,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicUsize, Ordering},
     },
 };
 
@@ -18,7 +18,7 @@ use sluice_remote::{
     Connector, Identity, Job, NetworkConnector, Questions, RemoteFs, Replace, Target, Writing,
 };
 use tokio::{
-    io::{AsyncReadExt, AsyncWriteExt, copy},
+    io::{AsyncReadExt, AsyncWriteExt},
     net::{TcpListener, TcpStream},
 };
 
@@ -159,6 +159,7 @@ impl Sandbox {
 pub struct Proxy {
     pub port: u16,
     cut: Arc<AtomicBool>,
+    silences: Arc<AtomicUsize>,
 }
 
 impl Proxy {
@@ -173,13 +174,25 @@ impl Proxy {
             .expect("port");
         let port = listener.local_addr().expect("address").port();
         let cut = Arc::new(AtomicBool::new(false));
-        let flag = Arc::clone(&cut);
+        let silences = Arc::new(AtomicUsize::new(0));
+        let (flag, quiet) = (Arc::clone(&cut), Arc::clone(&silences));
         tokio::spawn(async move {
             while let Ok((client, _)) = listener.accept().await {
-                tokio::spawn(forward(client, target, limit, Arc::clone(&flag)));
+                let silence = Silence::since(&quiet);
+                tokio::spawn(forward(client, target, limit, Arc::clone(&flag), silence));
             }
         });
-        Self { port, cut }
+        Self {
+            port,
+            cut,
+            silences,
+        }
+    }
+
+    /// Lets every connection there is say nothing more in either direction without closing
+    /// it, as a router does that forgot it. Later connections work again.
+    pub fn silence(&self) {
+        self.silences.fetch_add(1, Ordering::SeqCst);
     }
 
     pub fn has_cut(&self) -> bool {
@@ -187,16 +200,53 @@ impl Proxy {
     }
 }
 
-async fn forward(client: TcpStream, target: u16, limit: usize, cut: Arc<AtomicBool>) {
+/// Whether a connection has been told to say nothing more.
+#[derive(Clone)]
+struct Silence {
+    silences: Arc<AtomicUsize>,
+    born: usize,
+}
+
+impl Silence {
+    fn since(silences: &Arc<AtomicUsize>) -> Self {
+        Self {
+            silences: Arc::clone(silences),
+            born: silences.load(Ordering::SeqCst),
+        }
+    }
+
+    fn is_on(&self) -> bool {
+        self.silences.load(Ordering::SeqCst) > self.born
+    }
+}
+
+async fn forward(
+    client: TcpStream,
+    target: u16,
+    limit: usize,
+    cut: Arc<AtomicBool>,
+    silence: Silence,
+) {
     let server = TcpStream::connect((test_server::HOST, target))
         .await
         .expect("test server is running");
     let (mut from_client, mut to_client) = client.into_split();
     let (mut from_server, mut to_server) = server.into_split();
-    let back = tokio::spawn(async move { copy(&mut from_server, &mut to_client).await });
+    let quiet = silence.clone();
+    let back = tokio::spawn(async move {
+        let mut buffer = vec![0; 64 * 1024];
+        while let Ok(count @ 1..) = from_server.read(&mut buffer).await {
+            if !quiet.is_on() && to_client.write_all(&buffer[..count]).await.is_err() {
+                break;
+            }
+        }
+    });
     let mut sent = 0;
     let mut buffer = vec![0; 64 * 1024];
     while let Ok(count @ 1..) = from_client.read(&mut buffer).await {
+        if silence.is_on() {
+            continue;
+        }
         sent += count;
         if sent > limit && !cut.swap(true, Ordering::Relaxed) {
             break;

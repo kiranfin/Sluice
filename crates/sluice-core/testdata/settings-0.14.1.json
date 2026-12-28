@@ -1,0 +1,58 @@
+{
+  "show_hidden": true,
+  "local_sort": {
+    "key": "Modified",
+    "descending": true
+  },
+  "remote_sort": {
+    "key": "Status",
+    "descending": false
+  },
+  "appearance": {
+    "scheme": {
+      "Own": "meins"
+    },
+    "accent": "Peach",
+    "density": "Normal",
+    "typeface": "SegoeUi"
+  },
+  "language": "English",
+  "layout": {
+    "panes": "ServerOnly",
+    "sidebar": false,
+    "sidebar_narrow": true,
+    "bottom_open": true,
+    "split_share": 420,
+    "bottom_height": 260,
+    "terminal_place": "Right",
+    "terminal_share": 380,
+    "local_columns": {
+      "size": 90,
+      "modified": 130,
+      "status": 100
+    },
+    "remote_columns": {
+      "size": 80,
+      "modified": 120,
+      "status": 110
+    },
+    "folded_groups": [
+      "Kunden"
+    ]
+  },
+  "edit_with": "External",
+  "editor": "C:\\Program Files\\Editor\\editor.exe",
+  "editor_font_size": "Larger",
+  "editor_wrap": true,
+  "shortcuts": {
+    "refresh": "ctrl+r"
+  },
+  "versions": {
+    "keep": false,
+    "per_file": 5,
+    "largest_mb": 20,
+    "total_mb": 500
+  },
+  "motion": "Reduced",
+  "no_queue_message": true
+}

@@ -45,7 +45,11 @@ impl EditorView {
             .collect();
         let (shown, closed) = (ids.clone(), ids);
         let (show, close) = (cx.entity(), cx.entity());
+        let moved = cx.entity();
         let actions = TabActions {
+            move_to: Box::new(move |from, to, _, cx| {
+                moved.update(cx, |this, cx| this.move_tab(from, to, cx));
+            }),
             show: Box::new(move |index, window, cx| {
                 if let Some(&id) = shown.get(index) {
                     show.update(cx, |this, cx| {
@@ -106,16 +110,16 @@ impl EditorView {
         };
         let loading = matches!(doc.page(), Some(Page::Loading));
         match stuck {
-            Some(word) => (TabSign::Trouble, word),
-            None if trouble => (TabSign::Trouble, strings::TAB_FAILED),
+            Some(word) => (TabSign::Trouble, word.get()),
+            None if trouble => (TabSign::Trouble, strings::TAB_FAILED.get()),
             None if doc.is_sending() && matches!(doc, Doc::Server(_)) => {
-                (TabSign::Busy, strings::TAB_SENDING)
+                (TabSign::Busy, strings::TAB_SENDING.get())
             }
-            None if loading => (TabSign::Loading, strings::TAB_LOADING),
-            None if self.is_dirty(doc.id()) => (TabSign::Unsaved, strings::TAB_UNSAVED),
+            None if loading => (TabSign::Loading, strings::TAB_LOADING.get()),
+            None if self.is_dirty(doc.id()) => (TabSign::Unsaved, strings::TAB_UNSAVED.get()),
             None => {
                 let kind = FileKind::of(doc.name(), false);
-                (TabSign::File(kind), strings::TAB_SAVED)
+                (TabSign::File(kind), strings::TAB_SAVED.get())
             }
         }
     }

@@ -60,7 +60,7 @@ async fn steps(
     } = noticed;
     let looked = cx.background_executor().spawn(async move {
         match rules.unreadable() {
-            Some(folder) => Err(folder),
+            Some(off) => Err(off),
             None => Ok(rules.look(paths)),
         }
     });
@@ -106,20 +106,41 @@ async fn make_folders(files: &dyn RemoteFs, folders: &[RemotePath]) -> Result<()
     Ok(())
 }
 
-fn trouble(names: Vec<String>, error: &RemoteError) -> Trouble {
-    tracing::warn!(%error, "saved files stay here");
-    Trouble {
-        names,
-        reason: strings::remote_error(error).to_string(),
-    }
-}
-
 impl Saves {
+    /// Says which files stay here, and remembers them if the connection was the reason.
+    fn stay_here(
+        &mut self,
+        server: &ServerId,
+        files: Vec<(String, PathBuf)>,
+        error: &RemoteError,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(watched) = self.watched.get_mut(server) else {
+            return;
+        };
+        tracing::warn!(%error, "saved files stay here");
+        let (names, paths): (Vec<_>, Vec<_>) = files.into_iter().unzip();
+        let again = error.is_connection_lost();
+        if again {
+            watched.unsent.extend(paths);
+        }
+        // A refused login is only tried again with a new connection.
+        if error.is_offline() {
+            watched.retry = Some(Self::retry_later(server.clone(), cx));
+        }
+        watched.report.trouble = Some(Trouble {
+            names,
+            reason: strings::remote_error(error).to_string(),
+            again,
+        });
+        cx.notify();
+    }
+
     /// Picks the files the server has to be asked about.
     fn sort_out(
         &mut self,
         server: &ServerId,
-        looked: Result<Looked, PathBuf>,
+        looked: Result<Looked, Off>,
         (lost, broken): (bool, bool),
         cx: &mut Context<Self>,
     ) -> Option<Work> {
@@ -127,8 +148,8 @@ impl Saves {
         let watched = self.watched.get_mut(server)?;
         cx.notify();
         let looked = match looked {
-            Err(folder) => {
-                watched.off = Some(Off::folder(folder));
+            Err(off) => {
+                watched.off = Some(off);
                 return None;
             }
             Ok(_) if broken => {
@@ -150,6 +171,11 @@ impl Saves {
             let first = changed.first().map(|file| file.local.clone());
             watched.flooded(Some(changed.len()), first);
             return None;
+        }
+        // What could not be sent may be gone or as it was by now.
+        let sent_by_now = watched.unsent.is_empty() && changed.is_empty();
+        if sent_by_now && watched.report.trouble.as_ref().is_some_and(|one| one.again) {
+            watched.report.trouble = None;
         }
         // What the queue is just writing is looked at once it has ended.
         let (busy, found): (Vec<Found>, _) = changed
@@ -185,8 +211,9 @@ impl Saves {
         let listings = match listed {
             Ok(listings) => listings,
             Err(error) => {
-                let names = work.found.iter().map(|file| file.target.name().to_owned());
-                watched.report.trouble = Some(trouble(names.collect(), &error));
+                let stay = work.found.into_iter();
+                let stay = stay.map(|file| (file.target.name().to_owned(), file.local));
+                self.stay_here(server, stay.collect(), &error, cx);
                 return None;
             }
         };
@@ -245,13 +272,15 @@ impl Saves {
         made: Result<(), RemoteError>,
         cx: &mut Context<Self>,
     ) {
-        let Some(watched) = self.watched.get_mut(server) else {
+        if !self.watched.contains_key(server) {
             return;
-        };
+        }
         if let Err(error) = made {
-            let names = send.planned.into_iter().map(|file| file.name);
-            watched.report.trouble = Some(trouble(names.collect(), &error));
-            cx.notify();
+            let stay = send.planned.into_iter().filter_map(|file| match file.job {
+                Job::Upload { from, .. } => Some((file.name, from)),
+                Job::Download { .. } => None,
+            });
+            self.stay_here(server, stay.collect(), &error, cx);
             return;
         }
         self.transfers.update(cx, |transfers, cx| {

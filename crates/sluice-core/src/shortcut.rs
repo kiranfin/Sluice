@@ -109,7 +109,9 @@ impl Chord {
         self.shift
     }
 
-    fn function_key(&self) -> bool {
+    /// Whether it is one of F1 to F24.
+    #[must_use]
+    pub fn function_key(&self) -> bool {
         let number = self
             .key
             .strip_prefix('f')
@@ -169,6 +171,14 @@ pub struct Binding {
     pub reach: Reach,
     /// The key it has unless the user changes it.
     pub default: Option<Chord>,
+    /// Another one that works beside it, for keyboards that lack the first.
+    pub second: Option<Chord>,
+}
+
+/// What the user chose for a binding.
+enum Written {
+    NoKey,
+    Key(Chord),
 }
 
 /// What the user changed: `"upload": "ctrl+u"`, or `""` for no key.
@@ -177,23 +187,43 @@ pub struct Binding {
 pub struct Shortcuts(BTreeMap<String, String>);
 
 impl Shortcuts {
-    /// The key of `binding` right now. A written key that cannot be used counts as not
-    /// written, and a key the user gave to something else is no longer a default.
+    /// What the user wrote for `binding`: no key at all, or one that can be used.
+    fn written(&self, binding: &Binding) -> Option<Written> {
+        let text = self.0.get(binding.id)?;
+        if text.is_empty() {
+            return Some(Written::NoKey);
+        }
+        // A written key that cannot be used counts as not written.
+        let written = Chord::parse(text);
+        let usable = written.filter(|chord| chord.check(binding.reach).is_ok());
+        usable.map(Written::Key)
+    }
+
+    /// Whether the user gave `chord` to something.
+    fn taken(&self, chord: &Chord) -> bool {
+        self.0.values().any(|text| *text == chord.text())
+    }
+
+    /// The keys of `binding` right now: the one the user chose, or else its defaults,
+    /// without those the user gave to something else.
+    #[must_use]
+    pub fn all_keys(&self, binding: &Binding) -> Vec<Chord> {
+        match self.written(binding) {
+            Some(Written::NoKey) => return Vec::new(),
+            Some(Written::Key(chord)) => return vec![chord],
+            None => {}
+        }
+        let defaults = [&binding.default, &binding.second].into_iter().flatten();
+        defaults
+            .filter(|chord| !self.taken(chord))
+            .cloned()
+            .collect()
+    }
+
+    /// The first of its keys.
     #[must_use]
     pub fn keys(&self, binding: &Binding) -> Option<Chord> {
-        if let Some(text) = self.0.get(binding.id) {
-            if text.is_empty() {
-                return None;
-            }
-            let written = Chord::parse(text);
-            let usable = written.filter(|chord| chord.check(binding.reach).is_ok());
-            if usable.is_some() {
-                return usable;
-            }
-        }
-        let default = binding.default.clone()?;
-        let taken = self.0.values().any(|text| *text == default.text());
-        (!taken).then_some(default)
+        self.all_keys(binding).into_iter().next()
     }
 
     /// Gives `binding` the key `chord`, or none. Whatever of `all` had that key loses it
@@ -214,17 +244,26 @@ impl Shortcuts {
             losers = all
                 .iter()
                 .filter(|other| other.id != binding.id)
-                .filter(|other| self.keys(other).as_ref() == Some(chord))
+                .filter(|other| self.all_keys(other).contains(chord))
                 .collect();
         }
-        for other in &losers {
-            self.0.insert(other.id.to_owned(), String::new());
-        }
-        if chord == binding.default {
+        let is_default = chord == binding.default;
+        let text = chord.map_or_else(String::new, |chord| chord.text());
+        if is_default {
             self.0.remove(binding.id);
         } else {
-            let text = chord.map_or_else(String::new, |chord| chord.text());
-            self.0.insert(binding.id.to_owned(), text);
+            self.0.insert(binding.id.to_owned(), text.clone());
+        }
+        for other in &losers {
+            // One that still has a default of its own needs no word about it: a default
+            // that is taken is no longer one.
+            let left = self.all_keys(other);
+            let keeps = self.written(other).is_none()
+                && !left.is_empty()
+                && !left.iter().any(|one| one.text() == text);
+            if !keeps {
+                self.0.insert(other.id.to_owned(), String::new());
+            }
         }
         Ok(losers.iter().map(|other| other.id).collect())
     }

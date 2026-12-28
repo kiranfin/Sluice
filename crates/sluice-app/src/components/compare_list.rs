@@ -11,8 +11,11 @@ use gpui_kit::{
 };
 use sluice_core::FileKind;
 
+use super::{GUTTER, Scrolled, Sweep, Swept};
 use super::{
-    IconButton, Status, file_icon, status_text,
+    IconButton, Status, file_icon,
+    file_name::shown,
+    status_text,
     tick_box::{Tick, tick_box},
 };
 use crate::{strings, theme};
@@ -154,12 +157,17 @@ impl RenderOnce for CompareRow {
         let theme = theme::current(cx);
         let c = theme.colors.clone();
         let height = f32::from(theme.appearance.density.row_height());
-        let label = format!("{}{}", self.folders, self.name);
+        let label = self.said();
         let text = div()
             .flex()
             .min_w_0()
-            .child(div().min_w_0().truncate().child(self.folders))
-            .child(div().flex_shrink_0().text_color(c.text).child(self.name))
+            .child(div().min_w_0().truncate().child(shown(self.folders)))
+            .child(
+                div()
+                    .flex_shrink_0()
+                    .text_color(c.text)
+                    .child(shown(self.name)),
+            )
             .children(self.note.map(|note| div().flex_shrink_0().child(note)));
         let name = path_cell()
             .overflow_hidden()
@@ -172,12 +180,16 @@ impl RenderOnce for CompareRow {
             .justify_center()
             // Under way, there is nothing to pick.
             .when(self.status == Status::UnderWay, |this| this.opacity(0.4))
-            .child(tick_box(Tick::of(self.ticked), cx));
+            .child(tick_box(Tick::of(self.ticked), self.current, cx));
         let differences = differences_cell(self.id.clone(), self.on_differences);
         Button::new(self.id)
             .accessibility_label(label)
             .role(Role::CheckBox)
             .aria_toggled(Tick::of(self.ticked).toggled())
+            .when(
+                self.current,
+                gpui_kit::StatefulInteractiveElement::aria_active_descendant,
+            )
             // The list keeps the keyboard, so that the arrows go on from the clicked row.
             .focusable(false)
             .w_full()
@@ -204,6 +216,28 @@ impl RenderOnce for CompareRow {
     }
 }
 
+/// The box above the ticks, which ticks or clears every new and changed line.
+fn tick_all(
+    all: Tick,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    cx: &App,
+) -> Button {
+    let accent = theme::current(cx).colors.accent;
+    Button::new("compare-all")
+        .accessibility_label(strings::COMPARE_TICK_ALL)
+        .role(Role::CheckBox)
+        .aria_toggled(all.toggled())
+        .w(px(TICK))
+        .h_full()
+        .flex_shrink_0()
+        .rounded(px(6.))
+        .border_1()
+        .border_color(gpui_kit::transparent_black())
+        .focus_visible(move |style| style.border_color(accent))
+        .on_click(on_click)
+        .child(tick_box(all, false, cx))
+}
+
 /// The two lines above the rows: whose columns are whose, and what they hold. The box ticks
 /// or clears every new and changed line.
 pub fn compare_header(
@@ -218,7 +252,8 @@ pub fn compare_header(
             .flex_shrink_0()
             .flex()
             .items_center()
-            .mx(px(INSET))
+            .ml(px(INSET))
+            .mr(px(GUTTER))
             .text_size(px(12.))
     };
     let pair = |title: SharedString| {
@@ -238,22 +273,7 @@ pub fn compare_header(
         .child(pair(server))
         .child(cell(STATUS))
         .child(div().w(px(DIFF)).flex_shrink_0());
-    let every = Button::new("compare-all")
-        .accessibility_label(strings::COMPARE_TICK_ALL)
-        .role(Role::CheckBox)
-        .aria_toggled(all.toggled())
-        .w(px(TICK))
-        .h_full()
-        .flex_shrink_0()
-        .rounded(px(6.))
-        .border_1()
-        .border_color(gpui_kit::transparent_black())
-        .focus_visible({
-            let accent = c.accent;
-            move |style| style.border_color(accent)
-        })
-        .on_click(on_toggle_all)
-        .child(tick_box(all, cx));
+    let every = tick_all(all, on_toggle_all, cx);
     let titles = line()
         .h(px(26.))
         .text_color(c.muted)
@@ -274,22 +294,22 @@ pub fn compare_header(
         .into_any_element()
 }
 
-/// A scrolling list of `count` rows. `rows` is asked for the visible range only.
+/// A scrolling list of `count` rows. `rows` is asked for the visible range only, and
+/// `on_sweep` hears of the pointer pulled down the column of ticks.
 pub fn compare_list(
     id: &'static str,
     count: usize,
     scroll: &UniformListScrollHandle,
     rows: impl Fn(Range<usize>, &mut Window, &mut App) -> Vec<CompareRow> + 'static,
+    on_sweep: impl Fn(Swept, &mut Window, &mut App) + 'static,
 ) -> AnyElement {
+    let list = Scrolled::rows(id, uniform_list(id, count, rows), scroll).size_full();
+    let list = Sweep::new((id, 1_usize), list, (scroll, count), on_sweep).within(TICK);
     div()
         .flex_1()
         .min_h_0()
-        .px(px(INSET))
+        .pl(px(INSET))
         .py(px(3.))
-        .child(
-            uniform_list(id, count, rows)
-                .track_scroll(scroll)
-                .size_full(),
-        )
+        .child(list)
         .into_any_element()
 }

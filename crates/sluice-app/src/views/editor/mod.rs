@@ -17,6 +17,8 @@ mod search;
 mod tabs;
 mod tools;
 
+pub(crate) use keys::{FIND, GO_TO, REPLACE, SAVE};
+
 use crate::{
     components::toast,
     model::{Catalog, EditorWish, Edits, MOST_AT_ONCE, Saves, Versions},
@@ -142,7 +144,7 @@ impl EditorView {
     fn said(&self, cx: &Context<Self>) -> Option<AnyElement> {
         let (left, _) = self.left_closed.as_ref()?;
         let text = strings::opened_only(MOST_AT_ONCE, *left);
-        Some(toast("editor-said", text, None, cx))
+        Some(toast("editor-said", text, (None, None), cx))
     }
 }
 

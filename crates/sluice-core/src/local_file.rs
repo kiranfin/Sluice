@@ -125,6 +125,11 @@ pub fn write_into(path: &Path, bytes: &[u8]) -> Result<FileState, Unwritten> {
         Err(TryLockError::WouldBlock) => return Err(Unwritten::InUse),
         Err(TryLockError::Error(error)) => return Err(error.into()),
     }
+    // Room for a longer content is taken first: a full disk then leaves the file as it was,
+    // not half overwritten.
+    if bytes.len() as u64 > file.metadata()?.len() {
+        file.set_len(bytes.len() as u64)?;
+    }
     file.write_all(bytes)?;
     file.set_len(bytes.len() as u64)?;
     written(&file)

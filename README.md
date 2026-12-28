@@ -3,7 +3,7 @@
 # Sluice
 
 A fast, calm SFTP, FTPS and FTP client for Windows 11, written in Rust with
-[GPUI](https://www.gpui.rs/). No web view, no JavaScript. The interface is in German.
+[GPUI](https://www.gpui.rs/). No web view, no JavaScript.
 
 **[Download the latest release](https://github.com/kiranfin/Sluice/releases/latest)**
 
@@ -16,30 +16,38 @@ A fast, calm SFTP, FTPS and FTP client for Windows 11, written in Rust with
 - **Upload what changed.** One button sends everything that is new or changed and never replaces a
   newer file on the server.
 - **Folders at hand.** A server links as many folder pairs as you need, the star in the path bar
-  keeps folders, and "Webadresse kopieren" gives you the address of a file on your website.
-- **Find and copy.** Strg+F filters a list, typing jumps to a name, and the right click menu copies
-  the path of a file or, under "Erweitert", the `scp` command that fetches it.
-- **Compare whole folders.** "Abgleichen" (F6) looks through both folders with everything inside
+  keeps folders, and "Copy web address" gives you the address of a file on your website.
+- **Move and go back.** Drop a file on a folder to move it there and take it back with one
+  click. The side buttons of the mouse, or Alt+Left and Alt+Right, go through the folders you
+  have seen.
+- **Mark like in the Explorer.** Pull a frame over the rows, with Ctrl or Shift on top of what
+  is selected. The icon and the name carry a file, everything else marks.
+- **Find and copy.** Ctrl+F filters a list, typing jumps to a name, and the right click menu copies
+  the path of a file or, under "Advanced", the `scp` command that fetches it.
+- **Compare whole folders.** "Compare" (F6) looks through both folders with everything inside
   them and lists what is new, changed, newer on the server or only there. You tick what to upload,
   and what only the server has is deleted only after a question.
 - **See what differs** between your version of a text file and the one on the server, side by side
   or below each other.
 - **Earlier versions.** Before an upload replaces a server file, its old content is kept on this PC
   and can be compared and restored.
-- **Rights on the server.** "Zugriffsrechte …" sets who may read, write and run, for one entry or
+- **Rights on the server.** "Permissions …" sets who may read, write and run, for one entry or
   many, and after an extra tick for everything inside folders. Links are left alone.
 - **SFTP, FTPS and FTP,** several connections at once in tabs.
 - **Logins the way your server wants them.** A password, a key file or a key held by the Windows
   OpenSSH agent or Pageant, also followed by a one-time code. After a code, files, transfers and
   the terminal share that connection, so it is asked only once.
-- **Servers behind a server.** "Verbinden über" reaches an SFTP server through another saved one,
+- **Servers behind a server.** "Connect through" reaches an SFTP server through another saved one,
   also through several in a row. Each one on the way is checked and logged in to on its own.
 - **Reliable transfers.** Files and folders in both directions, by button or drag and drop, with a
   queue, retry and resume. An upload replaces its target only once it is complete. Where getting
   the connection back takes a new login, the transfers wait for it. Sluice shows speed and time
   left, and Windows tells you when a long queue ends while you do something else.
+- **Holds on when the line breaks.** After a lost connection the lists are read again over a new
+  one, and a saved file that could not go up is sent once the connection is back. Connecting and
+  slow folders can be cancelled, and folders with tens of thousands of files stay usable.
 - **Edit files** inside Sluice, with syntax colors, search and replace, on the server and on
-  this PC. Strg+S uploads a server file or writes a local one, and a file of a linked folder can
+  this PC. Ctrl+S uploads a server file or writes a local one, and a file of a linked folder can
   be saved and uploaded at once. Sluice asks first if the file has changed in the meantime, and
   unsaved text survives a crash. Several files open as tabs, and the editor can be put away
   while you go on working. An editor of your own works too.
@@ -47,32 +55,37 @@ A fast, calm SFTP, FTPS and FTP client for Windows 11, written in Rust with
   WebP, SVG and ICO, on this PC and on the server, and the arrow keys lead through the folder.
   Very large pictures are refused instead of filling the memory.
 - **SSH terminal** for SFTP servers, below the files, beside them or in a window of its own.
-  "Terminal hier öffnen" starts it in the folder you are looking at.
+  "Open terminal here" starts it in the folder you are looking at.
 - **Server commands.** An SFTP server keeps commands of your own, such as a build or emptying a
-  cache. They start from the menu "Server" or the search (Strg+K), show their output below the
+  cache. They start from the menu "Server" or the search (Ctrl+K), show their output below the
   files and can be stopped. One of them can follow uploads, once all of them have arrived.
 - **Upload on save.** While a server is connected, a file saved in a linked folder goes up by
   itself, whichever program saved it. It never replaces a file that is newer on the server, sends
   nothing when more than 50 files change at once, and deletes nothing there.
-- **Follow logs.** "Log ansehen" shows a log file of an SFTP server live in a tab below the
+- **Follow logs.** "View log" shows a log file of an SFTP server live in a tab below the
   files. Errors and warnings stand out, the lines can be filtered and held still.
 - **Work on files of root.** With `sudo`, a file that only root may read or write is opened,
   saved and followed. The password is asked once per connection and kept in memory only.
-- **Search on the server.** Strg+Shift+F looks through a server folder by name or in the contents
+- **Search on the server.** Ctrl+Shift+F looks through a server folder by name or in the contents
   of files, without downloading anything. Hits lead to the folder or open the file at the line.
 - **Archives on the server.** `.zip` and `.tar.gz` files are unpacked and packed where they are.
   Sluice reads the list first, refuses an archive that would write outside its folder and never
   replaces anything.
-- **Live servers stand out.** Mark a server as "Live-Server" and it gets a red edge. Sluice then
-  asks before "Alle hochladen", uploads from a comparison, deleting and every command. Such a
+- **Live servers stand out.** Mark a server as "Live server" and it gets a red edge. Sluice then
+  asks before "Upload all", uploads from a comparison, deleting and every command. Such a
   server has no upload on save, and a command after uploads only runs when you click it.
 - **Safe by default.** Passwords stay in the Windows Credential Manager, unknown or changed server
   keys and certificates have to be confirmed, and files deleted on this PC go to the recycle bin.
 - **Made to fit.** Nine color schemes plus your own, any accent color, changeable shortcuts and a
-  search for files, servers and commands (Strg+K).
+  search for files, servers and commands (Ctrl+K).
+- **Without a mouse.** Everything can be done with the keyboard. F1 lists every key.
+- **Read aloud.** A screen reader reads rows, questions and the status bar, and every button and
+  field has a name. Sluice cannot announce news by itself yet, the UI toolkit offers no way.
 - **Servers in order.** Put them into groups that fold away, or duplicate one that is almost
   the same.
-- **Your servers come with you.** "Server übernehmen …" offers the saved servers of FileZilla and
+- **German and English.** Sluice speaks the language of Windows, German there and English
+  everywhere else. The settings can fix either one.
+- **Your servers come with you.** "Import servers …" offers the saved servers of FileZilla and
   the hosts of `~/.ssh/config`, with their key files and jump hosts. Both are only read.
 
 ### Comparing whole folders
@@ -116,7 +129,7 @@ A fast, calm SFTP, FTPS and FTP client for Windows 11, written in Rust with
 Every [release](https://github.com/kiranfin/Sluice/releases) has `Sluice-<version>-setup.exe`,
 which installs for the current user without administrator rights, and
 `Sluice-<version>-portable.exe`, which runs as it is. Neither is signed, so Windows SmartScreen
-asks before the first start ("Weitere Informationen", "Trotzdem ausführen"). To check that a
+asks before the first start ("More info", "Run anyway"). To check that a
 download arrived unchanged, compare its hash with the one in `SHA256SUMS.txt` of the release:
 
     Get-FileHash .\Sluice-<version>-setup.exe -Algorithm SHA256
@@ -129,9 +142,10 @@ The toolchain in `rust-toolchain.toml` is installed automatically by rustup.
 
 ## Test
 
-    cargo test --workspace
+    cargo nextest run --workspace
 
-Tests against servers need Docker, see [tests/servers/README.md](tests/servers/README.md).
+Use [nextest](https://nexte.st/) and not `cargo test`, which runs tests side by side in one
+program where the spoken language is one for all of them. Tests against servers need Docker, see [tests/servers/README.md](tests/servers/README.md).
 
 ## Your data
 
@@ -151,7 +165,7 @@ and `unzip`) and installs nothing. Over FTP and FTPS, names can still be searche
 
 Before an upload replaces a file on a server, Sluice copies the old content to `versions` in that
 folder and lists it in `versions.json`. These are plain, unencrypted copies. Switch this off for a
-server whose files hold passwords or keys, or altogether in the settings, where "Alle löschen" also
+server whose files hold passwords or keys, or altogether in the settings, where "Delete all" also
 removes what has been kept.
 
 For its Windows messages Sluice writes one registry key,
@@ -166,10 +180,9 @@ scheme it starts from (`graphit`, `aubergine`, `hell`, `mitternacht`, `wald`, `e
 
     { "base": "graphit", "bg": "#0B120D", "panel": "#111A14" }
 
-"Neu aus diesem" under Einstellungen, Aussehen writes such a file with every color in it. The
+"New from this one" under Settings, Appearance writes such a file with every color in it. The
 names are those of `crates/sluice-app/themes/graphit.json`.
 
 ## More
 
 - [CHANGELOG.md](CHANGELOG.md): what changed in each version.
-- [AGENTS.md](AGENTS.md): rules and commands for working on the code.

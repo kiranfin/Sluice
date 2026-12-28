@@ -2,14 +2,15 @@
 
 use gpui_kit::{
     AnyElement, Context, InteractiveElement as _, IntoElement as _, ParentElement as _,
-    StatefulInteractiveElement as _, Styled as _, base::TestSupportExt as _, div, px,
+    Styled as _, base::TestSupportExt as _, div, px,
 };
 use jiff::tz::TimeZone;
 use sluice_core::KeptVersion;
 
 use super::{Open, VersionsView};
+use crate::components::{GUTTER, Scrolled};
 use crate::{
-    components::{ActionButton, ButtonKind, icon},
+    components::{ActionButton, ButtonKind, icon, said},
     format,
     model::now,
     strings, theme,
@@ -27,13 +28,13 @@ impl VersionsView {
         let c = theme::current(cx).colors.clone();
         let text = |text: &'static str| div().text_color(c.muted).child(text);
         let content = match &open.list {
-            None => text(strings::VERSIONS_UNREADABLE).into_any_element(),
+            None => text(strings::VERSIONS_UNREADABLE.get()).into_any_element(),
             Some(list) if list.is_empty() => {
                 let keeps = self.catalog.read(cx).keeps(&open.subject.server, 0);
                 text(if keeps {
-                    strings::NO_VERSIONS
+                    strings::NO_VERSIONS.get()
                 } else {
-                    strings::NO_VERSIONS_OFF
+                    strings::NO_VERSIONS_OFF.get()
                 })
                 .into_any_element()
             }
@@ -41,11 +42,11 @@ impl VersionsView {
                 .flex()
                 .flex_col()
                 .gap(px(10.))
-                .child(text(strings::VERSIONS_INTRO))
+                .child(text(strings::VERSIONS_INTRO.get()))
                 .child(self.table(open, list, cx))
                 .into_any_element(),
         };
-        let said = open.said.as_ref().map(|(said, good)| {
+        let said = open.said.as_ref().map(|(words, good)| {
             let color = if *good { c.ok } else { c.bad };
             div()
                 .id("versions-said")
@@ -55,7 +56,7 @@ impl VersionsView {
                 .gap(px(7.))
                 .text_color(color)
                 .children(good.then(|| icon("check", color)))
-                .child(said.clone())
+                .child(said(words.clone()))
         });
         div()
             .flex()
@@ -70,6 +71,7 @@ impl VersionsView {
         let muted = theme::current(cx).colors.muted;
         let heads = line()
             .h(px(HEADS_HEIGHT))
+            .pr(px(GUTTER))
             .text_size(px(12.))
             .text_color(muted)
             .child(date_cell().child(strings::VERSION_FROM))
@@ -81,13 +83,8 @@ impl VersionsView {
             .enumerate()
             .map(|(index, version)| Self::row(index, version, busy, cx))
             .collect();
-        let rows = div()
-            .id("versions-list")
-            .max_h(px(LIST_HEIGHT))
-            .overflow_y_scroll()
-            .flex()
-            .flex_col()
-            .children(rows);
+        let column = div().pr(px(GUTTER)).flex().flex_col().children(rows);
+        let rows = Scrolled::column("versions-list", column).max_h(px(LIST_HEIGHT));
         div()
             .flex()
             .flex_col()

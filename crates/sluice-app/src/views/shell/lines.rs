@@ -10,13 +10,10 @@ use crate::{
     strings,
     views::{
         files::Command,
-        keys::Action,
-        settings::{DENSITIES, SettingsPage, schemes},
+        keys::{Action, QUIT_KEYS},
+        settings::{DENSITIES, schemes},
     },
 };
-
-/// The key Windows itself closes a window with.
-const QUIT_KEYS: &str = "Alt+F4";
 
 impl Shell {
     pub(super) fn menu_lines(&self, menu: Menu, cx: &mut Context<Self>) -> Vec<MenuLine> {
@@ -255,17 +252,12 @@ impl Shell {
     }
 
     fn help_lines(cx: &mut Context<Self>) -> Vec<MenuLine> {
-        let keys = |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
-            this.settings.update(cx, |settings, cx| {
-                settings.show(SettingsPage::Keys, window, cx);
-            });
-        };
         let about = |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
             this.settings
                 .update(cx, |settings, cx| settings.about(window, cx));
         };
         vec![
-            MenuLine::Item(Self::item(strings::PAGE_KEYS, keys, cx)),
+            MenuLine::Item(Self::action_item(Action::Overview, cx)),
             MenuLine::Item(Self::item(strings::ABOUT, about, cx)),
         ]
     }

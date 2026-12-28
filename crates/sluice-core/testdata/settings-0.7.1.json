@@ -1,0 +1,25 @@
+{
+  "show_hidden": true,
+  "local_sort": { "key": "Modified", "descending": true },
+  "remote_sort": { "key": "Size", "descending": false },
+  "appearance": {
+    "scheme": "Sand",
+    "accent": "#3366CC",
+    "density": "Airy",
+    "typeface": "Figtree"
+  },
+  "layout": {
+    "panes": "ServerOnly",
+    "sidebar": false,
+    "sidebar_narrow": true,
+    "bottom_open": true,
+    "split_share": 420,
+    "bottom_height": 260,
+    "terminal_place": "Right",
+    "terminal_share": 380,
+    "local_columns": { "size": 90, "modified": 130, "status": 100 },
+    "remote_columns": { "size": 80, "modified": 120, "status": 110 }
+  },
+  "editor": "C:\\Program Files\\Editor\\editor.exe",
+  "shortcuts": { "refresh": "ctrl+r" }
+}

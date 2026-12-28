@@ -41,10 +41,10 @@ fn rank(state: &EditState) -> u8 {
 /// The sentence for one edit and what can be done about it.
 fn line(edit: &Edit) -> (String, Vec<(&'static str, &'static str, Act)>) {
     let (name, server) = (edit.name(), edit.server_name.as_str());
-    let done = ("edit-done", strings::DONE, Act::Finish);
+    let done = ("edit-done", strings::DONE.get(), Act::Finish);
     match &edit.state {
         EditState::Downloading => {
-            let cancel = ("edit-done", strings::CANCEL, Act::Finish);
+            let cancel = ("edit-done", strings::CANCEL.get(), Act::Finish);
             (strings::edit_downloading(name), vec![cancel])
         }
         EditState::Uploading => (strings::edit_uploading(name), Vec::new()),
@@ -52,12 +52,12 @@ fn line(edit: &Edit) -> (String, Vec<(&'static str, &'static str, Act)>) {
             (strings::edit_asks(name), Vec::new())
         }
         EditState::Failed(reason) => {
-            let retry = ("edit-retry", strings::RETRY, Act::Upload);
+            let retry = ("edit-retry", strings::RETRY.get(), Act::Upload);
             let text = strings::edit_failed(name, server, reason);
             (text, vec![retry, done])
         }
         EditState::Held => {
-            let upload = ("edit-retry", strings::UPLOAD_NOW, Act::Upload);
+            let upload = ("edit-retry", strings::UPLOAD_NOW.get(), Act::Upload);
             (strings::edit_held(name, server), vec![upload, done])
         }
         EditState::Parked => (strings::edit_parked(name, server), vec![done]),
@@ -137,7 +137,7 @@ impl Shell {
             .items_center()
             .gap(px(8.))
             .px(px(10.))
-            .child(div().min_w_0().truncate().child(text))
+            .child(div().min_w_0().truncate().child(drawn(&text)))
             .children(buttons);
         Some(part.into_any_element())
     }
@@ -181,7 +181,7 @@ impl Shell {
         };
         let keys = Action::Editor.written(cx);
         let tip = keys.map_or_else(
-            || strings::SHOW_EDITOR.to_owned(),
+            || strings::SHOW_EDITOR.into(),
             |keys| format!("{} ({keys})", strings::SHOW_EDITOR),
         );
         let back = cx.listener(|this, _, window, cx| this.bring_editor(window, cx));
@@ -198,7 +198,7 @@ impl Shell {
             .px(px(10.));
         let part = part.child(div().flex_shrink_0().child(back));
         let part = match told {
-            Some((text, id)) => Self::told(part, text, id, cx),
+            Some((text, id)) => Self::told(part, &text, id, cx),
             None => part,
         };
         Some(part.into_any_element())
@@ -207,11 +207,12 @@ impl Shell {
     /// What happens to one of those files, with the way to it if it is in trouble.
     fn told(
         part: gpui_kit::Div,
-        text: String,
+        text: &str,
         id: Option<u64>,
         cx: &mut Context<Self>,
     ) -> gpui_kit::Div {
         let color = theme::current(cx).colors.bad;
+        let text = drawn(text);
         let words = div()
             .id("editor-told")
             .test_support()
@@ -251,6 +252,11 @@ fn is_trouble(doc: Doc) -> bool {
         Doc::Server(edit) => rank(&edit.state) == 0,
         Doc::Local(edit) => edit.failed().is_some() || edit.outside().is_some(),
     }
+}
+
+/// A line of the status bar, which names files of the server.
+fn drawn(text: &str) -> String {
+    sluice_core::shown_name(text).into_owned()
 }
 
 /// What is wrong with a file of the editor that nobody sees.

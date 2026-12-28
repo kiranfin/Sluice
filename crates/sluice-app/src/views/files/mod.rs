@@ -10,6 +10,7 @@ mod connection;
 mod copy;
 mod dialogs;
 mod differences;
+mod drag;
 mod editing;
 mod editor;
 mod filter;
@@ -17,7 +18,11 @@ mod follow;
 mod front;
 mod heading;
 mod here;
+mod list_keys;
+mod marking;
+mod moving;
 mod pair;
+mod panes;
 mod path;
 mod permissions;
 mod pointer;
@@ -36,17 +41,17 @@ mod welcome;
 use std::{path::PathBuf, sync::Arc};
 
 use gpui_kit::{
-    AnyElement, AppContext as _, Context, Entity, EventEmitter, FocusHandle,
-    InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _, Render, SharedString,
-    Styled as _, Window, div, px,
+    AppContext as _, Context, Entity, EventEmitter, FocusHandle, InteractiveElement as _,
+    IntoElement, KeyDownEvent, ParentElement as _, Render, SharedString, Styled as _, Window, div,
+    px,
 };
-use sluice_core::{Layout, Panes, RemotePath, ServerId, ServerProfile};
+use sluice_core::{RemotePath, ServerId, ServerProfile};
 use sluice_remote::RemoteFs;
 
 use crate::views::{preview::PreviewView, versions::Subject};
 use crate::{
-    components::{Limits, OpenMenu, Split},
-    model::{Archives, Catalog, Column, Edits, Phase, Place, Session, Transfers, Versions},
+    components::OpenMenu,
+    model::{Archives, Catalog, Column, Edits, Phase, Session, Transfers, Versions},
     services::Services,
 };
 use archive::ArchiveAsk;
@@ -56,11 +61,9 @@ use comparison::Comparing;
 use dialogs::Question;
 use front::Cover;
 use searching::ServerSearch;
+use side::Dragged;
 pub(crate) use side::Side;
 pub(crate) use star::mark_text;
-
-/// How narrow a column can be dragged.
-const COLUMN_MIN: f32 = 260.;
 
 /// What the file view asks of its owner.
 pub(crate) enum FilesEvent {
@@ -104,6 +107,8 @@ pub(crate) struct Files {
     shown: Option<u64>,
     /// What runs right now and has to finish before the next change.
     busy: Option<&'static str>,
+    /// The look through what is to be copied, and whether it is an upload.
+    preparing: Option<(gpui_kit::Task<()>, bool)>,
     /// Something to tell the user, until they close it.
     note: Option<SharedString>,
     /// A short word about what just happened.
@@ -125,6 +130,10 @@ pub(crate) struct Files {
     dialog_focus: FocusHandle,
     /// Where the keyboard goes back to once the dialog on screen closes.
     dialog_return: Option<FocusHandle>,
+    /// Runs while the next comparison waits, with whether one has been asked for since.
+    compare_pause: Option<(gpui_kit::Task<()>, bool)>,
+    /// The lists the marks were last worked out from, by their revisions.
+    compared: [u64; 2],
     /// Columns that are read again soon: this PC and the server.
     stale: [bool; 2],
     /// Whether the tab is the one on screen.
@@ -135,6 +144,7 @@ pub(crate) struct Files {
     resume: Option<(PathBuf, RemotePath)>,
     /// The uploads the question for writing directly names.
     asked_direct: Vec<u64>,
+    drag: drag::Drag,
 }
 
 impl EventEmitter<FilesEvent> for Files {}
@@ -148,10 +158,11 @@ impl Files {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
+        let tab = cx.entity_id();
         let mut column = |side| {
             let model = cx.new(|cx| Column::new(catalog.clone(), cx));
             let shared = (catalog.clone(), edits.clone());
-            cx.new(|cx| ColumnView::new(side, model, session.clone(), shared, window, cx))
+            cx.new(|cx| ColumnView::new((side, tab), model, session.clone(), shared, window, cx))
         };
         let (local, remote) = (column(Side::Local), column(Side::Remote));
         Self::watch(&session, &catalog, (&transfers, &edits), window, cx);
@@ -171,6 +182,7 @@ impl Files {
             menu: None,
             shown: None,
             busy: None,
+            preparing: None,
             note: None,
             said: None,
             question: None,
@@ -183,41 +195,19 @@ impl Files {
             preview: None,
             dialog_focus: cx.focus_handle(),
             dialog_return: None,
+            compare_pause: None,
+            compared: [0; 2],
             stale: [false; 2],
             front: true,
             changing: 0,
             resume: None,
             asked_direct: Vec::new(),
+            drag: drag::Drag::default(),
         };
         this.keep_active_visible(window, cx);
         // This PC is on screen before any server is.
         this.follow(cx);
         this
-    }
-
-    fn activate(&mut self, side: Side, cx: &mut Context<Self>) {
-        if self.active != side {
-            self.active = side;
-            for view in [&self.local, &self.remote] {
-                view.update(cx, |view, cx| view.set_active(view.side() == side, cx));
-            }
-            cx.notify();
-        }
-    }
-
-    fn view(&self, side: Side) -> &Entity<ColumnView> {
-        match side {
-            Side::Local => &self.local,
-            Side::Remote => &self.remote,
-        }
-    }
-
-    fn column(&self, side: Side, cx: &gpui_kit::App) -> Entity<Column> {
-        self.view(side).read(cx).model()
-    }
-
-    fn place(&self, side: Side, cx: &gpui_kit::App) -> Option<Place> {
-        self.column(side, cx).read(cx).place().cloned()
     }
 
     /// The server the columns show, while it is connected.
@@ -234,32 +224,6 @@ impl Files {
         [&self.local, &self.remote]
             .iter()
             .any(|view| view.read(cx).is_typing(window, cx))
-    }
-
-    /// The columns the layout shows, this PC first.
-    fn visible_sides(&self, cx: &gpui_kit::App) -> &'static [Side] {
-        match self.catalog.read(cx).settings().layout.panes {
-            Panes::Both => &[Side::Local, Side::Remote],
-            Panes::ServerOnly => &[Side::Remote],
-        }
-    }
-
-    /// Menus and keys never apply to a column that is not on screen.
-    fn keep_active_visible(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.visible_sides(cx).contains(&self.active) {
-            return;
-        }
-        let had_keyboard = self
-            .view(self.active)
-            .read(cx)
-            .focus_handle()
-            .is_focused(window);
-        // What is selected out of sight must not be acted on later.
-        self.column(self.active, cx).update(cx, Column::deselect);
-        self.activate(Side::Remote, cx);
-        if had_keyboard {
-            self.take_keyboard(window, cx);
-        }
     }
 
     fn key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
@@ -279,42 +243,6 @@ impl Files {
             self.run(command, window, cx);
         }
     }
-
-    fn close_filter(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        self.view(self.active)
-            .update(cx, |view, cx| view.close_filter(window, cx))
-    }
-
-    fn columns(&self, cx: &mut Context<Self>) -> AnyElement {
-        let layout = &self.catalog.read(cx).settings().layout;
-        let share = Layout::share(layout.split_share.unwrap_or(Layout::WHOLE / 2));
-        if layout.panes == Panes::ServerOnly {
-            return div()
-                .flex_1()
-                .min_h_0()
-                .child(self.remote.clone())
-                .into_any_element();
-        }
-        let limits = Limits {
-            sized: (COLUMN_MIN, f32::MAX),
-            rest: COLUMN_MIN,
-        };
-        let catalog = self.catalog.clone();
-        let split = Split::columns(
-            "split-columns",
-            share,
-            limits,
-            self.local.clone(),
-            self.remote.clone(),
-        )
-        .on_resize(move |share, _, cx| {
-            let share = Some(Layout::thousandths(share));
-            catalog.update(cx, |catalog, cx| {
-                catalog.drag_settings(move |settings| settings.layout.split_share = share, cx);
-            });
-        });
-        div().flex_1().min_h_0().child(split).into_any_element()
-    }
 }
 
 impl Render for Files {
@@ -326,6 +254,7 @@ impl Render for Files {
             .flex_col()
             .gap(px(8.))
             .on_key_down(cx.listener(Self::key))
+            .on_drag_move::<Dragged>(cx.listener(Self::drag_moved))
             .children(self.note(cx))
             .child(self.columns(cx))
             .children(self.toast(cx))

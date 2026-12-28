@@ -1,5 +1,7 @@
 //! Moving through folders.
 
+use std::sync::atomic::Ordering;
+
 use crate::common::{self, App, World};
 use gpui_kit::{Modifiers, TestAppContext};
 
@@ -112,6 +114,24 @@ fn the_keyboard_moves_through_the_list(cx: &mut TestAppContext) {
 
     app.press("ctrl-a");
     assert!(app.offers("download"));
+}
+
+#[gpui_kit::test]
+fn a_list_that_lost_the_connection_connects_again(cx: &mut TestAppContext) {
+    let world = World::new();
+    let mut app = connected(&world, cx);
+    let logins = *world.connector.logins.lock().unwrap();
+    app.click(("remote-files", 1_usize));
+    world.server().lists_fail.store(true, Ordering::Relaxed);
+    app.press("f5");
+    assert!(!app.has(("remote-files", 1_usize)), "the list failed");
+
+    // The button below the message logs in anew instead of only reading the folder again.
+    world.server().lists_fail.store(false, Ordering::Relaxed);
+    app.click(("remote-files", 0_usize));
+
+    assert_eq!(*world.connector.logins.lock().unwrap(), logins + 1);
+    assert!(app.has(("remote-files", 1_usize)));
 }
 
 #[gpui_kit::test]

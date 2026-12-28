@@ -12,7 +12,7 @@ use std::{
     thread,
 };
 
-use sluice_core::{Launch, Store};
+use sluice_core::{Launch, Store, UiLanguage};
 use sluice_remote::{Connector, NetworkConnector};
 
 use crate::secrets::{SecretStore, WindowsSecrets};
@@ -44,6 +44,8 @@ pub struct Services {
     pub home: PathBuf,
     /// Sluice itself, which draws vector graphics in a process of its own.
     pub draw_program: PathBuf,
+    /// The language of Windows, which Sluice speaks unless the settings say otherwise.
+    pub system_language: UiLanguage,
 }
 
 /// Where deleted files of this PC go, so that nothing is lost by one click.
@@ -137,6 +139,7 @@ impl Services {
             user: std::env::var("USERNAME").unwrap_or_default(),
             home: folder("USERPROFILE").unwrap_or_else(|| PathBuf::from(r"C:\")),
             draw_program: std::env::current_exe()?,
+            system_language: UiLanguage::of_locale(&sys_locale::get_locale().unwrap_or_default()),
         })
     }
 }
