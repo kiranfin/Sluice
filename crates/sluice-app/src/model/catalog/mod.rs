@@ -12,7 +12,7 @@ mod tests;
 
 use gpui_kit::{Context, SharedString};
 use serde::{Serialize, de::DeserializeOwned};
-use sluice_core::{ServerProfile, Settings, Store, StoreError, Synced};
+use sluice_core::{LanguageChoice, ServerProfile, Settings, Store, StoreError, Synced};
 
 use self::state::{Change, Recorded};
 use super::SavedTabs;
@@ -42,6 +42,15 @@ pub struct Catalog {
 }
 
 impl Catalog {
+    /// The saved choice of language, read ahead of everything else, so that what goes wrong
+    /// while loading is already said in it.
+    #[must_use]
+    pub fn saved_language(store: &Store) -> LanguageChoice {
+        // A file that cannot be read is logged and reported by `load`, which follows.
+        let settings = store.load::<Settings>(SETTINGS);
+        settings.map_or_default(|saved| saved.language)
+    }
+
     /// Reads the data folder.
     #[must_use]
     pub fn load(store: Store) -> Self {

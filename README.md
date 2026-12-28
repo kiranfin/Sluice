@@ -43,6 +43,9 @@ A fast, calm SFTP, FTPS and FTP client for Windows 11, written in Rust with
   queue, retry and resume. An upload replaces its target only once it is complete. Where getting
   the connection back takes a new login, the transfers wait for it. Sluice shows speed and time
   left, and Windows tells you when a long queue ends while you do something else.
+- **Holds on when the line breaks.** After a lost connection the lists are read again over a new
+  one, and a saved file that could not go up is sent once the connection is back. Connecting and
+  slow folders can be cancelled, and folders with tens of thousands of files stay usable.
 - **Edit files** inside Sluice, with syntax colors, search and replace, on the server and on
   this PC. Ctrl+S uploads a server file or writes a local one, and a file of a linked folder can
   be saved and uploaded at once. Sluice asks first if the file has changed in the meantime, and
@@ -76,6 +79,8 @@ A fast, calm SFTP, FTPS and FTP client for Windows 11, written in Rust with
 - **Made to fit.** Nine color schemes plus your own, any accent color, changeable shortcuts and a
   search for files, servers and commands (Ctrl+K).
 - **Without a mouse.** Everything can be done with the keyboard. F1 lists every key.
+- **Read aloud.** A screen reader reads rows, questions and the status bar, and every button and
+  field has a name. Sluice cannot announce news by itself yet, the UI toolkit offers no way.
 - **Servers in order.** Put them into groups that fold away, or duplicate one that is almost
   the same.
 - **German and English.** Sluice speaks the language of Windows, German there and English

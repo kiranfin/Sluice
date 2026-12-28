@@ -11,10 +11,10 @@ impl Shell {
     /// What is saved, with the language, the look and the keys of it in force before the
     /// first frame, so that nothing jumps.
     pub(super) fn load(services: &Services, cx: &mut Context<Self>) -> Entity<Catalog> {
+        let choice = Catalog::saved_language(&services.store);
+        strings::speak(choice.language(services.system_language));
         let catalog = cx.new(|_| Catalog::load(services.store.clone()));
         let loaded = catalog.read(cx);
-        let choice = loaded.settings().language;
-        strings::speak(choice.language(services.system_language));
         let look = loaded.settings().appearance.clone();
         theme::apply(look.clone(), loaded.schemes().palette(&look), cx);
         let calm = catalog.read(cx).settings().motion == Motion::Reduced;

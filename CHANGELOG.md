@@ -1,9 +1,16 @@
 # Changelog
 
-## Unreleased
+## 1.0.0
+
+English, the keyboard, the mouse and staying usable when something breaks.
+
+Coming from 0.7.1? The built-in editor, the comparison of whole folders, earlier versions, jump
+hosts, server commands, live logs, search and archives on the server and much more came with
+0.8.0 to 0.14.1, listed in the
+[changelog](https://github.com/kiranfin/Sluice/blob/v1.0.0/CHANGELOG.md).
 
 - Sluice speaks German and English. It follows Windows, German there and English everywhere
-  else, and "Sprache" under Einstellungen, Aussehen can fix either one. A change shows at once,
+  else, and "Language" under Settings, Appearance can fix either one. A change shows at once,
   without a restart. Sizes, numbers, dates and the names of keys follow.
 - The search (Ctrl+K) finds a command by its German and its English name.
 - The right click menu of text fields and of the editor is Sluice's own, in both languages,
@@ -12,7 +19,7 @@
 - Everything works without the mouse. At the start the keyboard is on the server list, Tab goes
   through sidebar, this PC, server and lower area, a list is one stop, and Ctrl+1, Ctrl+2 and
   Ctrl+3 jump to an area.
-- F1 (or "Tastenkürzel" under "Hilfe") lists every key in groups, with a field that narrows the
+- F1 (or "Shortcuts" under "Help") lists every key in groups, with a field that narrows the
   list.
 - New keys: Ctrl+N new server, Ctrl+B fold the sidebar, F3 preview, F9 permissions, Ctrl+O choose
   a folder, Ctrl+P copy the path, Ctrl+Shift+H terminal here, Ctrl+Shift+L follow a log,
@@ -28,14 +35,14 @@
   dragged by its icon or name, a selected one anywhere.
 - In the comparison, pulling down the ticks sets every line like the first one.
 - A click below the last row lets go of the selection.
-- The wheel moves lists, forms and the editor over a few frames instead of at once. "Animationen
-  reduzieren" under Einstellungen, Aussehen turns that off.
+- The wheel moves lists, forms and the editor over a few frames instead of at once. "Reduce
+  motion" under Settings, Appearance turns that off.
 - Everything that scrolls has a thin bar that shows while it moves and under the pointer.
 - Dropping on a folder or on a part of the path of the same side moves into it, and the chip at
   the pointer says whether something is moved or sent. Nothing is ever replaced: a name that is
-  taken stays where it is and is named. "Rückgängig" takes a move back for ten seconds, a live
+  taken stays where it is and is named. "Undo" takes a move back for ten seconds, a live
   server asks first, and what is open in the editor follows.
-- "Verschieben …" in the right click menu does the same with a field for the folder.
+- "Move …" in the right click menu does the same with a field for the folder.
 - While something is dragged, a folder opens under the resting pointer, the list scrolls at its
   edges, and Escape ends the drag and shows the folder one came from.
 - Back and forward: the side buttons of the mouse and Alt+Left or Alt+Right go through the
@@ -54,12 +61,12 @@
   connection shows a ring instead of a grey dot.
 - A grey button of the toolbar says in its tooltip what it is waiting for.
 - The path bar leaves out folders where it has no room, instead of cutting every name, and
-  "im Editor offen" gives way before the name of the file does.
+  "open in the editor" gives way before the name of the file does.
 - Errors of Windows are said in words instead of as "(os error 5)", what a server reports is
   followed by what to do, and the two short errors of the transfer list say more.
 - On the first start the empty server list says what to do.
-- The search (Ctrl+K) also finds "Mit externem Programm bearbeiten".
-- Folders of this PC are written with backslashes everywhere, and "Schließen" in the editor is
+- The search (Ctrl+K) also finds "Edit with an external program".
+- Folders of this PC are written with backslashes everywhere, and "Close" in the German editor is
   as wide as its word.
 - A broken connection no longer leaves a tab half dead. Lists are read again over a new
   connection, a refused login is not tried over and over, and the password for sudo is asked for
@@ -77,7 +84,8 @@
   instead of taking effect. Names that differ only in case keep one order.
 - A file that another program holds open is named as such, not as a missing permission. Saving
   in the editor on a full drive leaves the file as it was.
-- All damaged data files are named, not only the first.
+- All damaged data files are named, not only the first, and what goes wrong while starting is
+  said in the chosen language.
 - Names and messages of a server are shown harmlessly everywhere, not only in the file lists:
   also in questions, tabs, the path bar, the search, notes and the status bar.
 - Packing as .zip, or on a server without GNU tar, refuses a name with a line break or another

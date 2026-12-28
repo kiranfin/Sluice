@@ -34,6 +34,21 @@ fn the_setting_wins_over_windows(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn what_goes_wrong_while_loading_is_said_in_the_chosen_language(cx: &mut TestAppContext) {
+    let world = World::new();
+    world.seed(
+        "settings.json",
+        r#"{"language":"English","appearance":{"scheme":{"Own":"gone"}}}"#,
+    );
+
+    let mut app = world.start(cx);
+
+    app.listen();
+    let heard = app.heard();
+    assert!(heard.says_part("is missing"), "{:?}", heard.texts());
+}
+
+#[gpui_kit::test]
 fn a_changed_language_is_spoken_at_once(cx: &mut TestAppContext) {
     let world = World::new();
     let mut app = world.start(cx);

@@ -22,7 +22,9 @@ already built, the code and the design system (see below) are the reference.
   program with `GPUI_KIT_DRIVER=stdin` (for example `click id:new-server`,
   `resize 1100 760`, `screenshot artifacts/x.png`, `quit`). Point `SLUICE_DATA_DIR`, `APPDATA`
   and `USERPROFILE` at a scratch folder, so that no real data appears or changes. `cargo test`
-  rebuilds the program without the driver, so build it again afterwards.
+  rebuilds the program without the driver, so build it again afterwards. The color scheme comes
+  from `settings.json` there (`"appearance": {"scheme": "Hell"}`): the driver's `appearance`
+  command only switches the toolkit, which leaves black text on dark fields.
 - Scroll benchmark: `cargo run --release -p sluice-app --example scroll_bench`
 - Typing benchmark of the editor: `cargo run --release -p sluice-app --example editor_bench`
 
@@ -61,10 +63,10 @@ English, hyphens as bullets, at most three of them.
 
 ## Versioning
 
-Semantic versioning, starting at `0.1.0`. The version lives in `Cargo.toml`
+Semantic versioning. `1.0.0` is the first stable release. The version lives in `Cargo.toml`
 (`workspace.package.version`) and `CHANGELOG.md`. Each milestone in the product brief has its
-agreed version. `1.0.0` only on the user's word. PATCH bumps within a milestone are fine without
-asking.
+agreed version. A new MINOR or MAJOR version only on the user's word, PATCH bumps within a
+milestone are fine without asking.
 
 ## CI and releases
 
@@ -88,7 +90,8 @@ asking.
 - Unit tests for every rule, UI tests for critical flows, a regression test for every bug fix.
 - No silent catches. Show a human message and log the technical detail with `tracing`.
 - Secrets use `secrecy` types and never appear in logs or files.
-- Names and data from a server are untrusted input.
+- Names and data from a server are untrusted input. A component that draws such text cleans it
+  first (`shown` and `shown_lines` in `components/file_name.rs`).
 
 ## Design system and UI
 

@@ -301,20 +301,3 @@ fn title_line(icon: AnyElement, title: SharedString, place: SharedString, cx: &A
                 .child(place),
         )
 }
-
-/// How far something has come, `share` from 0 to 1.
-pub fn progress_bar(share: f32, cx: &App) -> AnyElement {
-    let c = &theme::current(cx).colors;
-    let done = div()
-        .h_full()
-        .rounded(px(2.))
-        .w(relative(share.clamp(0., 1.)))
-        .bg(c.accent);
-    div()
-        .w(px(240.))
-        .h(px(4.))
-        .rounded(px(2.))
-        .bg(c.control_hover)
-        .child(done)
-        .into_any_element()
-}
