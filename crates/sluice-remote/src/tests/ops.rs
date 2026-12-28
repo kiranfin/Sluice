@@ -53,3 +53,17 @@ async fn renaming_never_replaces_anything() {
     account.rename(path("/a"), path("/c")).await.unwrap();
     assert_eq!(server.paths(), ["/", "/b", "/c"]);
 }
+
+#[tokio::test]
+async fn a_link_that_looks_like_a_folder_is_removed_and_never_entered() {
+    let server = Memory::new();
+    server.folder("/shared");
+    server.file("/shared/keep.txt", b"keep");
+    server.folder("/site");
+    server.link("/site/shared", "/shared");
+    server.state().hides_links = true;
+
+    files(&server).delete(path("/site")).await.unwrap();
+
+    assert_eq!(server.paths(), ["/", "/shared", "/shared/keep.txt"]);
+}

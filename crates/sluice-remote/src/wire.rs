@@ -1,12 +1,12 @@
 //! What one connection can do, in the smallest steps. Transfers, deleting and the rest are
 //! built from these once, for every protocol.
 
-use std::future::Future;
+use std::{future::Future, sync::Arc};
 
 use sluice_core::{Entry, RemotePath, TerminalSize};
 use tokio::io::{AsyncRead, AsyncWrite};
 
-use crate::{RemoteError, Shell};
+use crate::{Execution, RemoteError, Shell, ssh::Connection};
 
 /// What a path leads to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -24,6 +24,8 @@ pub(crate) struct Node {
     pub(crate) size: u64,
     pub(crate) modified: Option<i64>,
     pub(crate) permissions: Option<u32>,
+    /// User and group, where the protocol tells.
+    pub(crate) owner: Option<(u32, u32)>,
 }
 
 /// Content of a server file as it arrives.
@@ -57,6 +59,12 @@ pub(crate) trait Wire: Send + Sync + 'static {
     /// The real path a link stands for.
     fn resolve(&self, path: &RemotePath) -> impl Answer<RemotePath>;
 
+    /// Whether what is shown as `folder` is a link that leads somewhere else. Only asked
+    /// where listings cannot be trusted to say so.
+    fn is_linked_folder(&self, _folder: &RemotePath) -> impl Answer<bool> {
+        std::future::ready(Ok(false))
+    }
+
     fn make_folder(&self, folder: &RemotePath) -> impl Answer<()>;
 
     fn remove_file(&self, path: &RemotePath) -> impl Answer<()>;
@@ -69,6 +77,11 @@ pub(crate) trait Wire: Send + Sync + 'static {
     /// Renames over `to` in one step. `false` if the server cannot do that.
     fn replace(&self, from: &RemotePath, to: &RemotePath) -> impl Answer<bool>;
 
+    /// Hands a file to another user and group, where the protocol can.
+    fn set_owner(&self, _path: &RemotePath, _owner: (u32, u32)) -> impl Answer<()> {
+        std::future::ready(Ok(()))
+    }
+
     fn set_attributes(
         &self,
         path: &RemotePath,
@@ -78,6 +91,12 @@ pub(crate) trait Wire: Send + Sync + 'static {
 
     /// Reads from `offset` on.
     fn reader(&self, path: &RemotePath, offset: u64) -> impl Answer<Reader>;
+
+    /// Whether the file itself can be opened for writing, asked without touching it. Where
+    /// that cannot be asked, the writing has to show it.
+    fn may_write(&self, _path: &RemotePath) -> impl Answer<bool> {
+        std::future::ready(Ok(true))
+    }
 
     /// Writes from `offset` on; from the start, the file is emptied first.
     fn writer(&self, path: &RemotePath, offset: u64) -> impl Answer<Writer>;
@@ -89,6 +108,39 @@ pub(crate) trait Dialer: Send + Sync + 'static {
 
     fn dial(&self) -> impl Future<Output = Result<Self::Wire, RemoteError>> + Send;
 
-    /// Starts a shell over a connection of its own.
-    fn shell(&self, size: TerminalSize) -> impl Future<Output = Result<Shell, RemoteError>> + Send;
+    /// Whether only the user can open further connections now, by logging in again.
+    fn is_lost(&self) -> bool {
+        false
+    }
+
+    /// Whether `other` leads to the same account of the same server, so that it can take
+    /// over from this one.
+    fn same_account(&self, _other: &Self) -> bool {
+        false
+    }
+
+    /// The SSH connection that `sudo` runs on. FTP and FTPS have none.
+    fn ssh(&self) -> impl Future<Output = Result<Arc<Connection>, RemoteError>> + Send {
+        std::future::ready(Err(RemoteError::NoShell))
+    }
+
+    /// Starts a shell over a connection of its own, in `folder` if one is given.
+    fn shell(
+        &self,
+        size: TerminalSize,
+        folder: Option<RemotePath>,
+    ) -> impl Future<Output = Result<Shell, RemoteError>> + Send;
+
+    /// Runs one line in the login shell over a connection of its own.
+    fn execute(
+        &self,
+        line: String,
+        folder: Option<RemotePath>,
+    ) -> impl Future<Output = Result<Execution, RemoteError>> + Send;
+
+    /// Follows a file of the server over a connection of its own.
+    fn follow(
+        &self,
+        path: RemotePath,
+    ) -> impl Future<Output = Result<Execution, RemoteError>> + Send;
 }

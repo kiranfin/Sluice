@@ -3,15 +3,15 @@
 
 use std::{io, sync::Arc};
 
-use sluice_core::Protocol;
+use sluice_core::{HostKey, Protocol};
 use tokio::runtime::{Handle, Runtime};
 
 use crate::{
-    Connector, Identity, Pending, RemoteError, RemoteFs, Target,
+    Connector, Gate, Identity, Pending, Questions, RemoteError, RemoteFs, Target,
     files::{Files, run},
     ftp::{self, FtpDialer, Roots, Security},
-    sftp::SftpDialer,
-    ssh::{Credential, probe_host_key},
+    sftp::SftpWire,
+    ssh::{Credential, HeldKey, Line, held_keys, probe_host_key},
     wire::Dialer,
 };
 
@@ -58,13 +58,22 @@ async fn open<D: Dialer>(runtime: Handle, dialer: D) -> Result<Arc<dyn RemoteFs>
     Ok(Arc::new(Files::new(runtime, browse, dialer)))
 }
 
+/// Only SFTP goes through a jump host. Anything else would go there directly.
+fn direct_unless_ssh(target: &Target) -> Result<(), RemoteError> {
+    if target.via.is_some() && target.protocol != Protocol::Sftp {
+        return Err(RemoteError::NoForwarding);
+    }
+    Ok(())
+}
+
 impl Connector for NetworkConnector {
-    fn identify(&self, target: Target) -> Pending<Identity> {
+    fn identify(&self, target: Target, known: Option<HostKey>) -> Pending<Identity> {
         let roots = self.roots.clone();
         run(&self.handle, async move {
+            direct_unless_ssh(&target)?;
             match target.protocol {
                 Protocol::Sftp => {
-                    let key = probe_host_key(&target.host, target.port).await?;
+                    let key = probe_host_key(&target, known.as_ref()).await?;
                     Ok(Identity::Key(key))
                 }
                 Protocol::Ftps => ftp::identify(&target, &roots).await,
@@ -73,21 +82,46 @@ impl Connector for NetworkConnector {
         })
     }
 
+    fn enter(
+        &self,
+        target: Target,
+        trusted: HostKey,
+        credential: Credential,
+        questions: Questions,
+    ) -> Pending<Gate> {
+        run(&self.handle, async move {
+            if target.protocol != Protocol::Sftp {
+                return Err(RemoteError::NoForwarding);
+            }
+            let (line, first) = Line::open(target, trusted, credential, &questions).await?;
+            Ok(line.into_gate(first))
+        })
+    }
+
+    fn agent_keys(&self) -> Pending<Vec<HeldKey>> {
+        run(&self.handle, held_keys())
+    }
+
     fn connect(
         &self,
         target: Target,
         trusted: Identity,
         credential: Credential,
+        questions: Questions,
     ) -> Pending<Arc<dyn RemoteFs>> {
         let runtime = self.handle.clone();
         let roots = self.roots.clone();
         // Transfers log in again with the same data, against the same trusted identity.
         run(&self.handle, async move {
+            direct_unless_ssh(&target)?;
             if target.protocol == Protocol::Sftp {
                 let Identity::Key(key) = trusted else {
                     return Err(RemoteError::NoHostKey);
                 };
-                return open(runtime, SftpDialer::new(target, key, credential)).await;
+                let (line, first) = Line::open(target, key, credential, &questions).await?;
+                let browse = SftpWire::over(first).await?;
+                let files: Arc<dyn RemoteFs> = Arc::new(Files::new(runtime, browse, line));
+                return Ok(files);
             }
             // FTP knows no key files.
             let Credential::Password(password) = credential else {

@@ -23,6 +23,7 @@ fn world() -> World {
     let world = World::new();
     world.seed_linked_server();
     world.seed_known_key(common::FINGERPRINT);
+    world.seed("settings.json", r#"{"edit_with":"External"}"#);
     for name in ["notes.txt", "run.bat", "run.js"] {
         world.server().add_file(&format!("/srv/{name}"));
     }
@@ -101,7 +102,10 @@ fn nothing_from_a_server_is_ever_run(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn a_chosen_editor_gets_every_file_until_it_is_reset(cx: &mut TestAppContext) {
     let world = world();
-    world.seed("settings.json", r#"{"editor":"C:\\Tools\\editor.exe"}"#);
+    world.seed(
+        "settings.json",
+        r#"{"edit_with":"External","editor":"C:\\Tools\\editor.exe"}"#,
+    );
     let mut app = connected(&world, cx);
     let chosen = Launch::Program(PathBuf::from(r"C:\Tools\editor.exe"));
 
@@ -166,12 +170,12 @@ fn a_failed_upload_keeps_the_copy_and_can_be_repeated(cx: &mut TestAppContext) {
     let world = world();
     let mut app = connected(&world, cx);
     let copy = edit(&mut app, &world, NOTES);
-    let refused = &world.server().refused;
-    refused.lock().unwrap().insert("notes.txt".into());
+    let lost = &world.server().lost;
+    lost.store(true, Ordering::Relaxed);
 
     save(&mut app, &copy, "mine");
     assert_eq!(fs::read_to_string(&copy).unwrap(), "mine");
-    refused.lock().unwrap().clear();
+    lost.store(false, Ordering::Relaxed);
     app.click("edit-retry");
 
     assert_eq!(world.server().size(REMOTE), Some(4));
@@ -182,8 +186,8 @@ fn finishing_with_unsent_changes_asks_and_keeps_them(cx: &mut TestAppContext) {
     let world = world();
     let mut app = connected(&world, cx);
     let copy = edit(&mut app, &world, NOTES);
-    let refused = &world.server().refused;
-    refused.lock().unwrap().insert("notes.txt".into());
+    let lost = &world.server().lost;
+    lost.store(true, Ordering::Relaxed);
     save(&mut app, &copy, "mine");
 
     app.click("edit-done");

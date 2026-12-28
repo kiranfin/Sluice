@@ -86,7 +86,40 @@ fn a_certificate_the_system_trusts_connects_without_asking(cx: &mut TestAppConte
 
     assert!(!app.has("trust"));
     assert_eq!(logins(&world), 1);
-    assert_eq!(world.saved("known_hosts.json"), "");
+    let known = world.saved("known_hosts.json");
+    assert!(known.contains("certified") && known.contains("[certified.test]:21"));
+}
+
+#[gpui_kit::test]
+fn a_certificate_that_stops_being_valid_needs_a_tick(cx: &mut TestAppContext) {
+    let world = World::new();
+    world.seed(
+        "servers.json",
+        r#"[{"id":"one","name":"web","host":"files.test","port":21,"user":"deploy",
+        "protocol":"ftps"}]"#,
+    );
+    world.seed(
+        "known_hosts.json",
+        r#"{"hosts":{},"certified":{"[files.test]:21":1763100000}}"#,
+    );
+    let secrets = &world.secrets.0;
+    secrets
+        .lock()
+        .unwrap()
+        .insert("one".into(), PASSWORD.into());
+    let mut app = world.start(cx);
+
+    app.click(("server", 0_usize));
+    app.click("trust");
+    assert_eq!(logins(&world), 0, "nothing was sent");
+
+    app.click("checked-key");
+    app.click("trust");
+
+    assert_eq!(logins(&world), 1);
+    let saved: serde_json::Value = serde_json::from_str(&world.saved("known_hosts.json")).unwrap();
+    assert!(saved["hosts"]["[files.test]:21"].is_object(), "{saved}");
+    assert!(saved["certified"]["[files.test]:21"].is_null(), "{saved}");
 }
 
 #[gpui_kit::test]

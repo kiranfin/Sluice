@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{RemotePath, ServerId, Stamp};
+use crate::{Entry, Mark, RemotePath, ServerId, Stamp, compare};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 struct Pairing {
@@ -45,9 +45,33 @@ impl Synced {
         self.files.insert(key, pairing) != Some(pairing)
     }
 
+    /// How `local` differs from `there`, the server entry at `path`: like [`compare`], but
+    /// what the last transfer left counts as equal, whatever times the server shows.
+    #[must_use]
+    pub fn compare(
+        &self,
+        server: &ServerId,
+        path: &RemotePath,
+        local: &Entry,
+        there: Option<&Entry>,
+    ) -> Option<Mark> {
+        let mark = compare(local, there)?;
+        let unchanged = there
+            .is_some_and(|there| self.paired(server, path, Stamp::of(local), Stamp::of(there)));
+        (!unchanged).then_some(mark)
+    }
+
+    /// Whether the server file at `path` is still the one the last transfer left there, on a
+    /// server that does not keep file times.
+    #[must_use]
+    pub fn left(&self, server: &ServerId, path: &RemotePath, remote: Stamp) -> bool {
+        let known = self.files.get(&key(server, path));
+        known.is_some_and(|known| known.server == remote)
+    }
+
     /// Whether both files are still as the last transfer left them.
     #[must_use]
-    pub fn unchanged(
+    pub fn paired(
         &self,
         server: &ServerId,
         path: &RemotePath,
@@ -78,9 +102,25 @@ mod tests {
 
         assert!(synced.record(&server, &path, stamp(100), stamp(900)));
 
-        assert!(synced.unchanged(&server, &path, stamp(100), stamp(900)));
-        assert!(!synced.unchanged(&server, &path, stamp(101), stamp(900)));
-        assert!(!synced.unchanged(&server, &path, stamp(100), stamp(901)));
+        assert!(synced.paired(&server, &path, stamp(100), stamp(900)));
+        assert!(!synced.paired(&server, &path, stamp(101), stamp(900)));
+        assert!(!synced.paired(&server, &path, stamp(100), stamp(901)));
+    }
+
+    #[test]
+    fn what_the_last_transfer_left_is_not_a_difference() {
+        let (server, path) = (ServerId("a".into()), RemotePath::parse("/x"));
+        let local = Entry::file("x", 3, Some(100));
+        let there = Entry::file("x", 3, Some(900));
+        let mut synced = Synced::default();
+        let mark = synced.compare(&server, &path, &local, Some(&there));
+        assert_eq!(mark, Some(Mark::ServerNewer));
+
+        synced.record(&server, &path, stamp(100), stamp(900));
+
+        assert_eq!(synced.compare(&server, &path, &local, Some(&there)), None);
+        let new = synced.compare(&server, &path, &local, None);
+        assert_eq!(new, Some(Mark::New));
     }
 
     #[test]

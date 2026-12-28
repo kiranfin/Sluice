@@ -2,31 +2,44 @@
 //! right. Nothing is saved without the user saying so.
 
 mod actions;
+mod advanced;
+mod after;
+mod agent;
 mod ask;
+mod commands;
 mod draft;
+mod duplicate;
+mod folders;
 mod form;
 mod form_view;
+mod group;
 mod import;
+mod jump;
 mod list;
 mod look;
 mod store;
-
-use std::collections::HashSet;
 
 use gpui_kit::{
     Context, Entity, EventEmitter, FocusHandle, InteractiveElement as _, IntoElement,
     ParentElement as _, Render, Styled as _, Window, div, px,
 };
-use sluice_core::{ImportedServer, ServerId};
+use sluice_core::ServerId;
 
-use crate::{components::Dialog, model::Catalog, services::Services, strings, theme};
+use crate::{
+    components::{Dialog, OpenMenu},
+    model::Catalog,
+    services::Services,
+    strings, theme,
+};
+use advanced::{Advanced, Reveal};
 use ask::{Ask, Next};
 use form::Form;
+use import::Found;
 
 /// Width of the dialog.
-const WIDTH: f32 = 740.;
+const WIDTH: f32 = 840.;
 /// Height of the list and the form, so that the dialog does not jump between servers.
-const HEIGHT: f32 = 540.;
+const HEIGHT: f32 = 580.;
 
 /// What the dialog asks of its owner.
 pub(crate) enum ServersEvent {
@@ -40,19 +53,17 @@ pub(crate) struct Servers {
     services: Services,
     catalog: Entity<Catalog>,
     form: Form,
+    /// The part of the form that is folded away until it is asked for.
+    advanced: Advanced,
     /// Holds the keyboard while the dialog is open.
     focus: FocusHandle,
+    /// The open list of known groups.
+    group_menu: Option<OpenMenu>,
     /// Holds the keyboard while a question is on top of it.
     ask_focus: FocusHandle,
     ask: Option<Ask>,
-    /// Everything `FileZilla` knows.
-    filezilla: Vec<ImportedServer>,
-    filezilla_skipped: usize,
-    filezilla_failed: bool,
-    /// Ticked entries while the import dialog is open.
-    picking: Option<HashSet<ServerId>>,
-    /// The import was asked for before the list was read.
-    wants_import: bool,
+    /// What could be taken over from other programs.
+    found: Found,
 }
 
 impl EventEmitter<ServersEvent> for Servers {}
@@ -70,14 +81,12 @@ impl Servers {
             services,
             catalog,
             form,
+            advanced: Advanced::default(),
             focus: cx.focus_handle(),
+            group_menu: None,
             ask_focus: cx.focus_handle(),
             ask: None,
-            filezilla: Vec::new(),
-            filezilla_skipped: 0,
-            filezilla_failed: false,
-            picking: None,
-            wants_import: false,
+            found: Found::default(),
         }
     }
 
@@ -89,23 +98,38 @@ impl Servers {
         cx: &mut Context<Self>,
     ) {
         self.ask = None;
-        self.picking = None;
-        self.wants_import = false;
-        self.read_filezilla(window, cx);
+        self.group_menu = None;
+        self.found.picking = None;
+        self.found.wanted = false;
+        self.advanced = Advanced::default();
+        self.read_sources(window, cx);
         self.show(server, window, cx);
         let focus = self.focus.clone();
         // After this frame, so that a closing menu does not take the keyboard back.
         window.defer(cx, move |window, cx| focus.focus(window, cx));
     }
 
-    /// Prepares the dialog with the import from `FileZilla` on top, once its list is read.
+    /// Prepares the dialog on `server` with its pairs and bookmarks in reach.
+    pub(crate) fn open_at_folders(
+        &mut self,
+        server: &ServerId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.open(Some(server), window, cx);
+        self.advanced.open(Reveal::Heading);
+    }
+
+    /// Prepares the dialog with a duplicate of the server `id` in the form.
+    pub(crate) fn open_copy(&mut self, id: &ServerId, window: &mut Window, cx: &mut Context<Self>) {
+        self.open(Some(id), window, cx);
+        self.show_copy(id, window, cx);
+    }
+
+    /// Prepares the dialog with the import on top, once its sources are read.
     pub(crate) fn open_with_import(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.open(None, window, cx);
-        if self.services.filezilla.is_some() {
-            self.wants_import = true;
-        } else {
-            self.open_import(window, cx);
-        }
+        self.found.wanted = true;
     }
 
     /// Puts a saved server into the form, or empties it.
@@ -118,6 +142,9 @@ impl Servers {
             }
             None => self.form.reset(window, cx),
         }
+        self.refresh_jump_choice(window, cx);
+        self.point_out_missing_jump(cx);
+        self.refresh_agent_keys(window, cx);
         cx.notify();
     }
 
@@ -137,6 +164,7 @@ impl Servers {
     fn proceed(&mut self, next: Next, window: &mut Window, cx: &mut Context<Self>) {
         match next {
             Next::Show(id) => self.show(id.as_ref(), window, cx),
+            Next::Copy(id) => self.show_copy(&id, window, cx),
             Next::Close => cx.emit(ServersEvent::Close),
         }
     }
@@ -176,5 +204,7 @@ impl Render for Servers {
             .inset_0()
             .child(dialog.child(columns).buttons(self.footer(cx)))
             .children(self.question(cx))
+            // Beside the dialog, so that Escape only closes the menu.
+            .children(self.group_menu.as_ref().map(OpenMenu::element))
     }
 }

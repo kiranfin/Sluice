@@ -1,7 +1,7 @@
 //! The values each setting offers, for the dialog and for the view menu.
 
 use gpui_kit::SharedString;
-use sluice_core::{Accent, ColorScheme, Density, Panes, TerminalPlace};
+use sluice_core::{Accent, ColorScheme, Density, EditWith, EditorFontSize, Panes, TerminalPlace};
 
 use crate::{strings, theme::OwnSchemes};
 
@@ -60,6 +60,28 @@ pub(super) const ACCENTS: [(AccentPick, &str); 4] = [
     (AccentPick::Peach, strings::ACCENT_PEACH),
     (AccentPick::Own, strings::ACCENT_OWN),
 ];
+
+pub(super) const EDIT_WITH: [(EditWith, &str); 2] = [
+    (EditWith::BuiltIn, strings::EDIT_WITH_SLUICE),
+    (EditWith::External, strings::EDIT_WITH_PROGRAM),
+];
+
+pub(super) const EDITOR_SIZES: [(EditorFontSize, &str); 4] = [
+    (EditorFontSize::Small, "12"),
+    (EditorFontSize::Normal, "13"),
+    (EditorFontSize::Large, "14"),
+    (EditorFontSize::Larger, "16"),
+];
+
+pub(super) const VERSIONS_PER_FILE: [(u32, &str); 4] =
+    [(5, "5"), (10, "10"), (25, "25"), (50, "50")];
+
+/// In megabytes.
+pub(super) const LARGEST_VERSION: [(u32, &str); 3] = [(5, "5 MB"), (20, "20 MB"), (100, "100 MB")];
+
+/// In megabytes.
+pub(super) const VERSIONS_TOTAL: [(u32, &str); 3] =
+    [(500, "500 MB"), (1024, "1 GB"), (5120, "5 GB")];
 
 pub(super) const PANES: [(Panes, &str); 2] = [
     (Panes::Both, strings::PANES_BOTH),

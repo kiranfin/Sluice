@@ -1,7 +1,7 @@
 //! Texts of comparing, copying and changing files.
 
 use sluice_core::NameError;
-use sluice_remote::{RemoteError, Skip};
+use sluice_remote::{DirectWrite, RemoteError};
 
 use super::remote_error;
 
@@ -51,12 +51,20 @@ pub const OVERWRITE_LOCAL: &str = "Auf diesem PC liegt eine neuere Fassung. Wenn
 /// Overwrite question for an upload.
 pub const OVERWRITE_SERVER: &str = "Auf dem Server liegt eine neuere Fassung. Wenn du \
     hochlädst, gehen die Änderungen dort verloren.";
+/// The same where the replaced file is kept.
+pub const OVERWRITE_SERVER_KEPT: &str = "Auf dem Server liegt eine neuere Fassung. Sluice \
+    hebt die Fassung vom Server als frühere Version auf diesem PC auf.";
 /// Overwrite button.
 pub const OVERWRITE: &str = "Überschreiben";
 /// Question for folders that take no temporary file.
-pub const DIRECT_BODY: &str = "Der Ordner erlaubt keine Zwischendatei. Sluice kann direkt in \
+const DIRECT_FOLDER: &str = "Der Ordner erlaubt keine Zwischendatei. Sluice kann direkt in \
     die Datei schreiben. Bricht die Übertragung dabei ab, bleibt sie unvollständig auf dem \
     Server.";
+/// Question for servers that would leave a temporary file open to more people.
+const DIRECT_PERMISSIONS: &str = "Eine neue Datei wäre für mehr Leute zugänglich als die \
+    vorhandene, und der Server lässt das nicht ändern. Sluice kann direkt in die vorhandene \
+    Datei schreiben, dann bleiben die Rechte erhalten. Bricht die Übertragung dabei ab, \
+    bleibt sie unvollständig auf dem Server.";
 /// Button of that question.
 pub const WRITE_DIRECTLY: &str = "Direkt schreiben";
 
@@ -91,6 +99,10 @@ pub const RETRYING: &str = "Neuer Versuch …";
 pub const CANCELLED: &str = "Abgebrochen";
 /// State of a transfer.
 pub const NEEDS_ANSWER: &str = "Wartet auf dich";
+/// State of a transfer whose connection only the user can open again.
+pub const AWAITING_LOGIN: &str = "Wartet auf Anmeldung";
+/// Why a transfer that waited for a login cannot go on.
+pub const SERVER_GONE: &str = "Der Server ist nicht mehr gespeichert";
 
 /// State of a transfer.
 pub const UPLOADING: &str = "Wird hochgeladen";
@@ -101,16 +113,6 @@ pub const DOWNLOADING: &str = "Wird heruntergeladen";
 #[must_use]
 pub fn percent(percent: u8) -> String {
     format!("{percent} %")
-}
-
-/// How many transfers are under way.
-#[must_use]
-pub fn transferring(count: usize) -> String {
-    if count == 1 {
-        "1 Datei wird übertragen".into()
-    } else {
-        format!("{count} Dateien werden übertragen")
-    }
 }
 
 /// How many entries differ; `files_only` if none of them is a folder.
@@ -126,11 +128,18 @@ pub fn changes(count: usize, files_only: bool) -> String {
 
 /// Last line of a column: what is in the folder and what of it is selected.
 #[must_use]
-pub fn folder_summary(count: usize, chosen: usize, size: Option<&str>) -> String {
-    let entries = if count == 1 {
-        "1 Eintrag".to_owned()
-    } else {
-        format!("{count} Einträge")
+pub fn folder_summary(
+    count: usize,
+    of: Option<usize>,
+    chosen: usize,
+    size: Option<&str>,
+) -> String {
+    let entries = match of {
+        // With a filter, how many of all of them are left.
+        Some(1) => format!("{count} von 1 Eintrag"),
+        Some(all) => format!("{count} von {all} Einträgen"),
+        None if count == 1 => "1 Eintrag".to_owned(),
+        None => format!("{count} Einträge"),
     };
     match (chosen, size) {
         (0, _) => entries,
@@ -173,6 +182,15 @@ pub fn direct_title(names: &[String], server: &str) -> String {
     }
 }
 
+/// Why writing into the file itself is what is left, and what that risks.
+#[must_use]
+pub fn direct_body(reason: DirectWrite) -> &'static str {
+    match reason {
+        DirectWrite::ClosedFolder => DIRECT_FOLDER,
+        DirectWrite::Permissions => DIRECT_PERMISSIONS,
+    }
+}
+
 /// What is wrong with a typed name.
 #[must_use]
 pub fn name_error(error: NameError) -> &'static str {
@@ -189,6 +207,7 @@ pub fn name_error(error: NameError) -> &'static str {
 pub fn transfer_error(error: &RemoteError) -> gpui_kit::SharedString {
     match error {
         RemoteError::PermissionDenied => "Keine Berechtigung".into(),
+        RemoteError::ServerChanged => "Der Server wurde inzwischen geändert".into(),
         RemoteError::NotFound => "Gibt es nicht mehr".into(),
         RemoteError::AlreadyExists => "Dort liegt ein Ordner mit diesem Namen".into(),
         other => remote_error(other),
@@ -211,31 +230,6 @@ pub fn change_failed(name: &str, reason: &str) -> String {
     format!("{name}: {reason}")
 }
 
-/// The entries a plan leaves out, with the reason.
-#[must_use]
-pub fn left_out(entries: &[(String, Skip)]) -> String {
-    let listed: Vec<String> = entries
-        .iter()
-        .take(3)
-        .map(|(name, why)| {
-            let why = match why {
-                Skip::UnsafeName => "unsicherer Name",
-                Skip::LinkedFolder => "Verknüpfung zu einem Ordner",
-                Skip::Clash => "Name schon anders belegt",
-                Skip::Unreadable => "nicht lesbar",
-            };
-            format!("{name} ({why})")
-        })
-        .collect();
-    let more = entries.len().saturating_sub(listed.len());
-    let rest = if more > 0 {
-        format!(" und {more} weitere")
-    } else {
-        String::new()
-    };
-    format!("Ausgelassen: {}{rest}", listed.join(", "))
-}
-
 /// Tab of the lower area, with the number of transfers under way.
 #[must_use]
 pub fn transfers_tab(active: usize) -> String {
@@ -254,19 +248,14 @@ mod tests {
     fn counts_read_like_german() {
         assert_eq!(changes(1, true), "1 Datei ist neu oder geändert");
         assert_eq!(changes(3, false), "3 Einträge sind neu oder geändert");
-        assert_eq!(transferring(2), "2 Dateien werden übertragen");
-        assert_eq!(folder_summary(1, 0, None), "1 Eintrag");
+        assert_eq!(folder_summary(1, None, 0, None), "1 Eintrag");
         assert_eq!(
-            folder_summary(13, 2, Some("14,3 KB")),
+            folder_summary(12, Some(340), 0, None),
+            "12 von 340 Einträgen"
+        );
+        assert_eq!(
+            folder_summary(13, None, 2, Some("14,3 KB")),
             "13 Einträge, 2 ausgewählt (14,3 KB)"
         );
-    }
-
-    #[test]
-    fn a_long_list_of_left_out_names_is_shortened() {
-        let entries: Vec<(String, Skip)> = ["a", "b", "c", "d"]
-            .map(|name| (name.to_owned(), Skip::Clash))
-            .into();
-        assert!(left_out(&entries).ends_with("c (Name schon anders belegt) und 1 weitere"));
     }
 }

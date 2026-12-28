@@ -1,22 +1,35 @@
 //! This PC on the left, the server on the right, and everything that can be done with them.
 
+mod archive;
 mod change;
+mod clipboard;
 mod column;
 mod command;
+mod comparison;
 mod connection;
 mod copy;
 mod dialogs;
+mod differences;
 mod editing;
 mod editor;
+mod filter;
+mod follow;
 mod front;
 mod heading;
+mod here;
 mod pair;
 mod path;
+mod permissions;
 mod pointer;
+mod preview;
+mod rights;
 mod rows;
+mod searching;
 mod side;
+mod star;
 mod states;
 mod status;
+mod toast;
 mod watch;
 mod welcome;
 
@@ -30,15 +43,21 @@ use gpui_kit::{
 use sluice_core::{Layout, Panes, RemotePath, ServerId, ServerProfile};
 use sluice_remote::RemoteFs;
 
+use crate::views::{preview::PreviewView, versions::Subject};
 use crate::{
     components::{Limits, OpenMenu, Split},
-    model::{Catalog, Column, Edits, Phase, Place, Session, Transfers},
+    model::{Archives, Catalog, Column, Edits, Phase, Place, Session, Transfers, Versions},
     services::Services,
 };
+use archive::ArchiveAsk;
 use column::ColumnView;
 pub(crate) use command::Command;
+use comparison::Comparing;
 use dialogs::Question;
+use front::Cover;
+use searching::ServerSearch;
 pub(crate) use side::Side;
+pub(crate) use star::mark_text;
 
 /// How narrow a column can be dragged.
 const COLUMN_MIN: f32 = 260.;
@@ -49,6 +68,22 @@ pub(crate) enum FilesEvent {
     NewServer,
     /// Open this server, here or in the tab that has it.
     Connect(ServerId),
+    /// Show what differs between two versions of a file.
+    Differences {
+        versions: Box<Versions>,
+        /// Whether closing leads back to the comparison of the folders.
+        from_comparison: bool,
+    },
+    /// Show the earlier versions of a server file.
+    Versions(Box<Subject>),
+    /// Open the terminal in this folder of the server.
+    TerminalHere(RemotePath),
+    /// Show what is added to this server file.
+    FollowLog(RemotePath),
+    /// Open the form of this server.
+    Manage(ServerId),
+    /// Open the form of this server where its pairs and bookmarks are.
+    ManageFolders(ServerId),
 }
 
 /// The file view of one tab. It points both columns at the folders of its server.
@@ -58,6 +93,7 @@ pub(crate) struct Files {
     session: Entity<Session>,
     transfers: Entity<Transfers>,
     edits: Entity<Edits>,
+    archives: Entity<Archives>,
     local: Entity<ColumnView>,
     remote: Entity<ColumnView>,
     /// The column that menus and keys apply to.
@@ -70,7 +106,22 @@ pub(crate) struct Files {
     busy: Option<&'static str>,
     /// Something to tell the user, until they close it.
     note: Option<SharedString>,
+    /// A short word about what just happened.
+    said: Option<toast::Said>,
     question: Option<Question>,
+    /// The dialog for rights, below any question.
+    permissions: Option<rights::Permissions>,
+    /// The dialog for unpacking or packing, below any question.
+    archive: Option<ArchiveAsk>,
+    /// Whether the dialog on screen lost the keyboard to the one before it.
+    refocus: bool,
+    comparing: Option<Comparing>,
+    /// What lay over the columns last, until they have the keyboard back.
+    covered: Option<Cover>,
+    /// The search on the server, kept while it is closed.
+    search: Option<ServerSearch>,
+    /// The preview of pictures, once one was asked for.
+    preview: Option<Entity<PreviewView>>,
     dialog_focus: FocusHandle,
     /// Where the keyboard goes back to once the dialog on screen closes.
     dialog_return: Option<FocusHandle>,
@@ -93,7 +144,7 @@ impl Files {
         services: Services,
         catalog: Entity<Catalog>,
         session: Entity<Session>,
-        (transfers, edits): (Entity<Transfers>, Entity<Edits>),
+        (transfers, edits, archives): (Entity<Transfers>, Entity<Edits>, Entity<Archives>),
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -113,6 +164,7 @@ impl Files {
             session,
             transfers,
             edits,
+            archives,
             local,
             remote,
             active: Side::Local,
@@ -120,7 +172,15 @@ impl Files {
             shown: None,
             busy: None,
             note: None,
+            said: None,
             question: None,
+            permissions: None,
+            archive: None,
+            refocus: false,
+            comparing: None,
+            covered: None,
+            search: None,
+            preview: None,
             dialog_focus: cx.focus_handle(),
             dialog_return: None,
             stale: [false; 2],
@@ -211,9 +271,18 @@ impl Files {
         let command = Command::ALL
             .into_iter()
             .find(|command| !command.works_everywhere(cx) && command.takes(&event.keystroke, cx));
+        // Escape closes an open filter first, the next one deselects.
+        if command == Some(Command::Deselect) && self.close_filter(window, cx) {
+            return;
+        }
         if let Some(command) = command {
             self.run(command, window, cx);
         }
+    }
+
+    fn close_filter(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        self.view(self.active)
+            .update(cx, |view, cx| view.close_filter(window, cx))
     }
 
     fn columns(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -241,7 +310,7 @@ impl Files {
         .on_resize(move |share, _, cx| {
             let share = Some(Layout::thousandths(share));
             catalog.update(cx, |catalog, cx| {
-                catalog.drag_settings(|settings| settings.layout.split_share = share, cx);
+                catalog.drag_settings(move |settings| settings.layout.split_share = share, cx);
             });
         });
         div().flex_1().min_h_0().child(split).into_any_element()
@@ -252,12 +321,14 @@ impl Render for Files {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         div()
             .size_full()
+            .relative()
             .flex()
             .flex_col()
             .gap(px(8.))
             .on_key_down(cx.listener(Self::key))
             .children(self.note(cx))
             .child(self.columns(cx))
+            .children(self.toast(cx))
             .children(self.menu.as_ref().map(OpenMenu::element))
     }
 }

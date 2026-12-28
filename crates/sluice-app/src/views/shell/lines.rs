@@ -1,7 +1,7 @@
 //! What stands in the menus of the title line.
 
 use gpui_kit::{App, Context, SharedString, Window};
-use sluice_core::Settings;
+use sluice_core::{Settings, grouped};
 
 use super::{Shell, closing::Leave, menus::Menu};
 use crate::{
@@ -44,7 +44,7 @@ impl Shell {
     }
 
     fn file_lines(&self, cx: &mut Context<Self>) -> Vec<MenuLine> {
-        let quit = MenuItem::new(strings::QUIT, |_, cx| cx.quit());
+        let quit = Self::item(strings::QUIT, Self::quit, cx);
         let settings = Self::action_item(Action::Settings, cx);
         vec![
             MenuLine::Item(Self::action_item(Action::NewTab, cx)),
@@ -65,14 +65,22 @@ impl Shell {
     fn edit_lines(&self, cx: &Context<Self>) -> Vec<MenuLine> {
         let line = |command| self.command_line(command, cx);
         vec![
+            line(Command::Preview),
             line(Command::Edit),
             line(Command::Rename),
             line(Command::Delete),
             line(Command::NewFolder),
             MenuLine::Separator,
+            line(Command::CopyPath),
+            line(Command::CopyScp),
+            line(Command::CopyWeb),
+            MenuLine::Separator,
+            line(Command::Permissions),
+            MenuLine::Separator,
             line(Command::SelectAll),
             line(Command::Deselect),
             MenuLine::Separator,
+            line(Command::Filter),
             MenuLine::Item(Self::action_item(Action::Search, cx)),
         ]
     }
@@ -135,7 +143,7 @@ impl Shell {
         let sidebar = Self::setting_item(
             strings::SIDEBAR,
             sidebar,
-            |settings| settings.layout.sidebar = !settings.layout.sidebar,
+            move |settings| settings.layout.sidebar = !sidebar,
             cx,
         );
         let [queue, terminal, own] = self.lower_lines(cx);
@@ -156,22 +164,41 @@ impl Shell {
         lines
     }
 
-    fn server_lines(&self, cx: &mut Context<Self>) -> Vec<MenuLine> {
+    /// The saved servers, each group below its name.
+    fn connect_lines(&self, cx: &mut Context<Self>) -> Vec<MenuLine> {
         let servers = self.catalog.read(cx).servers().to_vec();
-        let mut lines: Vec<_> = servers
-            .into_iter()
-            .map(|server| {
+        let mut lines = Vec::new();
+        for group in grouped(&servers) {
+            if let Some(name) = group.name {
+                if !lines.is_empty() {
+                    lines.push(MenuLine::Separator);
+                }
+                lines.push(MenuLine::Heading(name.to_owned().into()));
+            }
+            lines.extend(group.servers.into_iter().map(|(_, server)| {
                 let open = self.chosen_in_front(&server.id, cx) && self.live(cx);
+                let id = server.id.clone();
                 let connect =
                     move |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
-                        this.connect(server.id.clone(), false, window, cx);
+                        this.connect(id.clone(), false, window, cx);
                     };
-                MenuLine::Item(Self::item(server.name, connect, cx).checked(open))
-            })
-            .collect();
+                MenuLine::Item(Self::item(server.name.clone(), connect, cx).checked(open))
+            }));
+        }
+        lines
+    }
+
+    fn server_lines(&self, cx: &mut Context<Self>) -> Vec<MenuLine> {
+        let mut lines = self.connect_lines(cx);
         if !lines.is_empty() {
             lines.push(MenuLine::Separator);
         }
+        lines.extend(self.run_lines(cx));
+        lines.extend([
+            self.command_line(Command::Pack, cx),
+            self.command_line(Command::Unpack, cx),
+            MenuLine::Separator,
+        ]);
         let idle = matches!(self.tabs.front().session.read(cx).phase(), Phase::Idle);
         let leave = |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
             this.leave(this.tabs.front, Leave::Disconnect, window, cx);
@@ -182,10 +209,30 @@ impl Shell {
         lines
     }
 
+    /// The commands of the server in front, while it is connected.
+    fn run_lines(&self, cx: &Context<Self>) -> Vec<MenuLine> {
+        let commands = self.server_commands(cx);
+        if commands.is_empty() {
+            return Vec::new();
+        }
+        let mut lines = vec![MenuLine::Heading(strings::COMMANDS_TITLE.into())];
+        lines.extend(commands.iter().map(|command| {
+            let started = command.clone();
+            let run = move |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
+                this.run_command(started.clone(), window, cx);
+            };
+            MenuLine::Item(Self::item(command.name.clone(), run, cx))
+        }));
+        lines.push(MenuLine::Separator);
+        lines
+    }
+
     fn transfer_lines(&self, cx: &mut Context<Self>) -> Vec<MenuLine> {
         let line = |command| self.command_line(command, cx);
         let mut lines = vec![
             line(Command::UploadAll),
+            line(Command::Compare),
+            line(Command::SearchServer),
             MenuLine::Separator,
             line(Command::Upload),
             line(Command::Download),
@@ -236,7 +283,8 @@ impl Shell {
 
     pub(super) fn toggle_hidden(&mut self, cx: &mut Context<Self>) {
         self.catalog.update(cx, |catalog, cx| {
-            catalog.change_settings(|settings| settings.show_hidden = !settings.show_hidden, cx);
+            let show = !catalog.settings().show_hidden;
+            catalog.change_settings(|settings| settings.show_hidden = show, cx);
         });
     }
 }

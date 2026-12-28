@@ -51,6 +51,9 @@ pub(crate) fn label(chord: &Chord) -> SharedString {
     parts.join("+").into()
 }
 
+/// Goes through the tabs, of connections or of the editor, the other way round.
+pub(crate) const PREVIOUS_TAB: Chord = Chord::ctrl_shift("tab");
+
 /// What the window does, apart from the files.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Action {
@@ -66,10 +69,11 @@ pub(crate) enum Action {
     Terminal,
     Sidebar,
     DetachTerminal,
+    Editor,
 }
 
 impl Action {
-    pub(crate) const ALL: [Self; 12] = [
+    pub(crate) const ALL: [Self; 13] = [
         Self::NewTab,
         Self::CloseTab,
         Self::NextTab,
@@ -82,6 +86,7 @@ impl Action {
         Self::Terminal,
         Self::Sidebar,
         Self::DetachTerminal,
+        Self::Editor,
     ];
 
     /// Name in the settings file.
@@ -99,6 +104,7 @@ impl Action {
             Self::Terminal => "terminal",
             Self::Sidebar => "collapse-sidebar",
             Self::DetachTerminal => "detach-terminal",
+            Self::Editor => "editor",
         }
     }
 
@@ -112,6 +118,7 @@ impl Action {
             Self::Settings => Some(Chord::ctrl(",")),
             Self::ShowHidden => Some(Chord::ctrl("h")),
             Self::Terminal => Some(Chord::ctrl("ö")),
+            Self::Editor => Some(Chord::ctrl("e")),
             Self::NewServer | Self::Import | Self::Sidebar | Self::DetachTerminal => None,
         }
     }
@@ -152,6 +159,7 @@ impl Action {
             Self::Terminal => strings::TERMINAL,
             Self::Sidebar => strings::COLLAPSE_SIDEBAR,
             Self::DetachTerminal => strings::DETACH_TERMINAL,
+            Self::Editor => strings::SHOW_EDITOR,
         }
     }
 }

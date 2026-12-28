@@ -49,6 +49,8 @@ impl<T: Clone + PartialEq + 'static> SelectItem for Choosable<T> {
 /// A select field over values of type `T`. Views keep it while it is on screen.
 pub struct Choice<T: Clone + PartialEq + 'static> {
     state: Entity<SelectState<Vec<Choosable<T>>>>,
+    /// As wide as its place, for long values.
+    full_width: bool,
     _picked: Subscription,
 }
 
@@ -79,21 +81,38 @@ impl<T: Clone + PartialEq + 'static> Choice<T> {
         });
         Self {
             state,
+            full_width: false,
             _picked: picked,
         }
     }
 
+    /// Makes the field as wide as its place, for values of any length.
+    #[must_use]
+    pub fn full_width(mut self) -> Self {
+        self.full_width = true;
+        self
+    }
+
     /// The field, named `id` for tests and scripts.
     pub fn element(&self, id: impl Into<ElementId>) -> AnyElement {
-        div()
-            .id(id)
-            .test_support()
-            .w(px(WIDTH))
+        self.element_enabled(id, true)
+    }
+
+    /// The same, dimmed and closed unless `enabled`.
+    pub fn element_enabled(&self, id: impl Into<ElementId>, enabled: bool) -> AnyElement {
+        let field = div().id(id).test_support();
+        let field = if self.full_width {
+            field.w_full()
+        } else {
+            field.w(px(WIDTH))
+        };
+        field
             .child(
                 Select::new(&self.state)
                     .small()
                     .h(px(HEIGHT))
-                    .menu_max_h(px(LIST_HEIGHT)),
+                    .menu_max_h(px(LIST_HEIGHT))
+                    .disabled(!enabled),
             )
             .into_any_element()
     }

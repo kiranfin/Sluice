@@ -19,11 +19,13 @@ const CURRENT_SHARE: f32 = 0.65;
 
 /// The steps of a path, top folder first. `on_pick` receives the index of the clicked step
 /// and `on_edit` is called for a click on the free room behind the steps, named `edit_id`.
+/// `trailing` stands at the right end, for what belongs to the folder.
 pub fn path_bar(
     (id, edit_id): (&'static str, &'static str),
     steps: &[SharedString],
     on_pick: impl Fn(usize, &mut Window, &mut App) + Clone + 'static,
     on_edit: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    trailing: Option<AnyElement>,
     cx: &App,
 ) -> AnyElement {
     let c = theme::current(cx).colors.clone();
@@ -81,11 +83,13 @@ pub fn path_bar(
         .flex()
         .items_center()
         .overflow_hidden()
-        .px(px(5.))
+        .pl(px(5.))
+        .pr(px(if trailing.is_some() { 1. } else { 5. }))
         .rounded(px(8.))
         .bg(c.control)
         .children(buttons)
         .child(room)
+        .children(trailing)
         .into_any_element()
 }
 

@@ -14,7 +14,9 @@ use sluice_core::{HostKey, Protocol, RemotePath};
 use sluice_remote::russh_sftp::client::SftpSession;
 use sluice_remote::russh_sftp::protocol::FileAttributes;
 use sluice_remote::ssh::{Connection, Credential, probe_host_key};
-use sluice_remote::{Connector, Identity, Job, NetworkConnector, RemoteFs, Replace, Target};
+use sluice_remote::{
+    Connector, Identity, Job, NetworkConnector, Questions, RemoteFs, Replace, Target, Writing,
+};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt, copy},
     net::{TcpListener, TcpStream},
@@ -69,18 +71,29 @@ fn password() -> Credential {
 
 impl Sandbox {
     pub async fn new(port: u16) -> Self {
+        Self::for_user(port, test_server::USER).await
+    }
+
+    /// The same for another account with the same password.
+    pub async fn for_user(port: u16, user: &str) -> Self {
         let connector = NetworkConnector::new().expect("network threads");
         let target = Target {
             protocol: Protocol::Sftp,
             host: test_server::HOST.into(),
             port,
-            user: test_server::USER.into(),
+            user: user.into(),
+            via: None,
         };
-        let key = probe_host_key(&target.host, port)
+        let key = probe_host_key(&target, None)
             .await
             .expect("test server is running");
         let files = connector
-            .connect(target.clone(), Identity::Key(key.clone()), password())
+            .connect(
+                target.clone(),
+                Identity::Key(key.clone()),
+                password(),
+                Questions::nobody(),
+            )
             .await
             .expect("login");
         let home = files.home().await.expect("home");
@@ -102,8 +115,9 @@ impl Sandbox {
         Job::Upload {
             from: from.to_owned(),
             to: to.clone(),
-            direct: false,
+            writing: Writing::Beside,
             replace: Replace::Any,
+            keep: None,
         }
     }
 
@@ -149,6 +163,11 @@ pub struct Proxy {
 
 impl Proxy {
     pub async fn cutting_after(limit: usize) -> Self {
+        Self::before(test_server::SSH_PORT, limit).await
+    }
+
+    /// The same before the server on `target`.
+    pub async fn before(target: u16, limit: usize) -> Self {
         let listener = TcpListener::bind((test_server::HOST, 0))
             .await
             .expect("port");
@@ -157,7 +176,7 @@ impl Proxy {
         let flag = Arc::clone(&cut);
         tokio::spawn(async move {
             while let Ok((client, _)) = listener.accept().await {
-                tokio::spawn(forward(client, limit, Arc::clone(&flag)));
+                tokio::spawn(forward(client, target, limit, Arc::clone(&flag)));
             }
         });
         Self { port, cut }
@@ -168,8 +187,8 @@ impl Proxy {
     }
 }
 
-async fn forward(client: TcpStream, limit: usize, cut: Arc<AtomicBool>) {
-    let server = TcpStream::connect((test_server::HOST, test_server::SSH_PORT))
+async fn forward(client: TcpStream, target: u16, limit: usize, cut: Arc<AtomicBool>) {
+    let server = TcpStream::connect((test_server::HOST, target))
         .await
         .expect("test server is running");
     let (mut from_client, mut to_client) = client.into_split();

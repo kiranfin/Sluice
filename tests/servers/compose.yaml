@@ -9,11 +9,48 @@ x-credentials: &credentials
 services:
   openssh:
     build: ./openssh
-    environment: *credentials
+    environment:
+      <<: *credentials
+      # An account the server does not forward connections for.
+      SLUICE_TEST_CLOSED_USER: sluice-closed
+      # An account that only transfers files and runs no commands.
+      SLUICE_TEST_FILES_USER: sluice-files
+      # Accounts that may use sudo: with a password, the same with sudo-rs, and without one.
+      SLUICE_TEST_SUDO_USER: sluice-sudo
+      SLUICE_TEST_RS_USER: sluice-rs
+      SLUICE_TEST_FREE_USER: sluice-free
     volumes:
       - ./generated:/generated
     ports:
       - "127.0.0.1:2222:22"
+    networks: [default, behind]
+
+  # SSH with the small programs of BusyBox, which say other things than the GNU ones.
+  busybox:
+    build: ./busybox
+    environment: *credentials
+    ports:
+      - "127.0.0.1:2224:22"
+
+  # No port on this computer: it is only reached through openssh.
+  inner:
+    build: ./openssh
+    environment: *credentials
+    volumes:
+      - ./generated:/generated
+    networks: [behind]
+
+  # Asks for a one-time code, after the password or after a key.
+  codes:
+    build: ./codes
+    environment:
+      <<: *credentials
+      SLUICE_TEST_KEY_USER: sluice-key
+      SLUICE_TEST_TOTP_SECRET: SLUICETESTSECRET234567AAAA
+    volumes:
+      - ./generated:/generated
+    ports:
+      - "127.0.0.1:2223:22"
 
   vsftpd:
     build: ./vsftpd
@@ -34,3 +71,17 @@ services:
     ports:
       - "127.0.0.1:2122:21"
       - "127.0.0.1:21200-21210:21200-21210"
+
+  pureftpd:
+    build: ./pureftpd
+    environment: *credentials
+    # Pure-FTPd gives up at once where it cannot take these.
+    cap_add: [SYS_NICE, DAC_READ_SEARCH]
+    ports:
+      - "127.0.0.1:2123:21"
+      - "127.0.0.1:21300-21310:21300-21310"
+
+networks:
+  # Nothing gets in from outside Docker.
+  behind:
+    internal: true

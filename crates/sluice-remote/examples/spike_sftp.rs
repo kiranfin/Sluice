@@ -32,13 +32,14 @@ async fn main() -> Result<(), Box<dyn Error>> {
         .next()
         .map_or_else(|| source.with_extension("downloaded"), PathBuf::from);
 
-    let host_key = probe_host_key(test_server::HOST, test_server::SSH_PORT).await?;
     let target = Target {
         protocol: Protocol::Sftp,
         host: test_server::HOST.into(),
         port: test_server::SSH_PORT,
         user: test_server::USER.into(),
+        via: None,
     };
+    let host_key = probe_host_key(&target, None).await?;
     let credential = Credential::Password(SecretString::from(test_server::PASSWORD.to_owned()));
     let connection = Connection::open(&target, &host_key, &credential).await?;
     let sftp = connection.sftp().await?;

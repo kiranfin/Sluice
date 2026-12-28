@@ -1,0 +1,6 @@
+[advisories]
+# zbus 5 stops reading from D-Bus at an unknown header field. It is in Cargo.lock only
+# through Linux dependencies of gpui-kit and keyring, so the Windows build does not contain
+# it, and `cargo deny check` (Windows only) would report it if that changed. No 5.x release
+# fixes it: remove this once those dependencies are on zbus 6.
+ignore = ["RUSTSEC-2026-0724"]

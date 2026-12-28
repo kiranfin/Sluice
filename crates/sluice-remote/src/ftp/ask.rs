@@ -48,6 +48,7 @@ pub(super) fn folder_node() -> Node {
         size: 0,
         modified: None,
         permissions: None,
+        owner: None,
     }
 }
 
@@ -64,6 +65,18 @@ pub(super) fn refusal_is_nothing<T>(result: FtpResult<T>) -> FtpResult<Option<T>
 pub(super) async fn exact_time(ftp: &mut Turn<'_>, path: &RemotePath) -> FtpResult<Option<i64>> {
     let told = refusal_is_nothing(answer(ftp.mdtm(path.as_str())).await)?;
     Ok(told.and_then(seconds))
+}
+
+/// Where the server says `above` and `folder` really are, asked by going into them.
+pub(super) async fn places(
+    ftp: &mut Turn<'_>,
+    above: &RemotePath,
+    folder: &RemotePath,
+) -> FtpResult<(String, String)> {
+    answer(ftp.cwd(above.as_str())).await?;
+    let above = answer(ftp.pwd()).await?;
+    answer(ftp.cwd(folder.as_str())).await?;
+    Ok((above, answer(ftp.pwd()).await?))
 }
 
 /// Lines of `LIST`, with the hidden files where the server takes `-a`. The folder is entered
@@ -84,6 +97,7 @@ pub(super) async fn ask_about(ftp: &mut Turn<'_>, path: &RemotePath) -> FtpResul
             size: size as u64,
             modified: exact_time(ftp, path).await?,
             permissions: None,
+            owner: None,
         }));
     }
     let entered = refusal_is_nothing(answer(ftp.cwd(path.as_str())).await)?;

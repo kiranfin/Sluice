@@ -6,7 +6,7 @@ use secrecy::SecretString;
 use sluice_core::{Entry, Protocol, RemotePath};
 use sluice_remote::ssh::Credential;
 use sluice_remote::{
-    Connector, Control, Job, NetworkConnector, Receipt, RemoteError, RemoteFs, Target,
+    Connector, Control, Job, NetworkConnector, Questions, Receipt, RemoteError, RemoteFs, Target,
 };
 
 use crate::{
@@ -38,6 +38,12 @@ pub const PLAIN: Server = Server {
     protocol: Protocol::Ftp,
     ..VSFTPD
 };
+/// Shows links to folders as folders.
+pub const PUREFTPD: Server = Server {
+    protocol: Protocol::Ftp,
+    port: test_server::PUREFTPD_PORT,
+    service: "pureftpd",
+};
 pub const ALL: [Server; 3] = [VSFTPD, PROFTPD, PLAIN];
 
 impl Server {
@@ -47,6 +53,7 @@ impl Server {
             host: test_server::HOST.into(),
             port: self.port,
             user: test_server::USER.into(),
+            via: None,
         }
     }
 }
@@ -69,11 +76,16 @@ impl Account {
     pub async fn new(server: Server) -> Self {
         let connector = NetworkConnector::new().expect("network threads");
         let identity = connector
-            .identify(server.target())
+            .identify(server.target(), None)
             .await
             .expect("test server is running");
         let files = connector
-            .connect(server.target(), identity, password(test_server::PASSWORD))
+            .connect(
+                server.target(),
+                identity,
+                password(test_server::PASSWORD),
+                Questions::nobody(),
+            )
             .await
             .expect("login");
         let home = files.home().await.expect("home");

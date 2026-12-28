@@ -9,7 +9,7 @@ use std::{fs, sync::Arc, time::UNIX_EPOCH};
 use crate::support::{Proxy, Sandbox, pattern};
 use sluice_core::{Entry, EntryKind, RemotePath};
 use sluice_remote::russh_sftp::protocol::FileAttributes;
-use sluice_remote::{Control, Job, Receipt, RemoteError, RemoteFs, Replace};
+use sluice_remote::{Control, Job, Receipt, RemoteError, RemoteFs, Replace, Writing};
 
 async fn run(files: &Arc<dyn RemoteFs>, job: Job) -> Result<Receipt, RemoteError> {
     files.transfer(job, Arc::new(Control::default())).await
@@ -56,6 +56,7 @@ async fn a_round_trip_keeps_content_time_and_permissions() {
     let download = Job::Download {
         from: target.clone(),
         to: back.clone(),
+        root: false,
     };
     run(&server.files, download).await.expect("download");
 
@@ -86,6 +87,7 @@ async fn a_cut_connection_mid_upload_is_resumed() {
     let download = Job::Download {
         from: target,
         to: back.clone(),
+        root: false,
     };
     run(&server.files, download).await.expect("download");
     assert_eq!(fs::read(back).expect("downloaded"), content);
@@ -129,14 +131,15 @@ async fn a_read_only_folder_asks_for_direct_writing() {
     let direct = Job::Upload {
         from: source.clone(),
         to: target.clone(),
-        direct: true,
+        writing: Writing::Direct,
         replace: Replace::Any,
+        keep: None,
     };
     let written = run(&server.files, direct).await;
     server.chmod(&server.folder, 0o700).await;
 
     assert!(
-        matches!(refused, Err(RemoteError::NeedsDirectWrite)),
+        matches!(refused, Err(RemoteError::NeedsDirectWrite(_))),
         "{refused:?}"
     );
     written.expect("direct write");
@@ -155,8 +158,9 @@ async fn a_server_file_that_changed_meanwhile_is_not_replaced() {
     let guarded = |content: &[u8]| Job::Upload {
         from: server.local.file("app.conf", content),
         to: target.clone(),
-        direct: false,
+        writing: Writing::Beside,
         replace: Replace::Only(seen),
+        keep: None,
     };
     run(&server.files, guarded(b"someone else"))
         .await

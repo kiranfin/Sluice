@@ -2,9 +2,12 @@
 
 use gpui_kit::{Context, Window};
 use secrecy::SecretString;
-use sluice_core::{Login, ServerId, ServerProfile};
+use sluice_core::{Login, Protocol, ServerId, ServerProfile};
 
-use super::Servers;
+use super::{
+    Servers,
+    advanced::{Reveal, about_advanced},
+};
 use crate::strings;
 
 impl Servers {
@@ -23,14 +26,20 @@ impl Servers {
             Ok(profile) => profile,
             Err(error) => {
                 self.form.error = Some(error);
+                if about_advanced(error) {
+                    self.advanced.open(Reveal::Error);
+                }
                 cx.notify();
                 return None;
             }
         };
         let id = profile.id.clone();
         self.keep_secret(old.as_ref(), &profile, cx);
-        self.catalog
-            .update(cx, |catalog, cx| catalog.save_server(profile, cx));
+        let shown = self.form.shown.clone();
+        self.catalog.update(cx, |catalog, cx| match shown {
+            Some(shown) => catalog.save_edited(&profile, &shown, cx),
+            None => catalog.save_server(&profile, cx),
+        });
         self.show(Some(&id), window, cx);
         Some(id)
     }
@@ -42,7 +51,7 @@ impl Servers {
 
     /// Brings the Credential Manager in line with what the form says.
     fn keep_secret(
-        &self,
+        &mut self,
         old: Option<&ServerProfile>,
         new: &ServerProfile,
         cx: &mut Context<Self>,
@@ -52,11 +61,14 @@ impl Servers {
         let other_method = old.is_some_and(|old| {
             std::mem::discriminant(&old.login) != std::mem::discriminant(&new.login)
         });
+        let elsewhere =
+            new.login == Login::Password && old.is_some_and(|old| goes_elsewhere(old, new));
         let result = if new.login == Login::Password && !typed.is_empty() {
             secrets.set(&new.id, &SecretString::from(typed))
-        } else if other_method {
+        } else if other_method || elsewhere {
             secrets.delete(&new.id)
         } else {
+            self.copy_secret(new, cx);
             return;
         };
         if let Err(error) = result {
@@ -80,4 +92,14 @@ impl Servers {
         let first = first.map(|server| server.id.clone());
         self.show(first.as_ref(), window, cx);
     }
+}
+
+/// Whether the saved password would now go to someone else, or unencrypted. Then it is
+/// asked for again.
+pub(super) fn goes_elsewhere(old: &ServerProfile, new: &ServerProfile) -> bool {
+    !old.host.eq_ignore_ascii_case(&new.host)
+        || old.user != new.user
+        // The same address by another way may be another machine.
+        || old.jump != new.jump
+        || (old.protocol != new.protocol && new.protocol == Protocol::Ftp)
 }

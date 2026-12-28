@@ -6,6 +6,17 @@ pub const TERMINAL: &str = "Terminal";
 pub const SHELL_OPENING: &str = "Shell wird geöffnet …";
 /// After `exit`, or when the connection of the shell is gone.
 pub const SHELL_ENDED: &str = "Die Shell wurde beendet. Enter startet eine neue.";
+/// Menu entry.
+pub const TERMINAL_HERE: &str = "Terminal hier öffnen";
+/// Said when the line was typed into a shell that already runs.
+pub const CD_TYPED: &str =
+    "Das Terminal läuft schon. Der Befehl steht da, abgeschickt wird er erst mit Enter.";
+/// Said when the name of a folder cannot be typed.
+pub const CD_UNWRITABLE: &str =
+    "Der Ordnername enthält Steuerzeichen und kann nicht in die Shell geschrieben werden.";
+/// Written above a shell that could not start in the folder that was asked for.
+pub const SHELL_OUTSIDE_FOLDER: &str =
+    "Der Ordner ließ sich nicht öffnen, die Shell startet im Benutzerordner.";
 /// Button after that.
 pub const SHELL_NEW: &str = "Neue Shell";
 /// In a terminal window whose connection is gone.

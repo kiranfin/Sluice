@@ -29,6 +29,9 @@ pub struct Entry {
     /// A symbolic link or junction. Its kind and size are those of what it points to, but
     /// deleting it must not touch that.
     pub link: bool,
+    /// Unix rights of a server entry, those of the target for a link. `None` on this PC and
+    /// where the server does not tell.
+    pub permissions: Option<u32>,
 }
 
 impl Entry {
@@ -42,6 +45,7 @@ impl Entry {
             modified,
             hidden: name.starts_with('.'),
             link: false,
+            permissions: None,
         }
     }
 

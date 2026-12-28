@@ -1,5 +1,5 @@
-//! The area below the file lists, with the transfers or, if it is its place, the terminal
-//! of the front tab.
+//! The area below the file lists, with the transfers, the output of server commands, the
+//! followed logs or, if it is its place, the terminal of the front tab.
 
 use gpui_kit::{AnyElement, App, Context, IntoElement as _, Window};
 
@@ -18,6 +18,8 @@ pub(super) enum Lower {
     #[default]
     Transfers,
     Terminal,
+    Output,
+    Log,
 }
 
 /// How low and how high the lower area can be dragged.
@@ -28,7 +30,20 @@ const PAGE_MIN: f32 = 200.;
 impl Shell {
     /// Whether the transfers are on screen.
     pub(super) fn queue_shown(&self, cx: &App) -> bool {
-        self.transfers.read(cx).is_open() && !self.terminal_below(cx)
+        self.transfers.read(cx).is_open() && self.showing(cx) == Lower::Transfers
+    }
+
+    /// What the lower area has in it. A tab may lack what was asked for in another one.
+    fn showing(&self, cx: &App) -> Lower {
+        if self.terminal_below(cx) {
+            Lower::Terminal
+        } else if self.lower == Lower::Output && self.offers_output(cx) {
+            Lower::Output
+        } else if self.lower == Lower::Log && self.offers_log(cx) {
+            Lower::Log
+        } else {
+            Lower::Transfers
+        }
     }
 
     /// Whether the lower area shows the terminal.
@@ -43,16 +58,20 @@ impl Shell {
         cx.notify();
     }
 
+    /// Takes the keyboard out of a terminal of the lower area that is about to go away.
+    pub(super) fn give_up_terminal(&self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.terminal_below(cx) && self.terminal_has_keyboard(window, cx) {
+            let files = &self.tabs.front().files;
+            files.update(cx, |files, cx| files.take_keyboard(window, cx));
+        }
+    }
+
     pub(super) fn close_lower(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let typing = self.terminal_below(cx) && self.terminal_has_keyboard(window, cx);
+        self.give_up_terminal(window, cx);
         // Transfers that open it on their own are what it then shows.
         self.lower = Lower::Transfers;
         self.transfers
             .update(cx, |transfers, cx| transfers.set_open(false, cx));
-        if typing {
-            let files = &self.tabs.front().files;
-            files.update(cx, |files, cx| files.take_keyboard(window, cx));
-        }
         cx.notify();
     }
 
@@ -65,23 +84,24 @@ impl Shell {
     }
 
     fn lower_tabs(&self, cx: &mut Context<Self>) -> Vec<DockTab> {
-        let terminal = self.terminal_below(cx);
+        let showing = self.showing(cx);
         let view = cx.entity();
         let to_queue = view.clone();
         let label = strings::transfers_tab(self.transfers.read(cx).active());
         let mut tabs = vec![DockTab::new(
             "dock-transfers",
             label,
-            !terminal,
+            showing == Lower::Transfers,
             move |_, cx| {
                 to_queue.update(cx, |this, cx| this.open_lower(Lower::Transfers, cx));
             },
         )];
         if self.terminal_place() == TerminalPlace::Bottom && self.can_terminal(cx) {
+            let view = view.clone();
             tabs.push(DockTab::new(
                 "dock-terminal",
                 strings::TERMINAL,
-                terminal,
+                showing == Lower::Terminal,
                 move |window, cx| {
                     view.update(cx, |this, cx| {
                         if this.front_detached() {
@@ -93,6 +113,27 @@ impl Shell {
                 },
             ));
         }
+        if self.offers_output(cx) {
+            let view = view.clone();
+            tabs.push(DockTab::new(
+                "dock-output",
+                strings::OUTPUT,
+                showing == Lower::Output,
+                move |_, cx| {
+                    view.update(cx, |this, cx| this.open_lower(Lower::Output, cx));
+                },
+            ));
+        }
+        if self.offers_log(cx) {
+            tabs.push(DockTab::new(
+                "dock-log",
+                strings::LOG,
+                showing == Lower::Log,
+                move |_, cx| {
+                    view.update(cx, |this, cx| this.open_lower(Lower::Log, cx));
+                },
+            ));
+        }
         tabs
     }
 
@@ -100,11 +141,18 @@ impl Shell {
         if !self.transfers.read(cx).is_open() {
             return None;
         }
-        let terminal = self.terminal_below(cx);
-        let mut tools = if terminal {
-            self.terminal_tools(cx)
-        } else {
-            self.queue_tools(cx)
+        let showing = self.showing(cx);
+        let lead = match showing {
+            Lower::Output => self.output_lead(cx),
+            Lower::Log => self.log_lead(cx),
+            Lower::Transfers | Lower::Terminal => Vec::new(),
+        };
+        let mut tools = match showing {
+            Lower::Transfers => self.queue_tools(cx),
+            Lower::Terminal => self.terminal_tools(cx),
+            Lower::Output => self.output_tools(cx),
+            // The log has a line of tools of its own.
+            Lower::Log => Vec::new(),
         };
         let close = IconButton::new(
             "close-queue",
@@ -113,12 +161,13 @@ impl Shell {
             cx.listener(|this, _, window, cx| this.close_lower(window, cx)),
         );
         tools.push(close.into_any_element());
-        let body = if terminal {
-            self.tabs.front().terminal.clone().into_any_element()
-        } else {
-            queue::table(&self.transfers, cx)
+        let body = match showing {
+            Lower::Transfers => queue::table(&self.transfers, cx),
+            Lower::Terminal => self.tabs.front().terminal.clone().into_any_element(),
+            Lower::Output => self.output_body(cx),
+            Lower::Log => self.log_body(cx),
         };
-        Some(dock(self.lower_tabs(cx), tools, body, cx))
+        Some(dock(self.lower_tabs(cx), lead, tools, body, cx))
     }
 
     /// The page with the lower area below it, divided by a line that can be dragged.
@@ -138,7 +187,7 @@ impl Shell {
                 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
                 let height = height.round() as u16;
                 catalog.update(cx, |catalog, cx| {
-                    catalog.drag_settings(|s| s.layout.bottom_height = height, cx);
+                    catalog.drag_settings(move |s| s.layout.bottom_height = height, cx);
                 });
             })
             .into_any_element()

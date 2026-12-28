@@ -2,4 +2,4 @@
 
 mod wire;
 
-pub(crate) use wire::SftpDialer;
+pub(crate) use wire::SftpWire;

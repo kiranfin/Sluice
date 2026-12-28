@@ -1,22 +1,52 @@
-//! The tabs in the title line, one per connection.
+//! Tabs side by side: one per connection in the title line, one per file in the editor.
 
 use std::rc::Rc;
 
 use gpui_kit::{
     AnyElement, App, FontWeight, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent,
     ParentElement as _, Pixels, Point, ScrollHandle, SharedString, StatefulInteractiveElement as _,
-    Styled, Window, base::Button, div, prelude::FluentBuilder as _, px,
+    Styled, Window, base::Button, base::TestSupportExt as _, div, prelude::FluentBuilder as _, px,
 };
+use sluice_core::FileKind;
 
 use super::{
     connection_dot,
-    icon::{hint, icon},
+    icon::{file_icon, hint, icon},
+    live::live_edge,
 };
 use crate::theme;
 
-/// How wide a tab is, and how narrow it gets before the strip scrolls.
-const WIDTH: f32 = 150.;
-const MINIMUM_WIDTH: f32 = 104.;
+/// What tells one strip from another: its ids, and the size of its tabs.
+pub struct TabLook {
+    strip: &'static str,
+    tab: &'static str,
+    cross: &'static str,
+    /// The dot on the tab on screen, if that one holds something that is not saved.
+    unsaved: &'static str,
+    /// How wide a tab is, and how narrow it gets before the strip scrolls.
+    width: f32,
+    minimum: f32,
+}
+
+/// The tabs of the connections.
+pub const CONNECTION_TABS: TabLook = TabLook {
+    strip: "tabs",
+    tab: "tab",
+    cross: "close-tab",
+    unsaved: "tab-unsaved",
+    width: 150.,
+    minimum: 104.,
+};
+
+/// The tabs of the files in the editor, whose names are longer.
+pub const FILE_TABS: TabLook = TabLook {
+    strip: "editor-tabs",
+    tab: "editor-tab",
+    cross: "close-editor-tab",
+    unsaved: "editor-unsaved",
+    width: 180.,
+    minimum: 116.,
+};
 
 /// What the sign in front of a tab says.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -31,6 +61,14 @@ pub enum TabSign {
     Busy,
     /// A question waits for an answer.
     Question,
+    /// A file that is as it was saved, by its kind.
+    File(FileKind),
+    /// A file is on its way to this PC.
+    Loading,
+    /// A file holds something that is not saved.
+    Unsaved,
+    /// Something did not arrive, or waits for a word.
+    Trouble,
 }
 
 /// One tab, already formatted.
@@ -45,6 +83,8 @@ pub struct TabItem {
     pub state: SharedString,
     /// Whether it is on screen.
     pub current: bool,
+    /// Whether its server is a live one, which gives it a red edge.
+    pub production: bool,
 }
 
 /// Something done to the tab at a position.
@@ -66,6 +106,7 @@ pub struct TabActions {
 
 /// The tabs side by side. `scroll` keeps the place when there are more than fit.
 pub fn tab_strip(
+    look: &'static TabLook,
     tabs: Vec<TabItem>,
     scroll: &ScrollHandle,
     actions: TabActions,
@@ -75,9 +116,9 @@ pub fn tab_strip(
     let tabs = tabs
         .into_iter()
         .enumerate()
-        .map(|(index, item)| tab(index, item, &actions, cx));
+        .map(|(index, item)| tab(look, index, &item, &actions, cx));
     div()
-        .id("tabs")
+        .id(look.strip)
         .min_w_0()
         .flex()
         .gap(px(3.))
@@ -87,7 +128,17 @@ pub fn tab_strip(
         .into_any_element()
 }
 
-fn sign(sign: TabSign, cx: &App) -> Option<AnyElement> {
+/// The unsaved dot of the tab on screen, which `id` names.
+fn unsaved_dot(id: Option<&'static str>, cx: &App) -> AnyElement {
+    let color = theme::current(cx).colors.status_changed;
+    let dot = div().size(px(8.)).flex_shrink_0().rounded_full().bg(color);
+    match id {
+        Some(id) => dot.id(id).test_support().into_any_element(),
+        None => dot.into_any_element(),
+    }
+}
+
+fn sign(sign: TabSign, dot: Option<&'static str>, cx: &App) -> Option<AnyElement> {
     let c = &theme::current(cx).colors;
     match sign {
         TabSign::Empty => None,
@@ -99,45 +150,32 @@ fn sign(sign: TabSign, cx: &App) -> Option<AnyElement> {
                 .size(px(14.))
                 .into_any_element(),
         ),
+        TabSign::File(kind) => Some(file_icon(kind, cx).size(px(14.)).into_any_element()),
+        TabSign::Loading => Some(icon("download", c.accent).size(px(13.)).into_any_element()),
+        TabSign::Unsaved => Some(unsaved_dot(dot, cx)),
+        TabSign::Trouble => Some(icon("warn", c.bad).size(px(14.)).into_any_element()),
     }
 }
 
-fn tab(index: usize, item: TabItem, actions: &Rc<TabActions>, cx: &App) -> AnyElement {
+fn tab(
+    look: &'static TabLook,
+    index: usize,
+    item: &TabItem,
+    actions: &Rc<TabActions>,
+    cx: &App,
+) -> AnyElement {
     let c = theme::current(cx).colors.clone();
-    let group = SharedString::from(format!("tab-{index}"));
-    let name = SharedString::from(format!("{}, {}", item.label, item.state));
-    let show = Rc::clone(actions);
-    let main = Button::new(("tab", index))
-        .accessibility_label(name)
-        .selected(item.current)
-        .flex_1()
-        .min_w_0()
-        .h_full()
-        .justify_start()
-        .gap(px(8.))
-        .pl(px(10.))
-        .pr(px(4.))
-        .rounded(px(8.))
-        .border_1()
-        .border_color(gpui_kit::transparent_black())
-        .focus_visible(move |style| style.border_color(c.accent))
-        .tooltip(hint(item.state))
-        .on_click(move |_, window, cx| (show.show)(index, window, cx))
-        .children(sign(item.sign, cx))
-        .child(div().min_w_0().truncate().child(item.label))
-        .children(item.number.map(|number| {
-            div()
-                .flex_shrink_0()
-                .text_size(px(12.))
-                .child(format!("({number})"))
-        }));
-    let close = close_button(index, group.clone(), item.current, actions, cx);
+    let group = SharedString::from(format!("{}-{index}", look.tab));
+    let dot = item.current.then_some(look.unsaved);
+    let main = main_button((look.tab, index), item, dot, actions, cx);
+    let id = (look.cross, index);
+    let close = close_button(id, group.clone(), item.current, actions, cx);
     let (menu, middle) = (Rc::clone(actions), Rc::clone(actions));
     div()
         .relative()
         .group(group)
-        .w(px(WIDTH))
-        .min_w(px(MINIMUM_WIDTH))
+        .w(px(look.width))
+        .min_w(px(look.minimum))
         .h(px(28.))
         .flex()
         .items_center()
@@ -162,13 +200,51 @@ fn tab(index: usize, item: TabItem, actions: &Rc<TabActions>, cx: &App) -> AnyEl
         })
         .child(main)
         .child(close)
+        .children(item.production.then(|| live_edge(1., cx)))
         .into_any_element()
+}
+
+/// The tab without its cross: what is clicked to bring it to the front.
+fn main_button(
+    (tab, index): (&'static str, usize),
+    item: &TabItem,
+    dot: Option<&'static str>,
+    actions: &Rc<TabActions>,
+    cx: &App,
+) -> impl IntoElement + use<> {
+    let c = theme::current(cx).colors.clone();
+    let name = SharedString::from(format!("{}, {}", item.label, item.state));
+    let show = Rc::clone(actions);
+    Button::new((tab, index))
+        .accessibility_label(name)
+        .selected(item.current)
+        .flex_1()
+        .min_w_0()
+        .h_full()
+        .justify_start()
+        .gap(px(8.))
+        .pl(px(10.))
+        .pr(px(4.))
+        .rounded(px(8.))
+        .border_1()
+        .border_color(gpui_kit::transparent_black())
+        .focus_visible(move |style| style.border_color(c.accent))
+        .tooltip(hint(item.state.clone()))
+        .on_click(move |_, window, cx| (show.show)(index, window, cx))
+        .children(sign(item.sign, dot, cx))
+        .child(div().min_w_0().truncate().child(item.label.clone()))
+        .children(item.number.map(|number| {
+            div()
+                .flex_shrink_0()
+                .text_size(px(12.))
+                .child(format!("({number})"))
+        }))
 }
 
 /// The cross. Only the tab on screen keeps room for it; on the others it lies over the end of
 /// the name while the pointer is there.
 fn close_button(
-    index: usize,
+    (cross, index): (&'static str, usize),
     group: SharedString,
     current: bool,
     actions: &Rc<TabActions>,
@@ -178,7 +254,7 @@ fn close_button(
     let (backdrop, hover, muted) = (c.control, c.control_hover, c.muted);
     let label = actions.close_label.clone();
     let close = Rc::clone(actions);
-    Button::new(("close-tab", index))
+    Button::new((cross, index))
         .accessibility_label(label.clone())
         .size(px(20.))
         .flex_shrink_0()

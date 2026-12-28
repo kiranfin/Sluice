@@ -1,6 +1,6 @@
 //! Application start: log, fonts, theme and the main window.
 
-use std::{fs, sync::Mutex};
+use std::{fs, io, path::Path, sync::Mutex};
 
 use gpui_kit::{
     App, AppContext as _, Bounds, TitlebarOptions, WindowBounds, WindowOptions, px, size,
@@ -9,15 +9,32 @@ use sluice_core::Appearance;
 
 use crate::{assets, services, strings, theme, views::Shell};
 
+/// What Windows knows Sluice by, for its messages and the taskbar. The installer gives its
+/// shortcuts the same one.
+const APP_ID: &str = "kiranfin.Sluice";
 /// Window size on first start.
 const DEFAULT_SIZE: (f32, f32) = (1440., 900.);
 /// Smallest size the layout is designed for.
 const MINIMUM_SIZE: (f32, f32) = (1100., 760.);
+/// From this size on a log is put aside at the next start, so that it cannot fill the disk.
+const LOG_LIMIT: u64 = 5 * 1024 * 1024;
+
+/// Keeps one older log beside the new one. Another instance that is running goes on writing
+/// into the file under its new name.
+fn put_large_log_aside(folder: &Path) -> io::Result<()> {
+    let log = folder.join("sluice.log");
+    if !fs::metadata(&log).is_ok_and(|file| file.len() > LOG_LIMIT) {
+        return Ok(());
+    }
+    fs::rename(&log, folder.join("sluice.old.log"))
+}
 
 /// Writes to `logs/sluice.log` in the data folder, or to the console if that fails.
 fn start_log() {
     let folder = services::data_folder().join("logs");
+    let mut kept = Ok(());
     let file = fs::create_dir_all(&folder).and_then(|()| {
+        kept = put_large_log_aside(&folder);
         fs::OpenOptions::new()
             .create(true)
             .append(true)
@@ -33,15 +50,23 @@ fn start_log() {
         Err(error) => {
             tracing_subscriber::fmt()
                 .with_max_level(tracing::Level::INFO)
-                .with_writer(std::io::stderr)
+                .with_writer(io::stderr)
                 .init();
             tracing::warn!(%error, "no log file");
         }
+    }
+    // Only now there is somewhere to say it.
+    if let Err(error) = kept {
+        tracing::warn!(%error, "the large log stays");
     }
 }
 
 /// Runs the app until its main window is closed.
 pub fn run() {
+    // A second process of Sluice that only draws one picture, and ends.
+    if crate::model::draw_svg_instead(std::env::args_os().skip(1)) {
+        return;
+    }
     start_log();
     let services = match services::Services::system() {
         Ok(services) => services,
@@ -61,6 +86,8 @@ pub fn run() {
 
 /// Prepares the UI toolkit, the bundled fonts and the default theme.
 pub fn init(cx: &mut App) {
+    // Before any window, and without it Windows shows no message.
+    cx.set_app_identity(APP_ID, strings::APP_NAME);
     gpui_kit::init(cx);
     assets::load_fonts(cx);
     let look = Appearance::default();
@@ -93,4 +120,31 @@ fn open_main_window(services: services::Services, cx: &mut App) {
         cx.new(|cx| Shell::new(services, window, cx))
     })
     .detach();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_large_log_is_put_aside_and_replaces_the_one_before() {
+        let folder = std::env::temp_dir().join(format!("sluice-log-{}", std::process::id()));
+        fs::create_dir_all(&folder).unwrap();
+        let (log, old) = (folder.join("sluice.log"), folder.join("sluice.old.log"));
+
+        fs::write(&log, "small").unwrap();
+        put_large_log_aside(&folder).unwrap();
+        assert!(log.exists() && !old.exists());
+
+        fs::write(&old, "from before").unwrap();
+        fs::File::create(&log)
+            .unwrap()
+            .set_len(LOG_LIMIT + 1)
+            .unwrap();
+        put_large_log_aside(&folder).unwrap();
+        assert!(!log.exists());
+        assert_eq!(fs::metadata(&old).unwrap().len(), LOG_LIMIT + 1);
+
+        fs::remove_dir_all(&folder).unwrap();
+    }
 }

@@ -7,7 +7,8 @@ use sluice_core::ServerId;
 use super::{Shell, closing::Leave};
 use crate::{
     components::{
-        IconButton, MenuItem, MenuLine, OpenMenu, TabActions, TabItem, TabSign, tab_strip,
+        CONNECTION_TABS, IconButton, MenuItem, MenuLine, OpenMenu, TabActions, TabItem, TabSign,
+        tab_strip,
     },
     model::Phase,
     strings,
@@ -26,7 +27,7 @@ impl Shell {
         let session = tab.session.read(cx);
         let server = session.server(cx);
         let running = server.map_or(0, |server| self.transfers.read(cx).active_for(&server.id));
-        let live = matches!(session.phase(), Phase::Connected(_));
+        let live = session.is_live();
         let asking = session.awaits_user() || tab.files.read(cx).has_question();
         let sign = match server {
             _ if asking => TabSign::Question,
@@ -48,7 +49,14 @@ impl Shell {
         let same = earlier
             .filter(|other| other.session.read(cx).chosen() == session.chosen())
             .count();
+        let production = server.is_some_and(|server| server.production);
+        let state = if production {
+            strings::live_name(&state)
+        } else {
+            state
+        };
         TabItem {
+            production,
             label: self.tab_name(index, cx).into(),
             number: (server.is_some() && same > 0).then_some(same + 1),
             sign,
@@ -86,7 +94,7 @@ impl Shell {
             ),
             cx.listener(|this, _, window, cx| this.add_tab(None, window, cx)),
         );
-        let strip = tab_strip(tabs, &self.tabs.scroll, actions, cx);
+        let strip = tab_strip(&CONNECTION_TABS, tabs, &self.tabs.scroll, actions, cx);
         (strip, add.into_any_element())
     }
 
@@ -147,10 +155,15 @@ impl Shell {
         let edit = move |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
             this.manage(Some(&edited), window, cx);
         };
+        let copied = id.clone();
+        let copy = move |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
+            this.duplicate_server(&copied, window, cx);
+        };
         let lines: Vec<MenuItem> = vec![
             Self::item(strings::CONNECT, connect(false), cx),
             Self::item(strings::CONNECT_NEW_TAB, connect(true), cx),
             Self::item(strings::EDIT_SERVER, edit, cx),
+            Self::item(strings::DUPLICATE, copy, cx),
         ];
         let mut lines: Vec<_> = lines.into_iter().map(MenuLine::Item).collect();
         lines.insert(2, MenuLine::Separator);

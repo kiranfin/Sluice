@@ -8,7 +8,18 @@ mod test_server;
 mod account;
 mod support;
 
+mod archive;
+mod codes;
+mod commands;
+mod compare;
 mod ftp;
+mod jump;
+mod logs;
+mod permissions;
+mod relogin;
+mod search;
 mod shell;
 mod ssh;
+mod sudo;
 mod transfer;
+mod versions;

@@ -1,10 +1,18 @@
 //! An app with an invented server, its own data folder and passwords in memory.
 
+pub mod archives;
 mod desktop;
 pub mod fakes;
+mod follows;
+mod login;
 mod queries;
+mod rights;
+mod runs;
+mod searches;
 pub mod server;
 mod shells;
+pub mod sudo;
+mod watch;
 
 use std::{fs, path::PathBuf, sync::Arc, time::Duration};
 
@@ -12,7 +20,7 @@ use desktop::{FakeBin, FakeEditor};
 pub use fakes::{FakeConnector, MemorySecrets};
 use gpui_kit::{
     AppContext as _, ExternalPaths, FileDropEvent, Modifiers, MouseButton, NavigationDirection,
-    TestAppContext, VisualTestContext,
+    ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext,
     base::Root,
     point, px, size,
     test::{ClickOptions, TestWindowExt},
@@ -20,6 +28,7 @@ use gpui_kit::{
 use server::FakeServer;
 use sluice_app::{app, services::Services, views::Shell};
 use sluice_core::{ServerId, Store};
+pub use watch::FakeWatcher;
 
 pub const PASSWORD: &str = "made-up-password";
 pub const FINGERPRINT: &str = "SHA256:fake-server-key";
@@ -48,6 +57,7 @@ pub struct World {
     pub connector: Arc<FakeConnector>,
     pub bin: Arc<FakeBin>,
     pub editor: Arc<FakeEditor>,
+    pub watcher: Arc<FakeWatcher>,
 }
 
 impl World {
@@ -60,6 +70,7 @@ impl World {
             connector: Arc::default(),
             bin: Arc::default(),
             editor: Arc::default(),
+            watcher: Arc::default(),
         }
     }
 
@@ -97,6 +108,13 @@ impl World {
     /// Writes a file of the data folder before the app starts.
     pub fn seed(&self, file: &str, content: &str) {
         fs::write(self.folder.0.join(file), content).unwrap();
+    }
+
+    /// Writes a file of the `.ssh` folder before the app starts.
+    pub fn seed_ssh(&self, file: &str, content: &str) {
+        let folder = self.folder.0.join("home").join(".ssh");
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(folder.join(file), content).unwrap();
     }
 
     pub fn saved(&self, file: &str) -> String {
@@ -158,9 +176,13 @@ impl World {
             secrets: self.secrets.clone(),
             bin: self.bin.clone(),
             editor: self.editor.clone(),
+            watcher: self.watcher.clone(),
             store: Store::new(self.folder.0.clone()),
             filezilla: Some(self.folder.0.join("sitemanager.xml")),
+            ssh_config: Some(self.folder.0.join("home").join(".ssh").join("config")),
+            user: "kiran".into(),
             home: self.folder.0.join("home"),
+            draw_program: env!("CARGO_BIN_EXE_sluice-app").into(),
         };
         cx.update(app::init);
         // Inside the same root as the real window, which is what keeps Tab in a dialog.
@@ -289,8 +311,44 @@ impl App<'_> {
         self.settle();
     }
 
+    /// Unfolds "Erweitert" in the server form and brings the end of it into sight.
+    pub fn unfold_advanced(&mut self) {
+        self.scroll_form_down();
+        self.click("advanced");
+        self.scroll_form_down();
+    }
+
+    /// Brings the end of the server form into sight.
+    pub fn scroll_form_down(&mut self) {
+        self.scroll_form(-2000.);
+    }
+
+    /// Scrolls the server form, down for a negative distance.
+    pub fn scroll_form(&mut self, distance: f32) {
+        let position = self
+            .cx
+            .update(|window, _| window.find("server-form").bounds().center());
+        self.cx.simulate_event(ScrollEvent {
+            position,
+            delta: ScrollDelta::Pixels(point(px(0.), px(distance))),
+            ..ScrollEvent::default()
+        });
+        self.settle();
+    }
+
     pub fn right_click(&mut self, id: impl Into<gpui_kit::ElementId>) {
         self.cx.update(|window, cx| window.right_click(id, cx));
+        self.settle();
+    }
+
+    /// Chooses the entry `label` below "Erweitert" in the open menu.
+    pub fn choose_advanced(&mut self, label: &str) {
+        self.choose("Erweitert");
+        let position = self.cx.update(|window, _| {
+            let menu = window.within("submenu");
+            menu.find_by_label(label).bounds().center()
+        });
+        self.cx.simulate_click(position, Modifiers::default());
         self.settle();
     }
 

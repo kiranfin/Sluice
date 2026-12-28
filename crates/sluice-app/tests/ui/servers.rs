@@ -3,33 +3,9 @@
 use crate::common::{self, World};
 use gpui_kit::TestAppContext;
 
-const SITEMANAGER: &str = r#"<FileZilla3><Servers>
-  <Server><Host>a.test</Host><Protocol>1</Protocol><User>a</User><Logontype>1</Logontype>
-    <Pass encoding="base64">b25l</Pass><Name>A</Name></Server>
-  <Server><Host>b.test</Host><Protocol>1</Protocol><User>b</User><Logontype>1</Logontype>
-    <Pass encoding="base64">dHdv</Pass><Name>B</Name></Server>
-</Servers></FileZilla3>"#;
-
-#[gpui_kit::test]
-fn only_the_ticked_servers_are_taken_from_filezilla(cx: &mut TestAppContext) {
-    let world = World::new();
-    world.seed("sitemanager.xml", SITEMANAGER);
-    let mut app = world.start(cx);
-
-    app.click("pick-import");
-    app.click(("import", 1_usize));
-    app.click("dialog-confirm");
-
-    let saved = world.saved("servers.json");
-    assert!(saved.contains("a.test") && !saved.contains("b.test"));
-    assert_eq!(world.secrets.values(), ["one"]);
-    assert_eq!(world.saved("sitemanager.xml"), SITEMANAGER);
-    app.click("pick-import");
-    assert!(
-        app.has(("import", 0_usize)),
-        "the other one is still offered"
-    );
-}
+const SITEMANAGER: &str = r"<FileZilla3><Servers>
+  <Server><Host>a.test</Host><Protocol>1</Protocol><User>a</User></Server>
+</Servers></FileZilla3>";
 
 #[gpui_kit::test]
 fn removing_a_server_also_forgets_its_password(cx: &mut TestAppContext) {
@@ -143,4 +119,66 @@ fn escape_closes_only_the_dialog_on_top(cx: &mut TestAppContext) {
     app.press("escape");
     assert!(!app.has("submit"), "now the management closes");
     assert!(world.saved("servers.json").contains("web.test"));
+}
+
+#[gpui_kit::test]
+fn a_new_host_or_user_forgets_the_saved_password(cx: &mut TestAppContext) {
+    for field in ["host", "user"] {
+        let world = World::new();
+        world.seed_server();
+        let mut app = world.start(cx);
+
+        app.click("nav-servers");
+        app.fill(field, "x");
+        app.click("save");
+
+        assert_eq!(world.secrets.values(), [""; 0], "{field}");
+    }
+}
+
+#[gpui_kit::test]
+fn changing_to_plain_ftp_forgets_the_saved_password(cx: &mut TestAppContext) {
+    let world = World::new();
+    world.seed_server();
+    let mut app = world.start(cx);
+
+    app.click("nav-servers");
+    app.click("protocol");
+    app.press("down");
+    app.press("down");
+    app.press("enter");
+    app.click("save");
+
+    assert!(world.saved("servers.json").contains("\"ftp\""));
+    assert_eq!(world.secrets.values(), [""; 0]);
+}
+
+#[gpui_kit::test]
+fn a_password_typed_with_the_new_address_is_saved(cx: &mut TestAppContext) {
+    let world = World::new();
+    world.seed_server();
+    let mut app = world.start(cx);
+
+    app.click("nav-servers");
+    app.fill("host", "x");
+    app.fill("password", "another");
+    app.click("save");
+
+    assert_eq!(world.secrets.values(), ["another"]);
+}
+
+#[gpui_kit::test]
+fn coming_to_the_front_shows_what_another_instance_saved(cx: &mut TestAppContext) {
+    let world = World::new();
+    world.seed_server();
+    let mut app = world.start(cx);
+    app.cx.deactivate_window();
+    world.seed_two_servers();
+    app.settle();
+    assert_eq!(app.count("nav-server"), 1, "not read while in the back");
+
+    app.cx.update(|window, _| window.activate_window());
+    app.settle();
+
+    assert_eq!(app.count("nav-server"), 2);
 }

@@ -9,10 +9,11 @@ use gpui_kit::{
     px,
 };
 
+use super::surfaces::MONO;
 use crate::theme;
 
 /// Width of the labels of a form, so that all fields start in one line.
-const LABEL_WIDTH: f32 = 138.;
+pub(super) const LABEL_WIDTH: f32 = 138.;
 
 /// The content and cursor of a field. Views own one per field.
 pub type FieldState = InputState;
@@ -21,11 +22,12 @@ pub use gpui_kit::component::input::InputEvent as FieldEvent;
 
 /// A new empty field with a greyed out `hint`; `masked` hides what is typed.
 pub fn field_state<T: 'static>(
-    hint: &'static str,
+    hint: impl Into<SharedString>,
     masked: bool,
     window: &mut Window,
     cx: &mut Context<T>,
 ) -> Entity<FieldState> {
+    let hint = hint.into();
     cx.new(|cx| InputState::new(window, cx).placeholder(hint).masked(masked))
 }
 
@@ -46,6 +48,8 @@ pub struct TextField {
     state: Entity<FieldState>,
     note: Option<SharedString>,
     place: Label,
+    wrong: bool,
+    mono: bool,
 }
 
 impl TextField {
@@ -61,7 +65,29 @@ impl TextField {
             state: state.clone(),
             note: None,
             place: Label::Above,
+            wrong: false,
+            mono: false,
         }
+    }
+
+    /// Marks what is in it as something that cannot be used.
+    #[must_use]
+    pub fn wrong(mut self, wrong: bool) -> Self {
+        self.wrong = wrong;
+        self
+    }
+
+    /// The letters of a terminal, for what a shell reads.
+    #[must_use]
+    pub fn mono(mut self) -> Self {
+        self.mono = true;
+        self
+    }
+
+    /// What the field is called.
+    #[must_use]
+    pub fn label(&self) -> SharedString {
+        self.label.clone()
     }
 
     /// A short explanation below the field.
@@ -99,8 +125,13 @@ impl RenderOnce for TextField {
             .items_center()
             .rounded(px(8.))
             .border_1()
-            .border_color(if focused { c.accent } else { c.line })
+            .border_color(match (self.wrong, focused) {
+                (true, _) => c.bad,
+                (false, true) => c.accent,
+                (false, false) => c.line,
+            })
             .bg(c.bg)
+            .when(self.mono, |this| this.font_family(MONO))
             .child(Input::new(&self.state).appearance(false));
         match self.place {
             Label::None => input.into_any_element(),

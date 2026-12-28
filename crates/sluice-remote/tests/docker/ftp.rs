@@ -1,14 +1,17 @@
-//! FTPS and FTP against the Docker vsftpd and `ProFTPD` servers.
+//! FTPS and FTP against the Docker vsftpd, `ProFTPD` and Pure-FTPd servers.
 //!
 //! Start them with `docker compose -f tests/servers/compose.yaml up -d`, then run
 //! `cargo nextest run --workspace --run-ignored all`.
 
 use std::{fs, path::Path, sync::Arc, time::UNIX_EPOCH};
 
-use crate::account::{ALL, Account, PROFTPD, VSFTPD, password};
+use crate::account::{ALL, Account, PROFTPD, PUREFTPD, VSFTPD, password};
 use crate::support::{Sandbox, pattern};
 use sluice_core::{EntryKind, HostKey};
-use sluice_remote::{Connector, Control, Identity, Job, NetworkConnector, RemoteError, Replace};
+use sluice_remote::{
+    Connector, Control, Identity, Job, NetworkConnector, Questions, RemoteError, Replace, Skip,
+    Writing, plan_download,
+};
 
 fn modified(path: &Path) -> u64 {
     let time = fs::metadata(path).expect("file").modified().expect("time");
@@ -39,6 +42,7 @@ async fn a_round_trip_keeps_content_time_and_permissions() {
         let download = Job::Download {
             from: target.clone(),
             to: back.clone(),
+            root: false,
         };
         account.run(download).await.expect("download");
 
@@ -119,14 +123,15 @@ async fn a_read_only_folder_asks_for_direct_writing() {
         let direct = Job::Upload {
             from: source.clone(),
             to: target.clone(),
-            direct: true,
+            writing: Writing::Direct,
             replace: Replace::Any,
+            keep: None,
         };
         let written = account.run(direct).await;
         account.shell("chmod 700 .");
 
         assert!(
-            matches!(refused, Err(RemoteError::NeedsDirectWrite)),
+            matches!(refused, Err(RemoteError::NeedsDirectWrite(_))),
             "{}: {refused:?}",
             server.service
         );
@@ -193,20 +198,62 @@ async fn links_are_shown_and_deleting_does_not_follow_them() {
 
 #[tokio::test]
 #[ignore = "needs the Docker test servers"]
+async fn links_shown_as_folders_are_never_entered() {
+    let account = Account::new(PUREFTPD).await;
+    account.shell(
+        "mkdir keep doomed && echo safe > keep/file \
+         && ln -s ../keep doomed/way && ln -s . doomed/loop",
+    );
+    let doomed = account.path("doomed");
+    let shown = account.entries(&doomed).await;
+    assert!(
+        shown
+            .iter()
+            .all(|entry| entry.kind == EntryKind::Folder && !entry.link),
+        "the server hides that these are links: {shown:?}"
+    );
+
+    let picked = account.entries(&account.folder).await;
+    let into = account.local.0.clone();
+    let plan = plan_download(account.files.as_ref(), account.folder.clone(), picked, into);
+    let skipped = plan.await.expect("plan").skipped;
+    account.files.delete(doomed).await.expect("delete");
+
+    assert!(skipped.iter().all(|(_, why)| *why == Skip::LinkedFolder));
+    assert_eq!(skipped.len(), 2);
+    assert_eq!(account.shell("cat keep/file"), "safe");
+    assert_eq!(account.names(&account.folder).await, ["keep"]);
+}
+
+#[tokio::test]
+#[ignore = "needs the Docker test servers"]
 async fn an_unknown_certificate_is_told_and_a_changed_one_blocks_the_login() {
     let connector = NetworkConnector::new().expect("network threads");
     for server in [VSFTPD, PROFTPD] {
-        let identity = connector.identify(server.target()).await.expect("identity");
+        let identity = connector
+            .identify(server.target(), None)
+            .await
+            .expect("identity");
         let other = Identity::Key(HostKey {
             algorithm: HostKey::CERTIFICATE.into(),
             fingerprint: "AB:CD".into(),
         });
         // A wrong password as well: had it been sent, the error would be `AuthRejected`.
         let blocked = connector
-            .connect(server.target(), other, password("wrong"))
+            .connect(
+                server.target(),
+                other,
+                password("wrong"),
+                Questions::nobody(),
+            )
             .await;
         let rejected = connector
-            .connect(server.target(), identity.clone(), password("wrong"))
+            .connect(
+                server.target(),
+                identity.clone(),
+                password("wrong"),
+                Questions::nobody(),
+            )
             .await;
 
         assert!(matches!(identity, Identity::Key(key) if key.is_certificate()));

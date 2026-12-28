@@ -1,7 +1,7 @@
 //! What the file view says about itself: a line in the status bar, and problems above the
 //! columns.
 
-use gpui_kit::{AnyElement, App, Context, IntoElement as _, ParentElement as _, div};
+use gpui_kit::{AnyElement, App, Context, IntoElement as _, ParentElement as _, Styled as _, div};
 
 use super::{Files, command::Command};
 use crate::{
@@ -12,7 +12,9 @@ use crate::{
 impl Files {
     /// How the folders stand, for the status bar.
     pub(crate) fn status(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        if self.can(Command::LinkFolders, cx) {
+        // Once a server links folders, the star and the menus are enough to add to them.
+        let none = self.links(cx).is_some_and(|links| links.is_empty());
+        if none && self.can(Command::LinkFolders, cx) {
             let link = ActionButton::new(
                 Command::LinkFolders.id(),
                 strings::LINK_FOLDERS,
@@ -22,17 +24,29 @@ impl Files {
             .on_click(cx.listener(|this, _, window, cx| {
                 this.run(Command::LinkFolders, window, cx);
             }));
-            let offer = div().child(strings::LINK_OFFER);
+            let offer = div().min_w_0().truncate().child(strings::LINK_OFFER);
             return vec![offer.into_any_element(), link.into_any_element()];
         }
         let text = self.busy.map(str::to_owned).or_else(|| self.difference(cx));
-        text.map(|text| div().child(text).into_any_element())
-            .into_iter()
-            .collect()
+        // Only the files on screen were looked at, so the folders can be checked, too.
+        let unchecked = text.as_deref() == Some(strings::FILES_UP_TO_DATE);
+        let look = (unchecked && self.can(Command::Compare, cx)).then(|| {
+            let id = "check-subfolders";
+            ActionButton::new(id, strings::CHECK_SUBFOLDERS, ButtonKind::Secondary)
+                .small()
+                .on_click(cx.listener(|this, _, window, cx| {
+                    this.run(Command::Compare, window, cx);
+                }))
+                .into_any_element()
+        });
+        let text = text.map(|text| div().min_w_0().truncate().child(text).into_any_element());
+        text.into_iter().chain(look).collect()
     }
 
     fn difference(&self, cx: &App) -> Option<String> {
-        self.joined(cx)?;
+        if self.joined(cx).is_none() {
+            return self.apart(cx).then(|| strings::NOT_LINKED.to_owned());
+        }
         let count = self.pending_count(cx);
         if count > 0 {
             return Some(strings::changes(count, self.only_files_pending(cx)));

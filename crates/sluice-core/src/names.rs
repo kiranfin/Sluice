@@ -4,7 +4,7 @@
 /// Characters Windows gives a meaning of their own, separators and stream colons included.
 const FORBIDDEN: [char; 9] = ['\\', '/', ':', '*', '?', '"', '<', '>', '|'];
 /// Names Windows reserves for devices, with or without an extension.
-const DEVICES: [&str; 4] = ["con", "prn", "aux", "nul"];
+const DEVICES: [&str; 6] = ["con", "prn", "aux", "nul", "conin$", "conout$"];
 /// Device names followed by a digit.
 const NUMBERED_DEVICES: [&str; 2] = ["com", "lpt"];
 
@@ -49,8 +49,12 @@ fn is_device(name: &str) -> bool {
         return true;
     }
     NUMBERED_DEVICES.iter().any(|device| {
-        stem.strip_prefix(device)
-            .is_some_and(|number| matches!(number.as_bytes(), [b'1'..=b'9']))
+        stem.strip_prefix(device).is_some_and(|number| {
+            let mut digits = number.chars();
+            // Windows counts the raised digits as digits here too.
+            let digit = matches!(digits.next(), Some('1'..='9' | '¹' | '²' | '³'));
+            digit && digits.next().is_none()
+        })
     })
 }
 
@@ -82,6 +86,11 @@ mod tests {
             "nul.txt",
             "Com1.log",
             "lpt9",
+            "CONIN$",
+            "conout$.txt",
+            "COM¹",
+            "com².log",
+            "LPT³",
             "trailing.",
             "trailing ",
             "...",

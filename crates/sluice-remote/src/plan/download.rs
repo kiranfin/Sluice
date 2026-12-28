@@ -78,17 +78,23 @@ async fn item(
     }
     let to = target.path.join(name);
     if entry.kind == EntryKind::File {
-        let replaces_newer =
-            existing.is_some_and(|known| Stamp::of(known).is_newer_than(Stamp::of(&entry)));
+        let replaces_newer = existing
+            .filter(|known| Stamp::of(known).is_newer_than(Stamp::of(&entry)))
+            .map(|known| known.size);
         plan.files.push(PlannedFile {
-            job: Job::Download { from: source, to },
+            job: Job::Download {
+                from: source,
+                to,
+                root: false,
+            },
             name: entry.name,
             size: entry.size,
             replaces_newer,
         });
         return Ok(());
     }
-    if nested && entry.link {
+    // Asked second, because it takes the server a moment.
+    if nested && (entry.link || files.is_linked_folder(source.clone()).await?) {
         plan.skip(name, Skip::LinkedFolder);
         return Ok(());
     }

@@ -53,6 +53,40 @@ fn a_running_transfer_can_be_stopped(cx: &mut TestAppContext) {
     assert!(app.offers("upload-all"), "it is still only here");
 }
 
+/// Sends the file again after it was saved, while the first copy is still on its way.
+fn send_twice(world: &World, app: &mut App) {
+    app.click("upload-all");
+    world.write_local("new.txt", "newer text");
+    app.click(("local-files", 0_usize));
+    app.click("upload");
+    world.server().release();
+    app.wait();
+}
+
+#[gpui_kit::test]
+fn a_file_saved_while_it_is_copied_is_copied_again(cx: &mut TestAppContext) {
+    let world = World::new();
+    world.server().held.store(true, Ordering::Relaxed);
+    let mut app = connected(&world, cx);
+
+    send_twice(&world, &mut app);
+
+    assert_eq!(world.server().size("/srv/new.txt"), Some(10));
+    assert_eq!(world.server().copies.load(Ordering::Relaxed), 2);
+}
+
+#[gpui_kit::test]
+fn a_file_saved_before_its_turn_is_copied_once(cx: &mut TestAppContext) {
+    let world = World::new();
+    world.server().queued.store(true, Ordering::Relaxed);
+    let mut app = connected(&world, cx);
+
+    send_twice(&world, &mut app);
+
+    assert_eq!(world.server().size("/srv/new.txt"), Some(10));
+    assert_eq!(world.server().copies.load(Ordering::Relaxed), 1);
+}
+
 #[gpui_kit::test]
 fn writing_without_a_temporary_file_needs_a_yes(cx: &mut TestAppContext) {
     let world = World::new();

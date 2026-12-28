@@ -162,6 +162,22 @@ fn a_detached_terminal_keeps_its_shell_and_its_keys(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_detached_terminal_comes_forward_for_a_folder(cx: &mut TestAppContext) {
+    let world = world();
+    let mut app = terminal(&world, cx);
+    app.click("terminal-detach");
+    app.cx.update(|window, _| window.activate_window());
+    app.settle();
+
+    app.right_click(("remote-files", 0_usize));
+    app.choose_advanced("Terminal hier öffnen");
+
+    assert!(there(&mut app, is_active));
+    assert_eq!(world.server().shells.typed(0), "cd '/srv/assets'");
+    assert_eq!(windows(&app), 2);
+}
+
+#[gpui_kit::test]
 fn docking_brings_the_terminal_back_with_the_keyboard(cx: &mut TestAppContext) {
     let world = world();
     let mut app = terminal(&world, cx);

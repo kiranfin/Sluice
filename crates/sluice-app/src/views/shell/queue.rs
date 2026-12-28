@@ -2,7 +2,7 @@
 
 use std::ops::Range;
 
-use gpui_kit::{AnyElement, App, Entity, IntoElement as _, SharedString, Window};
+use gpui_kit::{AnyElement, App, ElementId, Entity, IntoElement as _, SharedString, Window};
 use sluice_core::FileKind;
 use sluice_remote::{Job, Phase};
 
@@ -17,20 +17,41 @@ use crate::{
 fn state(item: &TransferItem) -> (SharedString, TransferState) {
     let busy = TransferState::Busy;
     match &item.outcome {
+        None if item.awaits_login() => (strings::AWAITING_LOGIN.into(), TransferState::Blocked),
         None => {
             let text = match item.control.phase() {
                 Phase::Waiting => strings::WAITING.into(),
                 Phase::Retrying => strings::RETRYING.into(),
-                Phase::Running if item.is_upload() => strings::UPLOADING.into(),
-                Phase::Running => strings::DOWNLOADING.into(),
+                Phase::Running => running(item),
+                Phase::AwaitingLogin => strings::AWAITING_LOGIN.into(),
             };
             (text, busy)
         }
-        Some(Outcome::Done) if item.is_upload() => (strings::UPLOADED.into(), TransferState::Done),
+        Some(Outcome::Done) if item.is_upload() => (uploaded(item), TransferState::Done),
         Some(Outcome::Done) => (strings::DOWNLOADED.into(), TransferState::Done),
         Some(Outcome::Failed(reason)) => (reason.clone(), TransferState::Failed),
         Some(Outcome::Cancelled) => (strings::CANCELLED.into(), TransferState::Stopped),
-        Some(Outcome::AwaitsDirect) => (strings::NEEDS_ANSWER.into(), busy),
+        Some(Outcome::AwaitsDirect(_)) => (strings::NEEDS_ANSWER.into(), busy),
+    }
+}
+
+/// Which way the bytes go, and how fast.
+fn running(item: &TransferItem) -> SharedString {
+    let way = if item.is_upload() {
+        strings::UPLOADING
+    } else {
+        strings::DOWNLOADING
+    };
+    match item.speed() {
+        Some(speed) => strings::at_speed(way, &format::speed(speed)).into(),
+        None => way.into(),
+    }
+}
+
+fn uploaded(item: &TransferItem) -> SharedString {
+    match item.unkept {
+        Some(why) => format!("{}, {}", strings::UPLOADED, strings::without_version(why)).into(),
+        None => strings::UPLOADED.into(),
     }
 }
 
@@ -53,7 +74,7 @@ fn action(item: &TransferItem, transfers: &Entity<Transfers>) -> Option<AnyEleme
     let number = usize::try_from(id).unwrap_or(usize::MAX);
     let button = match item.outcome {
         Some(Outcome::Done) => return None,
-        None | Some(Outcome::AwaitsDirect) => IconButton::new(
+        None | Some(Outcome::AwaitsDirect(_)) => IconButton::new(
             ("cancel-transfer", number),
             "close",
             strings::CANCEL_TRANSFER,
@@ -66,6 +87,18 @@ fn action(item: &TransferItem, transfers: &Entity<Transfers>) -> Option<AnyEleme
             move |_, _, cx| transfers.update(cx, |transfers, cx| transfers.retry(id, cx)),
         ),
     };
+    Some(button.into_any_element())
+}
+
+/// Asks to log in again, where an entry waits for that.
+fn remedy(item: &TransferItem, transfers: &Entity<Transfers>) -> Option<AnyElement> {
+    if !item.awaits_login() {
+        return None;
+    }
+    let (id, transfers) = (item.id, transfers.clone());
+    let number = usize::try_from(id).unwrap_or(usize::MAX);
+    let button = tool(("log-in-transfer", number), strings::LOG_IN)
+        .on_click(move |_, _, cx| transfers.update(cx, |this, cx| this.want_login(id, cx)));
     Some(button.into_any_element())
 }
 
@@ -91,14 +124,15 @@ fn lines(transfers: &Entity<Transfers>, range: Range<usize>, cx: &App) -> Vec<Tr
                 percent: item.percent(),
                 status,
                 state,
+                remedy: remedy(item, transfers),
                 action: action(item, transfers),
             }
         })
         .collect()
 }
 
-/// A small button at the top of the lower area.
-pub(super) fn tool(id: &'static str, label: &'static str) -> ActionButton {
+/// A small button in the lower area or the status bar.
+pub(super) fn tool(id: impl Into<ElementId>, label: &'static str) -> ActionButton {
     ActionButton::new(id, label, ButtonKind::Secondary).small()
 }
 

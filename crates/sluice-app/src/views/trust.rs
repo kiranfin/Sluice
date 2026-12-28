@@ -5,11 +5,13 @@ use gpui_kit::{
     Render, Styled as _, Window, div, px,
 };
 use jiff::tz::TimeZone;
-use sluice_core::{HostKey, KnownHost};
+use sluice_core::{HostKey, Previous};
 
 use super::prompt::Cancelled;
 use crate::{
-    components::{ActionButton, ButtonKind, CheckRow, Dialog, MessageKind, message, mono_box},
+    components::{
+        ActionButton, ButtonKind, CheckRow, Dialog, MessageKind, message, mono_box, way_note,
+    },
     format,
     model::{Phase, Session},
     strings, theme,
@@ -107,9 +109,13 @@ impl KeyQuestion {
 
     fn dialog(&self, title: &'static str, cx: &Context<Self>) -> Dialog {
         let view = cx.entity();
-        Dialog::new(title, &self.focus, move |_, cx| {
+        let dialog = Dialog::new(title, &self.focus, move |_, cx| {
             view.update(cx, |_, cx| cx.emit(Cancelled));
-        })
+        });
+        match self.session.read(cx).way_note() {
+            Some(note) => dialog.child(way_note(note, cx)),
+            None => dialog,
+        }
     }
 
     fn leave(label: &'static str, kind: ButtonKind, cx: &Context<Self>) -> ActionButton {
@@ -142,10 +148,9 @@ impl KeyQuestion {
     fn changed(
         &self,
         name: &str,
-        (known, presented, confirmed): (&KnownHost, &HostKey, bool),
+        (previous, presented, confirmed): (&Previous, &HostKey, bool),
         cx: &Context<Self>,
     ) -> Dialog {
-        let since = format::day(known.since, crate::model::now(), &TimeZone::system());
         let ticking = self.session.clone();
         let check = CheckRow::new(
             "checked-key",
@@ -153,23 +158,10 @@ impl KeyQuestion {
             confirmed,
             move |_, _, cx| ticking.update(cx, Session::toggle_confirmed),
         );
-        let certificate = presented.is_certificate();
-        let (body, heading, accept) = if certificate {
-            (
-                strings::CHANGED_CERTIFICATE_BODY,
-                strings::changed_certificate_title(name),
-                strings::ACCEPT_NEW_CERTIFICATE,
-            )
-        } else {
-            (
-                strings::CHANGED_BODY,
-                strings::changed_title(name),
-                strings::ACCEPT_NEW_KEY,
-            )
-        };
+        let (body, heading, accept) = change_wording(name, previous, presented);
         let blocks = vec![
             text(body),
-            fingerprint(strings::known_since(&since), &known.key.fingerprint, cx),
+            shown_before(previous, cx),
             fingerprint(strings::REPORTED_NOW.to_owned(), &presented.fingerprint, cx),
             check.into_any_element(),
         ];
@@ -188,6 +180,47 @@ impl KeyQuestion {
     }
 }
 
+/// The explanation, the heading and the button that accepts, for what has changed.
+fn change_wording(
+    name: &str,
+    previous: &Previous,
+    presented: &HostKey,
+) -> (&'static str, String, &'static str) {
+    if matches!(previous, Previous::Certificate { .. }) {
+        (
+            strings::LOST_CERTIFICATE_BODY,
+            strings::lost_certificate_title(name),
+            strings::ACCEPT_NEW_CERTIFICATE,
+        )
+    } else if presented.is_certificate() {
+        (
+            strings::CHANGED_CERTIFICATE_BODY,
+            strings::changed_certificate_title(name),
+            strings::ACCEPT_NEW_CERTIFICATE,
+        )
+    } else {
+        (
+            strings::CHANGED_BODY,
+            strings::changed_title(name),
+            strings::ACCEPT_NEW_KEY,
+        )
+    }
+}
+
+/// What the server showed until now, and since when.
+fn shown_before(previous: &Previous, cx: &App) -> AnyElement {
+    let day = |since| format::day(since, crate::model::now(), &TimeZone::system());
+    match previous {
+        Previous::Key(known) => {
+            let label = strings::known_since(&day(known.since));
+            fingerprint(label, &known.key.fingerprint, cx)
+        }
+        Previous::Certificate { since } => div()
+            .child(strings::certified_since(&day(*since)))
+            .into_any_element(),
+    }
+}
+
 impl Render for KeyQuestion {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if std::mem::take(&mut self.wants_keyboard) {
@@ -196,17 +229,17 @@ impl Render for KeyQuestion {
             window.defer(cx, move |window, cx| focus.focus(window, cx));
         }
         let session = self.session.read(cx);
-        let name = session.server(cx).map(|server| server.name.clone());
+        let name = session.asking().map(|server| server.name.clone());
         let Some(name) = name else {
             return div();
         };
         let dialog = match session.phase().clone() {
             Phase::UnknownKey(key) => self.unknown(&name, &key, cx),
             Phase::ChangedKey {
-                known,
+                previous,
                 presented,
                 confirmed,
-            } => self.changed(&name, (&known, &presented, confirmed), cx),
+            } => self.changed(&name, (&previous, &presented, confirmed), cx),
             _ => return div(),
         };
         div().absolute().inset_0().child(dialog)

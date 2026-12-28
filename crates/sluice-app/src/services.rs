@@ -1,5 +1,7 @@
 //! Everything outside the app that it needs, so that tests can swap it.
 
+mod watcher;
+
 use std::{
     ffi::OsString,
     io,
@@ -15,6 +17,8 @@ use sluice_remote::{Connector, NetworkConnector};
 
 use crate::secrets::{SecretStore, WindowsSecrets};
 
+pub use watcher::{Changes, DiskWatcher, FolderWatcher, Noticed};
+
 /// The outside world of the app.
 #[derive(Clone)]
 pub struct Services {
@@ -26,12 +30,20 @@ pub struct Services {
     pub bin: Arc<dyn RecycleBin>,
     /// Opens files that are edited.
     pub editor: Arc<dyn Editor>,
+    /// Reports what is saved in linked folders.
+    pub watcher: Arc<dyn FolderWatcher>,
     /// The data folder.
     pub store: Store,
     /// Where `FileZilla` keeps its server list.
     pub filezilla: Option<PathBuf>,
+    /// The user's SSH configuration, to take servers over from it.
+    pub ssh_config: Option<PathBuf>,
+    /// The name of the Windows account, which `ssh` uses where no other is named.
+    pub user: String,
     /// The folder of this PC that opens when a server has none.
     pub home: PathBuf,
+    /// Sluice itself, which draws vector graphics in a process of its own.
+    pub draw_program: PathBuf,
 }
 
 /// Where deleted files of this PC go, so that nothing is lost by one click.
@@ -117,10 +129,14 @@ impl Services {
             secrets: Arc::new(WindowsSecrets),
             bin: Arc::new(WindowsBin),
             editor: Arc::new(WindowsEditor),
+            watcher: Arc::new(DiskWatcher),
             store: Store::new(data_folder()),
             filezilla: folder("APPDATA")
                 .map(|roaming| roaming.join("FileZilla").join("sitemanager.xml")),
+            ssh_config: folder("USERPROFILE").map(|home| home.join(".ssh").join("config")),
+            user: std::env::var("USERNAME").unwrap_or_default(),
             home: folder("USERPROFILE").unwrap_or_else(|| PathBuf::from(r"C:\")),
+            draw_program: std::env::current_exe()?,
         })
     }
 }

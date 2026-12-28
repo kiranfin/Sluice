@@ -1,10 +1,15 @@
 //! One entry of the queue.
 
-use std::sync::Arc;
+use std::{sync::Arc, time::Instant};
 
 use gpui_kit::SharedString;
-use sluice_core::ServerId;
-use sluice_remote::{Control, Job, PlannedFile, RemoteFs};
+use sluice_core::{Rate, ServerId};
+use sluice_remote::{
+    Control, DirectWrite, Job, Phase, PlannedFile, Receipt, RemoteError, RemoteFs, Replace, Unkept,
+    Writing,
+};
+
+use crate::strings;
 
 /// How a transfer ended, or why it waits for the user.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -16,7 +21,7 @@ pub enum Outcome {
     /// The user stopped it.
     Cancelled,
     /// Only writing into the file itself would work, which needs the user's word.
-    AwaitsDirect,
+    AwaitsDirect(DirectWrite),
 }
 
 impl Outcome {
@@ -24,7 +29,7 @@ impl Outcome {
     /// stay when new transfers come in.
     #[must_use]
     pub fn needs_attention(&self) -> bool {
-        matches!(self, Self::Failed(_) | Self::AwaitsDirect)
+        matches!(self, Self::Failed(_) | Self::AwaitsDirect(_))
     }
 }
 
@@ -44,29 +49,78 @@ pub struct TransferItem {
     pub job: Job,
     /// `None` while waiting or running.
     pub outcome: Option<Outcome>,
+    /// Set if an upload replaced a file without keeping a version of it.
+    pub unkept: Option<Unkept>,
     /// Progress and cancel switch of the current attempt.
     pub control: Arc<Control>,
     pub(super) files: Arc<dyn RemoteFs>,
+    /// What the current attempt has copied, lately.
+    rate: Rate,
+    /// Asked for again while it was being copied.
+    again: Option<Box<Request>>,
+}
+
+/// A file somebody wants copied.
+pub(super) struct Request {
+    pub server: ServerId,
+    pub server_name: String,
+    pub files: Arc<dyn RemoteFs>,
+    pub planned: PlannedFile,
 }
 
 impl TransferItem {
-    pub(super) fn new(
-        id: u64,
-        (server, server_name): (ServerId, String),
-        files: Arc<dyn RemoteFs>,
-        planned: PlannedFile,
-    ) -> Self {
+    pub(super) fn new(id: u64, request: Request) -> Self {
         Self {
             id,
-            server,
-            server_name,
-            name: planned.name,
-            size: planned.size,
-            job: planned.job,
+            server: request.server,
+            server_name: request.server_name,
+            name: request.planned.name,
+            size: request.planned.size,
+            job: request.planned.job,
             outcome: None,
-            control: Arc::default(),
-            files,
+            unkept: None,
+            control: queued(),
+            files: request.files,
+            rate: Rate::default(),
+            again: None,
         }
+    }
+
+    /// Takes a second request for the same target. While this one waits for its turn, it
+    /// still reads the source and needs nothing more; a copy under way may have read the old
+    /// content, so the request is kept for afterwards.
+    pub(super) fn ask_again(&mut self, request: Request) {
+        if self.control.phase() != Phase::Waiting {
+            self.again = Some(Box::new(request));
+        }
+    }
+
+    /// Drops a request that waits for this copy to end.
+    pub(super) fn forget_again(&mut self) {
+        self.again = None;
+    }
+
+    /// The copy to make now that this one has arrived. It may replace what this one left.
+    pub(super) fn follow_up(&mut self, receipt: &Receipt) -> Option<Request> {
+        let mut next = *self.again.take()?;
+        if let (
+            Job::Upload { writing, .. },
+            Job::Upload {
+                writing: now,
+                replace,
+                keep: None,
+                ..
+            },
+        ) = (&self.job, &mut next.planned.job)
+        {
+            if *writing == Writing::Direct {
+                *now = Writing::Direct;
+            }
+            if *replace != Replace::Any {
+                *replace = Replace::Only(receipt.server);
+            }
+        }
+        Some(next)
     }
 
     /// Whether it is still waiting or running.
@@ -75,10 +129,70 @@ impl TransferItem {
         self.outcome.is_none()
     }
 
+    /// Why it waits for the user's word to write into the file itself, if it does.
+    #[must_use]
+    pub fn direct_reason(&self) -> Option<DirectWrite> {
+        match self.outcome {
+            Some(Outcome::AwaitsDirect(reason)) => Some(reason),
+            _ => None,
+        }
+    }
+
+    /// Whether it waits for the user to log in again.
+    #[must_use]
+    pub fn awaits_login(&self) -> bool {
+        self.is_active() && self.control.phase() == Phase::AwaitingLogin
+    }
+
     /// Whether it goes to the server.
     #[must_use]
     pub fn is_upload(&self) -> bool {
         matches!(self.job, Job::Upload { .. })
+    }
+
+    /// Looks at what was copied since the last time and returns how much that is.
+    pub(super) fn measure(&mut self, now: Instant) -> u64 {
+        let moved = self.control.moved();
+        let more = moved.saturating_sub(self.rate.latest());
+        self.rate.add(now, moved);
+        more
+    }
+
+    /// Bytes per second, while it runs and there is something to say.
+    #[must_use]
+    pub fn speed(&self) -> Option<u64> {
+        let running = self.is_active() && self.control.phase() == Phase::Running;
+        self.rate.per_second().filter(|&speed| running && speed > 0)
+    }
+
+    /// Bytes that still have to be copied.
+    pub(super) fn left(&self) -> u64 {
+        self.size.saturating_sub(self.control.progress().0)
+    }
+
+    /// Ends it with `reason` although nothing went wrong with the copy itself.
+    pub(super) fn give_up(&mut self, reason: &'static str) {
+        self.outcome = Some(Outcome::Failed(reason.into()));
+        self.control.cancel();
+        self.again = None;
+    }
+
+    /// Takes in how the current attempt ended.
+    pub(super) fn settle(&mut self, result: &Result<Receipt, RemoteError>) {
+        // Given up on before it ended, so the reason is known already.
+        if self.outcome.is_some() {
+            return;
+        }
+        self.outcome = Some(match result {
+            Ok(_) => Outcome::Done,
+            Err(RemoteError::Cancelled) => Outcome::Cancelled,
+            Err(RemoteError::NeedsDirectWrite(reason)) => Outcome::AwaitsDirect(*reason),
+            Err(error) => {
+                tracing::warn!(%error, name = self.name, "transfer failed");
+                Outcome::Failed(strings::transfer_error(error))
+            }
+        });
+        self.unkept = result.as_ref().ok().and_then(|receipt| receipt.unkept);
     }
 
     /// Share of the file that has been copied, from 0 to 100.
@@ -100,14 +214,23 @@ impl TransferItem {
 
     pub(super) fn restart(&mut self) {
         self.outcome = None;
-        self.control = Arc::default();
+        self.unkept = None;
+        self.control = queued();
+        self.rate = Rate::default();
+        // It reads the source anew.
+        self.again = None;
     }
 
     pub(super) fn write_directly(&mut self) {
-        if let Job::Upload { direct, .. } = &mut self.job {
-            *direct = true;
+        if let Job::Upload { writing, .. } = &mut self.job {
+            *writing = Writing::Direct;
         }
     }
+}
+
+/// A transfer of this list waits for a lost login, since the user sees it here.
+fn queued() -> Arc<Control> {
+    Arc::new(Control::patient())
 }
 
 fn same_target((server, job): (&ServerId, &Job), (other, next): (&ServerId, &Job)) -> bool {
@@ -131,8 +254,9 @@ mod tests {
         let upload = Job::Upload {
             from: "site/index.html".into(),
             to: RemotePath::parse("/srv/index.html"),
-            direct: false,
+            writing: Writing::Beside,
             replace: Replace::Any,
+            keep: None,
         };
         assert!(same_target((&web, &upload), (&web, &upload)));
         assert!(!same_target((&web, &upload), (&db, &upload)));
@@ -140,13 +264,14 @@ mod tests {
         let download = Job::Download {
             from: RemotePath::parse("/srv/index.html"),
             to: "site/index.html".into(),
+            root: false,
         };
         assert!(same_target((&web, &download), (&db, &download)));
     }
 
     #[test]
     fn open_questions_and_failures_survive_the_next_batch() {
-        assert!(Outcome::AwaitsDirect.needs_attention());
+        assert!(Outcome::AwaitsDirect(DirectWrite::Permissions).needs_attention());
         assert!(Outcome::Failed("no".into()).needs_attention());
         assert!(!Outcome::Done.needs_attention());
         assert!(!Outcome::Cancelled.needs_attention());

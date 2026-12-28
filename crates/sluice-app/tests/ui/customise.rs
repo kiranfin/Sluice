@@ -6,7 +6,7 @@ use crate::common::{self, App, World};
 use gpui_kit::{Rgba, TestAppContext};
 
 /// Position of "Hochladen" on the page of the shortcuts.
-const UPLOAD: usize = 1;
+const UPLOAD: usize = 2;
 
 fn connected<'a>(world: &World, cx: &'a mut TestAppContext) -> App<'a> {
     world.seed_linked_server();
@@ -19,7 +19,7 @@ fn connected<'a>(world: &World, cx: &'a mut TestAppContext) -> App<'a> {
 
 fn key_page(app: &mut App<'_>) {
     app.press("ctrl-,");
-    app.click(("settings-page", 3_usize));
+    app.click(("settings-page", 4_usize));
 }
 
 fn background(app: &mut App<'_>) -> Rgba {

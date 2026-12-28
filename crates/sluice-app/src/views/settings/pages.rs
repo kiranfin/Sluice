@@ -3,12 +3,17 @@
 use gpui_kit::{
     AnyElement, Context, Entity, IntoElement as _, ParentElement as _, Styled as _, Window, div, px,
 };
-use sluice_core::{Accent, ColorScheme, Density, Panes, TerminalPlace, Typeface};
+use sluice_core::{
+    Accent, ColorScheme, Density, EditWith, EditorFontSize, Panes, TerminalPlace, Typeface,
+};
 
 use super::{
     Listening, Open, SettingsDialog, SettingsPage,
     accent::OwnAccent,
-    options::{ACCENTS, AccentPick, DENSITIES, PANES, PLACES, schemes},
+    options::{
+        ACCENTS, AccentPick, DENSITIES, EDIT_WITH, EDITOR_SIZES, LARGEST_VERSION, PANES, PLACES,
+        VERSIONS_PER_FILE, VERSIONS_TOTAL, schemes,
+    },
 };
 use crate::{
     components::{CheckRow, Choice, Segmented, form_row},
@@ -30,6 +35,11 @@ pub(super) struct Choices {
     density: Choice<Density>,
     panes: Choice<Panes>,
     place: Choice<TerminalPlace>,
+    pub(super) edit_with: Choice<EditWith>,
+    pub(super) editor_size: Choice<EditorFontSize>,
+    pub(super) per_file: Choice<u32>,
+    pub(super) largest: Choice<u32>,
+    pub(super) total: Choice<u32>,
 }
 
 impl Choices {
@@ -42,6 +52,8 @@ impl Choices {
         let settings = catalog.settings();
         let (look, panes) = (settings.appearance.clone(), settings.layout.panes);
         let place = settings.layout.terminal_place;
+        let (edit_with, size) = (settings.edit_with, settings.editor_font_size);
+        let limits = settings.versions;
         let schemes = schemes(catalog.schemes());
         let (accent, wheel) = accent_choices(look.accent, window, cx);
         macro_rules! choice {
@@ -50,7 +62,7 @@ impl Choices {
                     &$options,
                     &$chosen,
                     |this: &mut SettingsDialog, value, _, cx| {
-                        this.change(|settings| settings.$($field).+ = value, cx);
+                        this.change(|settings| settings.$($field).+.clone_from(&value), cx);
                     },
                     window,
                     cx,
@@ -67,6 +79,11 @@ impl Choices {
             density: choice!(DENSITIES, look.density, appearance.density),
             panes: choice!(PANES, panes, layout.panes),
             place: choice!(PLACES, place, layout.terminal_place),
+            edit_with: choice!(EDIT_WITH, edit_with, edit_with),
+            editor_size: choice!(EDITOR_SIZES, size, editor_font_size),
+            per_file: choice!(VERSIONS_PER_FILE, limits.per_file, versions.per_file),
+            largest: choice!(LARGEST_VERSION, limits.largest_mb, versions.largest_mb),
+            total: choice!(VERSIONS_TOTAL, limits.total_mb, versions.total_mb),
         }
     }
 }
@@ -99,11 +116,15 @@ impl SettingsDialog {
             (SettingsPage::Look, strings::PAGE_LOOK),
             (SettingsPage::Layout, strings::PAGE_LAYOUT),
             (SettingsPage::Editor, strings::PAGE_EDITOR),
+            (SettingsPage::Versions, strings::PAGE_VERSIONS),
             (SettingsPage::Keys, strings::PAGE_KEYS),
         ];
         let view = cx.entity();
         let list = Segmented::new("settings-page", &options, page, move |picked, _, cx| {
             view.update(cx, |this, cx| {
+                if picked == SettingsPage::Versions {
+                    this.count_versions(cx);
+                }
                 if let Some(Open::Settings { page, .. }) = &mut this.open {
                     *page = picked;
                     this.listening = Listening::default();
@@ -115,7 +136,8 @@ impl SettingsDialog {
         let content = match page {
             SettingsPage::Look => Self::look(choices, cx),
             SettingsPage::Layout => self.layout(choices, cx),
-            SettingsPage::Editor => self.editor(cx),
+            SettingsPage::Editor => self.editor(choices, cx),
+            SettingsPage::Versions => self.versions(choices, cx),
             SettingsPage::Keys => self.keys(cx),
         };
         div()
@@ -182,12 +204,21 @@ impl SettingsDialog {
                 });
             }),
         );
+        let message = CheckRow::new(
+            "queue-message",
+            strings::QUEUE_MESSAGE,
+            !settings.no_queue_message,
+            cx.listener(|this, _, _, cx| {
+                this.change(|s| s.no_queue_message = !s.no_queue_message, cx);
+            }),
+        );
         column([
             form_row(strings::PANES, choices.panes.element("choice-panes")),
             form_row(strings::TERMINAL, choices.place.element("choice-terminal")),
             sidebar.into_any_element(),
             bottom.into_any_element(),
             hidden.into_any_element(),
+            message.into_any_element(),
         ])
     }
 }

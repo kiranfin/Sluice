@@ -1,15 +1,15 @@
-//! One SSH connection with an SFTP session on it.
+//! One SFTP session on an SSH connection, which may carry others too.
 
-use std::io::SeekFrom;
+use std::{io::SeekFrom, sync::Arc};
 
 use russh_sftp::client::{SftpSession, error::Error as SftpError, fs::DirEntry};
 use russh_sftp::protocol::{FileAttributes, FileType, OpenFlags, StatusCode};
-use sluice_core::{Entry, EntryKind, HostKey, RemotePath, TerminalSize};
-use tokio::io::AsyncSeekExt;
+use sluice_core::{Entry, EntryKind, RemotePath, TerminalSize};
+use tokio::io::{AsyncSeekExt, AsyncWriteExt as _};
 
 use crate::{
-    RemoteError, Shell, Target,
-    ssh::{Connection, Credential},
+    Execution, RemoteError, Shell,
+    ssh::{Connection, Line},
     wire::{Dialer, Node, NodeKind, Reader, Wire, Writer},
 };
 
@@ -19,53 +19,66 @@ const REQUEST_SECONDS: u64 = 120;
 /// More than can be on its way at once, so that resuming leaves no gap.
 const REWIND: u64 = 8 * 1024 * 1024;
 
-/// Knows how to log in once more.
-pub(crate) struct SftpDialer {
-    target: Target,
-    trusted: HostKey,
-    credential: Credential,
-}
-
-impl SftpDialer {
-    pub(crate) fn new(target: Target, trusted: HostKey, credential: Credential) -> Self {
-        Self {
-            target,
-            trusted,
-            credential,
-        }
-    }
-
-    pub(crate) async fn open(&self) -> Result<SftpWire, RemoteError> {
-        let connection = Connection::open(&self.target, &self.trusted, &self.credential).await?;
-        let session = connection.sftp().await?;
-        session.set_timeout(REQUEST_SECONDS);
-        Ok(SftpWire {
-            session,
-            connection,
-        })
-    }
-}
-
-impl Dialer for SftpDialer {
+impl Dialer for Line {
     type Wire = SftpWire;
 
-    async fn dial(&self) -> Result<SftpWire, RemoteError> {
-        self.open().await
+    fn is_lost(&self) -> bool {
+        Line::is_lost(self)
     }
 
-    async fn shell(&self, size: TerminalSize) -> Result<Shell, RemoteError> {
-        let connection = Connection::open(&self.target, &self.trusted, &self.credential).await?;
-        connection.shell(size).await
+    fn same_account(&self, other: &Self) -> bool {
+        Line::same_account(self, other)
+    }
+
+    async fn dial(&self) -> Result<SftpWire, RemoteError> {
+        SftpWire::over(self.connection().await?).await
+    }
+
+    async fn ssh(&self) -> Result<Arc<Connection>, RemoteError> {
+        Line::connection(self).await
+    }
+
+    async fn shell(
+        &self,
+        size: TerminalSize,
+        folder: Option<RemotePath>,
+    ) -> Result<Shell, RemoteError> {
+        let connection = self.connection().await?;
+        connection.shell(size, folder.as_ref()).await
+    }
+
+    async fn execute(
+        &self,
+        line: String,
+        folder: Option<RemotePath>,
+    ) -> Result<Execution, RemoteError> {
+        let connection = self.connection().await?;
+        connection.execute(&line, folder.as_ref()).await
+    }
+
+    async fn follow(&self, path: RemotePath) -> Result<Execution, RemoteError> {
+        let connection = self.connection().await?;
+        connection.follow(&path).await
     }
 }
 
 pub(crate) struct SftpWire {
     session: SftpSession,
-    // Dropping the connection closes it, so it lives as long as the session.
-    connection: Connection,
+    // Dropping the last user of a connection closes it, so it lives as long as the session.
+    connection: Arc<Connection>,
 }
 
 impl SftpWire {
+    /// A session of its own on `connection`.
+    pub(crate) async fn over(connection: Arc<Connection>) -> Result<Self, RemoteError> {
+        let session = connection.sftp().await?;
+        session.set_timeout(REQUEST_SECONDS);
+        Ok(Self {
+            session,
+            connection,
+        })
+    }
+
     fn explain(&self, error: SftpError) -> RemoteError {
         if self.connection.is_closed() {
             return RemoteError::Disconnected;
@@ -117,6 +130,7 @@ impl SftpWire {
             modified: metadata.mtime.map(i64::from),
             hidden: name.starts_with('.'),
             link,
+            permissions: metadata.permissions.map(|mode| mode & 0o7777),
             name,
         }
     }
@@ -132,6 +146,7 @@ fn node(attributes: &FileAttributes) -> Node {
         size: attributes.len(),
         modified: attributes.mtime.map(i64::from),
         permissions: attributes.permissions.map(|mode| mode & 0o7777),
+        owner: attributes.uid.zip(attributes.gid),
     }
 }
 
@@ -204,6 +219,20 @@ impl Wire for SftpWire {
         renamed.map_err(|error| self.explain(error))
     }
 
+    async fn set_owner(
+        &self,
+        path: &RemotePath,
+        (uid, gid): (u32, u32),
+    ) -> Result<(), RemoteError> {
+        let attributes = FileAttributes {
+            uid: Some(uid),
+            gid: Some(gid),
+            ..FileAttributes::empty()
+        };
+        let set = self.session.set_metadata(path.as_str(), attributes).await;
+        set.map_err(|error| self.explain(error))
+    }
+
     async fn set_attributes(
         &self,
         path: &RemotePath,
@@ -219,7 +248,30 @@ impl Wire for SftpWire {
             ..FileAttributes::empty()
         };
         let set = self.session.set_metadata(path.as_str(), attributes).await;
-        set.map_err(|error| self.explain(error))
+        set.map_err(|error| match error {
+            SftpError::Status(status)
+                if status.status_code == StatusCode::OpUnsupported && permissions.is_some() =>
+            {
+                RemoteError::ChmodUnsupported
+            }
+            other => self.explain(other),
+        })
+    }
+
+    async fn may_write(&self, path: &RemotePath) -> Result<bool, RemoteError> {
+        // Without the flags to create or empty it, so that nothing changes.
+        let opened = self
+            .session
+            .open_with_flags(path.as_str(), OpenFlags::WRITE);
+        match opened.await.map_err(|error| self.explain(error)) {
+            Ok(mut file) => {
+                let closed = file.shutdown().await;
+                closed.map_err(|error| RemoteError::Protocol(error.to_string()))?;
+                Ok(true)
+            }
+            Err(RemoteError::PermissionDenied) => Ok(false),
+            Err(error) => Err(error),
+        }
     }
 
     async fn reader(&self, path: &RemotePath, offset: u64) -> Result<Reader, RemoteError> {

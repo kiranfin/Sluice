@@ -4,7 +4,7 @@ use std::ops::Range;
 
 use gpui_kit::{AnyElement, App, Context, Pixels, Point, SharedString, Window};
 use jiff::tz::TimeZone;
-use sluice_core::{Entry, EntryKind, FileKind, Mark};
+use sluice_core::{Entry, EntryKind, FileKind, Mark, marked};
 
 use super::{
     column::ColumnView,
@@ -33,8 +33,12 @@ impl ColumnView {
                             return this.new_row((id, index), cx);
                         };
                         let entry = shown.get(index_below)?;
-                        let mark = this.model.read(cx).mark(&entry.name);
+                        let column = this.model.read(cx);
+                        let mark = column.mark(&entry.name);
                         let mut row = file_entry(entry, mark, now, &zone);
+                        if let Some(filter) = column.filter() {
+                            row.marked = marked(filter, &entry.name);
+                        }
                         if this.is_edited(&entry.name, cx) {
                             row.note = Some(strings::OPEN_IN_EDITOR.into());
                         }
@@ -57,6 +61,7 @@ impl ColumnView {
         let editor = self.editor.as_ref()?;
         let shown = FileEntry {
             name: strings::NEW_FOLDER.into(),
+            marked: Vec::new(),
             kind: FileKind::Folder,
             size: SharedString::default(),
             date: SharedString::default(),
@@ -146,6 +151,7 @@ fn file_entry(entry: &Entry, mark: Option<Mark>, now: i64, zone: &TimeZone) -> F
     FileEntry {
         kind: FileKind::of(&entry.name, is_folder),
         name: entry.name.clone().into(),
+        marked: Vec::new(),
         size: if is_folder {
             SharedString::default()
         } else {

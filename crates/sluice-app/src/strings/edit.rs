@@ -11,6 +11,17 @@ pub const DONE: &str = "Fertig";
 /// Button of a question and of the status bar.
 pub const UPLOAD_NOW: &str = "Jetzt hochladen";
 
+/// Said after more files were chosen than open at once.
+#[must_use]
+pub fn opened_only(most: usize, left: usize) -> String {
+    let rest = if left == 1 {
+        "Eine blieb zu.".to_owned()
+    } else {
+        format!("{left} blieben zu.")
+    };
+    format!("Sluice öffnet höchstens {most} Dateien auf einmal. {rest}")
+}
+
 /// Why a copy could not be made.
 pub const NO_COPY: &str = "Die Kopie auf diesem PC ließ sich nicht anlegen";
 /// Why a save could not be sent.
@@ -118,6 +129,11 @@ pub fn gone_title(name: &str, server: &str) -> String {
 pub const CONFLICT_BODY: &str = "Seit du die Datei geöffnet hast, hat sie sich auf dem Server \
     geändert. Beim Überschreiben gehen diese Änderungen verloren. Behältst du beide, legt Sluice \
     deine Fassung daneben und lädt dorthin hoch.";
+/// The same where the replaced file is kept.
+pub const CONFLICT_BODY_KEPT: &str = "Seit du die Datei geöffnet hast, hat sie sich auf dem \
+    Server geändert. Behältst du beide, legt Sluice deine Fassung daneben und lädt dorthin \
+    hoch. Beim Überschreiben hebt Sluice die Fassung vom Server als frühere Version auf diesem \
+    PC auf.";
 /// What a vanished server file means.
 pub const GONE_BODY: &str = "Seit du die Datei geöffnet hast, wurde sie auf dem Server \
     gelöscht oder umbenannt.";
@@ -163,10 +179,26 @@ pub fn leftover_orphan(server: &str, file: &str) -> String {
          Die Datei liegt unter {file}"
     )
 }
-/// Button that takes a leftover up again.
+/// Button that goes on editing, also a leftover.
 pub const RESUME: &str = "Weiter bearbeiten";
 /// Button that asks again at the next start.
 pub const LATER: &str = "Später";
+
+/// Asked before quitting while saved changes are not on the server.
+#[must_use]
+pub fn quit_while_unsent(names: &[&str]) -> String {
+    match names {
+        [name] => format!(
+            "Änderungen an {name} sind noch nicht auf dem Server. Sluice behält die Kopie und \
+             bietet sie beim nächsten Start an."
+        ),
+        _ => format!(
+            "Änderungen an {} Dateien sind noch nicht auf dem Server. Sluice behält die Kopien \
+             und bietet sie beim nächsten Start an.",
+            names.len()
+        ),
+    }
+}
 
 /// Why closing or disconnecting stops edits.
 #[must_use]
@@ -192,6 +224,22 @@ pub fn disconnect_title(tab: &str) -> String {
 
 /// Page of the settings.
 pub const PAGE_EDITOR: &str = "Editor";
+/// Setting name.
+pub const EDIT_WITH: &str = "Bearbeiten öffnet";
+/// Value of that setting.
+pub const EDIT_WITH_SLUICE: &str = "Editor in Sluice";
+/// Value of that setting.
+pub const EDIT_WITH_PROGRAM: &str = "Externes Programm";
+/// What the editor in Sluice does.
+pub const EDIT_WITH_SLUICE_NOTE: &str = "Sluice öffnet die Datei selbst und lädt sie beim \
+    Speichern hoch. Mit der rechten Maustaste öffnest du sie weiterhin auch in einem anderen \
+    Programm.";
+/// Setting name.
+pub const EDITOR_SIZE: &str = "Schriftgröße";
+/// Setting name.
+pub const EDITOR_WRAP: &str = "Lange Zeilen umbrechen";
+/// Entry of the menu of a server file, beside "Bearbeiten".
+pub const EDIT_OUTSIDE_ENTRY: &str = "Mit externem Programm bearbeiten";
 /// Setting name.
 pub const EDITOR_PROGRAM: &str = "Programm";
 /// Shown while no program is chosen.

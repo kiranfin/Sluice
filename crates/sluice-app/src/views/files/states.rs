@@ -1,11 +1,15 @@
 //! What fills a column: the list, or why there is none.
 
-use gpui_kit::{AnyElement, Context, IntoElement as _};
+use gpui_kit::{AnyElement, Context, IntoElement as _, ParentElement as _, Styled as _, div, px};
+use sluice_core::ServerId;
 
-use super::{column::ColumnView, side::Side};
+use super::{
+    column::ColumnView,
+    side::{Request, Side},
+};
 use crate::{
     components::{ActionButton, ButtonKind, notice},
-    model::{Column, Listing, Phase},
+    model::{Column, Listing, Phase, Session, Setback},
     strings,
 };
 
@@ -27,15 +31,69 @@ impl ColumnView {
                 notice(text, false, None, cx)
             }
             Listing::Failed(message) => {
-                let retry = self.retry(cx);
-                notice(message, true, Some(retry), cx)
+                let ways = match self.session.read(cx).phase() {
+                    Phase::Setback(setback) if self.side == Side::Remote => {
+                        self.after_setback(*setback, cx)
+                    }
+                    Phase::Trouble { edit, again, .. } if self.side == Side::Remote => {
+                        Self::after_trouble(edit.clone(), *again, cx)
+                    }
+                    _ => self.retry(cx),
+                };
+                notice(message, true, Some(ways), cx)
             }
             Listing::Missing => notice(strings::NOT_HERE_YET, false, None, cx),
             Listing::Ready if self.model.read(cx).shown().is_empty() => {
-                notice(strings::EMPTY_FOLDER, false, None, cx)
+                if self.model.read(cx).listed().is_empty() {
+                    notice(strings::EMPTY_FOLDER, false, None, cx)
+                } else {
+                    let clear = self.clear_filter(cx);
+                    notice(strings::NOTHING_MATCHES, false, Some(clear), cx)
+                }
             }
             Listing::Ready => self.list(cx),
         }
+    }
+
+    fn clear_filter(&self, cx: &mut Context<Self>) -> AnyElement {
+        let id = self.side.id("local-filter-clear", "remote-filter-clear");
+        ActionButton::new(id, strings::CLEAR_FILTER, ButtonKind::Secondary)
+            .small()
+            .on_click(cx.listener(|this, _, window, cx| {
+                this.close_filter(window, cx);
+            }))
+            .into_any_element()
+    }
+
+    /// Another try, or the settings of the server `edit` first.
+    fn after_trouble(edit: Option<ServerId>, again: bool, cx: &mut Context<Self>) -> AnyElement {
+        let again = again.then(|| {
+            ActionButton::new("login-again", strings::TRY_AGAIN, ButtonKind::Secondary)
+                .on_click(cx.listener(|this, _, _, cx| this.reconnect(cx)))
+        });
+        let change = edit.map(|id| {
+            ActionButton::new("edit-server", strings::EDIT_SERVER, ButtonKind::Secondary)
+                .on_click(cx.listener(move |_, _, _, cx| cx.emit(Request::Manage(id.clone()))))
+        });
+        ways([again, change])
+    }
+
+    /// Another try at a login the user was asked about, or another password first.
+    fn after_setback(&self, setback: Setback, cx: &mut Context<Self>) -> AnyElement {
+        let session = self.session.clone();
+        let again = ActionButton::new("login-again", strings::TRY_AGAIN, ButtonKind::Secondary)
+            .on_click(move |_, _, cx| session.update(cx, Session::retry));
+        let refused = setback == Setback::Rejected && self.session.read(cx).takes_password();
+        let session = self.session.clone();
+        let other = refused.then(|| {
+            ActionButton::new(
+                "other-password",
+                strings::OTHER_PASSWORD,
+                ButtonKind::Secondary,
+            )
+            .on_click(move |_, _, cx| session.update(cx, Session::other_password))
+        });
+        ways([Some(again), other])
     }
 
     /// Reads the folder again, or connects again when the connection is gone.
@@ -51,18 +109,23 @@ impl ColumnView {
                 if !lost {
                     return this.model.update(cx, Column::refresh);
                 }
-                this.session.update(cx, |session, cx| {
-                    if let Some(id) = session.server(cx).map(|server| server.id.clone()) {
-                        session.connect(id, cx);
-                    }
-                });
+                this.reconnect(cx);
             }))
             .into_any_element()
     }
 
+    /// Connects to the server anew, from looking at its key on.
+    fn reconnect(&self, cx: &mut Context<Self>) {
+        self.session.update(cx, |session, cx| {
+            if let Some(id) = session.server(cx).map(|server| server.id.clone()) {
+                session.connect(id, cx);
+            }
+        });
+    }
+
     fn lost_connection(&self, cx: &Context<Self>) -> bool {
         match self.session.read(cx).phase() {
-            Phase::Failed(_) => true,
+            Phase::Failed(_) | Phase::Setback(_) => true,
             Phase::Connected(_) => matches!(
                 self.model.read(cx).listing(),
                 Listing::Failed(message) if *message == strings::remote_error(
@@ -72,4 +135,15 @@ impl ColumnView {
             _ => false,
         }
     }
+}
+
+/// The buttons below why there is no list, those that make sense.
+fn ways(buttons: [Option<ActionButton>; 2]) -> AnyElement {
+    div()
+        .flex()
+        .flex_wrap()
+        .justify_center()
+        .gap(px(8.))
+        .children(buttons.into_iter().flatten())
+        .into_any_element()
 }

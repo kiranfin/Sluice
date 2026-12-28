@@ -2,34 +2,43 @@
 //! sees them.
 
 use gpui_kit::{Context, Keystroke, Window};
-use sluice_core::Chord;
 
 use super::{Shell, closing::Leave};
 use crate::views::{
     files::Command,
-    keys::{self, Action},
+    keys::{self, Action, PREVIOUS_TAB},
     settings::SettingsPage,
 };
-
-/// Goes through the tabs the other way round.
-const PREVIOUS_TAB: Chord = Chord::ctrl_shift("tab");
 
 impl Shell {
     /// Whether a dialog is in front, which has to be answered first.
     fn asks(&self, cx: &Context<Self>) -> bool {
-        self.asks_first(cx) || self.edits.read(cx).question().is_some()
+        let asked = self.edits.read(cx).question().is_some();
+        asked || self.asks_first(cx) || self.editor.read(cx).on_screen(cx)
+    }
+
+    /// Whether the editor is on top, so that the keys are its own.
+    fn editor_on_top(&self, cx: &Context<Self>) -> bool {
+        let asked = self.edits.read(cx).question().is_some();
+        self.editor.read(cx).on_screen(cx) && !asked && !self.asks_first(cx)
     }
 
     /// Whether a dialog is open that a question about an edit waits behind.
     pub(super) fn asks_first(&self, cx: &Context<Self>) -> bool {
         let tab = self.tabs.front();
         let about_tab = tab.session.read(cx).awaits_user()
+            || self.sudo.read(cx).is_open(cx)
             || tab.files.read(cx).has_question()
+            || tab.files.read(cx).is_comparing()
+            || tab.files.read(cx).is_searching(cx)
+            || tab.files.read(cx).is_previewing(cx)
             || self.transfers.read(cx).awaiting_direct().next().is_some();
         self.managing
             || self.closing.is_some()
             || self.settings.read(cx).is_open()
             || self.search.read(cx).is_open()
+            || self.diff.read(cx).is_open()
+            || self.versions.read(cx).is_open()
             || (!tab.detached.is_detached() && tab.terminal.read(cx).asks())
             || about_tab
     }
@@ -63,6 +72,15 @@ impl Shell {
         }
         if self.taken_by_dialog(stroke, window, cx) {
             cx.stop_propagation();
+            return;
+        }
+        // The editor gets every key; those for saving and its tabs are meant for it, not
+        // for the window.
+        if self.editor_on_top(cx) {
+            let editor = self.editor.clone();
+            if editor.update(cx, |editor, cx| editor.shortcut(stroke, window, cx)) {
+                cx.stop_propagation();
+            }
             return;
         }
         if self.terminal_has_keyboard(window, cx) && !self.asks(cx) {
@@ -188,6 +206,7 @@ impl Shell {
             Action::Terminal => self.go_to_terminal(window, cx),
             Action::Sidebar => self.toggle_sidebar_narrow(cx),
             Action::DetachTerminal => self.toggle_detached(window, cx),
+            Action::Editor => self.bring_editor(window, cx),
         }
     }
 }
