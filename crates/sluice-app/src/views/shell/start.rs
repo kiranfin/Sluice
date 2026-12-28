@@ -5,7 +5,12 @@ use gpui_kit::{AppContext as _, Context, Entity, Window};
 use sluice_core::Motion;
 
 use super::Shell;
-use crate::{model::Catalog, services::Services, strings, theme, views::keys};
+use crate::{
+    model::{Catalog, Updates},
+    services::Services,
+    strings, theme,
+    views::keys,
+};
 
 impl Shell {
     /// What is saved, with the language, the look and the keys of it in force before the
@@ -25,6 +30,7 @@ impl Shell {
 
     /// The tabs of last time, or the form for a first server.
     pub(super) fn begin(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.updating.model.update(cx, Updates::check_at_start);
         self.restore_tabs(window, cx);
         if self.catalog.read(cx).servers().is_empty() {
             self.manage(None, window, cx);

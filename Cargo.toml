@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/sluice-core", "crates/sluice-remote", "crates/sluice-app"]
 
 [workspace.package]
-version = "1.0.0"
+version = "1.1.0"
 edition = "2024"
 rust-version = "1.100"
 publish = false
@@ -59,6 +59,9 @@ secrecy = "0.10"
 sha2 = "0.10"
 thiserror = "2"
 tokio-rustls = { version = "0.26", default-features = false }
+# Loads new versions from GitHub. TLS with our own crypto provider and the certificates of
+# Windows; its bundled roots carry a license that `deny.toml` does not allow.
+ureq = { version = "3", default-features = false, features = ["rustls-no-provider"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

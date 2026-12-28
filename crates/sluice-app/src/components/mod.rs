@@ -36,6 +36,7 @@ mod output_list;
 mod panel;
 mod path_bar;
 mod progress_bar;
+mod release_notes;
 mod rem_scope;
 mod root_mark;
 mod said;
@@ -101,6 +102,7 @@ pub use output_list::{OutputRow, output_list, output_offer, output_said, output_
 pub use panel::{PanelHeading, panel};
 pub use path_bar::{path_bar, path_field};
 pub use progress_bar::progress_bar;
+pub use release_notes::{release_notes, version_heading};
 pub use root_mark::{root_known, root_mark};
 pub use said::{said, told};
 pub use scrollbar::{GUTTER, Scrolled};

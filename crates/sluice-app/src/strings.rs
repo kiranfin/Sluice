@@ -44,6 +44,7 @@ mod text;
 mod transfer;
 mod transfers;
 mod unavailable;
+mod updates;
 mod versions;
 
 pub use agent::*;
@@ -84,6 +85,7 @@ pub use text::*;
 pub use transfer::*;
 pub use transfers::*;
 pub use unavailable::*;
+pub use updates::*;
 pub use versions::*;
 
 /// Name of the app.

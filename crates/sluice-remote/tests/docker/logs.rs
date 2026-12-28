@@ -33,6 +33,12 @@ impl Followed {
             .collect()
     }
 
+    /// Whether `tail` has said this about the file, at any time.
+    fn noted(&self, note: &TailNote) -> bool {
+        let mut rows = (0..self.view.len()).filter_map(|index| self.view.row(index));
+        rows.any(|row| row.note == Some(note))
+    }
+
     /// Reads until `enough` says so, or until the end, whose reason is returned.
     async fn read_until(&mut self, enough: impl Fn(&Self) -> bool) -> Option<Finish> {
         let reading = async {
@@ -147,11 +153,12 @@ async fn a_missing_file_is_told_and_followed_once_it_is_there_and_replaced() {
         log.line("first").await;
 
         server(&sandbox, "echo next > new && mv new late.log".into()).await;
-        log.line("next").await;
-        let replaced = (0..log.view.len())
-            .filter_map(|index| log.view.row(index))
-            .any(|row| row.note == Some(&TailNote::Replaced));
-        assert!(replaced, "port {port}");
+        // The line comes on the normal output and the note on the error output, so either
+        // may arrive first.
+        let replaced = |so_far: &Followed| {
+            so_far.shown().contains(&"next") && so_far.noted(&TailNote::Replaced)
+        };
+        assert_eq!(log.read_until(replaced).await, None, "port {port}");
 
         server(&sandbox, "rm late.log".into()).await;
         log.read_until(note(TailNote::Gone)).await;

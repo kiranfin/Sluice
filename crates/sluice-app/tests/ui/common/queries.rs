@@ -72,6 +72,11 @@ impl App<'_> {
         settings.pointer(pointer).cloned().unwrap_or_default()
     }
 
+    /// Where the element begins from the top.
+    pub fn top(&mut self, id: impl Into<ElementId>) -> Pixels {
+        self.cx.update(|window, _| window.find(id).bounds().top())
+    }
+
     /// How tall the element is.
     pub fn height(&mut self, id: impl Into<ElementId>) -> Pixels {
         self.cx

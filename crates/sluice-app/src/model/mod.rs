@@ -21,6 +21,7 @@ mod sudo;
 mod tabs;
 mod terminal;
 mod transfers;
+mod updates;
 
 pub use archives::{ArchiveEnded, ArchiveRun, ArchiveTask, ArchiveWork, Archives};
 pub use catalog::Catalog;
@@ -50,6 +51,7 @@ pub use sudo::{RootJob, SudoAsk, SudoProblem};
 pub use tabs::{Destination, Occupant, SavedTabs, destination, front_after_close};
 pub(crate) use terminal::{Grain, Screen, ScreenLink, ShellStatus, Spot, Terminal, Went};
 pub use transfers::{Arrived, Ended, LoginWanted, Outcome, TransferItem, Transfers, UploadEnded};
+pub(crate) use updates::{Asked, LoadProblem, ReadyToInstall, Step, Updates};
 
 /// The current time in seconds since 1970.
 pub(crate) fn now() -> i64 {

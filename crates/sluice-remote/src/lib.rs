@@ -17,6 +17,7 @@ mod network;
 mod ops;
 mod plan;
 mod questions;
+mod releases;
 mod search;
 mod sftp;
 mod shell;
@@ -44,6 +45,9 @@ pub use plan::{
     Comparison, Folder, Plan, PlannedFile, Scan, Skip, compare_tree, plan_download, plan_upload,
 };
 pub use questions::{Asked, Prompt, Question, Questions, Reply};
+pub use releases::{
+    Fetching, GitHubReleases, Progress, PublicKey, Releases, UpdateError, load_installer,
+};
 pub use search::{SearchEnd, SearchEvent, SearchReport, Searching};
 pub use shell::{Shell, ShellInput, ShellOutput, ShellPeer, ShellRequest};
 pub use target::Target;

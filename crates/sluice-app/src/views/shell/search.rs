@@ -39,7 +39,7 @@ const COMMANDS: [Command; 21] = [
 ];
 
 /// The window actions the search offers, with their icon.
-const ACTIONS: [(Action, &str); 9] = [
+const ACTIONS: [(Action, &str); 11] = [
     (Action::Editor, "edit"),
     (Action::NewTab, "plus"),
     (Action::Servers, "server"),
@@ -49,6 +49,8 @@ const ACTIONS: [(Action, &str); 9] = [
     (Action::ShowHidden, "check"),
     (Action::Terminal, "term"),
     (Action::Overview, "config"),
+    (Action::CheckUpdates, "retry"),
+    (Action::Changelog, "text"),
 ];
 
 /// A name without the ellipsis of the menus.

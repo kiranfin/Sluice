@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.1.0
+
+Sluice updates itself and says who made it and what changed.
+
+This version still has to be installed by hand. Updates come by themselves from the next one on.
+
+- At the start Sluice asks GitHub for a newer release and shows its number and notes. "Update
+  now" loads it, "Skip this version" keeps quiet about that one, "Later" asks again at the next
+  start. Without internet nothing appears.
+- An update is installed only if its signature fits the key inside Sluice and the installer is
+  exactly the signed one. Then Sluice closes, Setup runs and Sluice comes back with its tabs.
+  Running transfers, commands and unsaved files are asked about first.
+- The portable program shows the same news and opens the release page instead.
+- New page "Updates" in the settings: switch off the search at the start, or search now.
+- The "Help" menu has "Check for updates" and "Changelog". The changelog shows every version
+  and marks the one you have.
+- "About Sluice" names who made it and links to the project on GitHub.
+
+## 1.0.1
+
+Nothing changes in the app. A test of the live log that could fail by chance now waits for
+both outputs of `tail`.
+
 ## 1.0.0
 
 English, the keyboard, the mouse and staying usable when something breaks.
@@ -372,7 +395,7 @@ A built-in editor for server files.
 - In the light schemes, marked text and search hits could hardly be seen, in every field.
   They now take the accent color, and code lies on a lighter surface there.
 
-## 0.7.2 (in development)
+## 0.7.2
 
 Fixes from the security and bug review.
 
@@ -414,7 +437,7 @@ Fixes from the security and bug review.
 - Two instances of Sluice can no longer give a temporary file or a server the same name. This
   also made single UI tests fail now and then, because two of them shared a folder.
 
-## 0.7.1 (in development)
+## 0.7.1
 
 Layout, terminal placement and look.
 
@@ -449,7 +472,7 @@ Layout, terminal placement and look.
 - Every push to `main` publishes a release with an installer and a portable program.
 - Development: GitHub runs format, lint, all tests and the dependency checks on every push.
 
-## 0.7.0 (in development)
+## 0.7.0
 
 Search and customising (milestone 6).
 
@@ -469,7 +492,7 @@ Search and customising (milestone 6).
   without debug info, own code with line numbers only, and the integration tests are one program
   per crate.
 
-## 0.6.0 (in development)
+## 0.6.0
 
 FTPS and FTP (milestone 5).
 
@@ -486,7 +509,7 @@ FTPS and FTP (milestone 5).
 - The import from FileZilla no longer takes over implicit FTPS (port 990), which Sluice does not
   speak.
 
-## 0.5.0 (in development)
+## 0.5.0
 
 Terminal (milestone 4). SFTP only.
 
@@ -506,7 +529,7 @@ Terminal (milestone 4). SFTP only.
 - The shell needs a UTF-8 locale on the server for umlauts to be typed correctly, as with other
   SSH clients.
 
-## 0.4.0 (in development)
+## 0.4.0
 
 Editing server files (milestone 3).
 
@@ -521,7 +544,7 @@ Editing server files (milestone 3).
   program Windows knows for them, everything else opens in the Windows editor.
 - Settings have a page "Editor" for a program of your own.
 
-## 0.3.2 (in development)
+## 0.3.2
 
 Operation and settings.
 
@@ -539,7 +562,7 @@ Operation and settings.
 - New keys: Strg+S servers, Strg+U upload, Strg+D download, Strg+Umschalt+U upload all,
   Strg+Umschalt+N new folder, Strg+H hidden files. Tooltips name them.
 
-## 0.3.1 (in development)
+## 0.3.1
 
 Tabs.
 
@@ -555,7 +578,7 @@ Tabs.
 - A question for a password in a tab in the back waits there and does not take the keyboard.
 - Fixed: uploading a file to the same path on a second server counted as already under way.
 
-## 0.3.0 (in development)
+## 0.3.0
 
 Transfer (milestone 2). SFTP only.
 

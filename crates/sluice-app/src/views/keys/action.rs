@@ -27,10 +27,12 @@ pub(crate) enum Action {
     FocusRemote,
     FocusLower,
     Overview,
+    CheckUpdates,
+    Changelog,
 }
 
 impl Action {
-    pub(crate) const ALL: [Self; 19] = [
+    pub(crate) const ALL: [Self; 21] = [
         Self::NewTab,
         Self::CloseTab,
         Self::NextTab,
@@ -50,6 +52,8 @@ impl Action {
         Self::FocusRemote,
         Self::FocusLower,
         Self::Overview,
+        Self::CheckUpdates,
+        Self::Changelog,
     ];
 
     /// Name in the settings file.
@@ -74,6 +78,8 @@ impl Action {
             Self::FocusRemote => "focus-server",
             Self::FocusLower => "focus-lower",
             Self::Overview => "overview",
+            Self::CheckUpdates => "check-updates",
+            Self::Changelog => "changelog",
         }
     }
 
@@ -97,7 +103,7 @@ impl Action {
             Self::FocusRemote => Some(Chord::ctrl("2")),
             Self::FocusLower => Some(Chord::ctrl("3")),
             Self::Overview => Some(Chord::plain("f1")),
-            Self::Import => None,
+            Self::Import | Self::CheckUpdates | Self::Changelog => None,
         }
     }
 
@@ -143,6 +149,8 @@ impl Action {
             Self::FocusRemote => strings::FOCUS_SERVER,
             Self::FocusLower => strings::FOCUS_LOWER,
             Self::Overview => strings::OVERVIEW,
+            Self::CheckUpdates => strings::CHECK_UPDATES,
+            Self::Changelog => strings::CHANGELOG,
         }
     }
 }
