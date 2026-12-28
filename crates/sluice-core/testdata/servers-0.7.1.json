@@ -1,0 +1,32 @@
+[
+  {
+    "id": "18f0a1b2c3d4-0",
+    "name": "Webseite",
+    "protocol": "sftp",
+    "host": "example.org",
+    "port": 2222,
+    "user": "deploy",
+    "login": { "method": "key_file", "path": "C:\\Users\\a\\.ssh\\id_ed25519" },
+    "local_dir": "C:\\Projekte\\Webseite",
+    "remote_dir": "/var/www",
+    "ignore": [".git", "node_modules"],
+    "icon": "globe",
+    "color": 3,
+    "last_connected": 1760000000
+  },
+  {
+    "id": "18f0a1b2c3d4-1",
+    "name": "Alt",
+    "protocol": "ftps",
+    "host": "files.example.org",
+    "port": 21,
+    "user": "",
+    "login": { "method": "ask" },
+    "local_dir": null,
+    "remote_dir": null,
+    "ignore": [],
+    "icon": "server",
+    "color": 0,
+    "last_connected": null
+  }
+]

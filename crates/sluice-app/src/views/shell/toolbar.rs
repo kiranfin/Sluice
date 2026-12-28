@@ -35,9 +35,14 @@ impl Shell {
             let files = &this.tabs.front().files;
             files.update(cx, |files, cx| files.run(command, window, cx));
         });
+        let why = self.shows_files(cx).then(|| {
+            let files = self.tabs.front().files.read(cx);
+            files.why_not(command, cx)
+        });
         ToolButton::new(command.id(), command.icon(), command.label(), run)
             .keys(command.written(cx))
             .enabled(self.can(command, cx))
+            .why(why.flatten().map(|why| why.get().into()))
     }
 
     /// What stands at the right end: the transfers and the search.
@@ -65,7 +70,7 @@ impl Shell {
         let servers = ToolButton::new(
             "nav-servers",
             "server",
-            strings::SERVER,
+            strings::SERVERS,
             cx.listener(|this, _, window, cx| this.manage_chosen(window, cx)),
         )
         .keys(Action::Servers.written(cx))
@@ -87,7 +92,8 @@ impl Shell {
         )
         .keys(Action::Terminal.written(cx))
         .switched_on(self.terminal_shown(cx))
-        .enabled(self.can_terminal(cx));
+        .enabled(self.can_terminal(cx))
+        .why((!self.can_terminal(cx)).then(|| strings::NEEDS_SHELL.get().into()));
         let (queue, search) = self.end_tools(width, cx);
         div()
             .h(px(42.))

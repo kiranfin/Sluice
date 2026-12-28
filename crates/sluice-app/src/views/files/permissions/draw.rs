@@ -10,7 +10,7 @@ use super::PermissionsView;
 use crate::{
     components::{
         ActionButton, ButtonKind, CheckRow, Dialog, FieldState, TextField, TickGrid, fixed_letters,
-        form_row,
+        form_row, said,
     },
     strings, theme,
 };
@@ -46,8 +46,8 @@ impl PermissionsView {
         let view = cx.entity();
         TickGrid::new(
             "right",
-            strings::RIGHTS_MAY,
-            strings::RIGHTS_WHO,
+            strings::RIGHTS_MAY.map(strings::Text::get),
+            strings::RIGHTS_WHO.map(strings::Text::get),
             self.ticks(),
             move |index, window, cx| {
                 view.update(cx, |this, cx| this.tick(index, window, cx));
@@ -85,7 +85,7 @@ impl PermissionsView {
         .map(|(id, label, field)| {
             let change = ModeChange::from_octal(&field.read(cx).value());
             let meant = change.map(|change| change.apply(0));
-            number_row(id, label, field, meant, cx)
+            number_row(id, label.get(), field, meant, cx)
         });
         div()
             .flex()
@@ -96,7 +96,7 @@ impl PermissionsView {
             .rounded(px(10.))
             .bg(c.bg)
             .children(rows)
-            .child(div().text_color(c.muted).child(strings::LINKS_NOTE))
+            .child(said(strings::LINKS_NOTE).text_color(c.muted))
             .into_any_element()
     }
 
@@ -118,7 +118,13 @@ impl Render for PermissionsView {
         let view = cx.entity();
         let title = strings::permissions_title(&names);
         let meant = self.common.changed(self.change).mode();
-        let number = number_row("rights-number", strings::AS_NUMBER, &self.number, meant, cx);
+        let number = number_row(
+            "rights-number",
+            strings::AS_NUMBER.get(),
+            &self.number,
+            meant,
+            cx,
+        );
         let mut dialog = Dialog::new(title, &self.focus, move |_, cx| {
             view.update(cx, Self::cancel);
         })
@@ -126,7 +132,7 @@ impl Render for PermissionsView {
         .child(self.grid(cx))
         .child(number);
         if self.common.changed(self.change).mode().is_none() {
-            dialog = dialog.child(div().text_color(muted).child(strings::MIXED_NOTE));
+            dialog = dialog.child(said(strings::MIXED_NOTE).text_color(muted));
         }
         let folders = self.folders();
         if folders > 0 {
@@ -134,7 +140,7 @@ impl Render for PermissionsView {
         }
         if let Some(run) = &self.run {
             let progress = strings::rights_so_far(run.changed());
-            dialog = dialog.child(div().text_color(muted).child(progress));
+            dialog = dialog.child(said(progress).text_color(muted));
         }
         dialog.buttons(self.buttons(cx))
     }

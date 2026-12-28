@@ -217,8 +217,13 @@ impl EditorView {
         };
         let close = cx.listener(|this, _, window, cx| this.close_search(window, cx));
         [
-            step("editor-previous", "up", strings::PREVIOUS_HIT_TIP, false),
-            step("editor-next", "down", strings::NEXT_HIT_TIP, true),
+            step(
+                "editor-previous",
+                "up",
+                strings::PREVIOUS_HIT_TIP.get(),
+                false,
+            ),
+            step("editor-next", "down", strings::NEXT_HIT_TIP.get(), true),
             IconButton::new(
                 "editor-search-close",
                 "close",
@@ -238,8 +243,8 @@ impl EditorView {
                 .on_click(go)
         };
         [
-            button("editor-replace", strings::REPLACE_HIT, false),
-            button("editor-replace-all", strings::REPLACE_EVERY_HIT, true),
+            button("editor-replace", strings::REPLACE_HIT.get(), false),
+            button("editor-replace-all", strings::REPLACE_EVERY_HIT.get(), true),
         ]
     }
 }

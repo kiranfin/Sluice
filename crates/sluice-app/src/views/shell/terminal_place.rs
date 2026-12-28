@@ -9,6 +9,7 @@ use crate::{
     components::{DockTab, IconButton, Limits, Split, dock},
     model::{Terminal, Went},
     strings,
+    views::keys::{self, Action},
 };
 
 /// How narrow a terminal at the side can be dragged.
@@ -31,7 +32,7 @@ impl TerminalDock {
 }
 
 /// The places with the button that leads there.
-const PLACES: [(TerminalPlace, &str, &str, &str); 3] = [
+const PLACES: [(TerminalPlace, &str, &str, strings::Text); 3] = [
     (
         TerminalPlace::Left,
         "terminal-to-left",
@@ -195,7 +196,8 @@ impl Shell {
     /// The buttons in the terminal's heading: the other places and its own window.
     pub(super) fn terminal_tools(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let own = cx.listener(|this, _, window, cx| this.detach_terminal(window, cx));
-        let own = IconButton::new("terminal-detach", "pop-out", strings::DETACH, own);
+        let tip = keys::keyed(strings::DETACH, Action::DetachTerminal.written(cx));
+        let own = IconButton::new("terminal-detach", "pop-out", tip, own);
         PLACES
             .into_iter()
             .filter(|(place, ..)| *place != self.terminal_place())
@@ -254,7 +256,7 @@ impl Shell {
             sized: (mins.0, f32::MAX),
             rest: mins.1,
         };
-        let catalog = self.catalog.clone();
+        let (catalog, reset) = (self.catalog.clone(), self.catalog.clone());
         let split = Split::columns("split-terminal", share, limits, first, second);
         let split = split.on_resize(move |share, _, cx| {
             let terminal = Layout::thousandths(if left { share } else { 1. - share });
@@ -263,6 +265,12 @@ impl Shell {
                     move |settings| settings.layout.terminal_share = terminal,
                     cx,
                 );
+            });
+        });
+        let split = split.on_reset(move |_, cx| {
+            let terminal = Layout::default().terminal_share;
+            reset.update(cx, |catalog, cx| {
+                catalog.change_settings(move |s| s.layout.terminal_share = terminal, cx);
             });
         });
         split.into_any_element()

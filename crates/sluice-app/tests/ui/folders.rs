@@ -3,6 +3,7 @@
 use std::{fs, path::PathBuf};
 
 use crate::common::{self, App, World, server::Node};
+use crate::helpers::names;
 use gpui_kit::{TestAppContext, test::TestWindowExt as _};
 use serde_json::{Value, json};
 
@@ -37,16 +38,6 @@ fn connected<'a>(world: &World, extra: &Value, cx: &'a mut TestAppContext) -> Ap
     let mut app = world.start(cx);
     app.click(("server", 0_usize));
     app
-}
-
-/// The names of the rows of a list, from the top.
-fn names(app: &mut App<'_>, list: &'static str) -> Vec<String> {
-    let count = app.count(list);
-    app.cx.update(|window, _| {
-        (0..count)
-            .filter_map(|index| window.find((list, index)).label().map(str::to_owned))
-            .collect()
-    })
 }
 
 fn search(app: &mut App<'_>, text: &str) {
@@ -228,4 +219,38 @@ fn the_note_about_missing_pairs_wraps_inside_the_form(cx: &mut TestAppContext) {
 
     let form = app.room_right_of("server-form");
     assert!(app.room_right_of("no-pairs") >= form);
+}
+
+#[gpui_kit::test]
+fn the_path_bar_leaves_out_folders_instead_of_cutting_their_names(cx: &mut TestAppContext) {
+    let world = World::new();
+    let long = ["a-rather-long-folder", "another-long-folder", "site"];
+    let deep = long.iter().fold(blog(&world), |path, name| path.join(name));
+    fs::create_dir_all(&deep).expect("the folders are made");
+    let mut app = connected(&world, &json!({}), cx);
+    app.resize(1100., 760.);
+
+    app.click("local-path-edit");
+    let typed = deep.display().to_string();
+    app.cx.update(|window, cx| window.input(&typed, cx));
+    app.press("enter");
+
+    let last = deep.components().filter(|part| part.as_os_str() != r"\");
+    let names: Vec<_> = last.map(|part| part.as_os_str().to_owned()).collect();
+    let mut drawn = 0;
+    for (index, name) in names.iter().enumerate() {
+        // The test font gives every letter six tenths of the text size.
+        let needed = f32::from(u16::try_from(name.len()).expect("a short name")) * 7.8;
+        let width = app.cx.update(|window, _| {
+            let step = window.try_find(("local-path", index))?;
+            Some(f32::from(step.bounds().size.width))
+        });
+        // The ellipsis stands for a folder too and is narrower than its name.
+        let Some(width) = width.filter(|width| *width > 24.) else {
+            continue;
+        };
+        drawn += 1;
+        assert!(width >= needed, "{name:?} is cut: {width} of {needed}");
+    }
+    assert!(drawn >= 1, "the current folder is there");
 }

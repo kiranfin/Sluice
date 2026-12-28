@@ -19,6 +19,8 @@ pub struct IconButton {
     label: SharedString,
     enabled: bool,
     pressed: bool,
+    /// Where Tab comes to it, among the others.
+    place: isize,
     on_click: ClickHandler,
 }
 
@@ -36,6 +38,7 @@ impl IconButton {
             label: label.into(),
             enabled: true,
             pressed: false,
+            place: 0,
             on_click: Box::new(on_click),
         }
     }
@@ -44,6 +47,14 @@ impl IconButton {
     #[must_use]
     pub fn enabled(mut self, enabled: bool) -> Self {
         self.enabled = enabled;
+        self
+    }
+
+    /// For a button such as the cross of a dialog, which is drawn first but should be the
+    /// last that Tab comes to.
+    #[must_use]
+    pub(crate) fn last_in_tab_order(mut self) -> Self {
+        self.place = 1;
         self
     }
 
@@ -67,6 +78,7 @@ impl RenderOnce for IconButton {
         Button::new(self.id)
             .accessibility_label(self.label.clone())
             .selected(self.pressed)
+            .tab_index(self.place)
             .disabled(!self.enabled)
             .when(!self.enabled, |this| this.opacity(0.4))
             .size(px(26.))

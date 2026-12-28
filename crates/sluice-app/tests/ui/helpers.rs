@@ -19,18 +19,20 @@ fn linked<'a>(world: &World, names: &[&str], cx: &'a mut TestAppContext) -> App<
 }
 
 /// What the rows of a list are called, from the top.
-fn names(app: &mut App<'_>, list: &'static str) -> Vec<String> {
+pub(crate) fn names(app: &mut App<'_>, list: &'static str) -> Vec<String> {
     let count = app.count(list);
     app.cx.update(|window, _| {
         (0..count)
+            // A row says its name first, then what stands behind it.
             .filter_map(|index| window.find((list, index)).label().map(str::to_owned))
+            .map(|said| said.split(", ").next().unwrap_or_default().to_owned())
             .collect()
     })
 }
 
 /// The names of what is selected on this PC. Rows do not tell that to a test, so this asks
 /// for their paths, which name the folder itself while nothing is selected.
-fn chosen(world: &World, app: &mut App<'_>) -> Vec<String> {
+pub(crate) fn chosen(world: &World, app: &mut App<'_>) -> Vec<String> {
     app.press("ctrl-k");
     write(app, "pfad kopieren");
     app.press("enter");

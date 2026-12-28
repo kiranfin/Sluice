@@ -7839,7 +7839,7 @@ dependencies = [
 
 [[package]]
 name = "sluice-app"
-version = "0.14.1"
+version = "1.0.0"
 dependencies = [
  "alacritty_terminal",
  "embed-resource",
@@ -7856,6 +7856,7 @@ dependencies = [
  "sluice-core",
  "sluice-remote",
  "syntect",
+ "sys-locale",
  "thiserror 2.0.21",
  "tokio",
  "tracing",
@@ -7866,7 +7867,7 @@ dependencies = [
 
 [[package]]
 name = "sluice-core"
-version = "0.14.1"
+version = "1.0.0"
 dependencies = [
  "base64 0.23.1",
  "quick-xml",
@@ -7878,7 +7879,7 @@ dependencies = [
 
 [[package]]
 name = "sluice-remote"
-version = "0.14.1"
+version = "1.0.0"
 dependencies = [
  "aws-lc-rs",
  "futures",
@@ -7895,6 +7896,7 @@ dependencies = [
  "tokio",
  "tokio-rustls",
  "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]

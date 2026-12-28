@@ -4,15 +4,13 @@
 mod list;
 mod wording;
 
-use gpui_kit::{
-    AnyElement, Context, IntoElement as _, ParentElement as _, Styled as _, Window, div,
-};
+use gpui_kit::{AnyElement, Context, IntoElement as _, Styled as _, Window};
 use sluice_core::ServerId;
 
 use self::wording::{Answer, Wording, changed, several, unmappable, unsaved};
 use super::EditorView;
 use crate::{
-    components::{ActionButton, Dialog},
+    components::{ActionButton, Dialog, said},
     theme,
 };
 
@@ -125,7 +123,7 @@ impl EditorView {
             dialog
         };
         let dialog = wording.body.into_iter().fold(dialog, |dialog, text| {
-            dialog.child(div().text_color(muted).child(text))
+            dialog.child(said(text).text_color(muted))
         });
         Some(dialog.buttons(buttons).into_any_element())
     }

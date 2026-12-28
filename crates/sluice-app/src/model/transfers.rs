@@ -6,7 +6,7 @@ mod login;
 mod run;
 mod uploads;
 
-use std::sync::Arc;
+use std::{collections::HashSet, sync::Arc};
 
 use gpui_kit::{Context, Entity, EventEmitter};
 use sluice_core::{ServerId, Stamp};
@@ -14,8 +14,8 @@ use sluice_remote::{Job, PlannedFile, RemoteFs};
 
 use batch::Batch;
 pub use batch::{Ended, Pace};
-use item::Request;
 pub use item::{Outcome, TransferItem};
+use item::{Request, Target};
 pub use login::LoginWanted;
 pub use uploads::UploadEnded;
 
@@ -47,6 +47,12 @@ pub struct Transfers {
 
 impl EventEmitter<Arrived> for Transfers {}
 impl EventEmitter<Ended> for Transfers {}
+
+/// Ids only grow, and the list keeps the order in which they were given.
+fn find(items: &mut [TransferItem], id: u64) -> Option<&mut TransferItem> {
+    let at = items.binary_search_by_key(&id, |item| item.id).ok()?;
+    items.get_mut(at)
+}
 
 fn needs_attention(item: &TransferItem) -> bool {
     item.outcome.as_ref().is_some_and(Outcome::needs_attention)
@@ -149,36 +155,40 @@ impl Transfers {
         }
         let name = self.catalog.read(cx).server(server);
         let name = name.map_or_else(String::new, |server| server.name.clone());
+        // Gathered once: a long plan must not walk the growing list for each of its files.
+        let mut listed: HashSet<Target> = self.items.iter().map(TransferItem::target).collect();
         for planned in planned {
-            self.enqueue(
-                Request {
-                    server: server.clone(),
-                    server_name: name.clone(),
-                    files: files.clone(),
-                    planned,
-                },
-                cx,
-            );
+            let new = listed.insert(Target::of(server, &planned.job));
+            let request = Request {
+                server: server.clone(),
+                server_name: name.clone(),
+                files: files.clone(),
+                planned,
+            };
+            self.enqueue(request, !new, cx);
         }
         cx.notify();
     }
 
-    fn enqueue(&mut self, request: Request, cx: &mut Context<Self>) {
-        let (server, job) = (&request.server, &request.planned.job);
-        // Two copies into one target at the same time would only get in each other's way.
-        let same = |item: &&mut TransferItem| item.is_active() && item.same_target(server, job);
-        if let Some(item) = self.items.iter_mut().find(same) {
-            return item.ask_again(request);
-        }
-        // A new attempt replaces the finished entry for the same target.
-        let batch = &mut self.batch;
-        self.items.retain(|item| {
-            let stays = item.is_active() || !item.same_target(server, job);
-            if !stays && let Some(batch) = batch {
-                batch.forget(item.id);
+    /// `listed` says whether the list may hold its target already.
+    fn enqueue(&mut self, request: Request, listed: bool, cx: &mut Context<Self>) {
+        if listed {
+            let (server, job) = (&request.server, &request.planned.job);
+            // Two copies into one target at the same time would only get in each other's way.
+            let same = |item: &&mut TransferItem| item.is_active() && item.same_target(server, job);
+            if let Some(item) = self.items.iter_mut().find(same) {
+                return item.ask_again(request);
             }
-            stays
-        });
+            // A new attempt replaces the finished entry for the same target.
+            let batch = &mut self.batch;
+            self.items.retain(|item| {
+                let stays = item.is_active() || !item.same_target(server, job);
+                if !stays && let Some(batch) = batch {
+                    batch.forget(item.id);
+                }
+                stays
+            });
+        }
         self.next_id += 1;
         self.items.push(TransferItem::new(self.next_id, request));
         self.start(self.next_id, cx);
@@ -247,6 +257,6 @@ impl Transfers {
     }
 
     fn item(&mut self, id: u64) -> Option<&mut TransferItem> {
-        self.items.iter_mut().find(|item| item.id == id)
+        find(&mut self.items, id)
     }
 }

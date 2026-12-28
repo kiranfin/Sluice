@@ -13,6 +13,7 @@ use super::{
     page_of,
 };
 use crate::{
+    format,
     model::{Origin, Version, Versions},
     strings,
 };
@@ -156,14 +157,19 @@ impl Edits {
         let written = written.and_then(|since| i64::try_from(since.as_secs()).ok());
         Some(Versions {
             name: edit.name().to_owned(),
-            place: edit.folder().display().to_string().into(),
+            place: format::local_path(edit.folder()).into(),
             old: version(
-                strings::YOUR_VERSION,
+                strings::YOUR_VERSION.get(),
                 bytes.len() as u64,
                 None,
                 edit.workspace.path(edit.name()),
             ),
-            new: version(strings::THIS_PC, state.size, written, edit.path.clone()),
+            new: version(
+                strings::THIS_PC.get(),
+                state.size,
+                written,
+                edit.path.clone(),
+            ),
         })
     }
 }

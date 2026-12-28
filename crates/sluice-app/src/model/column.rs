@@ -3,17 +3,21 @@
 mod filter;
 mod listing;
 mod order;
+mod travel;
 
 use std::{collections::HashMap, rc::Rc, time::Instant};
 
-use gpui_kit::{Context, Entity, EventEmitter, SharedString, UniformListScrollHandle};
-use sluice_core::{Entry, Mark, SortOrder, TypeAhead};
+use gpui_kit::{Context, Entity, EventEmitter, SharedString, Task, UniformListScrollHandle};
+use sluice_core::{Entry, History, Mark, SortOrder, TypeAhead, Way};
 
 use super::{
     Catalog,
     place::{Listing, Place, Source},
     selection::{Pick, Selection},
 };
+
+pub use order::Differing;
+pub use travel::Origin as ColumnOrigin;
 
 /// What the user did in a column.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -46,10 +50,19 @@ pub struct Column {
     filter: Option<String>,
     selected: Selection,
     marks: Rc<HashMap<String, Mark>>,
+    revision: u64,
+    differing: Differing,
     /// Counts the reads of the folder on screen, so that only the latest answer counts.
     request: u64,
+    /// Runs until a read has taken long enough to offer to stop waiting.
+    waiting: Option<Task<()>>,
+    slow: bool,
     /// The same for typed folders, which are read before the list changes.
     typed: u64,
+    /// The folders before and after the one on screen.
+    history: History<travel::Step>,
+    /// The way and the number of steps that are being read.
+    travelling: Option<(Way, usize)>,
     /// Whether hidden entries were listed and in which order, the last time.
     arranged: (bool, SortOrder),
     /// Scroll position of the list.
@@ -75,8 +88,14 @@ impl Column {
             filter: None,
             selected: Selection::default(),
             marks: Rc::default(),
+            revision: 0,
+            differing: Differing::default(),
             request: 0,
+            waiting: None,
+            slow: false,
             typed: 0,
+            history: History::default(),
+            travelling: None,
             arranged: (false, SortOrder::default()),
             scroll: UniformListScrollHandle::new(),
         }
@@ -100,6 +119,12 @@ impl Column {
         &self.listing
     }
 
+    /// Whether the folder has not answered for so long that waiting can be stopped.
+    #[must_use]
+    pub fn is_slow(&self) -> bool {
+        self.slow
+    }
+
     /// What the list shows, sorted and filtered. Only this can be selected.
     #[must_use]
     pub fn shown(&self) -> Rc<Vec<Entry>> {
@@ -120,12 +145,35 @@ impl Column {
 
     /// The selected entries in the order they are shown.
     #[must_use]
-    pub fn selection(&self) -> Vec<Entry> {
-        self.shown
-            .iter()
-            .filter(|entry| self.selected.contains(&entry.name))
-            .cloned()
-            .collect()
+    pub fn selection(&self) -> Rc<Vec<Entry>> {
+        self.selected.entries(&self.shown)
+    }
+
+    /// Goes up whenever what is listed changes, not when it is only selected or filtered.
+    #[must_use]
+    pub fn revision(&self) -> u64 {
+        self.revision
+    }
+
+    /// What of the list differs from the other side.
+    #[must_use]
+    pub fn differing(&self) -> Differing {
+        self.differing
+    }
+
+    /// The selection as it is now, to build on or to come back to.
+    #[must_use]
+    pub fn held_selection(&self) -> Selection {
+        self.selected.clone()
+    }
+
+    /// Puts another selection in place, such as what a frame makes of one.
+    pub fn set_selection(&mut self, selected: Selection, cx: &mut Context<Self>) {
+        if self.selected != selected {
+            self.selected = selected;
+            cx.emit(ColumnEvent::Selected);
+            cx.notify();
+        }
     }
 
     /// How an entry differs from the server.
@@ -181,14 +229,26 @@ impl Column {
         cx.notify();
     }
 
-    /// Selects the entry below or above and scrolls to it.
-    pub fn step(&mut self, down: bool, extend: bool, cx: &mut Context<Self>) {
-        if let Some(index) = self.selected.step(down, extend, &self.shown) {
+    /// Moves through the list as [`Selection::step`] does and scrolls there.
+    pub fn step(&mut self, by: isize, how: Option<Pick>, cx: &mut Context<Self>) {
+        if let Some(index) = self.selected.step(by, how, &self.shown) {
             self.scroll
                 .scroll_to_item(index, gpui_kit::ScrollStrategy::Nearest);
             cx.emit(ColumnEvent::Selected);
             cx.notify();
         }
+    }
+
+    /// The entry the keys are on.
+    #[must_use]
+    pub fn cursor(&self) -> Option<&str> {
+        self.selected.cursor()
+    }
+
+    /// Where in the list the keys are.
+    #[must_use]
+    pub fn cursor_position(&self) -> Option<usize> {
+        self.selected.position(&self.shown)
     }
 
     /// Selects everything on screen.

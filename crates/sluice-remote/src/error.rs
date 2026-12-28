@@ -154,15 +154,51 @@ pub enum RemoteError {
     NoVersion(String),
     /// A file of this PC could not be read or written.
     #[error("local file: {0}")]
-    Local(String),
+    Local(std::io::Error),
     /// Anything else the server or the protocol reported.
     #[error("{0}")]
     Protocol(String),
 }
 
 impl RemoteError {
+    /// Whether the server did not answer, so that the same request may work later.
+    #[must_use]
+    pub fn is_offline(&self) -> bool {
+        matches!(self, Self::Disconnected | Self::Unreachable(_))
+    }
+
+    /// Whether the connection is the trouble and not what was asked, so that a new one may
+    /// do it.
+    #[must_use]
+    pub fn is_connection_lost(&self) -> bool {
+        self.is_offline()
+            || matches!(
+                self,
+                Self::AuthRejected | Self::HostKeyChanged { .. } | Self::AgentKeysRejected { .. }
+            )
+    }
+
     /// A failure of a file of this PC.
-    pub(crate) fn local(error: impl std::fmt::Display) -> Self {
-        Self::Local(error.to_string())
+    pub(crate) fn local(error: impl Into<Box<dyn std::error::Error + Send + Sync>>) -> Self {
+        // An error of Windows keeps its kind, which says what to tell the user.
+        Self::Local(match error.into().downcast::<std::io::Error>() {
+            Ok(error) => *error,
+            Err(other) => std::io::Error::other(other),
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::{Error, ErrorKind};
+
+    #[test]
+    fn an_error_of_this_pc_keeps_its_kind() {
+        let denied = RemoteError::local(Error::from(ErrorKind::PermissionDenied));
+        assert!(matches!(
+            denied,
+            RemoteError::Local(error) if error.kind() == ErrorKind::PermissionDenied
+        ));
     }
 }

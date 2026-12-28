@@ -1,14 +1,15 @@
 //! What stands above and below the list of a column.
 
 use gpui_kit::{AnyElement, App, Context, IntoElement as _};
-use sluice_core::{ColumnWidths, EntryKind};
+use sluice_core::{Chord, ColumnWidths, EntryKind};
 
-use super::{column::ColumnView, side::Side};
+use super::{Command, column::ColumnView, side::Side};
 use crate::{
     components::{ColumnHeader, IconButton, PanelHeading},
     format,
     model::{Column, Listing},
     strings,
+    views::keys,
 };
 
 impl ColumnView {
@@ -18,10 +19,11 @@ impl ColumnView {
             .read(cx)
             .place()
             .is_some_and(|place| place.parent().is_some());
+        let backspace = keys::label(&Chord::plain("backspace"));
         let up = IconButton::new(
             self.side.id("local-up", "remote-up"),
             "parent",
-            strings::PARENT_FOLDER,
+            keys::keyed(strings::PARENT_FOLDER, Some(backspace)),
             cx.listener(|this, _, _, cx| this.model.update(cx, Column::up)),
         )
         .enabled(can_go_up);
@@ -30,7 +32,7 @@ impl ColumnView {
             let choose = IconButton::new(
                 "choose-folder",
                 "folder",
-                strings::CHOOSE_FOLDER,
+                keys::keyed(strings::CHOOSE_FOLDER, Command::ChooseFolder.written(cx)),
                 cx.listener(|_, _, _, cx| Self::choose_folder(cx)),
             );
             tools.push(choose.into_any_element());

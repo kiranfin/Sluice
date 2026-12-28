@@ -1,6 +1,7 @@
 //! The files on this PC: opening what goes up, and putting what came down into its place.
 
 use std::{
+    io,
     path::{Path, PathBuf},
     time::{Duration, UNIX_EPOCH},
 };
@@ -75,12 +76,34 @@ pub(crate) async fn put_in_place(
     }
     fs::rename(written, target)
         .await
-        .map_err(RemoteError::local)?;
+        .map_err(|error| RemoteError::local(why_kept(target, error)))?;
     Ok(Receipt {
         local: source,
         server: source,
         unkept: None,
     })
+}
+
+/// Windows refuses to replace a file that another program holds with "access denied", as
+/// if the right were missing. Asking for the right to delete it tells the two apart.
+#[cfg(windows)]
+fn why_kept(target: &Path, error: io::Error) -> io::Error {
+    use std::os::windows::fs::OpenOptionsExt as _;
+
+    const DELETE: u32 = 0x0001_0000;
+    const NOT_SHARED: i32 = 32;
+    if error.kind() != io::ErrorKind::PermissionDenied {
+        return error;
+    }
+    match std::fs::OpenOptions::new().access_mode(DELETE).open(target) {
+        Err(held) if held.raw_os_error() == Some(NOT_SHARED) => held,
+        _ => error,
+    }
+}
+
+#[cfg(not(windows))]
+fn why_kept(_: &Path, error: io::Error) -> io::Error {
+    error
 }
 
 /// Removes a temporary file that will not be completed.

@@ -2,7 +2,7 @@
 
 use std::{fs, sync::atomic::Ordering};
 
-use crate::common::{self, App, World};
+use crate::common::{self, App, World, name_of};
 use gpui_kit::TestAppContext;
 
 /// Rows of both columns: folders first, then by name.
@@ -115,11 +115,11 @@ fn dragging_a_file_to_the_other_column_copies_it(cx: &mut TestAppContext) {
     let mut app = connected(&world, cx);
 
     // Over a file row the column itself takes it.
-    app.drag(("local-files", NEW), ("remote-files", INDEX));
+    app.drag(name_of("local-files", NEW), ("remote-files", INDEX));
     assert_eq!(world.server().size("/srv/new.txt"), Some(3));
 
     // Onto a folder row, the file goes into that folder.
-    app.drag(("local-files", INDEX), ("remote-files", ASSETS));
+    app.drag(name_of("local-files", INDEX), ("remote-files", ASSETS));
     assert_eq!(world.server().size("/srv/assets/index.html"), Some(16));
 }
 

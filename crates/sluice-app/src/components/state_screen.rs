@@ -5,7 +5,7 @@ use gpui_kit::{
     SharedString, Styled as _, base::TestSupportExt as _, div, px,
 };
 
-use super::ActionButton;
+use super::{ActionButton, said::said};
 use crate::theme;
 
 /// A centered heading with explanations and the ways out.
@@ -18,7 +18,7 @@ pub fn state_screen(
     cx: &App,
 ) -> AnyElement {
     let c = &theme::current(cx).colors;
-    let detail = |text| div().max_w(px(440.)).child(text);
+    let detail = |text: SharedString| said(text).max_w(px(440.));
     div()
         .id(id)
         .test_support()
@@ -33,11 +33,10 @@ pub fn state_screen(
         .text_color(c.muted)
         .children(picture)
         .child(
-            div()
+            said(heading)
                 .text_size(px(15.))
                 .font_weight(FontWeight::SEMIBOLD)
-                .text_color(c.text)
-                .child(heading.into()),
+                .text_color(c.text),
         )
         .children(details.into_iter().map(detail))
         .child(div().flex().gap(px(8.)).mt(px(4.)).children(buttons))

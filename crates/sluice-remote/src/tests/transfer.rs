@@ -207,6 +207,55 @@ async fn a_cancelled_download_leaves_the_old_file() {
     assert_eq!(folder.names(), ["big.bin"]);
 }
 
+/// Holds `path` as a program does that shares it with nobody.
+#[cfg(windows)]
+fn held(path: &std::path::Path) -> fs::File {
+    use std::os::windows::fs::OpenOptionsExt as _;
+    fs::OpenOptions::new()
+        .read(true)
+        .share_mode(0)
+        .open(path)
+        .unwrap()
+}
+
+/// Whether Windows refused because another program has the file.
+#[cfg(windows)]
+fn in_use(result: &Result<crate::Receipt, RemoteError>) -> bool {
+    matches!(result, Err(RemoteError::Local(error)) if error.raw_os_error() == Some(32))
+}
+
+#[cfg(windows)]
+#[tokio::test(start_paused = true)]
+async fn a_file_that_another_program_holds_keeps_its_content() {
+    let (server, folder) = (Memory::new(), TempFolder::new());
+    server.file("/a.txt", b"from the server");
+    let target = folder.file("a.txt", b"old");
+    let holder = held(&target);
+
+    let result = run(&server, download("/a.txt", &target)).await;
+    drop(holder);
+
+    assert!(in_use(&result), "{result:?}");
+    assert_eq!(fs::read(&target).unwrap(), b"old");
+    assert_eq!(folder.names(), ["a.txt"], "no temporary file stays");
+}
+
+#[cfg(windows)]
+#[tokio::test(start_paused = true)]
+async fn a_held_file_is_not_uploaded_as_something_else() {
+    let (server, folder) = (Memory::new(), TempFolder::new());
+    server.file("/a.txt", b"old");
+    let source = folder.file("a.txt", b"new");
+    let holder = held(&source);
+
+    let result = run(&server, upload(&source, "/a.txt")).await;
+    drop(holder);
+
+    assert!(in_use(&result), "{result:?}");
+    assert_eq!(server.data("/a.txt").unwrap(), b"old");
+    assert_eq!(server.paths(), ["/", "/a.txt"]);
+}
+
 /// An upload of `source` to `/a` that may only replace `replace`.
 fn guarded(source: &std::path::Path, replace: Replace) -> Job {
     Job::Upload {

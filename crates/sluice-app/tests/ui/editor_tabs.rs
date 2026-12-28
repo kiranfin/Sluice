@@ -306,3 +306,29 @@ fn each_file_above_the_limit_is_asked_about(cx: &mut TestAppContext) {
 
     assert!(!app.has("editor-outside"));
 }
+
+/// The names on the tabs, from the left.
+fn files(app: &mut App) -> Vec<String> {
+    (0..app.count("editor-tab"))
+        .map(|index| label(app, ("editor-tab", index)))
+        .map(|label| label.split(',').next().unwrap_or_default().to_owned())
+        .collect()
+}
+
+#[gpui_kit::test]
+fn editor_tabs_are_put_in_another_order_and_keep_their_text(cx: &mut TestAppContext) {
+    let world = two_files();
+    let mut app = both(&world, cx);
+    append(&mut app, "!");
+    assert_eq!(files(&mut app), ["a.txt", "b.txt"]);
+
+    app.drag(("editor-tab", 1_usize), ("editor-tab", 0_usize));
+    assert_eq!(files(&mut app), ["b.txt", "a.txt"]);
+    app.press("ctrl-shift-pagedown");
+    assert_eq!(files(&mut app), ["a.txt", "b.txt"]);
+    app.press("ctrl-shift-pageup");
+    assert_eq!(files(&mut app), ["b.txt", "a.txt"]);
+
+    app.press("ctrl-s");
+    assert_eq!(world.server().content(B_PATH), b"beta!");
+}

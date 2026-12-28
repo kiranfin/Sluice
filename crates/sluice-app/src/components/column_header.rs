@@ -10,6 +10,7 @@ use gpui_kit::{
 use sluice_core::{ColumnWidths, SortKey, SortOrder};
 
 use super::icon::icon;
+use super::{GUTTER, file_list::BAR_OUTSET};
 use crate::{strings, theme};
 
 /// Space at both sides of every column.
@@ -166,16 +167,18 @@ fn grip_id(header: &'static str) -> &'static str {
 impl RenderOnce for ColumnHeader {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let muted = theme::current(cx).colors.muted;
-        let name = self.heading(0, SortKey::Name, strings::COLUMN_NAME, cx);
-        let size = self.sized(1, SortKey::Size, strings::COLUMN_SIZE, cx);
-        let date = self.sized(2, SortKey::Modified, strings::COLUMN_MODIFIED, cx);
+        let name = self.heading(0, SortKey::Name, strings::COLUMN_NAME.get(), cx);
+        let size = self.sized(1, SortKey::Size, strings::COLUMN_SIZE.get(), cx);
+        let date = self.sized(2, SortKey::Modified, strings::COLUMN_MODIFIED.get(), cx);
         let status = self
             .with_status
-            .then(|| self.sized(3, SortKey::Status, strings::COLUMN_STATUS, cx));
+            .then(|| self.sized(3, SortKey::Status, strings::COLUMN_STATUS.get(), cx));
         div()
             .h(px(26.))
             .flex_shrink_0()
             .flex()
+            // The columns end where those of the rows do, beside the bar.
+            .pr(px(GUTTER - BAR_OUTSET))
             .overflow_hidden()
             .text_size(px(12.))
             .text_color(muted)

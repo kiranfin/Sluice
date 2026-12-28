@@ -45,10 +45,10 @@ impl Shell {
             Said::Missing(count) => (
                 strings::not_run_missing(count),
                 colors.status_changed,
-                strings::RUN_ANYWAY.to_owned(),
+                strings::RUN_ANYWAY.into(),
             ),
             _ => (
-                strings::ALL_UPLOADED.to_owned(),
+                strings::ALL_UPLOADED.into(),
                 colors.muted,
                 strings::run_named(name),
             ),

@@ -27,15 +27,12 @@ fn says_what_is_missing() {
         change(&mut draft);
         draft.profile(None, 0).err()
     };
-    assert_eq!(without(|d| d.host.clear()), Some(strings::NEED_HOST));
-    assert_eq!(without(|d| d.user.clear()), Some(strings::NEED_USER));
-    assert_eq!(without(|d| d.port = "0".into()), Some(strings::NEED_PORT));
-    assert_eq!(
-        without(|d| d.port = "70000".into()),
-        Some(strings::NEED_PORT)
-    );
+    assert_eq!(without(|d| d.host.clear()), Some(FormError::Host));
+    assert_eq!(without(|d| d.user.clear()), Some(FormError::User));
+    assert_eq!(without(|d| d.port = "0".into()), Some(FormError::Port));
+    assert_eq!(without(|d| d.port = "70000".into()), Some(FormError::Port));
     let key = without(|d| d.login = LoginChoice::KeyFile);
-    assert_eq!(key, Some(strings::NEED_KEY));
+    assert_eq!(key, Some(FormError::KeyFile));
 }
 
 #[test]
@@ -95,7 +92,7 @@ fn web_addresses_are_checked_and_pairs_stay_named() {
     assert_eq!(profile.more_pairs[0].name, "blog");
     assert_eq!(profile.more_pairs[0].web_address, None);
     draft.more_pairs[0].web_address = Some("javascript:alert(1)".into());
-    assert_eq!(draft.profile(None, 0).err(), Some(strings::BAD_WEB_ADDRESS));
+    assert_eq!(draft.profile(None, 0).err(), Some(FormError::WebAddress));
 }
 
 #[test]
@@ -146,11 +143,11 @@ fn a_command_needs_a_name_and_one_line() {
         draft.commands = vec![command];
         draft.profile(None, 0).err()
     };
-    let incomplete = Some(strings::NEED_COMMAND);
+    let incomplete = Some(FormError::Command);
     assert_eq!(refused(typed("Bauen", "", None)), incomplete);
     assert_eq!(refused(typed("", "make", None)), incomplete);
     assert_eq!(refused(typed("", "", Some("/srv"))), incomplete);
-    let control = Some(strings::BAD_COMMAND);
+    let control = Some(FormError::CommandControl);
     assert_eq!(refused(typed("Bauen", "make\nrm x", None)), control);
 }
 

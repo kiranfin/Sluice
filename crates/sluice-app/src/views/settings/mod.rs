@@ -18,7 +18,7 @@ use gpui_kit::{
 use sluice_core::Settings;
 
 use crate::{
-    components::{ActionButton, ButtonKind, Dialog, logo},
+    components::{ActionButton, ButtonKind, Dialog, logo, said},
     model::{Catalog, Transfers},
     services::Editor,
     strings, theme,
@@ -105,6 +105,15 @@ impl SettingsDialog {
         self.enter(Open::Settings { page, choices }, window, cx);
     }
 
+    /// The language changed: the lists to choose from are made with their texts.
+    pub(crate) fn say_anew(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(Open::Settings { choices, .. }) = &mut self.open {
+            **choices = Choices::new(&self.catalog, window, cx);
+            // The list that had the keyboard is gone.
+            self.take_keyboard(window, cx);
+        }
+    }
+
     pub(crate) fn about(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.enter(Open::About, window, cx);
     }
@@ -171,11 +180,11 @@ impl SettingsDialog {
 
     fn about_dialog(&self, cx: &mut Context<Self>) -> AnyElement {
         let muted = theme::current(cx).colors.muted;
-        let button = ("about-ok", strings::OK, ButtonKind::Primary);
-        self.frame(strings::ABOUT, ABOUT_WIDTH, button, cx)
+        let button = ("about-ok", strings::OK.get(), ButtonKind::Primary);
+        self.frame(strings::ABOUT.get(), ABOUT_WIDTH, button, cx)
             .child(logo(ABOUT_LOGO, cx).id("about-logo").test_support())
-            .child(div().child(strings::version(env!("CARGO_PKG_VERSION"))))
-            .child(div().text_color(muted).child(strings::ABOUT_TEXT))
+            .child(said(strings::version(env!("CARGO_PKG_VERSION"))))
+            .child(said(strings::ABOUT_TEXT).text_color(muted))
             .into_any_element()
     }
 }
@@ -187,9 +196,13 @@ impl Render for SettingsDialog {
             Some(Open::About) => Some(self.about_dialog(cx)),
             Some(Open::Settings { .. }) if self.kept.asking => Some(self.delete_question(cx)),
             Some(Open::Settings { page, choices }) => {
-                let button = ("settings-close", strings::CLOSE, ButtonKind::Secondary);
+                let button = (
+                    "settings-close",
+                    strings::CLOSE.get(),
+                    ButtonKind::Secondary,
+                );
                 let body = self.pages(*page, choices, cx);
-                let dialog = self.frame(strings::SETTINGS, SETTINGS_WIDTH, button, cx);
+                let dialog = self.frame(strings::SETTINGS.get(), SETTINGS_WIDTH, button, cx);
                 Some(dialog.child(body).into_any_element())
             }
         };

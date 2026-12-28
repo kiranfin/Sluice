@@ -3,6 +3,7 @@
 //! what each command does in `run`.
 
 mod run;
+mod why;
 
 use gpui_kit::{App, Entity, Keystroke, SharedString, Window};
 use sluice_core::{Binding, Chord, Reach};
@@ -28,6 +29,7 @@ pub(crate) enum Command {
     Unpack,
     Pack,
     Rename,
+    Move,
     Delete,
     TerminalHere,
     Permissions,
@@ -46,7 +48,7 @@ pub(crate) enum Command {
 
 impl Command {
     /// Every command, in the order of the overview of keys.
-    pub(crate) const ALL: [Self; 25] = [
+    pub(crate) const ALL: [Self; 26] = [
         Self::UploadAll,
         Self::Compare,
         Self::Upload,
@@ -57,6 +59,7 @@ impl Command {
         Self::Unpack,
         Self::Pack,
         Self::Rename,
+        Self::Move,
         Self::Delete,
         Self::TerminalHere,
         Self::Permissions,
@@ -88,6 +91,7 @@ impl Command {
             Self::Unpack => "unpack",
             Self::Pack => "pack",
             Self::Rename => "rename",
+            Self::Move => "move",
             Self::Delete => "delete",
             Self::TerminalHere => "terminal-here",
             Self::Permissions => "permissions",
@@ -105,7 +109,7 @@ impl Command {
         }
     }
 
-    pub(crate) fn label(self) -> &'static str {
+    pub(crate) fn label(self) -> strings::Text {
         match self {
             Self::UploadAll => strings::UPLOAD_ALL,
             Self::Compare => strings::COMPARE,
@@ -118,6 +122,7 @@ impl Command {
             Self::Unpack => strings::UNPACK_MENU,
             Self::Pack => strings::PACK_MENU,
             Self::Rename => strings::RENAME,
+            Self::Move => strings::MOVE,
             Self::Delete => strings::DELETE,
             Self::TerminalHere => strings::TERMINAL_HERE,
             Self::Permissions => strings::PERMISSIONS,
@@ -142,7 +147,13 @@ impl Command {
             Self::SearchServer => Some(Chord::ctrl_shift("f")),
             Self::Upload => Some(Chord::ctrl("u")),
             Self::Download => Some(Chord::ctrl("d")),
+            Self::Preview => Some(Chord::plain("f3")),
             Self::Edit => Some(Chord::plain("f4")),
+            Self::Permissions => Some(Chord::plain("f9")),
+            Self::ChooseFolder => Some(Chord::ctrl("o")),
+            Self::CopyPath => Some(Chord::ctrl("p")),
+            Self::TerminalHere => Some(Chord::ctrl_shift("h")),
+            Self::FollowLog => Some(Chord::ctrl_shift("l")),
             Self::Rename => Some(Chord::plain("f2")),
             Self::Delete => Some(Chord::plain("delete")),
             Self::NewFolder => Some(Chord::ctrl_shift("n")),
@@ -151,14 +162,10 @@ impl Command {
             Self::SelectAll => Some(Chord::ctrl("a")),
             Self::Deselect => Some(Chord::plain("escape")),
             Self::Refresh => Some(Chord::plain("f5")),
-            Self::Preview
-            | Self::FollowLog
+            // Rare ones have no key of their own unless the user gives them one.
+            Self::Move
             | Self::Unpack
             | Self::Pack
-            | Self::TerminalHere
-            | Self::Permissions
-            | Self::ChooseFolder
-            | Self::CopyPath
             | Self::CopyScp
             | Self::CopyWeb
             | Self::LinkFolders => None,
@@ -175,11 +182,12 @@ impl Command {
             id: self.id(),
             reach: Reach::Files,
             default: self.default_keys(),
+            second: None,
         }
     }
 
     pub(crate) fn keys(self, cx: &App) -> Option<Chord> {
-        keys::keys_of(&self.binding(), cx)
+        keys::shown(&self.binding(), cx)
     }
 
     /// Its keys as text, for menus and tooltips.
@@ -193,10 +201,19 @@ impl Command {
             .is_some_and(|chord| keys::matches(&chord, stroke))
     }
 
-    /// Whether its keys work wherever the keyboard is. The others belong to the file list,
-    /// where Ctrl+A in a text field keeps its own meaning.
+    /// Whether its keys work wherever the keyboard is: those with Control, the function
+    /// keys and Delete. The others belong to the file list, as do selecting everything
+    /// and nothing, which mean something else in a text field.
     pub(crate) fn works_everywhere(self, cx: &App) -> bool {
-        self != Self::SelectAll && self.keys(cx).is_some_and(|chord| chord.control())
+        !self.has_fixed_keys()
+            && self.keys(cx).is_some_and(|chord| {
+                chord.control() || chord.function_key() || chord.key() == "delete"
+            })
+    }
+
+    /// Whether Control is part of its keys, so that they are never typing.
+    pub(crate) fn held_with_control(self, cx: &App) -> bool {
+        self.keys(cx).is_some_and(|chord| chord.control())
     }
 
     /// The icon in the toolbar and in the search.
@@ -209,6 +226,7 @@ impl Command {
             Self::Preview => "image",
             Self::Edit | Self::TypePath => "edit",
             Self::Rename => "rename",
+            Self::Move => "forward",
             Self::Delete => "trash",
             Self::FollowLog | Self::TerminalHere => "term",
             Self::Unpack | Self::Pack => "box",
@@ -227,7 +245,7 @@ impl Command {
 
     /// Its line in a menu.
     pub(crate) fn line(self, files: &Entity<Files>, enabled: bool, cx: &App) -> MenuLine {
-        self.line_as(self.label(), files, enabled, cx)
+        self.line_as(self.label().get(), files, enabled, cx)
     }
 
     /// Its line in a menu that says more precisely what it does here.

@@ -1,6 +1,7 @@
 //! The user's own color schemes: one JSON file each in `themes` below the data folder. A file
 //! names the built-in scheme it starts from and the colors that differ.
 
+use crate::strings;
 use std::{
     fs::{self, OpenOptions},
     io::{self, Write as _},
@@ -14,8 +15,6 @@ use super::palette::{BUILT_IN, Palette};
 
 /// The folder of the files, below the data folder.
 const FOLDER: &str = "themes";
-/// What a new file is called; with a number if that is taken.
-const NEW_NAME: &str = "eigenes";
 
 /// Why a file is not a color scheme.
 #[derive(Debug, thiserror::Error)]
@@ -112,11 +111,13 @@ impl OwnSchemes {
         let text = self.template(scheme);
         let folder = data.join(FOLDER);
         fs::create_dir_all(&folder)?;
+        // With a number behind it if the name is taken.
+        let new_name = strings::OWN_SCHEME_NAME.get();
         let mut number = 1;
         loop {
             let name = match number {
-                1 => NEW_NAME.to_owned(),
-                number => format!("{NEW_NAME}-{number}"),
+                1 => new_name.to_owned(),
+                number => format!("{new_name}-{number}"),
             };
             let path = folder.join(format!("{name}.json"));
             match OpenOptions::new().write(true).create_new(true).open(&path) {

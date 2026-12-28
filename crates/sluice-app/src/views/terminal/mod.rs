@@ -16,7 +16,9 @@ use sluice_core::{KeyPress, RemotePath, TerminalSize};
 
 use super::keys::TerminalKey;
 use crate::{
-    components::{ActionButton, ButtonKind, GridContent, GridGeometry, OpenMenu, terminal_grid},
+    components::{
+        ActionButton, ButtonKind, GridContent, GridGeometry, OpenMenu, said, terminal_grid,
+    },
     model::{Catalog, Screen, Session, ShellStatus, Terminal, Went},
     strings, theme,
 };
@@ -201,22 +203,22 @@ impl TerminalView {
         let terminal = self.terminal.read(cx);
         if *terminal.status() == ShellStatus::Closed && !terminal.connected(cx) {
             let note = strings::SHELL_NOT_CONNECTED;
-            return Some(cover.text_color(muted).child(note).into_any_element());
+            return Some(cover.text_color(muted).child(said(note)).into_any_element());
         }
         match terminal.status() {
             ShellStatus::Closed | ShellStatus::Opening => Some(
                 cover
                     .text_color(muted)
-                    .child(strings::SHELL_OPENING)
+                    .child(said(strings::SHELL_OPENING))
                     .into_any_element(),
             ),
             ShellStatus::Failed(reason) => {
                 let reason = reason.clone();
-                let retry = Self::restart_button("shell-retry", strings::RETRY, cx);
+                let retry = Self::restart_button("shell-retry", strings::RETRY.get(), cx);
                 Some(
                     cover
                         .items_start()
-                        .child(reason)
+                        .child(said(reason))
                         .child(retry)
                         .into_any_element(),
                 )
@@ -244,7 +246,7 @@ impl TerminalView {
             return None;
         }
         let muted = theme::current(cx).colors.muted;
-        let again = Self::restart_button("shell-new", strings::SHELL_NEW, cx);
+        let again = Self::restart_button("shell-new", strings::SHELL_NEW.get(), cx);
         Some(
             div()
                 .flex_shrink_0()
@@ -252,7 +254,7 @@ impl TerminalView {
                 .items_center()
                 .gap(px(10.))
                 .pt(px(6.))
-                .child(div().text_color(muted).child(strings::SHELL_ENDED))
+                .child(said(strings::SHELL_ENDED).text_color(muted))
                 .child(again)
                 .into_any_element(),
         )

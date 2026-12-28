@@ -4,14 +4,16 @@ use std::path::PathBuf;
 
 use gpui_kit::{
     AnyElement, Context, InteractiveElement as _, IntoElement as _, ParentElement as _,
-    PathPromptOptions, StatefulInteractiveElement as _, Styled as _, base::TestSupportExt as _,
-    div, px,
+    PathPromptOptions, Styled as _, base::TestSupportExt as _, div, px,
 };
 use sluice_core::Protocol;
 
-use super::{Servers, advanced::about_advanced, draft::LoginChoice, form::Form};
+use super::{Servers, draft::LoginChoice, form::Form};
+use crate::components::{GUTTER, Scrolled};
 use crate::{
-    components::{ActionButton, ButtonKind, CheckRow, Segmented, TextField, form_row, path_box},
+    components::{
+        ActionButton, ButtonKind, CheckRow, Segmented, TextField, form_row, path_box, told,
+    },
     strings, theme,
 };
 
@@ -84,13 +86,13 @@ impl Servers {
     }
 
     fn login_row(&self, cx: &mut Context<Self>) -> AnyElement {
-        let mut choices = vec![(Way::Password, strings::LOGIN_PASSWORD)];
+        let mut choices = vec![(Way::Password, strings::LOGIN_PASSWORD.get())];
         // Keys belong to SSH.
         if self.form.protocol == Protocol::Sftp {
-            choices.push((Way::KeyFile, strings::LOGIN_KEY));
-            choices.push((Way::Agent, strings::LOGIN_AGENT));
+            choices.push((Way::KeyFile, strings::LOGIN_KEY.get()));
+            choices.push((Way::Agent, strings::LOGIN_AGENT.get()));
         }
-        choices.push((Way::Ask, strings::LOGIN_ASK));
+        choices.push((Way::Ask, strings::LOGIN_ASK.get()));
         let chosen = match (self.form.login, self.form.ask) {
             (LoginChoice::KeyFile, _) => Way::KeyFile,
             (LoginChoice::Agent, _) => Way::Agent,
@@ -119,8 +121,8 @@ impl Servers {
             LoginChoice::Agent => Some(self.agent_rows(cx)),
             LoginChoice::KeyFile => Some(chosen_path(
                 "choose-key",
-                strings::LOGIN_KEY,
-                (self.form.key.as_ref(), strings::NO_KEY_FILE),
+                strings::LOGIN_KEY.get(),
+                (self.form.key.as_ref(), strings::NO_KEY_FILE.get()),
                 (false, |form, path| form.key = Some(path)),
                 cx,
             )),
@@ -141,8 +143,8 @@ impl Servers {
     fn folder_rows(&self, cx: &mut Context<Self>) -> [AnyElement; 2] {
         let local = chosen_path(
             "choose-local-dir",
-            strings::FIELD_LOCAL_DIR,
-            (self.form.local_dir.as_ref(), strings::HOME_FOLDER),
+            strings::FIELD_LOCAL_DIR.get(),
+            (self.form.local_dir.as_ref(), strings::HOME_FOLDER.get()),
             (true, |form, path| form.local_dir = Some(path)),
             cx,
         );
@@ -177,8 +179,8 @@ impl Servers {
         Self::ticked_rows(
             (
                 "live-server",
-                strings::LIVE_SERVER,
-                strings::LIVE_SERVER_NOTE,
+                strings::LIVE_SERVER.get(),
+                strings::LIVE_SERVER_NOTE.get(),
             ),
             self.form.ticks.production,
             |form| &mut form.ticks.production,
@@ -193,17 +195,20 @@ impl Servers {
         let name = TextField::new("name", strings::FIELD_NAME, &form.name).in_row();
         let mut rows = vec![name.into_any_element(), self.group_row(cx)];
         rows.extend(self.look_rows(cx));
-        let protocols = form.protocols.element("protocol");
+        let protocols = form.protocols.element("protocol", strings::FIELD_PROTOCOL);
         rows.push(form_row(strings::FIELD_PROTOCOL, protocols));
         if form.protocol == Protocol::Ftp {
-            let warning = div().id("ftp-warning").test_support();
-            let warning = warning.text_color(bad).child(strings::FTP_WARNING);
+            let warning = told(div().id("ftp-warning"), strings::FTP_WARNING);
+            let warning = warning
+                .text_color(bad)
+                .child(strings::FTP_WARNING)
+                .test_support();
             rows.push(warning.into_any_element());
         }
         rows.extend(self.live_rows(cx));
         rows.push(self.address_row());
-        let error = form.error.filter(|error| !about_advanced(error));
-        rows.extend(error.map(|error| form_row("", div().text_color(bad).child(error))));
+        let error = form.error.filter(|error| !error.about_advanced());
+        rows.extend(error.map(|error| form_row("", div().text_color(bad).child(error.text()))));
         let user = TextField::new("user", strings::FIELD_USER, &form.user);
         rows.push(user.in_row().into_any_element());
         rows.push(self.login_row(cx));
@@ -219,19 +224,17 @@ impl Servers {
         let (advanced, error) = self.advanced_rows(cx);
         rows.extend(advanced);
         self.advanced.scroll_to(heading, error);
-        div()
-            .id("server-form")
-            .flex_1()
-            .min_w_0()
-            .min_h_0()
-            .overflow_y_scroll()
-            .track_scroll(&self.advanced.scroll)
+        let column = div()
             .flex()
             .flex_col()
             .gap(px(9.))
             .py(px(1.))
-            .children(rows)
-            .test_support()
+            .pr(px(GUTTER))
+            .children(rows);
+        Scrolled::tracked("server-form", column, &self.advanced.scroll)
+            .flex_1()
+            .min_w_0()
+            .min_h_0()
             .into_any_element()
     }
 }

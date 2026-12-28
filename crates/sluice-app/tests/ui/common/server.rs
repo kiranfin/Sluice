@@ -94,6 +94,8 @@ pub struct FakeServer {
     pub slow_lists: AtomicBool,
     /// Listings fail as if the connection were gone.
     pub lists_fail: AtomicBool,
+    /// How many renames still work before the connection is gone.
+    pub renames_left: AtomicUsize,
     /// How many transfers have copied a file.
     pub copies: AtomicUsize,
     /// Logins do not end before [`FakeServer::release`].
@@ -124,6 +126,7 @@ impl Default for FakeServer {
             queued: AtomicBool::new(false),
             slow_lists: AtomicBool::new(false),
             lists_fail: AtomicBool::new(false),
+            renames_left: AtomicUsize::new(usize::MAX),
             copies: AtomicUsize::new(0),
             slow_login: AtomicBool::new(false),
             shells: Shells::default(),
@@ -430,7 +433,14 @@ impl RemoteFs for FakeFiles {
 
     fn rename(&self, from: RemotePath, to: RemotePath) -> Pending<()> {
         let server = self.server.clone();
-        Box::pin(async move { server.rename(from.as_str(), to.as_str()) })
+        Box::pin(async move {
+            let left = &server.renames_left;
+            left.try_update(Ordering::SeqCst, Ordering::SeqCst, |left| {
+                left.checked_sub(1)
+            })
+            .map_err(|_| RemoteError::Disconnected)?;
+            server.rename(from.as_str(), to.as_str())
+        })
     }
 
     fn delete(&self, path: RemotePath) -> Pending<()> {

@@ -45,7 +45,10 @@ impl PreviewView {
         let view = cx.entity();
         let fit = Segmented::new(
             "preview-zoom-to",
-            &[(None, strings::FIT), (Some(100), strings::ACTUAL_SIZE)],
+            &[
+                (None, strings::FIT.get()),
+                (Some(100), strings::ACTUAL_SIZE.get()),
+            ],
             ready.zoom,
             move |zoom, window, cx| view.update(cx, |this, cx| this.zoom_to(zoom, window, cx)),
         );
@@ -53,7 +56,7 @@ impl PreviewView {
             let click = cx.listener(move |this, _, window, cx| this.zoom_step(larger, window, cx));
             IconButton::new(id, icon, label, click).into_any_element()
         };
-        let percent = format!("{:.0} %", stage::scale(ready, room) * 100.);
+        let percent = strings::zoom(stage::scale(ready, room) * 100.);
         vec![
             fit.into_any_element(),
             step("preview-smaller", "minimize", strings::SMALLER_TIP, false),

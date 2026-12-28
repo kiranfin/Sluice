@@ -1,128 +1,129 @@
 //! Texts of comparing, copying and changing files.
 
+use super::{Text, language};
 use sluice_core::NameError;
-use sluice_remote::{DirectWrite, RemoteError};
-
-use super::remote_error;
+use sluice_core::UiLanguage::{English, German};
+use sluice_remote::DirectWrite;
 
 /// Toolbar button.
-pub const UPLOAD_ALL: &str = "Alle hochladen";
+pub const UPLOAD_ALL: Text = Text::new("Alle hochladen", "Upload all");
 /// Toolbar button and menu entry.
-pub const UPLOAD: &str = "Hochladen";
+pub const UPLOAD: Text = Text::new("Hochladen", "Upload");
 /// Toolbar button and menu entry.
-pub const DOWNLOAD: &str = "Herunterladen";
+pub const DOWNLOAD: Text = Text::new("Herunterladen", "Download");
 /// Toolbar button and menu entry.
-pub const RENAME: &str = "Umbenennen";
+pub const RENAME: Text = Text::new("Umbenennen", "Rename");
 /// Toolbar button and menu entry.
-pub const DELETE: &str = "Löschen";
+pub const DELETE: Text = Text::new("Löschen", "Delete");
 /// Toolbar button and menu entry.
-pub const NEW_FOLDER: &str = "Neuer Ordner";
+pub const NEW_FOLDER: Text = Text::new("Neuer Ordner", "New folder");
 /// Status bar when the folders match.
-pub const UP_TO_DATE: &str = "Server ist auf dem neuesten Stand";
+pub const UP_TO_DATE: Text = Text::new("Server ist auf dem neuesten Stand", "Server is up to date");
 /// Status bar when the files match but folders were not looked into.
-pub const FILES_UP_TO_DATE: &str = "Die Dateien hier sind auf dem neuesten Stand";
+pub const FILES_UP_TO_DATE: Text = Text::new(
+    "Die Dateien hier sind auf dem neuesten Stand",
+    "The files here are up to date",
+);
 /// Status bar when the profile links no folders.
-pub const LINK_OFFER: &str = "Verknüpfe diese Ordner, um Änderungen zu sehen.";
+pub const LINK_OFFER: Text = Text::new(
+    "Verknüpfe diese Ordner, um Änderungen zu sehen.",
+    "Link these folders to see changes.",
+);
 /// Status bar button and menu entry.
-pub const LINK_FOLDERS: &str = "Ordner verknüpfen";
+pub const LINK_FOLDERS: Text = Text::new("Ordner verknüpfen", "Link folders");
 /// Status bar while a selection is looked through.
-pub const PREPARING: &str = "Wird vorbereitet …";
+pub const PREPARING: Text = Text::new("Wird vorbereitet …", "Preparing …");
 /// Status bar while files are removed.
-pub const DELETING: &str = "Wird gelöscht …";
+pub const DELETING: Text = Text::new("Wird gelöscht …", "Deleting …");
 /// Shown in a column whose folder does not exist.
-pub const NOT_HERE_YET: &str = "Diesen Ordner gibt es hier noch nicht.";
+pub const NOT_HERE_YET: Text = Text::new(
+    "Diesen Ordner gibt es hier noch nicht.",
+    "This folder doesn't exist here yet.",
+);
 
 /// Delete question.
-pub const DELETE_ON_SERVER: &str = "Auf dem Server gibt es keinen Papierkorb. Das lässt sich \
-    nicht rückgängig machen.";
+pub const DELETE_ON_SERVER: Text = Text::new(
+    "Auf dem Server gibt es keinen Papierkorb. Das lässt sich \
+    nicht rückgängig machen.",
+    "The server has no recycle bin. This can't be undone.",
+);
 /// Delete question.
-pub const DELETE_ON_PC: &str = "Sluice verschiebt die Auswahl in den Windows-Papierkorb.";
+pub const DELETE_ON_PC: Text = Text::new(
+    "Sluice verschiebt die Auswahl in den Windows-Papierkorb.",
+    "Sluice moves the selection to the Windows Recycle Bin.",
+);
 /// Delete button for the server.
-pub const DELETE_FOR_GOOD: &str = "Endgültig löschen";
+pub const DELETE_FOR_GOOD: Text = Text::new("Endgültig löschen", "Delete permanently");
 /// Delete button for this PC.
-pub const TO_BIN: &str = "In den Papierkorb";
+pub const TO_BIN: Text = Text::new("In den Papierkorb", "Move to Recycle Bin");
 /// A file of this PC that could not be thrown away.
-pub const NOT_DISCARDED: &str = "Ließ sich nicht in den Papierkorb legen.";
+pub const NOT_DISCARDED: Text = Text::new(
+    "Ließ sich nicht in den Papierkorb legen.",
+    "Couldn't be moved to the Recycle Bin.",
+);
 /// Name error.
-pub const NAME_TAKEN: &str = "Eine Datei mit diesem Namen gibt es hier schon.";
+pub const NAME_TAKEN: Text = Text::new(
+    "Eine Datei mit diesem Namen gibt es hier schon.",
+    "There is already a file with this name here.",
+);
 /// Overwrite question for a download.
-pub const OVERWRITE_LOCAL: &str = "Auf diesem PC liegt eine neuere Fassung. Wenn du \
-    herunterlädst, gehen deine lokalen Änderungen verloren.";
+pub const OVERWRITE_LOCAL: Text = Text::new(
+    "Auf diesem PC liegt eine neuere Fassung. Wenn du \
+    herunterlädst, gehen deine lokalen Änderungen verloren.",
+    "This PC has a newer version. If you download, your local changes are lost.",
+);
 /// Overwrite question for an upload.
-pub const OVERWRITE_SERVER: &str = "Auf dem Server liegt eine neuere Fassung. Wenn du \
-    hochlädst, gehen die Änderungen dort verloren.";
+pub const OVERWRITE_SERVER: Text = Text::new(
+    "Auf dem Server liegt eine neuere Fassung. Wenn du \
+    hochlädst, gehen die Änderungen dort verloren.",
+    "The server has a newer version. If you upload, the changes there are lost.",
+);
 /// The same where the replaced file is kept.
-pub const OVERWRITE_SERVER_KEPT: &str = "Auf dem Server liegt eine neuere Fassung. Sluice \
-    hebt die Fassung vom Server als frühere Version auf diesem PC auf.";
+pub const OVERWRITE_SERVER_KEPT: Text = Text::new(
+    "Auf dem Server liegt eine neuere Fassung. Sluice \
+    hebt die Fassung vom Server als frühere Version auf diesem PC auf.",
+    "The server has a newer version. Sluice keeps the version of the server on this PC as an \
+     earlier version.",
+);
 /// Overwrite button.
-pub const OVERWRITE: &str = "Überschreiben";
+pub const OVERWRITE: Text = Text::new("Überschreiben", "Overwrite");
 /// Question for folders that take no temporary file.
-const DIRECT_FOLDER: &str = "Der Ordner erlaubt keine Zwischendatei. Sluice kann direkt in \
+const DIRECT_FOLDER: Text = Text::new(
+    "Der Ordner erlaubt keine Zwischendatei. Sluice kann direkt in \
     die Datei schreiben. Bricht die Übertragung dabei ab, bleibt sie unvollständig auf dem \
-    Server.";
+    Server.",
+    "The folder doesn't allow a temporary file. Sluice can write straight into the file. If the \
+     transfer breaks off, the file stays incomplete on the server.",
+);
 /// Question for servers that would leave a temporary file open to more people.
-const DIRECT_PERMISSIONS: &str = "Eine neue Datei wäre für mehr Leute zugänglich als die \
+const DIRECT_PERMISSIONS: Text = Text::new(
+    "Eine neue Datei wäre für mehr Leute zugänglich als die \
     vorhandene, und der Server lässt das nicht ändern. Sluice kann direkt in die vorhandene \
     Datei schreiben, dann bleiben die Rechte erhalten. Bricht die Übertragung dabei ab, \
-    bleibt sie unvollständig auf dem Server.";
+    bleibt sie unvollständig auf dem Server.",
+    "A new file would be open to more people than the existing one, and the server doesn't let \
+     Sluice change that. Sluice can write straight into the existing file, which keeps its \
+     permissions. If the transfer breaks off, the file stays incomplete on the server.",
+);
 /// Button of that question.
-pub const WRITE_DIRECTLY: &str = "Direkt schreiben";
-
-/// Toolbar button and heading.
-pub const TRANSFERS: &str = "Übertragungen";
-/// Column heading.
-pub const COLUMN_FILE: &str = "Datei";
-/// Column heading.
-pub const COLUMN_TARGET: &str = "Ziel";
-/// Column heading.
-pub const COLUMN_PROGRESS: &str = "Fortschritt";
-/// Takes finished transfers off the list.
-pub const CLEAR_FINISHED: &str = "Fertige entfernen";
-/// Empty list of transfers.
-pub const NO_TRANSFERS: &str = "Noch nichts übertragen. Wähle Dateien aus und klicke auf \
-    Hochladen oder Herunterladen.";
-/// Stops every transfer.
-pub const CANCEL_ALL: &str = "Alle abbrechen";
-/// Stops one transfer.
-pub const CANCEL_TRANSFER: &str = "Übertragung abbrechen";
-/// Starts a transfer again.
-pub const RETRY_TRANSFER: &str = "Erneut versuchen";
-/// State of a transfer.
-pub const UPLOADED: &str = "Hochgeladen";
-/// State of a transfer.
-pub const DOWNLOADED: &str = "Heruntergeladen";
-/// State of a transfer.
-pub const WAITING: &str = "Wartet";
-/// State of a transfer after a lost connection.
-pub const RETRYING: &str = "Neuer Versuch …";
-/// State of a transfer.
-pub const CANCELLED: &str = "Abgebrochen";
-/// State of a transfer.
-pub const NEEDS_ANSWER: &str = "Wartet auf dich";
-/// State of a transfer whose connection only the user can open again.
-pub const AWAITING_LOGIN: &str = "Wartet auf Anmeldung";
-/// Why a transfer that waited for a login cannot go on.
-pub const SERVER_GONE: &str = "Der Server ist nicht mehr gespeichert";
-
-/// State of a transfer.
-pub const UPLOADING: &str = "Wird hochgeladen";
-/// State of a transfer.
-pub const DOWNLOADING: &str = "Wird heruntergeladen";
-
-/// How far a transfer is.
-#[must_use]
-pub fn percent(percent: u8) -> String {
-    format!("{percent} %")
-}
+pub const WRITE_DIRECTLY: Text = Text::new("Direkt schreiben", "Write directly");
 
 /// How many entries differ; `files_only` if none of them is a folder.
 #[must_use]
 pub fn changes(count: usize, files_only: bool) -> String {
-    match (count, files_only) {
-        (1, true) => "1 Datei ist neu oder geändert".into(),
-        (1, false) => "1 Ordner ist neu oder geändert".into(),
-        (_, true) => format!("{count} Dateien sind neu oder geändert"),
-        (_, false) => format!("{count} Einträge sind neu oder geändert"),
+    match language() {
+        German => match (count, files_only) {
+            (1, true) => "1 Datei ist neu oder geändert".into(),
+            (1, false) => "1 Ordner ist neu oder geändert".into(),
+            (_, true) => format!("{count} Dateien sind neu oder geändert"),
+            (_, false) => format!("{count} Einträge sind neu oder geändert"),
+        },
+        English => match (count, files_only) {
+            (1, true) => "1 file is new or changed".into(),
+            (1, false) => "1 folder is new or changed".into(),
+            (_, true) => format!("{count} files are new or changed"),
+            (_, false) => format!("{count} items are new or changed"),
+        },
     }
 }
 
@@ -134,12 +135,15 @@ pub fn folder_summary(
     chosen: usize,
     size: Option<&str>,
 ) -> String {
-    let entries = match of {
-        // With a filter, how many of all of them are left.
-        Some(1) => format!("{count} von 1 Eintrag"),
-        Some(all) => format!("{count} von {all} Einträgen"),
-        None if count == 1 => "1 Eintrag".to_owned(),
-        None => format!("{count} Einträge"),
+    let entries = match (language(), of) {
+        (German, Some(1)) => format!("{count} von 1 Eintrag"),
+        (German, Some(all)) => format!("{count} von {all} Einträgen"),
+        (German, None) if count == 1 => "1 Eintrag".to_owned(),
+        (German, None) => format!("{count} Einträge"),
+        (English, Some(1)) => format!("{count} of 1 item"),
+        (English, Some(all)) => format!("{count} of {all} items"),
+        (English, None) if count == 1 => "1 item".to_owned(),
+        (English, None) => format!("{count} items"),
     };
     match (chosen, size) {
         (0, _) => entries,
@@ -151,40 +155,58 @@ pub fn folder_summary(
 /// How many entries are selected.
 #[must_use]
 pub fn selected(count: usize) -> String {
-    format!("{count} ausgewählt")
+    match language() {
+        German => format!("{count} ausgewählt"),
+        English => format!("{count} selected"),
+    }
 }
 
 /// Heading of the delete question.
 #[must_use]
 pub fn delete_title(names: &[String], server: Option<&str>) -> String {
-    let from = server.map_or_else(String::new, |server| format!(" von {server}"));
-    match names {
-        [name] => format!("{name}{from} löschen?"),
-        _ => format!("{} Einträge{from} löschen?", names.len()),
+    match language() {
+        German => {
+            let from = server.map_or_else(String::new, |server| format!(" von {server}"));
+            match names {
+                [name] => format!("{name}{from} löschen?"),
+                _ => format!("{} Einträge{from} löschen?", names.len()),
+            }
+        }
+        English => {
+            let from = server.map_or_else(String::new, |server| format!(" from {server}"));
+            match names {
+                [name] => format!("Delete {name}{from}?"),
+                _ => format!("Delete {} items{from}?", names.len()),
+            }
+        }
     }
 }
 
 /// Heading of the overwrite question.
 #[must_use]
 pub fn overwrite_title(names: &[String]) -> String {
-    match names {
-        [name] => format!("{name} überschreiben?"),
-        _ => format!("{} Dateien überschreiben?", names.len()),
+    match (language(), names) {
+        (German, [name]) => format!("{name} überschreiben?"),
+        (German, _) => format!("{} Dateien überschreiben?", names.len()),
+        (English, [name]) => format!("Overwrite {name}?"),
+        (English, _) => format!("Overwrite {} files?", names.len()),
     }
 }
 
 /// Heading of the question for writing directly.
 #[must_use]
 pub fn direct_title(names: &[String], server: &str) -> String {
-    match names {
-        [name] => format!("{name} auf {server} direkt schreiben?"),
-        _ => format!("{} Dateien auf {server} direkt schreiben?", names.len()),
+    match (language(), names) {
+        (German, [name]) => format!("{name} auf {server} direkt schreiben?"),
+        (German, _) => format!("{} Dateien auf {server} direkt schreiben?", names.len()),
+        (English, [name]) => format!("Write {name} on {server} directly?"),
+        (English, _) => format!("Write {} files on {server} directly?", names.len()),
     }
 }
 
 /// Why writing into the file itself is what is left, and what that risks.
 #[must_use]
-pub fn direct_body(reason: DirectWrite) -> &'static str {
+pub fn direct_body(reason: DirectWrite) -> Text {
     match reason {
         DirectWrite::ClosedFolder => DIRECT_FOLDER,
         DirectWrite::Permissions => DIRECT_PERMISSIONS,
@@ -193,34 +215,21 @@ pub fn direct_body(reason: DirectWrite) -> &'static str {
 
 /// What is wrong with a typed name.
 #[must_use]
-pub fn name_error(error: NameError) -> &'static str {
+pub fn name_error(error: NameError) -> Text {
     match error {
-        NameError::Empty => "Gib einen Namen ein.",
-        NameError::Characters => "Diese Zeichen sind nicht erlaubt: \\ / : * ? \" < > |",
-        NameError::Reserved => "Diesen Namen hat Windows für sich reserviert.",
-        NameError::Trailing => "Der Name darf nicht mit Punkt oder Leerzeichen enden.",
-    }
-}
-
-/// Why a file could not be transferred.
-#[must_use]
-pub fn transfer_error(error: &RemoteError) -> gpui_kit::SharedString {
-    match error {
-        RemoteError::PermissionDenied => "Keine Berechtigung".into(),
-        RemoteError::ServerChanged => "Der Server wurde inzwischen geändert".into(),
-        RemoteError::NotFound => "Gibt es nicht mehr".into(),
-        RemoteError::AlreadyExists => "Dort liegt ein Ordner mit diesem Namen".into(),
-        other => remote_error(other),
-    }
-}
-
-/// Why something on this PC could not be renamed or created.
-#[must_use]
-pub fn local_change_error(error: &std::io::Error) -> String {
-    match error.kind() {
-        std::io::ErrorKind::NotFound => "Gibt es nicht mehr.".into(),
-        std::io::ErrorKind::PermissionDenied => "Keine Berechtigung.".into(),
-        _ => format!("Das hat nicht geklappt: {error}"),
+        NameError::Empty => Text::new("Gib einen Namen ein.", "Enter a name."),
+        NameError::Characters => Text::new(
+            "Diese Zeichen sind nicht erlaubt: \\ / : * ? \" < > |",
+            "These characters are not allowed: \\ / : * ? \" < > |",
+        ),
+        NameError::Reserved => Text::new(
+            "Diesen Namen hat Windows für sich reserviert.",
+            "Windows keeps this name for itself.",
+        ),
+        NameError::Trailing => Text::new(
+            "Der Name darf nicht mit Punkt oder Leerzeichen enden.",
+            "The name can't end with a dot or a space.",
+        ),
     }
 }
 
@@ -228,16 +237,6 @@ pub fn local_change_error(error: &std::io::Error) -> String {
 #[must_use]
 pub fn change_failed(name: &str, reason: &str) -> String {
     format!("{name}: {reason}")
-}
-
-/// Tab of the lower area, with the number of transfers under way.
-#[must_use]
-pub fn transfers_tab(active: usize) -> String {
-    if active == 0 {
-        TRANSFERS.to_owned()
-    } else {
-        format!("{TRANSFERS} ({active})")
-    }
 }
 
 #[cfg(test)]

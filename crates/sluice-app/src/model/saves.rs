@@ -23,6 +23,8 @@ use crate::services::{Changes, FolderWatcher, Noticed};
 
 /// Changes are collected until this long nothing more has happened.
 const QUIET: Duration = Duration::from_millis(500);
+/// How long until the server is asked again for what could not be sent.
+const RETRY: Duration = Duration::from_secs(30);
 
 /// The watched folders of all connected servers.
 pub struct Saves {
@@ -61,31 +63,37 @@ impl Saves {
     }
 
     /// Keeps to the servers that are connected right now, and to what is saved about them.
+    /// A server that is being connected to again keeps what waits for it.
     pub fn follow(
         &mut self,
         connected: Vec<(ServerId, Arc<dyn RemoteFs>)>,
+        coming: &[ServerId],
         cx: &mut Context<Self>,
     ) {
         let ids: Vec<ServerId> = connected.iter().map(|(id, _)| id.clone()).collect();
         let others = ids != self.connected;
         self.connected = ids;
-        let catalog = self.catalog.read(cx);
         let mut wanted = HashMap::new();
         for (id, files) in connected {
-            let server = catalog.server(&id);
-            if let Some(server) = server.filter(|server| server.uploads_on_save()) {
-                wanted.entry(id).or_insert((files, Rules::of(server)));
+            if let Some(rules) = self.rules_of(&id, cx) {
+                wanted.entry(id).or_insert((files, rules));
             }
+        }
+        let mut parked = HashMap::new();
+        for id in coming.iter().filter(|id| !wanted.contains_key(id)) {
+            parked.extend(self.rules_of(id, cx).map(|rules| (id.clone(), rules)));
         }
         let before = self.watched.len();
         self.watched.retain(|id, watched| {
-            let kept = wanted.get(id);
-            kept.is_some_and(|(_, rules)| *rules == watched.rules)
+            watched.parked = parked.contains_key(id);
+            let kept = wanted.get(id).map(|(_, rules)| rules);
+            kept.or_else(|| parked.get(id)) == Some(&watched.rules)
         });
         let mut changed = others || before != self.watched.len();
         for (id, (files, rules)) in wanted {
             if let Some(watched) = self.watched.get_mut(&id) {
-                watched.files = files;
+                watched.connected_with(files);
+                self.wait_for_quiet(&id, cx);
             } else {
                 let watched = self.watch(&id, Watched::new(files, rules), cx);
                 self.watched.insert(id, watched);
@@ -95,6 +103,12 @@ impl Saves {
         if changed {
             cx.notify();
         }
+    }
+
+    /// What `server` wants to have watched, if it wants that.
+    fn rules_of(&self, server: &ServerId, cx: &Context<Self>) -> Option<Rules> {
+        let server = self.catalog.read(cx).server(server)?;
+        server.uploads_on_save().then(|| Rules::of(server))
     }
 
     fn watch(&self, server: &ServerId, mut watched: Watched, cx: &mut Context<Self>) -> Watched {
@@ -112,7 +126,7 @@ impl Saves {
             Err(error) => {
                 tracing::warn!(%error, "a folder cannot be watched");
                 let broken = watched.rules.unreadable();
-                watched.off = Some(broken.map_or(Off::Unwatched, Off::folder));
+                watched.off = Some(broken.unwrap_or(Off::Unwatched));
             }
         }
         watched
@@ -135,7 +149,7 @@ impl Saves {
         cx.spawn(async move |this, cx| {
             let read = cx.background_executor().spawn(async move {
                 match rules.unreadable() {
-                    Some(folder) => Err(folder),
+                    Some(off) => Err(off),
                     None => Ok(rules.read_all()),
                 }
             });
@@ -146,7 +160,7 @@ impl Saves {
                 };
                 match read {
                     Ok(files) => watched.known = Some(files),
-                    Err(folder) => watched.off = Some(Off::folder(folder)),
+                    Err(off) => watched.off = Some(off),
                 }
                 cx.notify();
                 this.wait_for_quiet(&server, cx);
@@ -164,6 +178,7 @@ impl Saves {
         if watched.paused || watched.off.is_some() {
             return;
         }
+        watched.requeue();
         watched.pending.add(noticed);
         self.wait_for_quiet(server, cx);
     }
@@ -190,7 +205,7 @@ impl Saves {
             return;
         };
         let ready = watched.known.is_some() && watched.round.is_none() && watched.off.is_none();
-        if !ready || watched.paused || watched.pending.is_empty() {
+        if !ready || watched.paused || watched.parked || watched.pending.is_empty() {
             return;
         }
         let noticed = std::mem::take(&mut watched.pending);
@@ -205,6 +220,21 @@ impl Saves {
             watched.round = None;
             self.wait_for_quiet(server, cx);
         }
+    }
+
+    /// Looks again at what could not be sent, after a while.
+    fn retry_later(server: ServerId, cx: &mut Context<Self>) -> Task<()> {
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(RETRY).await;
+            let again = |this: &mut Self, cx: &mut Context<Self>| {
+                if let Some(watched) = this.watched.get_mut(&server) {
+                    watched.requeue();
+                    this.wait_for_quiet(&server, cx);
+                }
+            };
+            // Nobody waits for it once the window is gone.
+            this.update(cx, again).ok();
+        })
     }
 
     fn upload_ended(&mut self, server: &ServerId, cx: &mut Context<Self>) {

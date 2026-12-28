@@ -16,9 +16,6 @@ use crate::{
     strings, theme,
 };
 
-/// The second button keeps this width, so that it does not jump when its words change.
-const CLOSE_WIDTH: f32 = 190.;
-
 impl EditorView {
     /// The parts of the footer; a page without text has none.
     pub(super) fn footer(&self, open: &Open, doc: Doc, cx: &Context<Self>) -> Vec<AnyElement> {
@@ -173,12 +170,6 @@ impl EditorView {
                 }
             }),
         );
-        let end = div()
-            .w(px(CLOSE_WIDTH))
-            .flex()
-            .flex_col()
-            .flex_shrink_0()
-            .child(end);
         let mut buttons = vec![save.into_any_element()];
         buttons.extend(upload.map(IntoElement::into_any_element));
         buttons.push(end.into_any_element());

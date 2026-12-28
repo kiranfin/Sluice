@@ -1,6 +1,7 @@
 //! What is typed into the server form, and the profile it becomes.
 
 mod advanced;
+mod error;
 mod login;
 
 use std::path::PathBuf;
@@ -10,8 +11,7 @@ use sluice_core::{
     RemotePath, ServerCommand, ServerIcon, ServerId, ServerProfile, is_web_address,
 };
 
-use crate::strings;
-
+pub(super) use error::FormError;
 pub(super) use login::LoginChoice;
 
 /// The boxes of the form that are ticked for a server.
@@ -143,7 +143,7 @@ impl Draft {
     }
 
     /// The further pairs, each with a name and a usable web address.
-    fn named_pairs(&self) -> Result<Vec<FolderPair>, &'static str> {
+    fn named_pairs(&self) -> Result<Vec<FolderPair>, FormError> {
         let named = |pair: &FolderPair| {
             let folder = RemotePath::parse(&pair.remote);
             let name = match pair.name.trim() {
@@ -161,7 +161,7 @@ impl Draft {
 
     /// The commands to save, without the cards nothing was typed into. A protocol without
     /// commands hides them, so there nothing can be asked about them.
-    fn saved_commands(&self) -> Result<Vec<ServerCommand>, &'static str> {
+    fn saved_commands(&self) -> Result<Vec<ServerCommand>, FormError> {
         let hidden = self.protocol != Protocol::Sftp;
         let mut saved = Vec::new();
         for typed in &self.commands {
@@ -169,8 +169,8 @@ impl Draft {
             match command.check() {
                 Ok(()) => saved.push(command),
                 Err(_) if hidden || blank(&command) => {}
-                Err(CommandError::Incomplete) => return Err(strings::NEED_COMMAND),
-                Err(CommandError::Control) => return Err(strings::BAD_COMMAND),
+                Err(CommandError::Incomplete) => return Err(FormError::Command),
+                Err(CommandError::Control) => return Err(FormError::CommandControl),
             }
         }
         Ok(saved)
@@ -195,11 +195,11 @@ impl Draft {
         &self,
         old: Option<&ServerProfile>,
         next_color: u8,
-    ) -> Result<ServerProfile, &'static str> {
+    ) -> Result<ServerProfile, FormError> {
         let protocol = self.protocol;
         let host = self.host.trim();
         if host.is_empty() {
-            return Err(strings::NEED_HOST);
+            return Err(FormError::Host);
         }
         let port = match self.port.trim() {
             "" => protocol.default_port(),
@@ -207,11 +207,11 @@ impl Draft {
                 .parse()
                 .ok()
                 .filter(|port| *port > 0)
-                .ok_or(strings::NEED_PORT)?,
+                .ok_or(FormError::Port)?,
         };
         let user = self.user.trim();
         if user.is_empty() {
-            return Err(strings::NEED_USER);
+            return Err(FormError::User);
         }
         let name = match self.name.trim() {
             "" => host,
@@ -270,11 +270,11 @@ fn blank(command: &ServerCommand) -> bool {
 }
 
 /// What is typed as a web address: nothing, or one that can be used.
-fn web_address(typed: &str) -> Result<Option<String>, &'static str> {
+fn web_address(typed: &str) -> Result<Option<String>, FormError> {
     match typed.trim() {
         "" => Ok(None),
         address if is_web_address(address) => Ok(Some(address.to_owned())),
-        _ => Err(strings::BAD_WEB_ADDRESS),
+        _ => Err(FormError::WebAddress),
     }
 }
 

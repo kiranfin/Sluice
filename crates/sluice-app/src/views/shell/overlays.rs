@@ -9,22 +9,27 @@ use crate::{
     views::{
         diff::{DiffView, Opener, RestoreShown},
         editor::{EditorEvent, EditorView},
+        overview::{ChangeKeys, Overview},
         search::{Picked, SearchDialog},
-        settings::SettingsDialog,
+        settings::{SettingsDialog, SettingsPage},
         sudo::{SudoDialog, TerminalWanted},
         versions::{Subject, VersionsEvent, VersionsView},
     },
 };
 
 impl Shell {
-    /// The settings and the search, which the window draws and listens to.
+    /// The settings, the search and the overview, which the window draws and listens to.
     pub(super) fn dialogs(
         services: &Services,
         catalog: &Entity<Catalog>,
         transfers: &Entity<Transfers>,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) -> (Entity<SettingsDialog>, Entity<SearchDialog>) {
+    ) -> (
+        Entity<SettingsDialog>,
+        Entity<SearchDialog>,
+        Entity<Overview>,
+    ) {
         let settings = cx.new(|cx| {
             let editor = services.editor.clone();
             SettingsDialog::new(catalog.clone(), transfers.clone(), editor, cx)
@@ -36,7 +41,20 @@ impl Shell {
             this.found(&picked.0, window, cx);
         })
         .detach();
-        (settings, search)
+        (settings, search, Self::overview(window, cx))
+    }
+
+    /// The overview of the keys, which leads to their page of the settings.
+    fn overview(window: &mut Window, cx: &mut Context<Self>) -> Entity<Overview> {
+        let overview = cx.new(|cx| Overview::new(window, cx));
+        cx.observe(&overview, |_, _, cx| cx.notify()).detach();
+        cx.subscribe_in(&overview, window, |this, _, _: &ChangeKeys, window, cx| {
+            this.settings.update(cx, |settings, cx| {
+                settings.show(SettingsPage::Keys, window, cx);
+            });
+        })
+        .detach();
+        overview
     }
 
     /// The editor and what `sudo` asks for, which lies above it.
@@ -180,6 +198,8 @@ impl Shell {
         let settings = settings.then(|| self.settings.clone().into_any_element());
         let search = self.search.read(cx).is_open();
         let search = search.then(|| self.search.clone().into_any_element());
+        let overview = self.overview.read(cx).is_open();
+        let overview = overview.then(|| self.overview.clone().into_any_element());
         let comparison = tab
             .files
             .update(cx, |files, cx| files.comparison(window, cx));
@@ -206,6 +226,7 @@ impl Shell {
             manager,
             settings,
             search,
+            overview,
             server_search,
             preview,
             editor,

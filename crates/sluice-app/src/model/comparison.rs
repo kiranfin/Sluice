@@ -105,6 +105,36 @@ impl Review {
         }
     }
 
+    /// The ticks as they are now, to build on or to come back to.
+    #[must_use]
+    pub fn ticks(&self) -> HashSet<String> {
+        self.ticked.clone()
+    }
+
+    /// The ticks as a pull over their column leaves them: the shown line it was pressed on
+    /// changes, and every line up to the one it reaches follows it. The others, and all of
+    /// them without a line `reached`, are as `before`.
+    pub fn sweep_ticks(&mut self, before: &HashSet<String>, reached: Option<(usize, usize)>) {
+        let first = reached.and_then(|(from, _)| self.line(from));
+        let tick = first.is_some_and(|line| !before.contains(&line.path));
+        let reached = reached.filter(|_| first.is_some());
+        let lines = self.shown.iter().enumerate();
+        for (index, &line) in lines {
+            let path = &self.differences[line].path;
+            let touched =
+                reached.is_some_and(|(from, to)| (from.min(to)..=from.max(to)).contains(&index));
+            let ticked = if touched { tick } else { before.contains(path) };
+            if self.under_way.contains(path) {
+                continue;
+            }
+            if ticked {
+                self.ticked.insert(path.clone());
+            } else {
+                self.ticked.remove(path);
+            }
+        }
+    }
+
     /// The shown lines the tick for all covers: what is new or changed and not under way.
     /// Gives how many of them are ticked and how many there are.
     #[must_use]

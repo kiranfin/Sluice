@@ -5,7 +5,7 @@ use gpui_kit::{
     SharedString, Styled as _, div, px,
 };
 
-use super::icon::icon;
+use super::{icon::icon, said::said};
 use crate::theme;
 
 /// The first line of a panel.
@@ -61,7 +61,7 @@ pub fn panel(
         .px(px(14.))
         .text_size(px(12.))
         .text_color(c.muted)
-        .child(foot.into());
+        .child(said(foot));
     div()
         .id(id)
         .size_full()

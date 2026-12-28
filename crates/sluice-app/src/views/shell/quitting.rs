@@ -72,7 +72,7 @@ impl Shell {
             reasons.push(strings::close_while_transferring(transfers));
         }
         if self.is_changing(cx) {
-            reasons.push(strings::CLOSE_WHILE_CHANGING.to_owned());
+            reasons.push(strings::CLOSE_WHILE_CHANGING.into());
         }
         let unsent: Vec<&str> = self.edits.read(cx).unsent().map(Edit::name).collect();
         if !unsent.is_empty() {

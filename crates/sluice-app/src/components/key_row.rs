@@ -2,8 +2,11 @@
 
 use gpui_kit::{
     AnyElement, App, ClickEvent, ElementId, InteractiveElement as _, IntoElement,
-    ParentElement as _, SharedString, Styled as _, Window, base::Button, div,
-    prelude::FluentBuilder as _, px,
+    ParentElement as _, SharedString, Styled as _, Window,
+    base::{Button, TestSupportExt as _},
+    div,
+    prelude::FluentBuilder as _,
+    px,
 };
 
 use crate::theme;
@@ -20,6 +23,18 @@ pub enum KeyState {
     Fixed(SharedString),
 }
 
+/// What stands above a group of lines.
+pub fn key_heading(text: impl Into<SharedString>, cx: &App) -> AnyElement {
+    div()
+        .flex_shrink_0()
+        .pt(px(6.))
+        .pb(px(2.))
+        .text_size(px(12.))
+        .text_color(theme::current(cx).colors.muted)
+        .child(text.into())
+        .into_any_element()
+}
+
 /// A line that calls `on_click` when its keys are clicked. Fixed keys cannot be.
 pub fn key_row(
     id: impl Into<ElementId>,
@@ -32,6 +47,8 @@ pub fn key_row(
     let label: SharedString = label.into();
     let keys = match state {
         KeyState::Fixed(text) => div()
+            .id(id)
+            .test_support()
             .px(px(8.))
             .text_color(c.muted)
             .child(text)

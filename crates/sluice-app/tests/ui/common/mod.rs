@@ -11,10 +11,16 @@ mod runs;
 mod searches;
 pub mod server;
 mod shells;
+mod spoken;
 pub mod sudo;
 mod watch;
 
-use std::{fs, path::PathBuf, sync::Arc, time::Duration};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    sync::Arc,
+    time::Duration,
+};
 
 use desktop::{FakeBin, FakeEditor};
 pub use fakes::{FakeConnector, MemorySecrets};
@@ -27,7 +33,7 @@ use gpui_kit::{
 };
 use server::FakeServer;
 use sluice_app::{app, services::Services, views::Shell};
-use sluice_core::{ServerId, Store};
+use sluice_core::{ServerId, Store, UiLanguage};
 pub use watch::FakeWatcher;
 
 pub const PASSWORD: &str = "made-up-password";
@@ -58,6 +64,8 @@ pub struct World {
     pub bin: Arc<FakeBin>,
     pub editor: Arc<FakeEditor>,
     pub watcher: Arc<FakeWatcher>,
+    /// What Windows speaks. German, so that the tests do not depend on the PC.
+    pub windows_speaks: UiLanguage,
 }
 
 impl World {
@@ -71,6 +79,7 @@ impl World {
             bin: Arc::default(),
             editor: Arc::default(),
             watcher: Arc::default(),
+            windows_speaks: UiLanguage::German,
         }
     }
 
@@ -183,6 +192,7 @@ impl World {
             user: "kiran".into(),
             home: self.folder.0.join("home"),
             draw_program: env!("CARGO_BIN_EXE_sluice-app").into(),
+            system_language: self.windows_speaks,
         };
         cx.update(app::init);
         // Inside the same root as the real window, which is what keeps Tab in a dialog.
@@ -194,6 +204,22 @@ impl World {
         app.settle();
         app
     }
+}
+
+/// Whether any file below `folder` contains `text`.
+pub fn written(folder: &Path, text: &str) -> bool {
+    fs::read_dir(folder).unwrap().any(|entry| {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            return written(&path, text);
+        }
+        String::from_utf8_lossy(&fs::read(path).unwrap()).contains(text)
+    })
+}
+
+/// Where the icon and name of row `row` of a list are, which carry it.
+pub fn name_of(list: &'static str, row: usize) -> gpui_kit::ElementId {
+    gpui_kit::ElementId::from((gpui_kit::ElementId::from((list, row)), "name"))
 }
 
 /// The running app of a test.

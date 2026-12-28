@@ -4,10 +4,7 @@ use gpui_kit::{Context, Window};
 use secrecy::SecretString;
 use sluice_core::{Login, Protocol, ServerId, ServerProfile};
 
-use super::{
-    Servers,
-    advanced::{Reveal, about_advanced},
-};
+use super::{Servers, advanced::Reveal};
 use crate::strings;
 
 impl Servers {
@@ -26,7 +23,7 @@ impl Servers {
             Ok(profile) => profile,
             Err(error) => {
                 self.form.error = Some(error);
-                if about_advanced(error) {
+                if error.about_advanced() {
                     self.advanced.open(Reveal::Error);
                 }
                 cx.notify();

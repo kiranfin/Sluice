@@ -32,17 +32,17 @@ fn keep_or_not(label: &'static str, save: Answer, discard: Answer) -> Vec<Button
     let back = ButtonKind::Secondary;
     vec![
         ("dialog-confirm", label, main, save),
-        ("dialog-discard", strings::DISCARD, danger, discard),
-        ("dialog-cancel", strings::RESUME, back, Answer::Back),
+        ("dialog-discard", strings::DISCARD.get(), danger, discard),
+        ("dialog-cancel", strings::RESUME.get(), back, Answer::Back),
     ]
 }
 
 pub(super) fn unsaved(name: &str, live: bool) -> Wording {
     Wording {
         title: strings::unsaved_text_title(name),
-        body: vec![strings::UNSAVED_TEXT_BODY.to_owned()],
+        body: vec![strings::UNSAVED_TEXT_BODY.into()],
         buttons: keep_or_not(
-            strings::SAVE_AND_CLOSE,
+            strings::SAVE_AND_CLOSE.get(),
             Answer::SaveAndClose,
             Answer::Discard,
         ),
@@ -53,9 +53,9 @@ pub(super) fn unsaved(name: &str, live: bool) -> Wording {
 pub(super) fn several(count: usize) -> Wording {
     Wording {
         title: strings::unsaved_files_title(count),
-        body: vec![strings::UNSAVED_FILES_BODY.to_owned()],
+        body: vec![strings::UNSAVED_FILES_BODY.into()],
         buttons: keep_or_not(
-            strings::SAVE_ALL_AND_CLOSE,
+            strings::SAVE_ALL_AND_CLOSE.get(),
             Answer::SaveAll,
             Answer::DiscardAll,
         ),
@@ -68,11 +68,11 @@ pub(super) fn unmappable(missing: &[char]) -> Wording {
     let (main, label) = (ButtonKind::Primary, strings::USE_UTF8);
     let back = ButtonKind::Secondary;
     Wording {
-        title: strings::UNMAPPABLE_TITLE.to_owned(),
-        body: vec![strings::unmappable(missing), strings::UTF8_MEANS.to_owned()],
+        title: strings::UNMAPPABLE_TITLE.into(),
+        body: vec![strings::unmappable(missing), strings::UTF8_MEANS.into()],
         buttons: vec![
-            ("dialog-confirm", label, main, Answer::Utf8),
-            ("dialog-cancel", strings::BACK, back, Answer::Back),
+            ("dialog-confirm", label.get(), main, Answer::Utf8),
+            ("dialog-cancel", strings::BACK.get(), back, Answer::Back),
         ],
         live: false,
     }
@@ -83,16 +83,21 @@ pub(super) fn changed(name: &str) -> Wording {
     let back = ButtonKind::Secondary;
     Wording {
         title: strings::outside_title(name),
-        body: vec![strings::OUTSIDE_BODY.to_owned()],
+        body: vec![strings::OUTSIDE_BODY.into()],
         buttons: vec![
-            ("dialog-confirm", strings::KEEP_BOTH, main, Answer::KeepBoth),
+            (
+                "dialog-confirm",
+                strings::KEEP_BOTH.get(),
+                main,
+                Answer::KeepBoth,
+            ),
             (
                 "dialog-discard",
-                strings::OVERWRITE,
+                strings::OVERWRITE.get(),
                 danger,
                 Answer::Overwrite,
             ),
-            ("dialog-cancel", strings::CANCEL, back, Answer::Back),
+            ("dialog-cancel", strings::CANCEL.get(), back, Answer::Back),
         ],
         live: false,
     }

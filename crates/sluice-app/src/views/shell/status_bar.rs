@@ -2,13 +2,14 @@
 
 use gpui_kit::{
     AnyElement, App, Context, Div, InteractiveElement as _, IntoElement as _, ParentElement as _,
-    Rgba, Role, StatefulInteractiveElement as _, Styled as _, base::TestSupportExt as _, div, px,
+    Rgba, Role, Stateful, StatefulInteractiveElement as _, Styled as _, base::TestSupportExt as _,
+    div, prelude::FluentBuilder as _, px,
 };
 use sluice_core::{Protocol, TimeLeft};
 
 use super::{Shell, queue};
 use crate::{
-    components::{connection_dot, live_chip, root_known},
+    components::{connection_dot, live_chip, root_known, told},
     format,
     model::Phase,
     strings, theme,
@@ -25,12 +26,15 @@ pub(super) fn part() -> Div {
 }
 
 /// How safe the way to the server is.
-fn safety(protocol: Protocol, bad: Rgba) -> Div {
-    match protocol {
-        Protocol::Sftp => part().child(strings::SAFE_SFTP),
-        Protocol::Ftps => part().child(strings::SAFE_FTPS),
-        Protocol::Ftp => part().text_color(bad).child(strings::HOW_FTP),
-    }
+fn safety(protocol: Protocol, bad: Rgba) -> Stateful<Div> {
+    let text = match protocol {
+        Protocol::Sftp => strings::SAFE_SFTP,
+        Protocol::Ftps => strings::SAFE_FTPS,
+        Protocol::Ftp => strings::HOW_FTP,
+    };
+    told(part().id("safety"), text)
+        .when(protocol == Protocol::Ftp, |this| this.text_color(bad))
+        .child(text)
 }
 
 /// A piece that gives its room away before any other when the window is narrow.
@@ -50,8 +54,8 @@ impl Shell {
                 || strings::connected_to(&server.host),
                 |jump| strings::connected_via(&server.host, jump),
             ),
-            (Phase::Connecting, _) => strings::CONNECTING.to_owned(),
-            _ => strings::NOT_CONNECTED.to_owned(),
+            (Phase::Connecting, _) => strings::CONNECTING.into(),
+            _ => strings::NOT_CONNECTED.into(),
         };
         let how = server.map(|server| safety(server.protocol, bad));
         let words = div()
@@ -141,7 +145,7 @@ impl Shell {
         let server = transfers.login_needed()?.clone();
         let text = strings::awaiting_login(transfers.awaiting_login());
         let color = theme::current(cx).colors.status_changed;
-        let log_in = queue::tool("status-log-in", strings::LOG_IN).on_click(
+        let log_in = queue::tool("status-log-in", strings::LOG_IN.get()).on_click(
             cx.listener(move |this, _, window, cx| this.log_in_again(&server, window, cx)),
         );
         let words = div()

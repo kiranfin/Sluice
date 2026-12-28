@@ -1,7 +1,6 @@
 //! What each command needs, what it does, and the menu of the right mouse button.
 
 use gpui_kit::{App, Context, Window};
-use sluice_core::EntryKind;
 
 use super::{
     super::Files, super::column::ColumnView, super::copy::Sending, super::side::Side, Command,
@@ -31,7 +30,7 @@ impl Files {
             Command::SelectAll => !column.shown().is_empty(),
             Command::Deselect => selected > 0,
             Command::Preview => self.previewable(cx).is_some(),
-            Command::Edit => !self.editable(cx).is_empty(),
+            Command::Edit => self.can_edit(cx),
             Command::FollowLog => self.followable(cx).is_some(),
             // It only reads, so it need not wait for a change to end.
             Command::SearchServer => self.search_folder(cx).is_some(),
@@ -42,9 +41,9 @@ impl Files {
             Command::Upload => from == Some(Side::Local) && self.can_send(Side::Remote, cx),
             Command::Download => from == Some(Side::Remote) && self.can_send(Side::Local, cx),
             Command::Unpack => self.unpackable(cx).is_some(),
-            Command::Pack => self.packable(cx).is_some(),
+            Command::Pack => self.picked_on_server(cx).is_some(),
             Command::Rename => selected == 1,
-            Command::Delete => selected > 0,
+            Command::Move | Command::Delete => selected > 0,
             Command::Permissions => self.has_rights_to_change(cx),
             Command::NewFolder => {
                 matches!(column.listing(), Listing::Ready | Listing::Missing)
@@ -59,7 +58,9 @@ impl Files {
 
     /// How many entries "upload all" would send.
     pub(crate) fn pending_count(&self, cx: &App) -> usize {
-        self.joined(cx).map_or(0, |_| self.pending(cx).len())
+        let local = self.column(Side::Local, cx).read(cx);
+        let uploadable = local.differing().uploadable;
+        self.joined(cx).map_or(0, |_| uploadable)
     }
 
     /// Does it, unless it is not possible right now.
@@ -78,6 +79,7 @@ impl Files {
                         .update(cx, |view, cx| view.start_rename(window, cx));
                 }
             }
+            Command::Move => self.ask_move_to(window, cx),
             Command::Delete => self.ask_delete(cx),
             Command::Permissions => self.ask_permissions(window, cx),
             Command::TerminalHere => self.open_terminal_here(cx),
@@ -118,7 +120,7 @@ impl Files {
         if let Some((side, from, entries)) = self.selection(cx)
             && let Some(into) = self.place(side.other(), cx)
         {
-            self.copy(&from, entries, &into, cx);
+            self.copy(&from, entries.to_vec(), &into, cx);
         }
     }
 
@@ -138,7 +140,7 @@ impl Files {
         }
         let mut lines = vec![Command::Preview.line(&view, true, cx)];
         if self.selects_vector(cx) {
-            lines.push(Command::Edit.line_as(strings::EDIT_AS_TEXT, &view, edit, cx));
+            lines.push(Command::Edit.line_as(strings::EDIT_AS_TEXT.get(), &view, edit, cx));
         }
         lines
     }
@@ -174,6 +176,7 @@ impl Files {
         lines.extend([
             MenuLine::Separator,
             line(Command::Rename),
+            line(Command::Move),
             line(Command::Delete),
             MenuLine::Separator,
             line(Command::NewFolder),
@@ -216,7 +219,7 @@ impl Files {
             strings::COPY_PATH
         };
         let command = Command::CopyPath;
-        let mut lines = vec![command.line_as(label, &view, self.can(command, cx), cx)];
+        let mut lines = vec![command.line_as(label.get(), &view, self.can(command, cx), cx)];
         // Offered only where a pair names a web address.
         if self.web_address(cx).is_some() {
             let command = Command::CopyWeb;
@@ -227,8 +230,6 @@ impl Files {
 
     /// Whether everything that differs is a file, for the wording.
     pub(in crate::views::files) fn only_files_pending(&self, cx: &App) -> bool {
-        self.pending(cx)
-            .iter()
-            .all(|entry| entry.kind != EntryKind::Folder)
+        !self.column(Side::Local, cx).read(cx).differing().folders
     }
 }

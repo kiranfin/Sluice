@@ -4,7 +4,7 @@ use gpui_kit::{
     AnyElement, Context, IntoElement as _, ParentElement as _, SharedString, Styled as _, div, px,
 };
 
-use super::{CompareView, Stage};
+use super::{CompareEvent, CompareView, Stage};
 use crate::{
     components::{ActionButton, ButtonKind, icon, state_screen},
     strings, theme,
@@ -14,7 +14,7 @@ impl CompareView {
     pub(super) fn body(&self, cx: &mut Context<Self>) -> AnyElement {
         match &self.stage {
             Stage::Running(scan) => Self::running(scan.seen(), cx),
-            Stage::Failed(reason) => Self::failed(reason.clone(), cx),
+            Stage::Failed(reason) => self.failed(reason.clone(), cx),
             Stage::Done(done) if done.review.is_empty() => Self::equal(done, cx),
             Stage::Done(done) => self.results(done, cx),
         }
@@ -31,7 +31,7 @@ impl CompareView {
 
     fn running((folders, files): (usize, usize), cx: &Context<Self>) -> AnyElement {
         let seen = if folders + files == 0 {
-            strings::PREPARING.to_owned()
+            strings::PREPARING.into()
         } else {
             strings::compare_seen(files, folders)
         };
@@ -47,10 +47,24 @@ impl CompareView {
         )
     }
 
-    fn failed(reason: SharedString, cx: &Context<Self>) -> AnyElement {
+    fn failed(&self, reason: SharedString, cx: &Context<Self>) -> AnyElement {
+        // A login that only the user can make: another try would get the same answer.
+        let lost = self.files.login_is_lost();
         let bad = theme::current(cx).colors.bad;
-        let retry = ActionButton::new("compare-retry", strings::RETRY, ButtonKind::Primary)
-            .on_click(cx.listener(|this, _, window, cx| this.start(window, cx)));
+        let label = if lost {
+            strings::RECONNECT
+        } else {
+            strings::RETRY
+        };
+        let retry = ActionButton::new("compare-retry", label, ButtonKind::Primary).on_click(
+            cx.listener(move |this, _, window, cx| {
+                if lost {
+                    cx.emit(CompareEvent::Reconnect);
+                } else {
+                    this.start(window, cx);
+                }
+            }),
+        );
         let close = Self::close_button("compare-close", ButtonKind::Secondary, cx);
         state_screen(
             "compare-failed",

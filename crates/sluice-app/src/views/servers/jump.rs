@@ -1,13 +1,11 @@
 //! The row of the form that says which saved server to go through.
 
-use gpui_kit::{
-    AnyElement, Context, IntoElement as _, ParentElement as _, Styled as _, Window, div,
-};
+use gpui_kit::{AnyElement, Context, IntoElement as _, Styled as _, Window};
 use sluice_core::{Protocol, ServerId, may_jump_through};
 
 use super::{Servers, advanced::Reveal};
 use crate::{
-    components::{Choice, form_row},
+    components::{Choice, form_row, said},
     strings, theme,
 };
 
@@ -34,7 +32,7 @@ impl Servers {
             .iter()
             .filter(|hop| may_jump_through(saved, this, hop))
             .map(|hop| (Some(hop.id.clone()), hop.name.clone()));
-        let mut options = vec![(None, strings::DIRECT.to_owned())];
+        let mut options = vec![(None, strings::DIRECT.into())];
         options.extend(fitting);
         let chosen = self.form.jump.clone();
         // What is saved stays on screen, so that saving never makes a direct server of it.
@@ -43,7 +41,7 @@ impl Servers {
                 .iter()
                 .any(|(offered, _)| offered.as_ref() == Some(id))
         {
-            let gone = || strings::VIA_REMOVED.to_owned();
+            let gone = || strings::VIA_REMOVED.into();
             let server = saved.iter().find(|server| server.id == *id);
             let name = server.map_or_else(gone, |server| server.name.clone());
             options.push((chosen.clone(), name));
@@ -67,14 +65,13 @@ impl Servers {
         }
         let mut rows = vec![form_row(
             strings::FIELD_VIA,
-            self.form.jumps.element("jump"),
+            self.form.jumps.element("jump", strings::FIELD_VIA),
         )];
         let chosen = self.form.jump.as_ref();
         if let Some(jump) = chosen.and_then(|id| self.catalog.read(cx).server(id)) {
             let muted = theme::current(cx).colors.muted;
-            let note = div()
+            let note = said(strings::via_note(&jump.name))
                 .text_color(muted)
-                .child(strings::via_note(&jump.name))
                 .into_any_element();
             rows.push(form_row("", note));
         }

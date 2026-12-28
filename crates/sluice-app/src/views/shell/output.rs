@@ -154,22 +154,24 @@ impl Shell {
         let (id, command, running) = (run.id, run.command.clone(), run.is_running());
         let empty = run.output.is_empty();
         let first = if running {
-            tool("run-stop", strings::STOP_RUN).on_click(cx.listener(move |this, _, _, cx| {
-                this.running.runs.update(cx, |runs, cx| runs.stop(id, cx));
-            }))
+            tool("run-stop", strings::STOP_RUN.get()).on_click(cx.listener(
+                move |this, _, _, cx| {
+                    this.running.runs.update(cx, |runs, cx| runs.stop(id, cx));
+                },
+            ))
         } else {
             // As it is saved now, should it have been changed since.
             let saved = self.server_commands(cx).iter();
             let current = saved.clone().find(|one| one.id == command.id);
             let command = current.cloned().unwrap_or(command);
             let live = self.tabs.front().session.read(cx).is_live();
-            tool("run-again", strings::RUN_AGAIN)
+            tool("run-again", strings::RUN_AGAIN.get())
                 .enabled(live)
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.run_command(command.clone(), window, cx);
                 }))
         };
-        let copy = tool("run-copy", strings::COPY_OUTPUT)
+        let copy = tool("run-copy", strings::COPY_OUTPUT.get())
             .enabled(!empty)
             .on_click(cx.listener(move |this, _, _, cx| {
                 let runs = this.running.runs.read(cx);
@@ -279,19 +281,21 @@ enum Mood {
 fn state_of(run: &Run, seconds: u64) -> (String, Mood) {
     let said = |text: &str, mood| (text.to_owned(), mood);
     let finish = match &run.state {
-        RunState::Running if run.stopped => return said(strings::STOPPING, Mood::Plain),
+        RunState::Running if run.stopped => return said(strings::STOPPING.get(), Mood::Plain),
         RunState::Running => return (strings::running_for(seconds), Mood::Plain),
-        RunState::Refused(_) => return said(strings::NOT_RUN, Mood::Bad),
+        RunState::Refused(_) => return said(strings::NOT_RUN.get(), Mood::Bad),
         RunState::Ended(finish) => finish,
     };
     match finish {
         Finish::Code(0) => (strings::done_in(seconds), Mood::Good),
-        Finish::Code(_) | Finish::Signal(_) if run.stopped => said(strings::STOPPED, Mood::Care),
+        Finish::Code(_) | Finish::Signal(_) if run.stopped => {
+            said(strings::STOPPED.get(), Mood::Care)
+        }
         Finish::Code(code) => (strings::failed_with(*code), Mood::Bad),
         Finish::Signal(signal) => (strings::ended_by(signal), Mood::Bad),
-        Finish::Unknown if run.stopped => said(strings::STOP_UNSURE, Mood::Care),
-        Finish::Unknown => said(strings::END_UNKNOWN, Mood::Care),
-        Finish::Lost => said(strings::CONNECTION_GONE, Mood::Bad),
-        Finish::NoFolder | Finish::NoCommands => said(strings::NOT_RUN, Mood::Bad),
+        Finish::Unknown if run.stopped => said(strings::STOP_UNSURE.get(), Mood::Care),
+        Finish::Unknown => said(strings::END_UNKNOWN.get(), Mood::Care),
+        Finish::Lost => said(strings::CONNECTION_GONE.get(), Mood::Bad),
+        Finish::NoFolder | Finish::NoCommands => said(strings::NOT_RUN.get(), Mood::Bad),
     }
 }

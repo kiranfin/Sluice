@@ -12,12 +12,12 @@ use super::{
     after::after_choice,
     agent::AgentKeys,
     commands::CommandFields,
-    draft::{Draft, LoginChoice, Ticks},
+    draft::{Draft, FormError, LoginChoice, Ticks},
     folders::PairFields,
     jump::jump_choice,
 };
 use crate::{
-    components::{Choice, FieldEvent, FieldState, field_state},
+    components::{Choice, FieldEvent, FieldState, Hint, field_state},
     strings,
 };
 
@@ -64,7 +64,9 @@ pub(super) struct Form {
     pub(super) shown: Option<ServerProfile>,
     /// The server a new one was duplicated from, whose password it may take over.
     pub(super) copy_of: Option<ServerProfile>,
-    pub(super) error: Option<&'static str>,
+    /// Whether the password of the server in the form is kept by Windows.
+    password_saved: bool,
+    pub(super) error: Option<FormError>,
     /// The form as it was filled, to tell whether something would be lost.
     base: Draft,
     _typing: Vec<Subscription>,
@@ -73,20 +75,20 @@ pub(super) struct Form {
 impl Form {
     pub(super) fn new(window: &mut Window, cx: &mut Context<Servers>) -> Self {
         let mut typing = Vec::new();
-        let mut field = |hint, masked| {
+        let mut field = |hint: Hint, masked| {
             let state = field_state(hint, masked, window, cx);
             typing.push(listen(&state, window, cx));
             state
         };
-        let name = field(strings::NAME_HINT, false);
-        let group = field(strings::NO_GROUP, false);
-        let host = field(strings::HOST_HINT, false);
-        let port = field("22", false);
-        let user = field("", false);
-        let password = field("", true);
-        let remote_dir = field(strings::REMOTE_DIR_HINT, false);
-        let web_address = field(strings::WEB_HINT, false);
-        let ignore = field("", false);
+        let name = field(strings::NAME_HINT.into(), false);
+        let group = field(strings::NO_GROUP.into(), false);
+        let host = field(strings::HOST_HINT.into(), false);
+        let port = field("22".into(), false);
+        let user = field("".into(), false);
+        let password = field("".into(), true);
+        let remote_dir = field(strings::REMOTE_DIR_HINT.into(), false);
+        let web_address = field(strings::WEB_HINT.into(), false);
+        let ignore = field("".into(), false);
         ignore.update(cx, |state, cx| {
             state.set_value(Draft::default().ignore, window, cx);
         });
@@ -103,12 +105,7 @@ impl Form {
             marks: Vec::new(),
             commands: Vec::new(),
             after: None,
-            afters: after_choice(
-                &[(None, strings::NOTHING_AFTER.to_owned())],
-                None,
-                window,
-                cx,
-            ),
+            afters: after_choice(&[(None, strings::NOTHING_AFTER.into())], None, window, cx),
             ignore,
             icon: ServerIcon::default(),
             all_icons: false,
@@ -121,12 +118,13 @@ impl Form {
             agent_key: None,
             agent: AgentKeys::new(window, cx),
             jump: None,
-            jumps: jump_choice(&[(None, strings::DIRECT.to_owned())], None, window, cx),
+            jumps: jump_choice(&[(None, strings::DIRECT.into())], None, window, cx),
             local_dir: None,
             ticks: Ticks::default(),
             editing: None,
             shown: None,
             copy_of: None,
+            password_saved: false,
             error: None,
             base: Draft::default(),
             _typing: typing,

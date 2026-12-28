@@ -9,11 +9,7 @@ mod walk;
 use sluice_core::{LookIn, RemotePath, SearchHit, SearchQuestion};
 use tokio::sync::mpsc;
 
-use crate::{
-    RemoteError,
-    transfer::Pool,
-    wire::{Dialer, Wire},
-};
+use crate::{RemoteError, browse::Browse, transfer::Pool, wire::Dialer};
 
 /// How many reports may wait until the search has to wait too.
 const WAITING_EVENTS: usize = 256;
@@ -77,7 +73,7 @@ impl Searching {
 /// Searches until everything is seen, enough is found or nobody listens any more.
 pub(crate) async fn search<D: Dialer>(
     pool: &Pool<D>,
-    browse: &D::Wire,
+    browse: &Browse<D::Wire>,
     folder: RemotePath,
     question: SearchQuestion,
     events: mpsc::Sender<SearchEvent>,
@@ -87,7 +83,7 @@ pub(crate) async fn search<D: Dialer>(
     } else {
         // Fails only once nobody listens, which the search notices by itself.
         let _ = events.send(SearchEvent::NamesOnly).await;
-        by_listing(browse, folder, &question, &events).await
+        by_listing(pool, browse, folder, &question, &events).await
     };
     if let SearchEnd::Failed(error) = &report.end {
         tracing::warn!(%error, "the search failed");
@@ -96,17 +92,24 @@ pub(crate) async fn search<D: Dialer>(
 }
 
 /// The search without commands, which only sees names.
-async fn by_listing<W: Wire>(
-    wire: &W,
+async fn by_listing<D: Dialer>(
+    pool: &Pool<D>,
+    browse: &Browse<D::Wire>,
     folder: RemotePath,
     question: &SearchQuestion,
     events: &mpsc::Sender<SearchEvent>,
 ) -> SearchReport {
-    if question.look_in == LookIn::Names {
-        return walk::search(wire, folder, question, events).await;
+    let ended = |end| SearchReport { end, refused: 0 };
+    if question.look_in != LookIn::Names {
+        return ended(SearchEnd::NeedsShell);
     }
-    SearchReport {
-        end: SearchEnd::NeedsShell,
-        refused: 0,
+    let wire = match browse.wire(pool.dialer().as_ref()).await {
+        Ok(wire) => wire,
+        Err(error) => return ended(SearchEnd::Failed(error)),
+    };
+    let report = walk::search(wire.as_ref(), folder, question, events).await;
+    if matches!(report.end, SearchEnd::Failed(RemoteError::Disconnected)) {
+        browse.lost(&wire);
     }
+    report
 }

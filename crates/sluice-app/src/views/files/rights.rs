@@ -33,7 +33,7 @@ impl Files {
             return;
         };
         let focus = self.dialog_focus.clone();
-        let view = cx.new(|cx| PermissionsView::new(folder, entries, focus, window, cx));
+        let view = cx.new(|cx| PermissionsView::new(folder, entries.to_vec(), focus, window, cx));
         let events = cx.subscribe(&view, |this, _, event, cx| match event {
             PermissionsEvent::Apply(job, run) => this.change_rights(job.clone(), run.clone(), cx),
             PermissionsEvent::Close => {
@@ -63,7 +63,7 @@ impl Files {
         if let Some(open) = &mut self.permissions {
             open.run = Some(run.clone());
         }
-        self.busy = Some(strings::CHANGING_RIGHTS);
+        self.busy = Some(strings::CHANGING_RIGHTS.get());
         self.note = None;
         self.changing += 1;
         let attempt = self.session.read(cx).attempt();

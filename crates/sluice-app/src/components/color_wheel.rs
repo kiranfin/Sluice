@@ -3,7 +3,7 @@
 use gpui_kit::{
     AnyElement, App, Bounds, BoxShadow, Context, DispatchPhase, Entity, EventEmitter,
     HitboxBehavior, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent,
-    MouseMoveEvent, MouseUpEvent, ParentElement as _, Pixels, Point, Render,
+    MouseMoveEvent, MouseUpEvent, ParentElement as _, Pixels, Point, Render, Role,
     StatefulInteractiveElement as _, Styled as _, Subscription, Window, base::TestSupportExt as _,
     canvas, div, img, linear_color_stop, linear_gradient, point, px,
 };
@@ -175,7 +175,9 @@ impl ColorWheel {
         div()
             .id("accent-brightness")
             .test_support()
+            .role(Role::Slider)
             .aria_label(strings::BRIGHTNESS)
+            .aria_numeric_value(f64::from(self.hsv.value))
             .relative()
             .w(px(TRACK.0))
             .h(px(KNOB))

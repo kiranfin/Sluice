@@ -1,15 +1,15 @@
 //! The page of the shortcuts: click on keys, press others.
 
 use gpui_kit::{
-    AnyElement, App, Context, InteractiveElement as _, IntoElement as _, Keystroke,
-    ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _, div,
-    prelude::FluentBuilder as _, px,
+    AnyElement, App, Context, IntoElement as _, Keystroke, ParentElement as _, SharedString,
+    Styled as _, div, prelude::FluentBuilder as _, px,
 };
 use sluice_core::{Binding, Chord, Shortcuts, Unusable};
 
 use super::SettingsDialog;
+use crate::components::{GUTTER, Scrolled};
 use crate::{
-    components::{ActionButton, ButtonKind, KeyState, key_row},
+    components::{ActionButton, ButtonKind, KeyState, key_heading, key_row},
     strings, theme,
     views::{
         files::Command,
@@ -50,7 +50,7 @@ impl Bound {
             Self::Window(action) => action.label(),
             Self::Files(command) => command.label(),
         };
-        label.trim_end_matches(" …").into()
+        label.get().trim_end_matches(" …").into()
     }
 }
 
@@ -77,9 +77,12 @@ fn fixed(cx: &App) -> impl Iterator<Item = (SharedString, SharedString)> {
         .into_iter()
         .filter(|command| command.has_fixed_keys())
         .filter_map(|command| Some((command.label().into(), command.written(cx)?)));
-    let terminal = TerminalKey::ALL
-        .into_iter()
-        .map(|key| (strings::in_terminal(key.label()), keys::label(&key.keys())));
+    let terminal = TerminalKey::ALL.into_iter().map(|key| {
+        (
+            strings::in_terminal(key.label().get()),
+            keys::label(&key.keys()),
+        )
+    });
     files.chain(terminal)
 }
 
@@ -133,8 +136,8 @@ impl SettingsDialog {
         let state = if self.listening.to == Some(bound) {
             KeyState::Listening(strings::PRESS_KEYS.into())
         } else {
-            match keys::keys_of(&bound.binding(), cx) {
-                Some(chord) => KeyState::Set(keys::label(&chord)),
+            match keys::listed(&bound.binding(), cx) {
+                Some(keys) => KeyState::Set(keys),
                 None => KeyState::Unset(strings::NO_KEYS.into()),
             }
         };
@@ -154,31 +157,20 @@ impl SettingsDialog {
 
     /// Every line of the list: the files, the window and what cannot be changed.
     fn key_lines(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let muted = theme::current(cx).colors.muted;
-        let heading = |text: &'static str| {
-            div()
-                .flex_shrink_0()
-                .pt(px(6.))
-                .pb(px(2.))
-                .text_size(px(12.))
-                .text_color(muted)
-                .child(text)
-                .into_any_element()
-        };
-        let mut lines = vec![heading(strings::KEYS_FOR_FILES)];
+        let mut lines = vec![key_heading(strings::KEYS_FOR_FILES, cx)];
         let mut index = 0;
         let groups = [
             (None, Bound::files().collect::<Vec<_>>()),
             (Some(strings::KEYS_FOR_WINDOW), Bound::window().collect()),
         ];
         for (title, group) in groups {
-            lines.extend(title.map(heading));
+            lines.extend(title.map(|title| key_heading(title, cx)));
             for bound in group {
                 lines.push(self.key_line(index, bound, cx));
                 index += 1;
             }
         }
-        lines.push(heading(strings::KEYS_THAT_STAY));
+        lines.push(key_heading(strings::KEYS_THAT_STAY, cx));
         let others: Vec<_> = fixed(cx).collect();
         for (index, (label, keys)) in others.into_iter().enumerate() {
             let (id, state) = (("fixed-key", index), KeyState::Fixed(keys));
@@ -188,15 +180,12 @@ impl SettingsDialog {
     }
 
     pub(super) fn keys(&self, cx: &mut Context<Self>) -> AnyElement {
-        let list = div()
-            .id("key-list")
-            .flex_1()
-            .min_h_0()
-            .overflow_y_scroll()
-            .pr(px(10.))
+        let column = div()
+            .pr(px(GUTTER))
             .flex()
             .flex_col()
             .children(self.key_lines(cx));
+        let list = Scrolled::column("key-list", column).flex_1().min_h_0();
         let theme = theme::current(cx);
         let (muted, bad) = (theme.colors.muted, theme.colors.bad);
         let refused = self.listening.to.is_some() && self.listening.note.is_some();

@@ -2,8 +2,8 @@
 
 use gpui_kit::{
     App, ClickEvent, ElementId, FontWeight, InteractiveElement as _, IntoElement,
-    ParentElement as _, RenderOnce, Rgba, SharedString, StatefulInteractiveElement as _,
-    Styled as _, Window, base::Button, div, prelude::FluentBuilder as _, px,
+    ParentElement as _, RenderOnce, Rgba, SharedString, StatefulInteractiveElement, Styled as _,
+    Window, base::Button, div, prelude::FluentBuilder as _, px,
 };
 
 use super::icon::{hint, icon};
@@ -24,6 +24,8 @@ pub struct ToolButton {
     icon_only: bool,
     switched_on: bool,
     enabled: bool,
+    /// What has to happen before a grey tool can be used, for its tooltip.
+    why: Option<SharedString>,
     on_click: ClickHandler,
 }
 
@@ -44,6 +46,7 @@ impl ToolButton {
             icon_only: false,
             switched_on: false,
             enabled: true,
+            why: None,
             on_click: Box::new(on_click),
         }
     }
@@ -82,6 +85,24 @@ impl ToolButton {
         self.enabled = enabled;
         self
     }
+
+    /// Says in the tooltip why a disabled tool cannot be used.
+    #[must_use]
+    pub fn why(mut self, why: Option<SharedString>) -> Self {
+        self.why = why;
+        self
+    }
+
+    /// The label with the keys, or with why it cannot be used. Nothing where the label says
+    /// it all.
+    fn tip(&self) -> Option<SharedString> {
+        let label = &self.label;
+        match (&self.why, &self.keys) {
+            (Some(why), _) => Some(format!("{label}: {why}").into()),
+            (None, Some(keys)) => Some(format!("{label} ({keys})").into()),
+            (None, None) => self.icon_only.then(|| label.clone()),
+        }
+    }
 }
 
 /// The number at the end of the main tool.
@@ -110,10 +131,7 @@ impl RenderOnce for ToolButton {
             (true, false, false) => c.text,
         };
         let count = self.count.filter(|_| solid);
-        let tip = match &self.keys {
-            Some(keys) => Some(SharedString::from(format!("{} ({keys})", self.label))),
-            None => self.icon_only.then(|| self.label.clone()),
-        };
+        let tip = self.tip();
         Button::new(self.id)
             .accessibility_label(self.label.clone())
             .focusable(false)
@@ -140,6 +158,7 @@ impl RenderOnce for ToolButton {
             })
             .active(|style| style.opacity(0.8))
             .when_some(tip, |this, tip| this.tooltip(hint(tip)))
+            .when_some(self.why, StatefulInteractiveElement::aria_description)
             .on_click(self.on_click)
             .child(icon(self.icon, ink))
             .when(!self.icon_only, |this| this.child(self.label))

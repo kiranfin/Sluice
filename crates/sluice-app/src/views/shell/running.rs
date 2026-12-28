@@ -11,7 +11,7 @@ use sluice_core::{Protocol, ServerCommand};
 
 use super::{Shell, after_upload::AfterUpload, dock::Lower, output::Shown};
 use crate::{
-    components::{ActionButton, ButtonKind, Dialog, mono_box},
+    components::{ActionButton, ButtonKind, Dialog, mono_box, said},
     model::{Catalog, Phase, Request, Runs, Saves, Session, Transfers},
     services::Services,
     strings, theme,
@@ -154,15 +154,15 @@ impl Shell {
             view.update(cx, |this, cx| this.answer_run(false, window, cx));
         });
         let folder = request.folder.as_ref();
-        let folder = folder.map_or(strings::HOME_ON_SERVER, |folder| folder.as_str());
+        let folder = folder.map_or(strings::HOME_ON_SERVER.get(), |folder| folder.as_str());
         let muted = theme::current(cx).colors.muted;
         let body = div()
             .flex()
             .flex_col()
             .gap(px(8.))
-            .child(div().text_color(muted).child(strings::live_body(&server)))
-            .child(fact(strings::COMMAND_LINE, &request.command.line, cx))
-            .child(fact(strings::COMMAND_FOLDER, folder, cx));
+            .child(said(strings::live_body(&server)).text_color(muted))
+            .child(fact(strings::COMMAND_LINE.get(), &request.command.line, cx))
+            .child(fact(strings::COMMAND_FOLDER.get(), folder, cx));
         let dialog = dialog.width(QUESTION_WIDTH).live(true).child(body);
         Some(dialog.buttons([confirm, cancel]).into_any_element())
     }
@@ -175,7 +175,7 @@ fn fact(name: &'static str, value: &str, cx: &App) -> AnyElement {
         .flex()
         .flex_col()
         .gap(px(3.))
-        .child(div().text_size(px(12.)).text_color(muted).child(name))
+        .child(said(name).text_size(px(12.)).text_color(muted))
         .child(mono_box(value.to_owned(), cx))
         .into_any_element()
 }

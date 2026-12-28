@@ -5,15 +5,16 @@ use gpui_kit::{
     Rgba, StatefulInteractiveElement as _, Styled as _, base::TestSupportExt as _, div, px,
 };
 
-use super::icon::{hint, icon};
+use super::{
+    icon::{hint, icon},
+    said::told,
+};
 use crate::{strings, theme};
 
 /// The chip below a file that is read and written as root.
 pub fn root_mark(id: &'static str, cx: &App) -> AnyElement {
     let changed = theme::current(cx).colors.status_changed;
-    div()
-        .id(id)
-        .aria_label(strings::WITH_ROOT_TIP)
+    told(div().id(id), strings::WITH_ROOT_TIP)
         .flex_shrink_0()
         .flex()
         .items_center()
@@ -35,9 +36,7 @@ pub fn root_mark(id: &'static str, cx: &App) -> AnyElement {
 /// In the status bar: the password for `sudo` is kept.
 pub fn root_known(id: &'static str, cx: &App) -> AnyElement {
     let changed = theme::current(cx).colors.status_changed;
-    div()
-        .id(id)
-        .aria_label(strings::ROOT_KNOWN)
+    told(div().id(id), strings::ROOT_KNOWN)
         .flex_shrink_0()
         .flex()
         .items_center()

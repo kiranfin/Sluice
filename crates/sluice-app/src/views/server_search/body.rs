@@ -1,8 +1,8 @@
 //! Below the search bar: the hits, or what there is to say instead.
 
 use gpui_kit::{
-    AnyElement, App, Context, InteractiveElement as _, IntoElement as _, ParentElement as _,
-    SharedString, Styled as _, div, px,
+    AnyElement, App, Context, InteractiveElement as _, IntoElement as _, ParentElement as _, Role,
+    SharedString, StatefulInteractiveElement as _, Styled as _, div, px,
 };
 use sluice_core::{EntryKind, FileKind, LookIn, SearchHit, SearchQuestion};
 
@@ -19,10 +19,14 @@ impl ServerSearchView {
     pub(super) fn body(&self, cx: &mut Context<Self>) -> AnyElement {
         let content = match &self.stage {
             Stage::Before => self.before(cx),
-            Stage::Lost => {
-                Self::ended_early(strings::SEARCH_LOST, strings::SEARCH_LOST_DETAIL.into(), cx)
+            Stage::Lost if self.found.is_empty() => Self::ended_early(
+                strings::SEARCH_LOST.get(),
+                strings::SEARCH_LOST_DETAIL.into(),
+                cx,
+            ),
+            Stage::Failed(reason) if self.found.is_empty() => {
+                Self::ended_early(strings::SEARCH_FAILED.get(), reason.clone(), cx)
             }
-            Stage::Failed(reason) => Self::ended_early(strings::SEARCH_FAILED, reason.clone(), cx),
             _ if !self.found.is_empty() => self.hits(cx),
             Stage::Running => {
                 let bar = progress_bar(0.4, cx);
@@ -35,16 +39,22 @@ impl ServerSearchView {
                     cx,
                 )
             }
-            Stage::Stopped => {
-                Self::ended_early(strings::SEARCH_LOST_DETAIL, SharedString::default(), cx)
-            }
-            Stage::Done | Stage::Full => self.nothing(cx),
+            Stage::Stopped => Self::ended_early(
+                strings::SEARCH_LOST_DETAIL.get(),
+                SharedString::default(),
+                cx,
+            ),
+            // With hits, the two that could not go on are told below them.
+            Stage::Done | Stage::Full | Stage::Lost | Stage::Failed(_) => self.nothing(cx),
         };
         div()
             .flex_1()
             .min_h_0()
             .flex()
             .flex_col()
+            .id("search-results")
+            .role(Role::Group)
+            .aria_label(strings::SEARCH_SERVER.get())
             .track_focus(&self.list_focus)
             .child(content)
             .into_any_element()

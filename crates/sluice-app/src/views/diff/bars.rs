@@ -23,8 +23,8 @@ impl DiffView {
         let shown = Segmented::new(
             "diff-mode",
             &[
-                (true, strings::SIDE_BY_SIDE),
-                (false, strings::BELOW_EACH_OTHER),
+                (true, strings::SIDE_BY_SIDE.get()),
+                (false, strings::BELOW_EACH_OTHER.get()),
             ],
             self.split,
             move |split, _, cx| view.update(cx, |this, cx| this.put_side_by_side(split, cx)),

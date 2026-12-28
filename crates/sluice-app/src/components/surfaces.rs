@@ -5,7 +5,7 @@ use gpui_kit::{
     SharedString, Styled as _, div, point, px,
 };
 
-use super::code_editor::without_ligatures;
+use super::{code_editor::without_ligatures, said::said};
 use crate::theme;
 
 /// The letters of a terminal, for paths, commands and what programs write.
@@ -40,7 +40,7 @@ pub fn mono_box(text: impl Into<SharedString>, cx: &App) -> AnyElement {
         .rounded(px(9.))
         .bg(c.bg)
         .font_family(MONO)
-        .child(text.into())
+        .child(said(text))
         .into_any_element()
 }
 
@@ -61,10 +61,7 @@ pub fn quoted(
     cx: &App,
 ) -> AnyElement {
     let c = &theme::current(cx).colors;
-    let caption = div()
-        .text_size(px(12.))
-        .text_color(c.muted)
-        .child(caption.into());
+    let caption = said(caption).text_size(px(12.)).text_color(c.muted);
     div()
         .w_full()
         .flex_shrink_0()
@@ -76,6 +73,6 @@ pub fn quoted(
         .rounded(px(9.))
         .bg(c.bg)
         .child(caption)
-        .child(div().text_color(c.text).child(words.into()))
+        .child(said(words).text_color(c.text))
         .into_any_element()
 }

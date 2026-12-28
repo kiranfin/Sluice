@@ -6,8 +6,11 @@ use std::{
     sync::atomic::Ordering,
 };
 
-use crate::common::{self, App, World};
-use gpui_kit::TestAppContext;
+use crate::{
+    common::{self, App, World},
+    helpers,
+};
+use gpui_kit::{ElementId, TestAppContext, test::TestWindowExt as _};
 use sluice_core::Launch;
 
 /// Rows of the server column: the folder first, then the files by name.
@@ -262,4 +265,45 @@ fn changes_of_an_earlier_run_can_be_thrown_away(cx: &mut TestAppContext) {
 
     assert!(!copy.exists());
     assert_eq!(world.server().size(REMOTE), Some(100));
+}
+
+#[gpui_kit::test]
+fn the_note_of_an_edited_file_gives_way_before_its_name(cx: &mut TestAppContext) {
+    let world = world();
+    world.server().add_file("/srv/a.html");
+    let mut app = connected(&world, cx);
+    // So narrow that the name column is as small as it gets.
+    app.resize(820., 760.);
+    let row = helpers::names(&mut app, "remote-files")
+        .iter()
+        .position(|name| name == "a.html")
+        .expect("the file is listed");
+
+    edit(&mut app, &world, row);
+
+    // The test font gives every letter six tenths of the text size.
+    let needed = 6. * 7.8;
+    let name = app.cx.update(|window, _| {
+        let of = |part: &'static str| {
+            let id = ElementId::from((ElementId::from(("remote-files", row)), part));
+            f32::from(window.find(id).bounds().size.width)
+        };
+        // Beside the name stand the icon, two gaps and the note.
+        of("name") - of("note") - 32.
+    });
+    assert!(name >= needed, "the name is cut: {name} of {needed}");
+}
+
+#[gpui_kit::test]
+fn the_search_offers_to_edit_in_another_program(cx: &mut TestAppContext) {
+    let world = world();
+    world.seed("settings.json", r#"{"edit_with":"BuiltIn"}"#);
+    let mut app = connected(&world, cx);
+    app.click(("remote-files", NOTES));
+
+    app.press("ctrl-k");
+    app.cx.update(|window, cx| window.input("programm", cx));
+    app.press("enter");
+
+    assert_eq!(opened(&world).len(), 1);
 }

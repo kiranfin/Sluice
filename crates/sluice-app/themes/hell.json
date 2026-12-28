@@ -5,7 +5,7 @@
   "control": "#171B2617",
   "control-hover": "#171B2626",
   "line": "#E1E5EE",
-  "line-strong": "#9AA2B2",
+  "line-strong": "#808796",
   "text": "#171B26",
   "muted": "#565E6E",
   "selection": "#DFE7FF",
@@ -40,7 +40,7 @@
     "peach": {
       "primary": "#B4470B",
       "primary-ink": "#FFFFFF",
-      "accent": "#B4470B"
+      "accent": "#B1460C"
     }
   }
 }

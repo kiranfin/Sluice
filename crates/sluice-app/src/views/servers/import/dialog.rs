@@ -9,8 +9,9 @@ use gpui_kit::{
 use sluice_core::{ImportedServer, Login, ServerId};
 
 use super::{Offered, Servers};
+use crate::components::{GUTTER, Scrolled};
 use crate::{
-    components::{ActionButton, ButtonKind, CheckRow, Dialog},
+    components::{ActionButton, ButtonKind, CheckRow, Dialog, said},
     strings, theme,
 };
 
@@ -23,7 +24,7 @@ impl Servers {
         let offered = self.offered(cx);
         let count = picking.len();
         let muted = theme::current(cx).colors.muted;
-        let quiet = |text: String| div().text_color(muted).child(text);
+        let quiet = |text: String| said(text).text_color(muted);
         let confirm = ActionButton::new(
             "dialog-confirm",
             strings::import_count(count),
@@ -37,17 +38,17 @@ impl Servers {
         };
         let mut dialog = Dialog::new(strings::IMPORT_TITLE, &self.ask_focus, cancel)
             .width(WIDTH)
-            .child(div().child(strings::IMPORT_INTRO))
+            .child(said(strings::IMPORT_INTRO))
             .child(self.source_list(&offered, picking, cx));
         if offered.filezilla.iter().any(|found| found.locked) {
-            dialog = dialog.child(quiet(strings::LOCKED_WHY.to_owned()));
+            dialog = dialog.child(quiet(strings::LOCKED_WHY.into()));
         }
         if self.found.skipped > 0 {
             dialog = dialog.child(quiet(strings::skipped(self.found.skipped)));
         }
         if !self.found.left_out.is_empty() {
             dialog = dialog
-                .child(quiet(strings::LEFT_OUT.to_owned()))
+                .child(quiet(strings::LEFT_OUT.into()))
                 .child(self.left_out_list(cx));
         }
         let dialog = dialog.buttons([confirm, Self::cancel_button(cx)]);
@@ -72,7 +73,7 @@ impl Servers {
                 &offered.filezilla,
             ),
             (
-                strings::SOURCE_SSH,
+                strings::SOURCE_SSH.get(),
                 self.found.ssh_failed.then_some(strings::SSH_FAILED),
                 &offered.ssh,
             ),
@@ -82,20 +83,20 @@ impl Servers {
                 continue;
             }
             rows.push(source_heading(title, cx));
-            rows.extend(failure.map(|failure| failure_line(source, failure, cx)));
+            rows.extend(failure.map(|failure| failure_line(source, failure.get(), cx)));
             for found in entries {
                 rows.push(self.import_row(index, found, offered, picking, cx));
                 index += 1;
             }
         }
-        div()
-            .id("import-rows")
-            .max_h(px(320.))
-            .overflow_y_scroll()
+        let column = div()
             .p(px(5.))
+            .pr(px(GUTTER))
             .rounded(px(10.))
             .bg(background)
-            .children(rows)
+            .children(rows);
+        Scrolled::column("import-rows", column)
+            .max_h(px(320.))
             .into_any_element()
     }
 
@@ -128,7 +129,7 @@ impl Servers {
             return strings::over(hop.map_or("", |hop| &hop.name));
         }
         if found.locked {
-            strings::LOCKED.to_owned()
+            strings::LOCKED.into()
         } else if offered
             .filezilla
             .iter()
@@ -136,9 +137,9 @@ impl Servers {
         {
             strings::protocol_name(profile.protocol).to_owned()
         } else if matches!(profile.login, Login::KeyFile { .. }) {
-            strings::LOGIN_KEY.to_owned()
+            strings::LOGIN_KEY.into()
         } else {
-            strings::LOGIN_PASSWORD.to_owned()
+            strings::LOGIN_PASSWORD.into()
         }
     }
 
@@ -153,24 +154,24 @@ impl Servers {
                 let why = strings::left_out_reason(&entry.reason);
                 div()
                     .id(("left-out", index))
-                    .test_support()
                     .role(Role::Label)
                     .aria_label(format!("{}: {why}", entry.name))
+                    .aria_value(format!("{}: {why}", entry.name))
+                    .test_support()
                     .flex()
                     .gap(px(8.))
                     .py(px(2.))
                     .child(div().child(entry.name.clone()))
                     .child(div().text_color(colors.muted).child(why))
             });
-        div()
-            .id("left-out")
-            .max_h(px(96.))
-            .overflow_y_scroll()
+        let column = div()
             .px(px(12.))
             .py(px(8.))
             .rounded(px(8.))
             .bg(colors.bg)
-            .children(rows)
+            .children(rows);
+        Scrolled::column("left-out", column)
+            .max_h(px(96.))
             .into_any_element()
     }
 }
@@ -187,9 +188,10 @@ fn failure_line(source: usize, failure: &'static str, cx: &App) -> AnyElement {
     let bad = theme::current(cx).colors.bad;
     div()
         .id(("source-failed", source))
-        .test_support()
         .role(Role::Label)
         .aria_label(failure)
+        .aria_value(failure)
+        .test_support()
         .px(px(8.))
         .pb(px(6.))
         .text_color(bad)

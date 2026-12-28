@@ -126,6 +126,21 @@ fn a_file_the_server_refuses_can_be_tried_again(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_lost_connection_leaves_no_fetched_file_behind(cx: &mut TestAppContext) {
+    let world = world(b"one\n", "two\n");
+    world.server().lost.store(true, Ordering::Relaxed);
+    let mut app = shown(&world, cx);
+    assert!(app.has("diff-retry"));
+    assert_eq!(fetched(&world), 0);
+
+    world.server().lost.store(false, Ordering::Relaxed);
+    app.click("diff-retry");
+    app.wait();
+
+    assert!(app.has("diff-text"));
+}
+
+#[gpui_kit::test]
 fn waiting_for_the_server_can_be_cancelled(cx: &mut TestAppContext) {
     let world = world(b"one\n", "two\n");
     world.server().held.store(true, Ordering::Relaxed);

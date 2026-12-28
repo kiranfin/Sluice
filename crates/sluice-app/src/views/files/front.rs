@@ -47,6 +47,14 @@ impl Files {
         view.focus_handle().clone().focus(window, cx);
     }
 
+    /// Puts the keyboard on the column of `side`, if the layout shows it.
+    pub(crate) fn focus_side(&mut self, side: Side, window: &mut Window, cx: &mut Context<Self>) {
+        if self.visible_sides(cx).contains(&side) {
+            self.activate(side, cx);
+            self.take_keyboard(window, cx);
+        }
+    }
+
     /// Gives the keyboard back to the columns once what lay over them is gone.
     pub(super) fn uncovered(&mut self, cover: Cover, window: &mut Window, cx: &mut Context<Self>) {
         if self.covered == Some(cover) {

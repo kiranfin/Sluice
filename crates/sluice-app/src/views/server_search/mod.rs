@@ -102,7 +102,12 @@ impl ServerSearchView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let field = field_state(strings::SEARCH_NAMES_HINT, false, window, cx);
+        // Its hint depends on what is searched, so it is set here and not by the field.
+        let field = field_state("", false, window, cx);
+        cx.observe_global_in::<strings::Spoken>(window, |this, window, cx| {
+            this.set_look_in(this.look_in, window, cx);
+        })
+        .detach();
         let entered = cx.subscribe_in(&field, window, |this, _, event, window, cx| {
             if matches!(event, FieldEvent::PressEnter { .. }) {
                 this.start(window, cx);
@@ -110,7 +115,7 @@ impl ServerSearchView {
         });
         // A row or button that had the keyboard can go away with the next search.
         cx.on_focus_lost(window, Self::take_keyboard_back).detach();
-        Self {
+        let mut this = Self {
             session,
             place: SearchPlace {
                 server: server.id.clone(),
@@ -134,7 +139,9 @@ impl ServerSearchView {
             shown: false,
             work: None,
             _field_events: entered,
-        }
+        };
+        this.set_look_in(LookIn::Names, window, cx);
+        this
     }
 
     /// Whether it searches this folder of this server.

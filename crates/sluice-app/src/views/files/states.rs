@@ -1,6 +1,8 @@
 //! What fills a column: the list, or why there is none.
 
-use gpui_kit::{AnyElement, Context, IntoElement as _, ParentElement as _, Styled as _, div, px};
+use gpui_kit::{
+    AnyElement, Context, IntoElement as _, ParentElement as _, Styled as _, Window, div, px,
+};
 use sluice_core::ServerId;
 
 use super::{
@@ -14,23 +16,28 @@ use crate::{
 };
 
 impl ColumnView {
-    pub(super) fn body(&self, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn body(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let listing = self.model.read(cx).listing().clone();
         // The row of a new folder needs a list, even in an empty folder.
         if self.adds_folder() && matches!(listing, Listing::Ready | Listing::Missing) {
-            return self.list(cx);
+            return self.list(window, cx);
         }
         match listing {
             Listing::Idle if self.offers_connections(cx) => self.welcome(cx),
             Listing::Idle => notice(strings::NOT_CONNECTED, false, None, cx),
             Listing::Loading => {
-                let text = match self.session.read(cx).phase() {
-                    Phase::Connecting if self.side == Side::Remote => strings::CONNECTING,
-                    _ => strings::LOADING,
+                let phase = self.session.read(cx).phase();
+                let connecting = self.side == Side::Remote && matches!(phase, Phase::Connecting);
+                let text = if connecting {
+                    strings::CONNECTING
+                } else {
+                    strings::LOADING
                 };
-                notice(text, false, None, cx)
+                let offered = connecting || self.model.read(cx).is_slow();
+                let cancel = offered.then(|| self.cancel_wait(connecting, cx));
+                notice(text, false, cancel, cx)
             }
-            Listing::Failed(message) => {
+            Listing::Failed(message) | Listing::Lost(message) => {
                 let ways = match self.session.read(cx).phase() {
                     Phase::Setback(setback) if self.side == Side::Remote => {
                         self.after_setback(*setback, cx)
@@ -51,8 +58,23 @@ impl ColumnView {
                     notice(strings::NOTHING_MATCHES, false, Some(clear), cx)
                 }
             }
-            Listing::Ready => self.list(cx),
+            Listing::Ready => self.list(window, cx),
         }
+    }
+
+    /// Stops waiting for the server or the folder.
+    fn cancel_wait(&self, connecting: bool, cx: &mut Context<Self>) -> AnyElement {
+        let id = self.side.id("local-wait-cancel", "remote-wait-cancel");
+        ActionButton::new(id, strings::CANCEL, ButtonKind::Secondary)
+            .small()
+            .on_click(cx.listener(move |this, _, _, cx| {
+                if connecting {
+                    this.session.update(cx, Session::disconnect);
+                } else {
+                    this.model.update(cx, Column::give_up);
+                }
+            }))
+            .into_any_element()
     }
 
     fn clear_filter(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -126,12 +148,7 @@ impl ColumnView {
     fn lost_connection(&self, cx: &Context<Self>) -> bool {
         match self.session.read(cx).phase() {
             Phase::Failed(_) | Phase::Setback(_) => true,
-            Phase::Connected(_) => matches!(
-                self.model.read(cx).listing(),
-                Listing::Failed(message) if *message == strings::remote_error(
-                    &sluice_remote::RemoteError::Disconnected
-                )
-            ),
+            Phase::Connected(_) => matches!(self.model.read(cx).listing(), Listing::Lost(_)),
             _ => false,
         }
     }

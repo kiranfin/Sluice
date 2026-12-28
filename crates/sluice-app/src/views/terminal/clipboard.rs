@@ -9,7 +9,7 @@ use sluice_core::{paste_asks, pasted_lines};
 
 use super::TerminalView;
 use crate::{
-    components::{ActionButton, ButtonKind, Dialog, mono_box},
+    components::{ActionButton, ButtonKind, Dialog, mono_box, said},
     model::{Screen, ShellStatus},
     strings, theme,
 };
@@ -91,7 +91,7 @@ impl TerminalView {
         }
         let body = div()
             .text_color(theme::current(cx).colors.muted)
-            .child(strings::PASTE_BODY);
+            .child(said(strings::PASTE_BODY));
         let confirm = ActionButton::new("dialog-confirm", strings::PASTE, ButtonKind::Primary)
             .on_click(cx.listener(|this, _, window, cx| this.answer(true, window, cx)));
         let cancel = ActionButton::new("dialog-cancel", strings::CANCEL, ButtonKind::Secondary)

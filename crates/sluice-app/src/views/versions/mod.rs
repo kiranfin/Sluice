@@ -14,7 +14,7 @@ use sluice_remote::RemoteFs;
 
 use self::restore::Restore;
 use crate::{
-    components::{ActionButton, ButtonKind, Dialog},
+    components::{ActionButton, ButtonKind, Dialog, said},
     model::{Catalog, Origin, Transfers, Version, Versions},
     strings, theme,
 };
@@ -215,7 +215,7 @@ impl VersionsView {
         };
         let body = div()
             .text_color(theme::current(cx).colors.muted)
-            .child(strings::RESTORE_LOSES);
+            .child(said(strings::RESTORE_LOSES));
         let restore = ActionButton::new(
             "versions-confirm",
             strings::VERSION_RESTORE,

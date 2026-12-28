@@ -6,11 +6,11 @@ use sluice_core::Chord;
 use super::{EditorView, popup::Popup};
 use crate::views::keys::{self, Action};
 
-const FIND: Chord = Chord::ctrl("f");
-const REPLACE: Chord = Chord::ctrl("h");
-const GO_TO: Chord = Chord::ctrl("g");
+pub(crate) const FIND: Chord = Chord::ctrl("f");
+pub(crate) const REPLACE: Chord = Chord::ctrl("h");
+pub(crate) const GO_TO: Chord = Chord::ctrl("g");
 /// Saves the text in front.
-const SAVE: Chord = Chord::ctrl("s");
+pub(crate) const SAVE: Chord = Chord::ctrl("s");
 
 impl EditorView {
     /// The keys of the window that mean something else while the editor is on top; true if
@@ -29,7 +29,9 @@ impl EditorView {
         let close = Action::CloseTab.takes(stroke, cx);
         let back = keys::matches(&keys::PREVIOUS_TAB, stroke);
         let turn = back || Action::NextTab.takes(stroke, cx);
-        if !(save || close || turn) {
+        let left = Action::MoveTabLeft.takes(stroke, cx);
+        let moved = left || Action::MoveTabRight.takes(stroke, cx);
+        if !(save || close || turn || moved) {
             return false;
         }
         // A question is answered first.
@@ -38,6 +40,8 @@ impl EditorView {
                 self.save(id, window, cx);
             } else if close {
                 self.close(id, window, cx);
+            } else if moved {
+                self.shift_tab(!left, cx);
             } else {
                 self.step(!back, cx);
             }

@@ -1,7 +1,10 @@
 //! The area below the file lists, with the transfers, the output of server commands, the
 //! followed logs or, if it is its place, the terminal of the front tab.
 
-use gpui_kit::{AnyElement, App, Context, IntoElement as _, Window};
+use gpui_kit::{
+    AnyElement, App, Context, InteractiveElement as _, IntoElement as _, ParentElement as _,
+    Styled as _, Window, div, px,
+};
 
 use sluice_core::TerminalPlace;
 
@@ -9,7 +12,7 @@ use super::{Shell, queue};
 use crate::{
     components::{DockTab, IconButton, Limits, Split, dock},
     model::Transfers,
-    strings,
+    strings, theme,
 };
 
 /// What the lower area was last asked to show.
@@ -47,7 +50,7 @@ impl Shell {
     }
 
     /// Whether the lower area shows the terminal.
-    fn terminal_below(&self, cx: &App) -> bool {
+    pub(super) fn terminal_below(&self, cx: &App) -> bool {
         self.terminal_place() == TerminalPlace::Bottom && self.terminal_shown(cx)
     }
 
@@ -167,7 +170,16 @@ impl Shell {
             Lower::Output => self.output_body(cx),
             Lower::Log => self.log_body(cx),
         };
-        Some(dock(self.lower_tabs(cx), lead, tools, body, cx))
+        let accent = theme::current(cx).colors.accent;
+        let area = div()
+            .size_full()
+            .track_focus(&self.lower_focus)
+            .rounded(px(10.))
+            .border_1()
+            .border_color(gpui_kit::transparent_black())
+            .focus_visible(move |style| style.border_color(accent))
+            .child(dock(self.lower_tabs(cx), lead, tools, body, cx));
+        Some(area.into_any_element())
     }
 
     /// The page with the lower area below it, divided by a line that can be dragged.
@@ -180,7 +192,7 @@ impl Shell {
             sized: HEIGHTS,
             rest: PAGE_MIN,
         };
-        let catalog = self.catalog.clone();
+        let (catalog, reset) = (self.catalog.clone(), self.catalog.clone());
         Split::rows("split-bottom", height, limits, content, lower)
             .on_resize(move |height, _, cx| {
                 // Heights of a window are far below the largest number that fits.
@@ -188,6 +200,12 @@ impl Shell {
                 let height = height.round() as u16;
                 catalog.update(cx, |catalog, cx| {
                     catalog.drag_settings(move |s| s.layout.bottom_height = height, cx);
+                });
+            })
+            .on_reset(move |_, cx| {
+                let height = sluice_core::Layout::default().bottom_height;
+                reset.update(cx, |catalog, cx| {
+                    catalog.change_settings(move |s| s.layout.bottom_height = height, cx);
                 });
             })
             .into_any_element()
@@ -198,14 +216,14 @@ impl Shell {
         let transfers = self.transfers.read(cx);
         let (count, active) = (transfers.items().len(), transfers.active());
         let clear = (count > active).then(|| {
-            queue::tool("clear-finished", strings::CLEAR_FINISHED)
+            queue::tool("clear-finished", strings::CLEAR_FINISHED.get())
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.transfers.update(cx, Transfers::clear_finished);
                 }))
                 .into_any_element()
         });
         let cancel = (active > 1).then(|| {
-            queue::tool("cancel-all", strings::CANCEL_ALL)
+            queue::tool("cancel-all", strings::CANCEL_ALL.get())
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.transfers.update(cx, Transfers::cancel_all);
                 }))

@@ -44,10 +44,18 @@ impl ServerSearchView {
                 .on_click(cx.listener(|this, _, _, cx| this.stop(cx)))
                 .into_any_element()
         });
+        // With nothing found, the screen above offers it.
+        let broken = matches!(self.stage, Stage::Lost | Stage::Failed(_));
+        let again = (broken && !self.found.is_empty()).then(|| {
+            ActionButton::new("search-again", strings::TRY_AGAIN, ButtonKind::Secondary)
+                .on_click(cx.listener(|this, _, window, cx| this.start(window, cx)))
+                .into_any_element()
+        });
         let close = ActionButton::new("search-close", strings::CLOSE, ButtonKind::Secondary)
             .on_click(cx.listener(|this, _, _, cx| this.close(cx)));
         std::iter::once(facts.into_any_element())
             .chain(cancel)
+            .chain(again)
             .chain([close.into_any_element()])
             .collect()
     }
@@ -57,8 +65,21 @@ impl ServerSearchView {
         let Some(asked) = &self.asked else {
             return Vec::new();
         };
-        if matches!(self.stage, Stage::Before | Stage::Lost | Stage::Failed(_)) {
+        if matches!(self.stage, Stage::Before) {
             return Vec::new();
+        }
+        let broken = match &self.stage {
+            Stage::Lost => Some(SharedString::from(strings::SEARCH_LOST.get())),
+            Stage::Failed(reason) => Some(reason.clone()),
+            _ => None,
+        };
+        if let Some(broken) = broken {
+            if self.found.is_empty() {
+                return Vec::new();
+            }
+            let files = (asked.look_in == LookIn::Contents).then(|| self.found.files());
+            let counted = strings::hits_in(self.found.count(), files);
+            return vec![broken, strings::search_stopped(&counted).into()];
         }
         let contents = asked.look_in == LookIn::Contents;
         let running = matches!(self.stage, Stage::Running);

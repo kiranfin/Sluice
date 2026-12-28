@@ -1,13 +1,13 @@
 //! The comparison of the two folders on screen: opening it and doing what it asks for.
 
-use std::{collections::HashSet, path::PathBuf};
+use std::{collections::HashSet, path::PathBuf, sync::Arc};
 
 use gpui_kit::{
     AnyElement, AppContext as _, Context, Entity, IntoElement as _, SharedString, Subscription,
     Window,
 };
-use sluice_core::{CompareRules, RemotePath};
-use sluice_remote::Plan;
+use sluice_core::{CompareRules, RemotePath, ServerId, ServerProfile};
+use sluice_remote::{Plan, RemoteError, RemoteFs};
 
 use super::{Cover, Files, Question, side::Side};
 use crate::{
@@ -18,6 +18,7 @@ use crate::{
 /// The comparison on screen.
 pub(super) struct Comparing {
     view: Entity<CompareView>,
+    server: ServerId,
     _events: Subscription,
 }
 
@@ -62,6 +63,7 @@ impl Files {
             return;
         };
         let rules = CompareRules::new(&server, self.catalog.read(cx).synced());
+        let id = server.id.clone();
         let compared = Compared {
             local,
             remote,
@@ -75,6 +77,7 @@ impl Files {
         self.covered = Some(Cover::Comparison);
         self.comparing = Some(Comparing {
             view,
+            server: id,
             _events: events,
         });
         cx.notify();
@@ -83,6 +86,7 @@ impl Files {
     fn asked(&mut self, event: &CompareEvent, cx: &mut Context<Self>) {
         match event {
             CompareEvent::Close => self.comparing = None,
+            CompareEvent::Reconnect => self.connect_again(cx),
             CompareEvent::Differences(versions) => cx.emit(super::FilesEvent::Differences {
                 versions: versions.clone(),
                 from_comparison: true,
@@ -108,9 +112,81 @@ impl Files {
     }
 
     /// Queues what was compared and closes the view, so that the queue shows the progress.
+    /// The view only goes once the server has answered: without it nothing can be sent, and
+    /// the ticks would be lost.
     pub(super) fn send(&mut self, plan: Plan, cx: &mut Context<Self>) {
-        self.comparing = None;
-        self.start(plan, cx);
+        let Some(view) = self
+            .comparing
+            .as_ref()
+            .map(|comparing| comparing.view.clone())
+        else {
+            return self.start(plan, cx);
+        };
+        let Some((_, files)) = self.connection(cx) else {
+            let reason = strings::remote_error(&RemoteError::Disconnected);
+            return view.update(cx, |view, cx| view.not_sent(&reason, cx));
+        };
+        let listed = files.list(view.read(cx).folder().clone());
+        view.update(cx, CompareView::checking);
+        cx.spawn(async move |this, cx| {
+            let listed = listed.await;
+            // The view is gone when the window closes; then nobody waits for this.
+            this.update(cx, |this, cx| this.checked(&view, listed.err(), plan, cx))
+                .ok();
+        })
+        .detach();
+        cx.notify();
+    }
+
+    fn checked(
+        &mut self,
+        view: &Entity<CompareView>,
+        error: Option<RemoteError>,
+        plan: Plan,
+        cx: &mut Context<Self>,
+    ) {
+        // Closed while the server was asked.
+        let open = self.comparing.as_ref();
+        if open.is_none_or(|comparing| comparing.view != *view) {
+            return;
+        }
+        match error {
+            // A folder that is not there yet is made by the upload.
+            Some(error) if !matches!(error, RemoteError::NotFound) => {
+                tracing::warn!(%error, "nothing was sent from the comparison");
+                let reason = strings::remote_error(&error);
+                view.update(cx, |view, cx| view.not_sent(&reason, cx));
+            }
+            _ => {
+                self.comparing = None;
+                self.start(plan, cx);
+            }
+        }
+        cx.notify();
+    }
+
+    /// Lets a comparison that outlived its connection go on with the new one.
+    pub(super) fn hand_to_comparison(
+        &mut self,
+        server: &ServerProfile,
+        files: &Arc<dyn RemoteFs>,
+        cx: &mut Context<Self>,
+    ) {
+        match &self.comparing {
+            Some(comparing) if comparing.server == server.id => {
+                let files = Arc::clone(files);
+                comparing.view.update(cx, |view, cx| view.adopt(files, cx));
+            }
+            _ => self.comparing = None,
+        }
+    }
+
+    fn connect_again(&mut self, cx: &mut Context<Self>) {
+        self.session.update(cx, |session, cx| {
+            if let Some(id) = session.server(cx).map(|server| server.id.clone()) {
+                session.connect(id, cx);
+            }
+        });
     }
 
     /// Deletes on the server what the question named, one after the other until one fails.
