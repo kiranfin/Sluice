@@ -1,15 +1,17 @@
 //! The saved servers on the left, as a list with names or as a narrow rail of icons.
 
 use gpui_kit::{
-    AnyElement, Context, Div, InteractiveElement as _, IntoElement as _, ParentElement as _,
-    StatefulInteractiveElement as _, Styled as _, base::TestSupportExt as _, div, px,
+    AnyElement, App, Context, Div, InteractiveElement as _, IntoElement as _, ParentElement as _,
+    StatefulInteractiveElement as _, Styled as _, Window, base::TestSupportExt as _, div, px,
 };
+use sluice_core::{ServerId, ServerProfile};
 
 use super::Shell;
 use crate::{
-    components::{IconButton, NavEntry, server_icon},
+    components::{IconButton, NavEntry, group_divider, server_icon},
     model::Phase,
     strings, theme,
+    views::grouped::{ServerLine, server_lines},
 };
 
 /// Width with names and width of the rail.
@@ -24,35 +26,72 @@ impl Shell {
         });
     }
 
-    fn server_entries(&self, narrow: bool, cx: &mut Context<Self>) -> Vec<NavEntry> {
-        let servers = self.catalog.read(cx).servers().to_vec();
-        servers
+    /// Puts a duplicate of the server `id` into the server management.
+    pub(super) fn duplicate_server(
+        &mut self,
+        id: &ServerId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.managing = true;
+        self.servers
+            .update(cx, |servers, cx| servers.open_copy(id, window, cx));
+        cx.notify();
+    }
+
+    /// Whether any tab is connected to the server `id`.
+    fn connected(&self, id: &ServerId, cx: &App) -> bool {
+        self.tabs.list.iter().any(|tab| {
+            let session = tab.session.read(cx);
+            session.chosen() == Some(id) && matches!(session.phase(), Phase::Connected(_))
+        })
+    }
+
+    fn server_entries(&self, narrow: bool, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let stays = |server: &ServerProfile| self.connected(&server.id, cx);
+        // The narrow rail has no headings to open a folded group with.
+        let lines = server_lines(&self.catalog, "nav-group", !narrow, stays, cx);
+        lines
             .into_iter()
-            .enumerate()
-            .map(|(index, server)| {
-                let chosen = self.chosen_in_front(&server.id, cx);
-                let live = self.tabs.list.iter().any(|tab| {
-                    let session = tab.session.read(cx);
-                    session.chosen() == Some(&server.id)
-                        && matches!(session.phase(), Phase::Connected(_))
-                });
-                let mark = server_icon(server.icon, server.color, cx);
-                let (id, menu_id) = (server.id.clone(), server.id);
-                let open = cx.listener(move |this, _, window, cx| {
-                    this.connect(id.clone(), false, window, cx);
-                });
-                let view = cx.entity();
-                NavEntry::new(("nav-server", index), mark, server.name, open)
-                    .icon_only(narrow)
-                    .current(chosen)
-                    .connected(live)
-                    .on_menu(move |position, window, cx| {
-                        view.update(cx, |this, cx| {
-                            this.open_server_menu(&menu_id, position, window, cx);
-                        });
-                    })
+            .map(|line| match line {
+                ServerLine::Group(heading) => heading.into_any_element(),
+                ServerLine::Divider => group_divider(cx).into_any_element(),
+                ServerLine::Server(index, server, indented) => {
+                    let entry = self.server_entry(index, *server, narrow, cx);
+                    entry.indented(indented).into_any_element()
+                }
             })
             .collect()
+    }
+
+    fn server_entry(
+        &self,
+        index: usize,
+        server: ServerProfile,
+        narrow: bool,
+        cx: &mut Context<Self>,
+    ) -> NavEntry {
+        let chosen = self.chosen_in_front(&server.id, cx);
+        let live = self.tabs.list.iter().any(|tab| {
+            let session = tab.session.read(cx);
+            session.chosen() == Some(&server.id) && session.is_live()
+        });
+        let mark = server_icon(server.icon, server.color, cx);
+        let (id, menu_id) = (server.id.clone(), server.id);
+        let open = cx.listener(move |this, _, window, cx| {
+            this.connect(id.clone(), false, window, cx);
+        });
+        let view = cx.entity();
+        NavEntry::new(("nav-server", index), mark, server.name, open)
+            .icon_only(narrow)
+            .current(chosen)
+            .production(server.production)
+            .connected(live)
+            .on_menu(move |position, window, cx| {
+                view.update(cx, |this, cx| {
+                    this.open_server_menu(&menu_id, position, window, cx);
+                });
+            })
     }
 
     /// The buttons that fold the list and add a server.

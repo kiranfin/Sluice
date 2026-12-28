@@ -1,10 +1,14 @@
 //! Transfers, folder changes and planning against a server in memory.
 
+mod chmod;
+mod compare;
+mod login;
 mod memory;
 mod ops;
 mod plan;
 mod replace;
 mod transfer;
+mod versions;
 
 use std::{
     fs,
@@ -12,10 +16,12 @@ use std::{
     sync::Arc,
 };
 
-use sluice_core::RemotePath;
+use sluice_core::{CompareRules, IgnoreRules, RemotePath, ServerId, Synced};
 use tokio::runtime::Handle;
 
-use crate::{Control, DirectWrite, Job, Receipt, RemoteError, RemoteFs, Replace, files::Files};
+use crate::{
+    Control, DirectWrite, Job, Receipt, RemoteError, RemoteFs, Replace, Writing, files::Files,
+};
 use memory::{Memory, MemoryDialer};
 
 /// A folder below the system temp folder, removed when dropped.
@@ -51,13 +57,31 @@ impl Drop for TempFolder {
     }
 }
 
+/// Gives a file of this PC the time the files in memory have.
+fn keep_time(path: &Path) {
+    let time = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_000);
+    let file = fs::File::options().write(true).open(path).unwrap();
+    file.set_modified(time).unwrap();
+}
+
+/// What comparisons take into account in tests.
+fn rules() -> CompareRules {
+    CompareRules {
+        server: ServerId("test".into()),
+        ignore: IgnoreRules::default(),
+        synced: Synced::default(),
+    }
+}
+
 /// A connected account on `server`.
 fn files(server: &Memory) -> Files<MemoryDialer> {
-    Files::new(
-        Handle::current(),
-        server.wire(),
-        MemoryDialer(server.clone()),
-    )
+    Files::new(Handle::current(), server.wire(), MemoryDialer::own(server))
+}
+
+/// A connected account whose login the user was asked about.
+fn asked_files(server: &Memory, account: &'static str) -> Files<MemoryDialer> {
+    let dialer = MemoryDialer::shared(server, account);
+    Files::new(Handle::current(), server.wire(), dialer)
 }
 
 fn path(text: &str) -> RemotePath {
@@ -81,8 +105,9 @@ fn upload(from: &Path, to: &str) -> Job {
     Job::Upload {
         from: from.to_owned(),
         to: path(to),
-        direct: false,
+        writing: Writing::Beside,
         replace: Replace::Any,
+        keep: None,
     }
 }
 
@@ -90,5 +115,6 @@ fn download(from: &str, to: &Path) -> Job {
     Job::Download {
         from: path(from),
         to: to.to_owned(),
+        root: false,
     }
 }

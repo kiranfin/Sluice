@@ -7,11 +7,22 @@ use gpui_kit::{
     prelude::FluentBuilder as _, px,
 };
 
-use super::icon::hint;
-use crate::theme;
+use super::{icon::hint, live::live_edge};
+use crate::{strings, theme};
 
 type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 type MenuHandler = Box<dyn Fn(Point<Pixels>, &mut Window, &mut App)>;
+
+/// How much of the entry there is room for.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Shape {
+    /// Icon and name.
+    Named,
+    /// The same, set in below the heading of its group.
+    Indented,
+    /// Only the icon.
+    Icon,
+}
 
 /// An icon and a name, with a dot for a live connection. In a narrow list the name is the
 /// tooltip and the dot sits on the corner of the icon.
@@ -22,7 +33,8 @@ pub struct NavEntry {
     label: SharedString,
     current: bool,
     connected: bool,
-    icon_only: bool,
+    production: bool,
+    shape: Shape,
     on_click: ClickHandler,
     on_menu: Option<MenuHandler>,
 }
@@ -41,7 +53,8 @@ impl NavEntry {
             label: label.into(),
             current: false,
             connected: false,
-            icon_only: false,
+            production: false,
+            shape: Shape::Named,
             on_click: Box::new(on_click),
             on_menu: None,
         }
@@ -67,7 +80,25 @@ impl NavEntry {
     /// Shows only the icon, for a narrow list.
     #[must_use]
     pub fn icon_only(mut self, icon_only: bool) -> Self {
-        self.icon_only = icon_only;
+        if icon_only {
+            self.shape = Shape::Icon;
+        }
+        self
+    }
+
+    /// Sets the entry in, below the heading of its group; a list of icons has none.
+    #[must_use]
+    pub fn indented(mut self, indented: bool) -> Self {
+        if indented && self.shape == Shape::Named {
+            self.shape = Shape::Indented;
+        }
+        self
+    }
+
+    /// Gives a live server its red edge, and says so in the tooltip and the name.
+    #[must_use]
+    pub fn production(mut self, production: bool) -> Self {
+        self.production = production;
         self
     }
 
@@ -104,16 +135,25 @@ impl RenderOnce for NavEntry {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let c = theme::current(cx).colors.clone();
         let dot = self.connected.then(|| connection_dot(true, cx));
-        let narrow = self.icon_only;
+        let narrow = self.shape == Shape::Icon;
+        let indented = self.shape == Shape::Indented;
+        let edge = self.production.then(|| live_edge(0., cx));
+        let named: SharedString = if self.production {
+            strings::live_name(&self.label).into()
+        } else {
+            self.label.clone()
+        };
+        let tip = (narrow || self.production).then(|| named.clone());
         Button::new(self.id)
-            .accessibility_label(self.label.clone())
+            .accessibility_label(named)
             .selected(self.current)
             .relative()
             .w_full()
             .h(px(30.))
             .flex_shrink_0()
             .when(!narrow, |this| this.justify_start().gap(px(9.)).px(px(9.)))
-            .when(narrow, |this| this.tooltip(hint(self.label.clone())))
+            .when(indented, |this| this.pl(px(18.)))
+            .when_some(tip, |this, tip| this.tooltip(hint(tip)))
             .rounded(px(8.))
             .border_1()
             .border_color(gpui_kit::transparent_black())
@@ -124,6 +164,7 @@ impl RenderOnce for NavEntry {
             })
             .on_click(self.on_click)
             .when_some(self.on_menu, on_right_click)
+            .children(edge)
             .child(self.icon)
             .map(|this| {
                 if narrow {

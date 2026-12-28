@@ -86,10 +86,8 @@ impl Column {
         if order.key == SortKey::Status {
             sort_by_mark(&mut shown, &self.marks, order.descending);
         }
-        self.shown = Rc::new(shown);
-        // What cannot be seen cannot be deleted or copied either.
-        self.selected.retain(&self.shown);
-        cx.notify();
+        self.listed = Rc::new(shown);
+        self.narrow(cx);
     }
 }
 

@@ -78,6 +78,25 @@ fn a_newer_server_file_is_only_overwritten_after_a_yes(cx: &mut TestAppContext) 
 }
 
 #[gpui_kit::test]
+fn uploading_a_folder_again_sends_nothing(cx: &mut TestAppContext) {
+    let world = world();
+    world.write_local("assets/app.js", "go");
+    let mut app = connected(&world, cx);
+    app.click(("local-files", ASSETS));
+    app.click("upload");
+    app.wait();
+    assert_eq!(world.server().size("/srv/assets/app.js"), Some(2));
+    assert!(!app.has("close-note"), "there was nothing to say");
+
+    app.click(("local-files", ASSETS));
+    app.click("upload");
+    app.wait();
+
+    assert_eq!(world.server().copies.load(Ordering::Relaxed), 1);
+    assert!(app.has("close-note"), "says why nothing went");
+}
+
+#[gpui_kit::test]
 fn a_selection_can_be_downloaded(cx: &mut TestAppContext) {
     let world = world();
     fs::remove_file(world.site().join("index.html")).unwrap();

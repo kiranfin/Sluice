@@ -8,11 +8,11 @@ use std::{
     sync::{Arc, Mutex, MutexGuard},
 };
 
-use sluice_core::TerminalSize;
+use sluice_core::{RemotePath, TerminalSize};
 use wire::MemoryWire;
 
 use crate::{
-    Control, RemoteError, Shell,
+    Control, Execution, RemoteError, Shell,
     wire::{Dialer, Node, NodeKind},
 };
 
@@ -33,6 +33,10 @@ pub(super) struct State {
     pub(super) items: BTreeMap<String, Item>,
     /// Folders that take no new files.
     pub(super) closed: HashSet<String>,
+    /// Folders that cannot be listed.
+    pub(super) locked: HashSet<String>,
+    /// Files that cannot be read.
+    pub(super) secret: HashSet<String>,
     pub(super) can_replace: bool,
     /// Links look like what they lead to, as on Pure-FTPd with `-b`.
     pub(super) hides_links: bool,
@@ -50,6 +54,14 @@ pub(super) struct State {
     away: usize,
     /// Owners and rights cannot be changed.
     pub(super) refuses_attributes: bool,
+    /// Entries of another user, whose rights cannot be changed.
+    pub(super) foreign: HashSet<String>,
+    /// The server does not know how to change rights.
+    pub(super) no_chmod: bool,
+    /// Bits the server silently leaves off.
+    pub(super) drops_bits: u32,
+    /// Whose rights were changed, in order.
+    pub(super) chmodded: Vec<String>,
     /// The rights new files come with; `None` if the server does not tell.
     pub(super) new_mode: Option<u32>,
     /// Every mode a file had while content was written into it.
@@ -57,6 +69,8 @@ pub(super) struct State {
     /// Bytes that travelled, in either direction.
     pub(super) moved: usize,
     pub(super) dials: usize,
+    /// How many further sessions the server accepts, if it limits them.
+    pub(super) sessions: Option<usize>,
     generation: usize,
 }
 
@@ -83,6 +97,8 @@ impl Memory {
         let state = State {
             items: BTreeMap::from([("/".into(), item(NodeKind::Folder, &[]))]),
             closed: HashSet::new(),
+            locked: HashSet::new(),
+            secret: HashSet::new(),
             can_replace: true,
             hides_links: false,
             keeps_times: true,
@@ -94,10 +110,15 @@ impl Memory {
             away_after_drop: 0,
             away: 0,
             refuses_attributes: false,
+            foreign: HashSet::new(),
+            no_chmod: false,
+            drops_bits: 0,
+            chmodded: Vec::new(),
             new_mode: Some(0o644),
             written_under: Vec::new(),
             moved: 0,
             dials: 0,
+            sessions: None,
             generation: 0,
         };
         Self(Arc::new(Mutex::new(state)))
@@ -154,15 +175,55 @@ impl State {
     }
 }
 
-pub(super) struct MemoryDialer(pub(super) Memory);
+pub(super) struct MemoryDialer {
+    server: Memory,
+    account: &'static str,
+    /// Set for a login that only the user can renew: the connections there had been
+    /// dropped when it was made.
+    shared: Option<usize>,
+}
 
-#[expect(clippy::unused_async_trait_impl, reason = "the fake answers at once")]
+impl MemoryDialer {
+    /// Logs in again by itself whenever a connection is needed.
+    pub(super) fn own(server: &Memory) -> Self {
+        Self {
+            server: server.clone(),
+            account: "deploy",
+            shared: None,
+        }
+    }
+
+    /// A login to `account` that the user was asked about.
+    pub(super) fn shared(server: &Memory, account: &'static str) -> Self {
+        Self {
+            server: server.clone(),
+            account,
+            shared: Some(server.state().generation),
+        }
+    }
+}
+
+/// How long a session that the server accepts takes to open; a refusal is faster.
+const OPENING_STEPS: usize = 8;
+
 impl Dialer for MemoryDialer {
     type Wire = MemoryWire;
 
+    fn is_lost(&self) -> bool {
+        let generation = self.server.state().generation;
+        self.shared.is_some_and(|made| made != generation)
+    }
+
+    fn same_account(&self, other: &Self) -> bool {
+        self.account == other.account
+    }
+
     async fn dial(&self) -> Result<MemoryWire, RemoteError> {
+        if self.is_lost() {
+            return Err(RemoteError::Disconnected);
+        }
         let unreachable = {
-            let mut state = self.0.state();
+            let mut state = self.server.state();
             state.dials += 1;
             let away = state.away > 0;
             state.away = state.away.saturating_sub(1);
@@ -171,10 +232,38 @@ impl Dialer for MemoryDialer {
         if unreachable {
             return Err(RemoteError::Unreachable("off".into()));
         }
-        Ok(self.0.wire())
+        let limited = {
+            let mut state = self.server.state();
+            if state.sessions == Some(0) {
+                return Err(RemoteError::NoChannel);
+            }
+            state.sessions = state.sessions.map(|left| left - 1);
+            state.sessions.is_some()
+        };
+        for _ in 0..if limited { OPENING_STEPS } else { 0 } {
+            tokio::task::yield_now().await;
+        }
+        Ok(self.server.wire())
     }
 
-    async fn shell(&self, _: TerminalSize) -> Result<Shell, RemoteError> {
+    #[expect(clippy::unused_async_trait_impl, reason = "the fake answers at once")]
+    async fn shell(&self, _: TerminalSize, _: Option<RemotePath>) -> Result<Shell, RemoteError> {
+        Err(RemoteError::NoShell)
+    }
+
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "the trait asks for a future"
+    )]
+    async fn execute(&self, _: String, _: Option<RemotePath>) -> Result<Execution, RemoteError> {
+        Err(RemoteError::NoShell)
+    }
+
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "the trait asks for a future"
+    )]
+    async fn follow(&self, _: RemotePath) -> Result<Execution, RemoteError> {
         Err(RemoteError::NoShell)
     }
 }

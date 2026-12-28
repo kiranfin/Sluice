@@ -13,20 +13,27 @@ const DRAFT_AFTER: Duration = Duration::from_secs(2);
 
 impl EditorView {
     /// Starts the wait anew.
-    pub(super) fn draft_soon(&mut self, cx: &mut Context<Self>) {
-        let Some(open) = &mut self.open else {
-            return;
-        };
-        open.drafting = Some(cx.spawn(async move |this, cx| {
+    pub(super) fn draft_soon(&mut self, id: u64, cx: &mut Context<Self>) {
+        let wait = cx.spawn(async move |this, cx| {
             cx.background_executor().timer(DRAFT_AFTER).await;
             // The editor is gone when the window closes; quitting has written it then.
-            this.update(cx, Self::keep_draft).ok();
-        }));
+            this.update(cx, |this, cx| this.keep_draft_of(id, cx)).ok();
+        });
+        if let Some(open) = self.file_mut(id) {
+            open.drafting = Some(wait);
+        }
     }
 
-    /// Writes down now what the wait would write later.
+    /// Writes down now what the waits would write later.
     pub(crate) fn keep_draft(&mut self, cx: &mut Context<Self>) {
-        let Some(open) = &mut self.open else {
+        let ids: Vec<u64> = self.open.iter().map(|open| open.id).collect();
+        for id in ids {
+            self.keep_draft_of(id, cx);
+        }
+    }
+
+    fn keep_draft_of(&mut self, id: u64, cx: &mut Context<Self>) {
+        let Some(open) = self.file_mut(id) else {
             return;
         };
         if open.drafting.take().is_none() {
@@ -35,13 +42,14 @@ impl EditorView {
         let Some(code) = &open.code else {
             return;
         };
-        let id = open.id;
         let text = code.dirty.then(|| code.state.read(cx).value());
         let edits = self.edits.read(cx);
         let Some(text) = text else {
             return edits.drop_draft(id);
         };
-        if edits.keep_draft(id, &text).is_err() {
+        if edits.keep_draft(id, &text).is_err()
+            && let Some(open) = self.file_mut(id)
+        {
             open.trouble = Some(strings::COPY_NOT_WRITTEN);
             cx.notify();
         }

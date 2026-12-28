@@ -1,4 +1,7 @@
-//! How what is typed into the search finds files, servers and commands.
+//! How what is typed finds files, servers and commands: ranked in the search, and in the
+//! order of the list in the filter above it.
+
+use std::ops::Range;
 
 /// How well a text fits a query. The smaller, the better.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -56,6 +59,44 @@ pub fn search<'a>(
     found.into_iter().take(limit).map(|(_, at)| at).collect()
 }
 
+/// Whether the filter above a list keeps `name`: every typed word is in it, in any order and
+/// regardless of capitals. Without a word it keeps everything.
+#[must_use]
+pub fn keeps(filter: &str, name: &str) -> bool {
+    let name = name.to_lowercase();
+    let filter = filter.to_lowercase();
+    filter.split_whitespace().all(|word| name.contains(word))
+}
+
+/// Where the typed words stand in `name`, to mark them there. The ranges are in bytes of
+/// `name`, in order and without overlaps.
+#[must_use]
+pub fn marked(filter: &str, name: &str) -> Vec<Range<usize>> {
+    // Small letters may take more or fewer bytes, so each byte remembers where it came from.
+    let (mut small, mut origin) = (String::new(), Vec::new());
+    for (start, character) in name.char_indices() {
+        small.extend(character.to_lowercase());
+        origin.resize(small.len(), start..start + character.len_utf8());
+    }
+    let filter = filter.to_lowercase();
+    let mut found: Vec<Range<usize>> = filter
+        .split_whitespace()
+        .filter_map(|word| {
+            let at = small.find(word)?;
+            Some(origin[at].start..origin[at + word.len() - 1].end)
+        })
+        .collect();
+    found.sort_by_key(|range| range.start);
+    found.dedup_by(|next, kept| {
+        let overlaps = next.start < kept.end;
+        if overlaps {
+            kept.end = kept.end.max(next.end);
+        }
+        overlaps
+    });
+    found
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -91,6 +132,30 @@ mod tests {
     fn capitals_do_not_matter_and_that_holds_for_umlauts() {
         assert_eq!(found("  über "), ["Über Sluice"]);
         assert_eq!(found("SERVER"), ["Server verwalten …"]);
+    }
+
+    #[test]
+    fn the_filter_wants_every_word_and_takes_an_empty_one() {
+        assert!(keeps("", "index.html"));
+        assert!(keeps("HTML ind", "index.html"));
+        assert!(keeps("über", "Über.txt"));
+        assert!(!keeps("html old", "index.html"));
+    }
+
+    #[test]
+    fn the_filter_marks_what_was_typed_without_overlaps() {
+        let ranges = |filter, name| {
+            let found = marked(filter, name).into_iter();
+            found
+                .map(|range| (range.start, range.end))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(ranges("html in", "index.html"), [(0, 2), (6, 10)]);
+        assert_eq!(ranges("inde dex", "index.html"), [(0, 5)]);
+        assert_eq!(ranges("üb", "Über.txt"), [(0, 3)]);
+        // The small form of this letter is two characters long.
+        assert_eq!(ranges("x", "İx"), [(2, 3)]);
+        assert_eq!(ranges("", "index.html"), []);
     }
 
     #[test]

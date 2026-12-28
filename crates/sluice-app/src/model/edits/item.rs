@@ -4,7 +4,7 @@ use std::{io, path::PathBuf, sync::Arc};
 
 use gpui_kit::SharedString;
 use sluice_core::{FileState, RemotePath, SaveWatch, ServerId, Stamp, name_beside};
-use sluice_remote::{Control, DirectWrite, RemoteFs, Replace};
+use sluice_remote::{Control, DirectWrite, RemoteFs, Replace, Unkept, Writing};
 
 use super::{
     Page,
@@ -24,6 +24,8 @@ pub enum EditState {
     Conflict(Option<Stamp>),
     /// Only writing into the file itself would work, which needs the user's word.
     AwaitsDirect(DirectWrite),
+    /// Only `sudo` could go on: with a save, or with a file that never arrived.
+    AwaitsRoot,
     /// The user did not want to upload yet.
     Held,
     /// The last upload did not work; the text says why.
@@ -48,11 +50,15 @@ pub struct Edit {
     pub state: EditState,
     /// When a save last arrived on the server.
     pub uploaded_at: Option<i64>,
+    /// Set if that save replaced a file without keeping a version of it.
+    pub unkept: Option<Unkept>,
     pub(super) workspace: Workspace,
     /// Whether it belongs to the editor inside Sluice, which saves by itself.
     pub(super) built_in: bool,
     /// What that editor shows; `None` for other edits and while nothing is loaded.
     pub(super) page: Option<Page>,
+    /// The line the editor goes to once it shows the text, counted from 1.
+    pub(super) line: Option<u64>,
     /// Name of the copy, which stays when the remote name changes.
     pub(super) copy: String,
     pub(super) files: Option<Arc<dyn RemoteFs>>,
@@ -60,8 +66,8 @@ pub struct Edit {
     pub(super) expected: Option<Stamp>,
     pub(super) uploaded: Option<FileState>,
     pub(super) watch: Option<SaveWatch>,
-    /// The user allowed writing into the file itself.
-    pub(super) direct: bool,
+    /// How saves get into the file; anything but the plain way is the user's word.
+    pub(super) writing: Writing,
     /// Number of the version beside the file that is being tried.
     pub(super) beside: Option<u32>,
     /// Ends as soon as the upload under way is through.
@@ -83,15 +89,17 @@ impl Edit {
             remote,
             state: EditState::Downloading,
             uploaded_at: None,
+            unkept: None,
             workspace,
             built_in: false,
             page: None,
+            line: None,
             files: None,
             control: Arc::default(),
             expected: None,
             uploaded: None,
             watch: None,
-            direct: false,
+            writing: Writing::Beside,
             beside: None,
             ending: false,
         }
@@ -107,6 +115,9 @@ impl Edit {
         edit.expected = record.expected;
         edit.uploaded = record.uploaded;
         edit.built_in = record.built_in;
+        if record.root {
+            edit.writing = Writing::Root;
+        }
         edit
     }
 
@@ -155,6 +166,24 @@ impl Edit {
         } else {
             Ok(self.file())
         }
+    }
+
+    /// Whether it is read and written with `sudo`.
+    #[must_use]
+    pub fn uses_root(&self) -> bool {
+        self.writing == Writing::Root
+    }
+
+    /// Whether there is a copy of the file, so that waiting is about sending it.
+    #[must_use]
+    pub fn has_arrived(&self) -> bool {
+        self.uploaded.is_some()
+    }
+
+    /// The server file as it was last seen.
+    #[must_use]
+    pub fn stamp(&self) -> Option<Stamp> {
+        self.expected
     }
 
     /// The name of the server file.
@@ -209,6 +238,8 @@ impl Edit {
             expected: self.expected,
             uploaded: self.uploaded,
             built_in: self.built_in,
+            root: self.uses_root(),
+            ..Record::default()
         };
         if let Err(error) = self.workspace.save(&record) {
             // Only the offer after a crash is lost.

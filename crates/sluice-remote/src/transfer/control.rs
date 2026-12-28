@@ -15,6 +15,8 @@ pub enum Phase {
     Running,
     /// The connection was lost and a new attempt comes shortly.
     Retrying,
+    /// The connection was lost and only the user can log in again.
+    AwaitingLogin,
 }
 
 /// Shared between the transfer and the app: progress one way, cancelling the other.
@@ -22,8 +24,11 @@ pub enum Phase {
 pub struct Control {
     done: AtomicU64,
     total: AtomicU64,
+    moved: AtomicU64,
     phase: AtomicU8,
     cancelled: watch::Sender<bool>,
+    /// Whether a lost login is waited for, or ends the transfer.
+    patient: bool,
 }
 
 impl Default for Control {
@@ -31,13 +36,31 @@ impl Default for Control {
         Self {
             done: AtomicU64::new(0),
             total: AtomicU64::new(0),
+            moved: AtomicU64::new(0),
             phase: AtomicU8::new(Phase::Waiting as u8),
             cancelled: watch::Sender::new(false),
+            patient: false,
         }
     }
 }
 
 impl Control {
+    /// For a transfer that stays in a list where the user sees it wait and can stop it.
+    /// Others fail when the login is lost.
+    #[must_use]
+    pub fn patient() -> Self {
+        Self {
+            patient: true,
+            ..Self::default()
+        }
+    }
+
+    /// Whether it was made by [`Self::patient`].
+    #[must_use]
+    pub fn is_patient(&self) -> bool {
+        self.patient
+    }
+
     /// Stops the transfer at its next step.
     pub fn cancel(&self) {
         self.cancelled.send_replace(true);
@@ -58,12 +81,20 @@ impl Control {
         )
     }
 
+    /// Bytes really copied, over all attempts. [`Self::progress`] jumps when a transfer
+    /// resumes, so it says nothing about the speed.
+    #[must_use]
+    pub fn moved(&self) -> u64 {
+        self.moved.load(Ordering::Relaxed)
+    }
+
     /// Where the transfer stands.
     #[must_use]
     pub fn phase(&self) -> Phase {
         match self.phase.load(Ordering::Relaxed) {
             1 => Phase::Running,
             2 => Phase::Retrying,
+            3 => Phase::AwaitingLogin,
             _ => Phase::Waiting,
         }
     }
@@ -74,14 +105,18 @@ impl Control {
         self.phase.store(phase as u8, Ordering::Relaxed);
     }
 
-    /// A new attempt that continues at `done`.
-    pub(crate) fn start(&self, done: u64, total: u64) {
+    /// A new attempt that continues at `done`. For whoever implements a transfer, like
+    /// [`Self::enter`].
+    pub fn start(&self, done: u64, total: u64) {
         self.total.store(total, Ordering::Relaxed);
         self.done.store(done, Ordering::Relaxed);
     }
 
-    pub(crate) fn advance(&self, bytes: usize) {
+    /// Counts bytes that were copied. For whoever implements a transfer, like
+    /// [`Self::enter`].
+    pub fn advance(&self, bytes: usize) {
         self.done.fetch_add(bytes as u64, Ordering::Relaxed);
+        self.moved.fetch_add(bytes as u64, Ordering::Relaxed);
     }
 
     /// Runs `work` unless the user cancels first.

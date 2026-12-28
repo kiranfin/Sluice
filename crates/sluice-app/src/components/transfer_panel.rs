@@ -16,6 +16,8 @@ use crate::{strings, theme};
 pub enum TransferState {
     /// Waiting or running.
     Busy,
+    /// It goes on once the user does something.
+    Blocked,
     /// The file is there.
     Done,
     /// It is not, and the status says why.
@@ -42,12 +44,17 @@ pub struct Transfer {
     pub status: SharedString,
     /// Colors the bar and the words.
     pub state: TransferState,
+    /// A button right after the words, for what they ask for.
+    pub remedy: Option<AnyElement>,
     /// A button at the end of the line.
     pub action: Option<AnyElement>,
 }
 
 /// Height of one line; more lines than fit scroll.
 const ROW_HEIGHT: f32 = 28.;
+/// The status keeps room for a running transfer with its speed, or for a waiting one with its
+/// button, in the smallest window.
+const STATUS_WIDTH: f32 = 256.;
 
 /// The body of the lower area. `rows` is asked for the visible ones of `count` lines only.
 pub fn transfer_table(
@@ -86,11 +93,11 @@ fn line(cells: [AnyElement; 7]) -> Div {
         .flex()
         .items_center()
         .child(wide().child(name))
-        .child(fixed(120.).child(server))
+        .child(fixed(100.).child(server))
         .child(wide().child(target))
         .child(fixed(80.).flex().justify_end().child(size))
-        .child(fixed(170.).child(progress))
-        .child(wide().child(status))
+        .child(fixed(150.).child(progress))
+        .child(wide().min_w(px(STATUS_WIDTH)).child(status))
         .child(fixed(42.).child(action))
 }
 
@@ -116,6 +123,7 @@ fn row(transfer: Transfer, cx: &App) -> AnyElement {
     let c = &theme::current(cx).colors;
     let (fill, ink) = match transfer.state {
         TransferState::Busy => (c.accent, c.muted),
+        TransferState::Blocked => (c.status_changed, c.status_changed),
         TransferState::Done => (c.ok, c.muted),
         TransferState::Failed => (c.bad, c.bad),
         TransferState::Stopped => (c.muted, c.muted),
@@ -147,7 +155,17 @@ fn row(transfer: Transfer, cx: &App) -> AnyElement {
             .justify_end()
             .child(strings::percent(percent)),
     );
-    let status = div().truncate().text_color(ink).child(transfer.status);
+    let words = div()
+        .min_w_0()
+        .truncate()
+        .text_color(ink)
+        .child(transfer.status);
+    let status = div()
+        .flex()
+        .items_center()
+        .gap(px(8.))
+        .child(words)
+        .children(transfer.remedy);
     line([
         name.into_any_element(),
         div().truncate().child(transfer.server).into_any_element(),

@@ -8,7 +8,7 @@ use std::{
 };
 
 use serde::{Deserialize, Serialize};
-use sluice_core::{FileState, Stamp, Store, StoreError, check_name, unique_id};
+use sluice_core::{FileState, Stamp, Store, StoreError, TextFormat, check_name, unique_id};
 
 /// Folder of all edits inside the data folder.
 const EDITS: &str = "edits";
@@ -28,32 +28,39 @@ const SENDING: &str = "sending";
 /// What is written down about one edit, so that it survives a crash.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
-pub(super) struct Record {
+pub(in crate::model) struct Record {
     /// Id of the server.
-    pub(super) server: String,
+    pub(in crate::model) server: String,
     /// Its name, for when it has been removed.
-    pub(super) server_name: String,
+    pub(in crate::model) server_name: String,
     /// The file on the server.
-    pub(super) remote: String,
+    pub(in crate::model) remote: String,
     /// Name of the copy.
-    pub(super) copy: String,
+    pub(in crate::model) copy: String,
     /// The server file as last seen; `None` if it was gone.
-    pub(super) expected: Option<Stamp>,
+    pub(in crate::model) expected: Option<Stamp>,
     /// The copy as it last was on the server; `None` until it was downloaded.
-    pub(super) uploaded: Option<FileState>,
+    pub(in crate::model) uploaded: Option<FileState>,
     /// Whether the editor inside Sluice has it.
-    pub(super) built_in: bool,
+    pub(in crate::model) built_in: bool,
+    /// Whether it is read and written with `sudo`: a later run must not replace it without,
+    /// which could take the file away from its owner.
+    pub(in crate::model) root: bool,
+    /// The file of this PC that is edited in place; then there is no server and no copy.
+    pub(in crate::model) local: Option<PathBuf>,
+    /// How that file is written, should it be gone when its text is taken up again.
+    pub(in crate::model) format: Option<TextFormat>,
 }
 
 /// The folder of one edit, held as long as this value lives.
-pub(super) struct Workspace {
+pub(crate) struct Workspace {
     folder: PathBuf,
     lock: File,
 }
 
 impl Workspace {
     /// A new folder below `data`.
-    pub(super) fn create(data: &Path) -> io::Result<Self> {
+    pub(crate) fn create(data: &Path) -> io::Result<Self> {
         let folder = data.join(EDITS).join(unique_id());
         fs::create_dir_all(folder.join(COPY))?;
         Self::claim(folder)?.ok_or_else(|| io::Error::from(io::ErrorKind::AlreadyExists))
@@ -72,12 +79,12 @@ impl Workspace {
     }
 
     /// Where the copy named `name` lies.
-    pub(super) fn path(&self, name: &str) -> PathBuf {
+    pub(crate) fn path(&self, name: &str) -> PathBuf {
         self.folder.join(COPY).join(name)
     }
 
     /// Replaces the copy `name` in one step, so that a crash never leaves half of it.
-    pub(super) fn write(&self, name: &str, content: &[u8]) -> io::Result<()> {
+    pub(in crate::model) fn write(&self, name: &str, content: &[u8]) -> io::Result<()> {
         self.put(&self.path(name), content)
     }
 
@@ -88,22 +95,22 @@ impl Workspace {
     }
 
     /// Takes the copy `name` as it is now aside, for an upload to read.
-    pub(super) fn snapshot(&self, name: &str) -> io::Result<PathBuf> {
+    pub(in crate::model) fn snapshot(&self, name: &str) -> io::Result<PathBuf> {
         let sending = self.folder.join(SENDING);
         fs::copy(self.path(name), &sending)?;
         Ok(sending)
     }
 
     /// Where the draft lies, if there is one.
-    pub(super) fn draft_path(&self) -> PathBuf {
+    pub(in crate::model) fn draft_path(&self) -> PathBuf {
         self.folder.join(DRAFT)
     }
 
-    pub(super) fn has_draft(&self) -> bool {
+    pub(in crate::model) fn has_draft(&self) -> bool {
         self.draft_path().is_file()
     }
 
-    pub(super) fn draft(&self) -> io::Result<Option<String>> {
+    pub(in crate::model) fn draft(&self) -> io::Result<Option<String>> {
         match fs::read_to_string(self.draft_path()) {
             Ok(text) => Ok(Some(text)),
             Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
@@ -111,11 +118,11 @@ impl Workspace {
         }
     }
 
-    pub(super) fn keep_draft(&self, text: &str) -> io::Result<()> {
+    pub(in crate::model) fn keep_draft(&self, text: &str) -> io::Result<()> {
         self.put(&self.draft_path(), text.as_bytes())
     }
 
-    pub(super) fn drop_draft(&self) {
+    pub(in crate::model) fn drop_draft(&self) {
         match fs::remove_file(self.draft_path()) {
             Err(error) if error.kind() != io::ErrorKind::NotFound => {
                 // It is only offered once more at the next start.
@@ -125,7 +132,7 @@ impl Workspace {
         }
     }
 
-    pub(super) fn save(&self, record: &Record) -> Result<(), StoreError> {
+    pub(in crate::model) fn save(&self, record: &Record) -> Result<(), StoreError> {
         Store::new(self.folder.clone()).save(RECORD, record)
     }
 
@@ -134,7 +141,7 @@ impl Workspace {
     }
 
     /// Deletes the folder with the copy.
-    pub(super) fn remove(self) {
+    pub(crate) fn remove(self) {
         // Windows does not delete a file that is still open.
         drop(self.lock);
         if let Err(error) = fs::remove_dir_all(&self.folder) {
@@ -146,7 +153,7 @@ impl Workspace {
 
 /// The edits an earlier run left with changes that are not on their server. Copies without
 /// such changes are removed; what cannot be understood is left alone.
-pub(super) fn leftovers(data: &Path) -> Vec<(Workspace, Record)> {
+pub(in crate::model) fn leftovers(data: &Path) -> Vec<(Workspace, Record)> {
     let Ok(folders) = fs::read_dir(data.join(EDITS)) else {
         return Vec::new();
     };
@@ -170,6 +177,10 @@ pub(super) fn leftovers(data: &Path) -> Vec<(Workspace, Record)> {
 }
 
 fn holds_changes(workspace: &Workspace, record: &Record) -> bool {
+    // The file itself holds what was saved; only typed text can be lost.
+    if record.local.is_some() {
+        return workspace.has_draft();
+    }
     // The name becomes part of a path, so a record that was tampered with is not followed.
     if check_name(&record.copy).is_err() || record.uploaded.is_none() {
         return false;
@@ -231,6 +242,28 @@ mod tests {
         );
         left[0].0.drop_draft();
         assert!(!left[0].0.has_draft());
+        drop(left);
+        fs::remove_dir_all(data).unwrap();
+    }
+
+    #[test]
+    fn a_file_of_this_pc_is_left_over_only_with_unsaved_text() {
+        let data = data();
+        let record = Record {
+            local: Some("C:/notes.txt".into()),
+            ..Record::default()
+        };
+        let saved = Workspace::create(&data).unwrap();
+        saved.save(&record).unwrap();
+        drop(saved);
+        let drafted = Workspace::create(&data).unwrap();
+        drafted.save(&record).unwrap();
+        drafted.keep_draft("typed").unwrap();
+        drop(drafted);
+
+        let left = leftovers(&data);
+
+        assert_eq!(left.len(), 1);
         drop(left);
         fs::remove_dir_all(data).unwrap();
     }

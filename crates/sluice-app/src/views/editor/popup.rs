@@ -36,7 +36,7 @@ pub(super) enum Popup {
 
 impl EditorView {
     pub(super) fn open_jump(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(code) = self.open.as_ref().and_then(|open| open.code.as_ref()) else {
+        let Some(code) = self.front().and_then(|open| open.code.as_ref()) else {
             return;
         };
         let lines = code.state.read(cx).text().lines_len();
@@ -50,7 +50,7 @@ impl EditorView {
         window.defer(cx, move |window, cx| {
             typed.update(cx, |field, cx| field.focus(window, cx));
         });
-        if let Some(open) = &mut self.open {
+        if let Some(open) = self.front_mut() {
             open.popup = Some(Popup::Line {
                 field,
                 _entered: entered,
@@ -61,7 +61,7 @@ impl EditorView {
 
     /// Puts the cursor at the start of the typed line, or of the last one.
     fn jump(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(open) = &self.open else {
+        let Some(open) = self.front() else {
             return;
         };
         let (Some(Popup::Line { field, .. }), Some(code)) = (&open.popup, &open.code) else {
@@ -87,7 +87,7 @@ impl EditorView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let code = self.open.as_ref().and_then(|open| open.code.as_ref());
+        let code = self.front().and_then(|open| open.code.as_ref());
         let Some((current, state)) = code.and_then(|code| Some((code.language?, &code.state)))
         else {
             return;
@@ -110,14 +110,14 @@ impl EditorView {
         let close = |this: &mut Self, cx: &mut Context<Self>| this.close_popup(cx);
         let height = px(TYPES_HEIGHT);
         let menu = OpenMenu::above(height, lines, position, close, window, cx);
-        if let Some(open) = &mut self.open {
+        if let Some(open) = self.front_mut() {
             open.popup = Some(Popup::Types(menu));
         }
         cx.notify();
     }
 
     fn paint(&mut self, language: Language, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(code) = self.open.as_mut().and_then(|open| open.code.as_mut()) {
+        if let Some(code) = self.front_mut().and_then(|open| open.code.as_mut()) {
             code.paint(language, cx);
         }
         self.take_keyboard(window, cx);
@@ -125,7 +125,7 @@ impl EditorView {
     }
 
     pub(super) fn close_popup(&mut self, cx: &mut Context<Self>) {
-        if let Some(open) = &mut self.open {
+        if let Some(open) = self.front_mut() {
             open.popup = None;
         }
         cx.notify();
@@ -133,7 +133,7 @@ impl EditorView {
 
     /// The field for going to a line, above the button that opens it.
     pub(super) fn jump_field(&self, cx: &Context<Self>) -> Option<AnyElement> {
-        let Some(Popup::Line { field, .. }) = self.open.as_ref()?.popup.as_ref() else {
+        let Some(Popup::Line { field, .. }) = self.front()?.popup.as_ref() else {
             return None;
         };
         let go = ActionButton::new("editor-go", strings::GO_TO, ButtonKind::Secondary)
@@ -163,7 +163,7 @@ impl EditorView {
 
     /// The open list of file types.
     pub(super) fn type_menu(&self) -> Option<AnyElement> {
-        match self.open.as_ref()?.popup.as_ref()? {
+        match self.front()?.popup.as_ref()? {
             Popup::Types(menu) => Some(menu.element()),
             Popup::Line { .. } => None,
         }

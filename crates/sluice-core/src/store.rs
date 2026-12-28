@@ -51,7 +51,7 @@ pub enum StoreError {
 }
 
 /// The data folder of Sluice.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Store {
     folder: PathBuf,
 }

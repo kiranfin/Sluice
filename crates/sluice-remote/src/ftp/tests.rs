@@ -30,6 +30,7 @@ async fn refusing_tls(heard: Arc<Mutex<Vec<String>>>) -> Target {
         host: "127.0.0.1".into(),
         port,
         user: "somebody".into(),
+        via: None,
     }
 }
 
@@ -58,6 +59,7 @@ async fn docker(port: u16) -> FtpWire {
         host: test_server::HOST.into(),
         port,
         user: test_server::USER.into(),
+        via: None,
     };
     let roots = Roots::default();
     let trusted = identify(&target, &roots).await.unwrap();

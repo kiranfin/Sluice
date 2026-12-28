@@ -24,9 +24,10 @@ pub(super) struct Code {
 }
 
 impl Code {
-    /// The text of `file`, named `name`, or `draft` if something typed earlier was never
-    /// saved.
+    /// The text of `file`, named `name`, for the edit `id`; or `draft` if something typed
+    /// earlier was never saved.
     pub(super) fn new(
+        id: u64,
         file: &TextFile,
         name: &str,
         draft: Option<String>,
@@ -41,12 +42,13 @@ impl Code {
         let dirty = draft.is_some();
         let text = draft.unwrap_or_else(|| file.text.clone());
         let state = code_state(text, syntax, wrap, window, cx);
-        let changes = cx.subscribe(&state, |this, state, event: &InputEvent, cx| {
+        let changes = cx.subscribe(&state, move |this, state, event: &InputEvent, cx| {
+            let code = this.file_mut(id).and_then(|open| open.code.as_mut());
             if matches!(event, InputEvent::Change)
-                && let Some(code) = this.open.as_mut().and_then(|open| open.code.as_mut())
+                && let Some(code) = code
             {
                 code.dirty = *state.read(cx).text() != code.saved;
-                this.draft_soon(cx);
+                this.draft_soon(id, cx);
                 cx.notify();
             }
         });

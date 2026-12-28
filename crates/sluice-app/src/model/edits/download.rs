@@ -6,10 +6,35 @@ use gpui_kit::Context;
 use sluice_core::{EditWith, FileState, Opening, RemotePath, SaveWatch, ServerId, check_name};
 use sluice_remote::{Job, Receipt, RemoteError, RemoteFs};
 
-use super::{Edit, EditState, Edits, Page, TooLarge, workspace::Workspace};
-use crate::strings;
+use super::{Edit, EditState, EditorWish, Edits, Page, TooLarge, workspace::Workspace};
+use crate::{model::SudoProblem, strings};
+
+/// The most files that open with one command, so that a slip does not fetch a whole folder.
+pub const MOST_AT_ONCE: usize = 10;
 
 impl Edits {
+    /// Like [`Self::open`] for each of `chosen`, but not for more than a few.
+    pub fn open_several(
+        &mut self,
+        owner: &(ServerId, String),
+        files: &Arc<dyn RemoteFs>,
+        chosen: Vec<(RemotePath, u64)>,
+        cx: &mut Context<Self>,
+    ) {
+        let left = chosen.len().saturating_sub(MOST_AT_ONCE);
+        for (remote, size) in chosen.into_iter().take(MOST_AT_ONCE) {
+            self.open(owner.clone(), Arc::clone(files), remote, size, cx);
+        }
+        if left == 0 {
+            return;
+        }
+        if self.catalog.read(cx).settings().edit_with == EditWith::BuiltIn {
+            cx.emit(EditorWish::LeftClosed(left));
+        } else {
+            self.tell(strings::opened_only(MOST_AT_ONCE, left), cx);
+        }
+    }
+
     /// Fetches the file `remote` of `size` bytes and opens it where the settings say. A file
     /// that is already there is only opened again.
     pub fn open(
@@ -21,14 +46,19 @@ impl Edits {
         cx: &mut Context<Self>,
     ) {
         if let Some(edit) = self.edit_of(&owner.0, &remote) {
-            let id = edit.id;
+            let (id, built_in) = (edit.id, edit.built_in);
             edit.ending = false;
             edit.files = Some(files);
-            return self.reopen(id, cx);
+            self.reopen(id, cx);
+            if built_in {
+                cx.emit(EditorWish::Show(id));
+            }
+            return;
         }
         let built_in = self.catalog.read(cx).settings().edit_with == EditWith::BuiltIn;
         if built_in && Opening::of(size) == Opening::Refused {
-            self.too_large = Some(TooLarge::new(owner, files, remote, size));
+            self.too_large
+                .push(TooLarge::new(owner, files, remote, size));
             return cx.notify();
         }
         self.start(owner, files, remote, built_in, cx);
@@ -88,6 +118,9 @@ impl Edits {
         edit.built_in = built_in;
         self.list.push(edit);
         self.fetch(self.next_id, cx);
+        if built_in {
+            cx.emit(EditorWish::Show(self.next_id));
+        }
     }
 
     fn reopen(&mut self, id: u64, cx: &mut Context<Self>) {
@@ -96,8 +129,15 @@ impl Edits {
         };
         match edit.state {
             EditState::Downloading => {}
+            // The question about it is already open.
+            EditState::AwaitsRoot if !edit.has_arrived() => {}
             EditState::Left | EditState::Parked => self.take_up(id, cx),
-            _ if edit.built_in => self.show_copy(id, cx),
+            _ if edit.built_in => match edit.page {
+                // Nothing came the last time, so there is no copy to show.
+                Some(Page::Unloaded(_)) => self.fetch(id, cx),
+                Some(Page::Denied) => {}
+                _ => self.show_copy(id, cx),
+            },
             _ => self.launch(id, cx),
         }
     }
@@ -117,6 +157,7 @@ impl Edits {
         let job = Job::Download {
             from: edit.remote.clone(),
             to: edit.file(),
+            root: edit.uses_root(),
         };
         let work = files.transfer(job, Arc::clone(&edit.control));
         cx.spawn(async move |this, cx| {
@@ -135,6 +176,11 @@ impl Edits {
         result: &Result<Receipt, RemoteError>,
         cx: &mut Context<Self>,
     ) {
+        if let Err(error) = result
+            && self.locked(id, error, cx)
+        {
+            return;
+        }
         // Cancelled edits are already gone.
         let Some(edit) = self.item_mut(id) else {
             return;
@@ -156,6 +202,27 @@ impl Edits {
         let notice = strings::not_opened(edit.name(), &problem);
         self.forget(id);
         self.tell(notice, cx);
+    }
+
+    /// Takes a file that only `sudo` may read, if that is why it did not arrive. The
+    /// built-in editor says so on its page; for another program it is a question.
+    fn locked(&mut self, id: u64, error: &RemoteError, cx: &mut Context<Self>) -> bool {
+        let problem = SudoProblem::of(error);
+        let denied = matches!(error, RemoteError::PermissionDenied) && self.offers_root(id, cx);
+        if problem.is_none() && !denied {
+            return false;
+        }
+        let Some(edit) = self.item_mut(id) else {
+            return false;
+        };
+        edit.page = edit.built_in.then_some(Page::Denied);
+        match problem {
+            Some(problem) => self.ask_sudo(id, problem, cx),
+            None if edit.built_in => edit.state = EditState::Open,
+            None => edit.state = EditState::AwaitsRoot,
+        }
+        cx.notify();
+        true
     }
 
     /// The copy is on this PC: into the editor with it.

@@ -8,6 +8,15 @@ const IMAGE: &[&str] = &[
     "avif", "bmp", "gif", "ico", "jpeg", "jpg", "png", "svg", "webp",
 ];
 const CONFIG: &[&str] = &["cfg", "conf", "env", "ini", "json", "toml", "yaml", "yml"];
+const PACKED: &[&str] = &["7z", "bz2", "gz", "rar", "tar", "tgz", "xz", "zip", "zst"];
+
+/// Whether a name says that the file is packed or compressed, so that its bytes are not
+/// text.
+#[must_use]
+pub fn is_packed(name: &str) -> bool {
+    name.rsplit_once('.')
+        .is_some_and(|(_, end)| PACKED.contains(&end.to_ascii_lowercase().as_str()))
+}
 
 /// What a directory entry is, as far as its name tells.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -51,6 +60,16 @@ impl FileKind {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn packed_files_are_known_by_their_end() {
+        for name in ["a.tar.gz", "b.ZIP", "access.log.2.gz", "c.7z"] {
+            assert!(is_packed(name), "{name}");
+        }
+        for name in ["error.log", "gz", "zip.txt"] {
+            assert!(!is_packed(name), "{name}");
+        }
+    }
 
     #[test]
     fn classifies_by_extension_without_regard_to_case() {

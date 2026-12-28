@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Appearance, Layout, Shortcuts, SortOrder};
+use crate::{Appearance, Layout, Shortcuts, SortOrder, VersionRules};
 
 /// Where server files are edited.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -70,6 +70,11 @@ pub struct Settings {
     pub editor_wrap: bool,
     /// The keys the user changed.
     pub shortcuts: Shortcuts,
+    /// What of replaced server files is kept on this PC.
+    pub versions: VersionRules,
+    /// Whether Windows is not told when a long queue has ended. On by default, so the
+    /// field says the opposite.
+    pub no_queue_message: bool,
 }
 
 #[cfg(test)]

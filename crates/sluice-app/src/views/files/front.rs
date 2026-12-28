@@ -13,6 +13,14 @@ use crate::model::{Arrived, Column, Place};
 /// Arrivals are collected this long before the folders are read again.
 const REFRESH_DELAY: Duration = Duration::from_millis(300);
 
+/// A view that lies over the columns.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Cover {
+    Comparison,
+    Search,
+    Preview,
+}
+
 impl Files {
     /// Whether this is the tab on screen. Coming forward reads both folders again, because
     /// transfers and the user's other tabs may have changed them.
@@ -39,9 +47,17 @@ impl Files {
         view.focus_handle().clone().focus(window, cx);
     }
 
+    /// Gives the keyboard back to the columns once what lay over them is gone.
+    pub(super) fn uncovered(&mut self, cover: Cover, window: &mut Window, cx: &mut Context<Self>) {
+        if self.covered == Some(cover) {
+            self.covered = None;
+            self.take_keyboard(window, cx);
+        }
+    }
+
     /// Whether a question waits in a dialog.
     pub(crate) fn has_question(&self) -> bool {
-        self.question.is_some()
+        self.question.is_some() || self.permissions.is_some() || self.archive.is_some()
     }
 
     /// Whether something on the server is being changed right now.
@@ -62,13 +78,14 @@ impl Files {
         self.resume = folders;
     }
 
-    /// What the lists on screen show, for the search.
+    /// What the folders on screen hold, for the search. A filter does not hide anything
+    /// from it.
     pub(crate) fn entries_on_screen(&self, cx: &gpui_kit::App) -> Vec<(Side, Entry)> {
         let sides = self.visible_sides(cx).iter();
         sides
             .flat_map(|&side| {
-                let shown = self.column(side, cx).read(cx).shown();
-                let entries: Vec<_> = shown.iter().map(|entry| (side, entry.clone())).collect();
+                let listed = self.column(side, cx).read(cx).listed();
+                let entries: Vec<_> = listed.iter().map(|entry| (side, entry.clone())).collect();
                 entries
             })
             .collect()
@@ -100,11 +117,11 @@ impl Files {
             .connection(cx)
             .is_some_and(|(server, _)| server.id == arrived.server);
         if ours && self.front {
-            let side = match arrived.job {
-                Job::Upload { .. } => Side::Remote,
-                Job::Download { .. } => Side::Local,
-            };
-            self.refresh_soon(side, cx);
+            // Upload on save sends what the list of this PC has not seen yet.
+            if matches!(arrived.job, Job::Upload { .. }) {
+                self.refresh_soon(Side::Remote, cx);
+            }
+            self.refresh_soon(Side::Local, cx);
         }
     }
 

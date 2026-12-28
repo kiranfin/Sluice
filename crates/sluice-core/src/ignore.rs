@@ -36,6 +36,12 @@ impl IgnoreRules {
         self.0.join(", ")
     }
 
+    /// The names as patterns for `find`, in which only `*` keeps its meaning.
+    #[must_use]
+    pub fn find_patterns(&self) -> Vec<String> {
+        self.0.iter().map(|name| as_find_pattern(name)).collect()
+    }
+
     /// Whether an entry called `name` is left out.
     #[must_use]
     pub fn matches(&self, name: &str) -> bool {
@@ -46,8 +52,20 @@ impl IgnoreRules {
     }
 }
 
+/// `pattern` with everything `find` reads in its own way taken literally, except `*`.
+pub(crate) fn as_find_pattern(pattern: &str) -> String {
+    let mut escaped = String::with_capacity(pattern.len());
+    for letter in pattern.chars() {
+        if matches!(letter, '?' | '[' | ']' | '\\') {
+            escaped.push('\\');
+        }
+        escaped.push(letter);
+    }
+    escaped
+}
+
 /// Whether `name` fits `pattern`, in which `*` stands for any text.
-fn wildcard(pattern: &str, name: &str) -> bool {
+pub(crate) fn wildcard(pattern: &str, name: &str) -> bool {
     let mut parts = pattern.split('*');
     let first = parts.next().unwrap_or_default();
     let Some(mut rest) = name.strip_prefix(first) else {

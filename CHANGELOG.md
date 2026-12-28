@@ -1,5 +1,262 @@
 # Changelog
 
+## 0.14.1
+
+Fewer things in sight.
+
+- The server form shows what a connection needs. "Verbinden über", the web address, further
+  folder pairs, ignored names, upload on save, earlier versions and commands are folded under
+  "Erweitert", whose heading says how many of them are in use. It opens by itself if one of them
+  is wrong.
+- On the server side of the right click menu, "Log ansehen", "Terminal hier öffnen", "Mit
+  externem Programm bearbeiten", "Packen …", "scp-Befehl kopieren" and "Zugriffsrechte …" are in
+  the submenu "Erweitert". The menus below the title bar, the search and the shortcuts are as
+  before.
+- In the settings, the limits of the earlier versions are folded under "Erweitert".
+
+## 0.14.0
+
+Editor and pictures.
+
+- The editor keeps several files open as tabs, each with its own text, undo history, search and
+  position. Tabs of equal names say the folder or the server, a tab shows unsaved changes,
+  trouble and loading, and files of a live server have the red edge.
+- Ctrl+Tab and Ctrl+Shift+Tab change the file, Ctrl+W closes it. Several selected files open
+  together with F4 or Enter, at most ten at once.
+- The editor can be put away with Escape or its button, also while a file is still being sent.
+  The status bar says how many files are in it and how many are not saved, and names a file that
+  did not arrive. Clicking there, Ctrl+E, the search (Ctrl+K) or opening a file brings it back.
+- Closing all files asks once and lists those with changes. "Alle speichern und schließen"
+  closes what has arrived on the server and keeps open what did not.
+- Escape no longer closes a file. It closes the search first and then puts the editor away.
+- Files of this PC open in the editor too, with a double click, Enter, F4 or "Bearbeiten".
+  Ctrl+S writes into the file itself, so rights, links and attributes stay, in the encoding and
+  with the line ends it had. "Mit externem Programm bearbeiten" opens the file without a copy.
+- What another program changes is noticed. Without unsaved text the file is read again, with
+  unsaved text a bar offers to compare or reload, and saving asks: keep both, overwrite or
+  cancel. A removed file is made again by saving.
+- A read-only file or one that another program holds keeps its content, and the footer says why.
+  Unsaved text is offered again after a crash.
+- "Speichern und hochladen" sends a file of a linked folder to its connected server, asking
+  first if the file there is newer.
+- Pictures (PNG, JPEG, GIF, WebP, SVG and ICO) are shown in a preview, with a double click,
+  Enter or "Vorschau", on this PC and on the server. The arrow keys page through the pictures of
+  the list as it is sorted and filtered, and the selection follows.
+- The preview fits the picture or shows it at 100 %, zooms with plus and minus or Ctrl and the
+  wheel, is moved by dragging and shows transparency on a checkerboard. SVG opens as text with
+  F4 or "Als Text bearbeiten", a server picture can be downloaded from there.
+- Limits keep a picture from taking the computer down: 50 MB per file (SVG 2 MB), checked before
+  the download, 50 million pixels, checked before decoding, and 8192 pixels per side on screen.
+  A cut off JPEG is said to be incomplete.
+- SVG is drawn in a second process of Sluice that is ended after ten seconds, and opens no file
+  or address it names.
+
+## 0.13.0
+
+Work on the server.
+
+- "Log ansehen" follows a file on an SFTP server, from its context menu or the search (Ctrl+K).
+  A tab "Log" below the files shows the last 500 lines and everything that is added.
+- Errors and warnings stand out, with the lines that belong to them, such as a stack trace.
+- The lines can be filtered by words and by "Warnungen und Fehler" or "Nur Fehler", held still
+  with "Anhalten", which counts what arrives meanwhile, and copied.
+- A file that is missing, moved away, replaced or not readable is said so. A missing one is
+  followed as soon as it appears. After a lost connection "Wieder verfolgen" starts again.
+- Up to three logs per server, 10,000 lines each, kept in memory only. A log only reads, so live
+  servers ask nothing, and closing the tab ends its logs.
+- Files of root can be edited with `sudo` on SFTP servers. A file that may not be read offers
+  "Mit sudo öffnen" (for another program this is a question), a refused save "Mit sudo
+  speichern", and the question about writing directly offers it as a second way. A log of a
+  file that may not be read offers "Mit sudo verfolgen".
+- Saving with `sudo` keeps what any upload keeps: owner, rights and links stay, a file that
+  changed on the server is a conflict, the old content is kept as an earlier version on this PC
+  and the new one takes its place in one step. A sudoers file is checked first.
+- The password of `sudo` is asked once per connection, kept in memory only and forgotten on
+  disconnecting. A wrong one is never tried again by itself. The editor says "Mit sudo" and the
+  status bar that the password is known. An account that may not use `sudo` is told so, and
+  where `sudo` wants a terminal, Sluice leads there.
+- A file that is closed in a closed folder is no longer offered to be written directly, which
+  could only fail.
+- "Auf dem Server suchen" (Ctrl+Shift+F, also in Ctrl+K and the menu) looks through the server
+  folder on screen, or the one selected folder, and everything below it, by name or in the
+  contents of files. In a name `*` stands for any text, everything else is taken as typed.
+- Hits arrive while the server is still looking, and the search can be cancelled. It stops at
+  1000 hits, takes 50 per file, leaves out files over 20 MB and says how many folders it could
+  not read. The ignored names of the server are left out unless a switch takes them in.
+- A found name leads to its folder, a found line opens the file there. The result is still there
+  when the search is opened again.
+- Over FTP and FTPS, and where a login runs no commands, names can be searched.
+- "Entpacken …" unpacks a `.zip`, `.tar.gz` or `.tgz` on an SFTP server without downloading
+  it. Sluice first says what is in it and then unpacks into a new folder beside it, "shop", else
+  "shop (2)", so nothing is ever replaced. Too little room on the server is warned about.
+- An archive is refused if it leads out of its folder (by a path or a link), writes below
+  something that is no folder, has control characters in a name or is encrypted. Special rights
+  of files are dropped.
+- "Packen …" makes a `.tar.gz` or `.zip` of what is selected, everything as it is or without the
+  ignored names of the server. A name that exists is refused. Where `zip` is missing,
+  `.tar.gz` is offered.
+- A strip above the lists shows how far it is and stops it, one job per server. Stopping, an
+  error and a lost connection remove what was started. Closing the tab and quitting ask first.
+
+## 0.12.0
+
+Automation. Everything here is off until you turn it on.
+
+- A server can be marked as "Live-Server" in the server form. Its tab and its entry in the lists
+  get a red edge, the status bar says "Live", and tooltips and screen readers say it too. A copy
+  of such a server is marked as well.
+- On a live server, "Alle hochladen" and uploads from the comparison ask first and name the
+  files. Where newer files on the server would be replaced, the same question says so.
+- The question before deleting on such a server names it and carries the mark. Single uploads and
+  saving in the editor do not ask.
+- Server commands: an SFTP server can have saved commands, each with a name, one line and a
+  folder of its own if wanted. They start from the menu "Server" or from the search (Ctrl+K)
+  while connected, and run in the login shell. A command whose folder cannot be entered does
+  not run.
+- A new tab "Ausgabe" below the files shows what a command writes, how long it runs and how it
+  ended, with "Stoppen", "Noch einmal" and "Kopieren". The last ten runs of a server can be
+  looked at again. The output is kept in memory only.
+- A live server asks before every command and shows the line and the folder.
+- Disconnecting, closing a tab or quitting while a command runs asks first. Windows tells you
+  when a long command has ended while Sluice was not in front.
+- "Nach dem Hochladen": one of the commands can follow uploads. It runs once when all uploads to
+  that server have arrived, and once more if others arrived while it ran. Downloads and saving in
+  the editor do not start it.
+- If a file failed, was stopped or waits for an answer, it does not run; the status bar says how
+  many are missing and offers "Trotzdem ausführen". On a live server it never runs by itself, the
+  status bar offers it as a button.
+- The status bar says whether it runs, is done or has failed. Only a failure opens the output.
+- "Beim Speichern hochladen": while a server is connected, a file saved in a linked folder goes up
+  by itself, whichever program saved it. Live servers cannot have it, and a copy of a server
+  starts with it off. Files changed while nothing was connected are not sent.
+- Names under "Nicht hochladen" stay here. A renamed file goes up under its new name, and nothing
+  is ever renamed or deleted on the server because of what happened on this PC.
+- A file that is newer on the server, or a new name the server already has, is not replaced. The
+  status bar says so and leads to the differences or to the comparison. More than 50 changed files
+  at once are not sent either.
+- The status bar says "Beim Speichern: an" and a click pauses it. Such uploads do not open the
+  transfer list unless one fails, and earlier versions are kept as usual.
+
+## 0.11.0
+
+Login.
+
+- Servers that ask for a one-time code work. Their questions appear in a dialog, after the
+  password or after a key, and what you type is not saved. A saved password is filled in only
+  where a server plainly asks for it.
+- After such a login, files, transfers and the terminal share that one connection, so the code is
+  asked only once. Where the server allows only a few sessions on it, transfers wait for each
+  other.
+- A wrong code or password offers "Noch einmal", or another password. A server that stops
+  waiting for the answer is reported.
+- Where such a connection is lost, the transfers wait instead of failing. The list and the status
+  bar say "Wartet auf Anmeldung" with "Anmelden", and after the new login they go on where they
+  were. No dialog opens by itself, and Windows tells you when only waiting ones are left.
+- If the server's address, user or key was changed in the meantime, the waiting transfers fail
+  and say so.
+- "SSH-Agent" is a fourth way to log in over SFTP. The keys of the Windows OpenSSH agent and of
+  Pageant, which KeePassXC and 1Password also speak, form one list. Sluice saves no key and no
+  password for it.
+- "Automatisch" tries up to five of those keys, or one is chosen in the server form. A chosen key
+  that the agent does not have at the moment stays shown as missing.
+- Files, transfers and the terminal share one connection, so a hardware key wants one touch. When
+  that connection is lost, it is opened again by itself.
+- Where the login with the agent fails, the message says why: no agent runs, it has no key, the chosen
+  one is missing, the request was declined or the server took none.
+- "Verbinden über" in the server form reaches an SFTP server through another saved one, also
+  through several in a row. Files, transfers and the terminal all go that way.
+- Every server on the way is checked and logged in to on its own, with its own key, password or
+  code. The dialogs name it, and the status bar says "Verbunden mit … über …".
+- Removing a jump host asks first and names the servers that use it. They do not connect until
+  another way is chosen, and are never connected to directly instead.
+- A jump host that allows no forwarding and one that cannot reach the server are told apart.
+- "scp-Befehl kopieren" adds `-J` for such a server.
+- "Server übernehmen …" replaces the import from FileZilla and also offers the servers of
+  `~/.ssh/config`, with their key files and jump hosts. Ticking a server ticks its jump host.
+- Entries that need `ProxyCommand` or depend on a `Match` block are named with the reason. Both
+  sources are only read, and one that cannot be read does not hide the other.
+
+## 0.10.0
+
+Daily helpers.
+
+- Strg+F, "Liste filtern" in the menus, opens a field above the list of the active side. Every
+  typed word has to be in the name, what was found is marked, and the list says "12 von 340".
+  Escape closes the filter first and deselects only the next time.
+- "Alle hochladen" and the search (Strg+K) still see the whole folder. Selecting, copying and
+  deleting only touch what is shown.
+- Typing in a list goes to the first name that starts so. The same letter again goes to the next
+  one.
+- "Pfad kopieren" copies the full paths of the selection, on either side.
+- "scp-Befehl kopieren" writes the command for PowerShell that fetches a file or folder from an
+  SFTP server, with port and key file. Names that cannot be written safely get no command.
+- A renamed file or folder stays selected.
+- Every running transfer shows its speed. The status bar shows the speed of all of them and,
+  after a few seconds, roughly how long the rest takes. It counts "Übertragungen" instead of
+  files.
+- When a queue that ran 10 seconds or more ends, or only waits for an answer, while Sluice is
+  not in front, Windows shows a message. It counts the files and names the server, and a click
+  brings Sluice back. Settings, Layout switches it off.
+- Downloads over slow connections move their progress twice a second.
+- "Zugriffsrechte …" changes the rights of what is picked on the server, by ticks or as a number.
+  Where the picked entries differ, only what you tick changes.
+- The content of folders changes only after an extra tick, with their own rights for folders and
+  files. Links are left out, and what could not be changed is listed.
+- Pure-FTPd with `-b` shows links to files as ordinary files. There the rights of the file they
+  point to change with them.
+- "Terminal hier öffnen" starts the SSH terminal in the selected server folder, or in the one on
+  screen. A terminal that already runs only gets the `cd` line, which Enter sends.
+- A server can link more than one folder pair. "Ordner verknüpfen" adds a further one, and
+  comparing and uploading work in each.
+- The star in the path bar marks folders and leads back to them, and opens both sides of a pair.
+  Bookmarks are also found with Strg+K.
+- The server form lists further pairs and bookmarks. Saving it keeps what was linked or marked
+  meanwhile.
+- "Webadresse kopieren" copies the address of a file or folder, for pairs that have a web
+  address (`http` or `https`).
+- Servers can be grouped. The form takes a group and offers the known ones. The sidebar, the
+  server dialog and the menu "Server" list each group below its name.
+- A heading folds its group away, and it stays folded. A connected server stays in sight. The
+  narrow rail shows every server, with a line between groups.
+- "Duplizieren", in the menu of a server and in the server dialog, puts a copy into the form.
+  Saving it takes the password along if server, user and protocol are still the same.
+
+## 0.9.0
+
+Comparing whole folders, seeing what differs and keeping what an upload replaces.
+
+- Uploading a folder leaves out the files the server already has and says how many. A file picked
+  directly is always sent.
+- "Abgleichen" (F6) compares the whole linked folders, subfolders included. It stands in the
+  toolbar, in the menu "Übertragung" and in Strg+K, and the status bar offers it where only the
+  files on screen were checked.
+- The result is one list with a filter by state. New and changed files are ticked, newer and
+  server only files are not. A new folder without files is listed, too.
+- "Hochladen" sends the ticked files and never replaces a file that has changed on the server
+  since the comparison. A newer server file is only overwritten after a question.
+- Files that are being uploaded show "Wird übertragen" and cannot be ticked. They leave the
+  list once they have arrived.
+- "Vom Server löschen" removes ticked files and folders that only the server has, after a
+  question that names them and says how many files a folder holds.
+- To make room in the toolbar, "Neuer Ordner" and "Aktualisieren" show their names from 1600
+  pixels of width and "Übertragungen" from 1720.
+- "Unterschiede zeigen" shows both versions of a text file, side by side or below each other,
+  with the server on the left and this PC on the right. It stands in the menu of a file marked
+  as differing, at the end of a row of the comparison (also Enter or a double click) and in the
+  question about a server file that changed while it was edited.
+- F3 and Shift+F3 jump between the changes, "Ganze Datei" shows the unchanged lines too. Files
+  over 1 MB, files that are no text and files that only differ in encoding or line ends get a
+  note instead.
+- Before an upload replaces a file on the server, the old content is kept on this PC. "Frühere
+  Versionen" in the menu of a server file lists these versions, shows what differs and restores
+  one. Restoring is a normal upload, so what it replaces becomes a version too.
+- Kept are 10 versions per file, files up to 20 MB and 1 GB in all, the oldest go first. A larger
+  file, or one the server does not let be read, is uploaded without a version and the queue says
+  so. If this PC cannot store the version, the upload stops.
+- The new settings page "Versionen" switches this off or changes the limits, shows how much is
+  used and deletes everything. A single server can be left out in its settings. Files deleted on
+  the server are not kept.
+
 ## 0.8.0
 
 A built-in editor for server files.

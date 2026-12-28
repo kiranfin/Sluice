@@ -11,6 +11,17 @@ pub const DONE: &str = "Fertig";
 /// Button of a question and of the status bar.
 pub const UPLOAD_NOW: &str = "Jetzt hochladen";
 
+/// Said after more files were chosen than open at once.
+#[must_use]
+pub fn opened_only(most: usize, left: usize) -> String {
+    let rest = if left == 1 {
+        "Eine blieb zu.".to_owned()
+    } else {
+        format!("{left} blieben zu.")
+    };
+    format!("Sluice öffnet höchstens {most} Dateien auf einmal. {rest}")
+}
+
 /// Why a copy could not be made.
 pub const NO_COPY: &str = "Die Kopie auf diesem PC ließ sich nicht anlegen";
 /// Why a save could not be sent.
@@ -118,6 +129,11 @@ pub fn gone_title(name: &str, server: &str) -> String {
 pub const CONFLICT_BODY: &str = "Seit du die Datei geöffnet hast, hat sie sich auf dem Server \
     geändert. Beim Überschreiben gehen diese Änderungen verloren. Behältst du beide, legt Sluice \
     deine Fassung daneben und lädt dorthin hoch.";
+/// The same where the replaced file is kept.
+pub const CONFLICT_BODY_KEPT: &str = "Seit du die Datei geöffnet hast, hat sie sich auf dem \
+    Server geändert. Behältst du beide, legt Sluice deine Fassung daneben und lädt dorthin \
+    hoch. Beim Überschreiben hebt Sluice die Fassung vom Server als frühere Version auf diesem \
+    PC auf.";
 /// What a vanished server file means.
 pub const GONE_BODY: &str = "Seit du die Datei geöffnet hast, wurde sie auf dem Server \
     gelöscht oder umbenannt.";

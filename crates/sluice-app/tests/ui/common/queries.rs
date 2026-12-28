@@ -22,6 +22,42 @@ impl App<'_> {
         })
     }
 
+    /// Whether the middle of the element is inside what the server form shows of itself.
+    pub fn in_form_view(&mut self, id: impl Into<ElementId>) -> bool {
+        self.cx.update(|window, _| {
+            let form = window.find("server-form").bounds();
+            window
+                .try_find(id)
+                .is_some_and(|element| form.contains(&element.bounds().center()))
+        })
+    }
+
+    /// The same for a field, which is only known by what is typed into.
+    pub fn field_in_form_view(&mut self, field: &'static str) -> bool {
+        self.cx.update(|window, _| {
+            let form = window.find("server-form").bounds();
+            window
+                .within(field)
+                .try_find("input-state")
+                .is_some_and(|input| form.contains(&input.bounds().center()))
+        })
+    }
+
+    /// Which of `labels` the open right click menu of a server holds, on its first level
+    /// and below "Erweitert", which this unfolds.
+    pub fn menu_offers<const N: usize>(&mut self, labels: [&str; N]) -> [bool; N] {
+        let found = |app: &mut Self, menu: &'static str| {
+            app.cx.update(|window, _| {
+                let menu = window.within(menu);
+                labels.map(|label| menu.try_find_by_label(label).is_some())
+            })
+        };
+        let first = found(self, "popup-menu");
+        self.choose("Erweitert");
+        let below = found(self, "submenu");
+        std::array::from_fn(|index| first[index] || below[index])
+    }
+
     /// How many numbered elements of a kind there are, counted from the first.
     pub fn count(&mut self, id: &'static str) -> usize {
         (0_usize..100)

@@ -19,9 +19,16 @@ impl Servers {
                 },
             ))
         });
+        let duplicate = self.form.editing.clone().map(|id| {
+            ActionButton::new("duplicate", strings::DUPLICATE, ButtonKind::Secondary).on_click(
+                cx.listener(move |this, _, window, cx| {
+                    this.go(Next::Copy(id.clone()), window, cx);
+                }),
+            )
+        });
         let close = ActionButton::new("close-manager", strings::CLOSE, ButtonKind::Secondary)
             .on_click(cx.listener(|this, _, window, cx| this.go(Next::Close, window, cx)));
-        [Some(connect), save, Some(close)]
+        [Some(connect), save, duplicate, Some(close)]
             .into_iter()
             .flatten()
             .collect()

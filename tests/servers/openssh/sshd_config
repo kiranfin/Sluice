@@ -10,3 +10,15 @@ MaxStartups 100
 PrintMotd no
 AcceptEnv LANG LC_*
 Subsystem sftp internal-sftp
+
+Match User sluice-closed
+    AllowTcpForwarding no
+
+# Only transfers files. This way of forcing it answers a command with nothing and code 0,
+# which looks like success.
+# Finds sudo-rs where the others find sudo.
+Match User sluice-rs
+    SetEnv PATH=/opt/sudo-rs:/usr/local/bin:/usr/bin:/bin
+
+Match User sluice-files
+    ForceCommand /usr/lib/openssh/sftp-server

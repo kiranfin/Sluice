@@ -4,10 +4,13 @@ use std::sync::Arc;
 
 use gpui_kit::Context;
 use sluice_core::FileState;
-use sluice_remote::{Job, Receipt, RemoteError};
+use sluice_remote::{Job, Receipt, RemoteError, Writing};
 
 use super::{EditState, Edits, Uploaded};
-use crate::{model::now, strings};
+use crate::{
+    model::{SudoProblem, now},
+    strings,
+};
 
 /// How many names beside a file are tried before giving up.
 const MOST_BESIDE: u32 = 100;
@@ -15,6 +18,9 @@ const MOST_BESIDE: u32 = 100;
 impl Edits {
     /// Sends the copy as it is now.
     pub fn upload(&mut self, id: u64, cx: &mut Context<Self>) {
+        let keep = self
+            .item(id)
+            .and_then(|edit| self.catalog.read(cx).keeper(&edit.server));
         let Some(edit) = self.item_mut(id) else {
             return;
         };
@@ -46,8 +52,9 @@ impl Edits {
         let job = Job::Upload {
             from,
             to: edit.target(),
-            direct: edit.direct,
+            writing: edit.writing,
             replace: edit.replace(),
+            keep,
         };
         let work = files.transfer(job, Arc::clone(&edit.control));
         cx.spawn(async move |this, cx| {
@@ -70,7 +77,7 @@ impl Edits {
         match result {
             Ok(receipt) => self.arrived(id, sent, receipt, cx),
             Err(error) => {
-                if self.refused(id, error) {
+                if self.refused(id, error, cx) {
                     return self.upload(id, cx);
                 }
             }
@@ -100,6 +107,7 @@ impl Edits {
         edit.expected = Some(receipt.server);
         edit.uploaded = Some(sent);
         edit.uploaded_at = Some(now());
+        edit.unkept = receipt.unkept;
         edit.state = EditState::Open;
         edit.save();
         cx.emit(Uploaded {
@@ -108,7 +116,12 @@ impl Edits {
     }
 
     /// Notes why a save did not arrive. True if it is to be sent again at once.
-    fn refused(&mut self, id: u64, error: &RemoteError) -> bool {
+    fn refused(&mut self, id: u64, error: &RemoteError, cx: &mut Context<Self>) -> bool {
+        if let Some(problem) = SudoProblem::of(error) {
+            self.ask_sudo(id, problem, cx);
+            return false;
+        }
+        let may_root = self.offers_root(id, cx);
         let Some(edit) = self.item_mut(id) else {
             return false;
         };
@@ -126,6 +139,7 @@ impl Edits {
                 }
             },
             RemoteError::NeedsDirectWrite(reason) => EditState::AwaitsDirect(*reason),
+            RemoteError::PermissionDenied if may_root => EditState::AwaitsRoot,
             error => {
                 tracing::warn!(%error, name = edit.name(), "uploading a save failed");
                 EditState::Failed(strings::transfer_error(error))
@@ -161,7 +175,7 @@ impl Edits {
         let Some(edit) = self.item_mut(id) else {
             return;
         };
-        edit.direct = true;
+        edit.writing = Writing::Direct;
         edit.state = EditState::Held;
         self.upload(id, cx);
     }

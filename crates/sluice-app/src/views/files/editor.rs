@@ -90,6 +90,9 @@ impl ColumnView {
 
     /// Adds a row for a new folder, which is only created once it is named.
     pub(super) fn start_folder(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // A filter could hide the row the name is typed into.
+        self.model
+            .update(cx, |column, cx| column.set_filter(None, cx));
         let model = self.model.read(cx);
         model
             .scroll
@@ -191,12 +194,14 @@ impl ColumnView {
         }
     }
 
-    /// Whether the keyboard is in the path field or in a name field.
+    /// Whether the keyboard is in the path field, a name field or the filter.
     pub(super) fn is_typing(&self, window: &Window, cx: &App) -> bool {
         let name = self.editor.as_ref().map(|editor| &editor.field);
         let path = self.address.as_ref().map(|address| &address.field);
+        let filter = self.filter.as_ref().map(|filter| &filter.field);
         name.into_iter()
             .chain(path)
+            .chain(filter)
             .any(|field| field.focus_handle(cx).is_focused(window))
     }
 
@@ -226,6 +231,7 @@ impl ColumnView {
         if self.path_outdated(cx) {
             self.close_path(window, cx);
         }
+        self.drop_outdated_filter(window, cx);
     }
 
     /// The line below the list while a name is refused.

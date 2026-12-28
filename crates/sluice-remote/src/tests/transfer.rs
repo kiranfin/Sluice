@@ -6,6 +6,7 @@ use super::{
     Control, DirectWrite, Job, Memory, RemoteError, RemoteFs as _, Replace, TempFolder, download,
     files, path, pattern, run, upload,
 };
+use crate::Writing;
 
 /// Larger than the part that is written again when resuming.
 const LARGE: usize = 20 * 1024 * 1024;
@@ -107,11 +108,26 @@ async fn a_folder_without_room_for_a_temporary_file_asks_before_writing_directly
     let direct = Job::Upload {
         from: source,
         to: path("/app.conf"),
-        direct: true,
+        writing: Writing::Direct,
         replace: Replace::Any,
+        keep: None,
     };
     run(&server, direct).await.unwrap();
     assert_eq!(server.data("/app.conf").unwrap(), b"new");
+}
+
+#[tokio::test]
+async fn a_closed_file_in_a_closed_folder_is_not_offered_to_be_written_directly() {
+    let (server, folder) = (Memory::new(), TempFolder::new());
+    server.file("/app.conf", b"old");
+    server.rights("/app.conf", 0o444, None);
+    server.state().closed.insert("/".into());
+    let source = folder.file("app.conf", b"new");
+
+    let refused = run(&server, upload(&source, "/app.conf")).await;
+
+    assert!(matches!(refused, Err(RemoteError::PermissionDenied)));
+    assert_eq!(server.data("/app.conf").unwrap(), b"old");
 }
 
 #[tokio::test]
@@ -196,8 +212,9 @@ fn guarded(source: &std::path::Path, replace: Replace) -> Job {
     Job::Upload {
         from: source.to_owned(),
         to: path("/a"),
-        direct: false,
+        writing: Writing::Beside,
         replace,
+        keep: None,
     }
 }
 
@@ -234,4 +251,42 @@ async fn a_name_that_has_to_be_free_is_not_taken_over() {
 
     assert!(matches!(result, Err(RemoteError::Changed(Some(_)))));
     assert_eq!(server.data("/a").unwrap(), b"theirs");
+}
+
+#[test]
+fn only_the_temporary_names_of_sluice_count_as_temporary() {
+    assert!(crate::is_temporary(&crate::transfer::part_name()));
+    assert!(crate::is_temporary(".sluice-abc.old"));
+    assert!(!crate::is_temporary("video.part"));
+    assert!(!crate::is_temporary(".sluice-notes.txt"));
+}
+
+#[tokio::test]
+async fn transfers_wait_where_the_server_allows_fewer_sessions() {
+    let server = Memory::new();
+    // The two refusals arrive while the one session is still being opened.
+    server.state().sessions = Some(1);
+    let folder = TempFolder::new();
+    let files = files(&server);
+    let send = |name: &str| {
+        let source = folder.file(name, &pattern(1000));
+        let job = upload(&source, &format!("/{name}"));
+        files.transfer(job, Arc::new(Control::default()))
+    };
+
+    let (a, b, c) = tokio::join!(send("a"), send("b"), send("c"));
+
+    assert!(a.is_ok() && b.is_ok() && c.is_ok(), "{a:?} {b:?} {c:?}");
+}
+
+#[tokio::test]
+async fn a_server_without_room_for_a_single_transfer_says_why() {
+    let server = Memory::new();
+    server.state().sessions = Some(0);
+    let folder = TempFolder::new();
+    let source = folder.file("a", b"a");
+
+    let result = run(&server, upload(&source, "/a")).await;
+
+    assert!(matches!(result, Err(RemoteError::NoChannel)));
 }

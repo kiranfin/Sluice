@@ -85,6 +85,7 @@ impl ColumnView {
             &self.steps(cx),
             move |index, _, cx| jump.update(cx, |this, cx| this.jump(index, cx)),
             move |_, window, cx| edit.update(cx, |this, cx| this.edit_path(window, cx)),
+            self.star(cx),
             cx,
         )
     }
@@ -94,10 +95,7 @@ impl ColumnView {
         let Some(from) = self.model.read(cx).place().cloned() else {
             return;
         };
-        let text = match &from {
-            Place::Local(folder) => folder.display().to_string(),
-            Place::Remote(folder) => folder.as_str().to_owned(),
-        };
+        let text = from.text();
         let field = field_state("", false, window, cx);
         field.update(cx, |field, cx| {
             field.set_value(text.clone(), window, cx);

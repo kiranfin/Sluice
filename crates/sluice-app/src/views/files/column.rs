@@ -5,9 +5,11 @@ use gpui_kit::{
     MouseButton, MouseDownEvent, NavigationDirection, ParentElement as _, Render, Styled as _,
     Window, div,
 };
+use sluice_core::TypeAhead;
 
 use super::{
     editor::Editor,
+    filter::FilterField,
     path::Address,
     side::{Request, Side},
 };
@@ -28,6 +30,10 @@ pub(super) struct ColumnView {
     pub(super) address: Option<Address>,
     /// The name that is typed into a row.
     pub(super) editor: Option<Editor>,
+    /// The field of the filter while it is open.
+    pub(super) filter: Option<FilterField>,
+    /// What has been typed into the list to jump to a name.
+    pub(super) ahead: TypeAhead,
 }
 
 impl EventEmitter<Request> for ColumnView {}
@@ -57,6 +63,8 @@ impl ColumnView {
             active: side == Side::Local,
             address: None,
             editor: None,
+            filter: None,
+            ahead: TypeAhead::default(),
         }
     }
 
@@ -91,7 +99,7 @@ impl ColumnView {
 }
 
 impl Render for ColumnView {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let content = self.content(cx);
         // Without a connection the server side has nothing to sort.
         let header = (!self.offers_connections(cx)).then(|| self.header(cx));
@@ -99,6 +107,7 @@ impl Render for ColumnView {
             .size_full()
             .flex()
             .flex_col()
+            .children(self.filter_row(window, cx))
             .children(header)
             .child(div().flex_1().min_h_0().child(content))
             .children(self.refusal(cx));
@@ -106,7 +115,7 @@ impl Render for ColumnView {
         div()
             .size_full()
             .track_focus(&self.focus)
-            .on_key_down(cx.listener(|this, event, window, cx| this.key(event, window, cx)))
+            .on_key_down(cx.listener(Self::key))
             .capture_any_mouse_down(cx.listener(|this, _, window, cx| this.press(window, cx)))
             // The side button of the mouse leaves the folder under the pointer.
             .on_mouse_down(

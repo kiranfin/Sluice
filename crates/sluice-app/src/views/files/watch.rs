@@ -1,13 +1,13 @@
 //! How the file view keeps up with its columns, its connection and the rest of the app.
 
-use gpui_kit::{Context, Entity, Window};
+use gpui_kit::{Context, Entity, Pixels, Point, Window};
 
 use super::{
-    Files, FilesEvent, column::ColumnView, command::Command, dialogs::Question, side::Request,
-    side::Side,
+    Files, FilesEvent, column::ColumnView, command::Command, copy::Sending, dialogs::Question,
+    side::Request, side::Side,
 };
 use crate::{
-    components::OpenMenu,
+    components::{MenuLine, OpenMenu},
     model::{Catalog, Column, ColumnEvent, Edits, Place, Session, Transfers, Uploaded},
     strings,
 };
@@ -80,6 +80,10 @@ impl Files {
             ColumnEvent::Unopened { place, reason } => {
                 self.tell_unopened(place, reason.clone(), cx);
             }
+            ColumnEvent::NotShown(name) => {
+                self.note = Some(strings::hidden_entry(name).into());
+                cx.notify();
+            }
         }
     }
 
@@ -89,10 +93,7 @@ impl Files {
         reason: Option<gpui_kit::SharedString>,
         cx: &mut Context<Self>,
     ) {
-        let path = match place {
-            Place::Local(folder) => folder.display().to_string(),
-            Place::Remote(folder) => folder.as_str().to_owned(),
-        };
+        let path = place.text();
         let (title, body) = match reason {
             None => (
                 strings::NO_SUCH_FOLDER.into(),
@@ -102,7 +103,11 @@ impl Files {
         };
         // A question that is already open must not be replaced under the pointer.
         if self.question.is_none() {
-            self.question = Some(Question::Notice { title, body });
+            self.question = Some(Question::Notice {
+                title,
+                body,
+                names: Vec::new(),
+            });
         } else {
             self.note = Some(body);
         }
@@ -122,20 +127,41 @@ impl Files {
             Request::CreateFolder { folder, name } => {
                 self.create(folder.clone(), name.clone(), cx);
             }
-            Request::Upload { paths, into } => self.upload(paths.clone(), into.clone(), cx),
+            Request::Upload { paths, into } => {
+                self.upload(paths.clone(), into.clone(), Sending::Picked, cx);
+            }
+            // A double click or Enter shows a picture, and edits everything else.
+            Request::Edit if self.can(Command::Preview, cx) => {
+                self.run(Command::Preview, window, cx);
+            }
             Request::Edit => self.run(Command::Edit, window, cx),
             Request::Activate(side) => self.activate(*side, cx),
             Request::NewServer => cx.emit(FilesEvent::NewServer),
+            Request::Manage(id) => cx.emit(FilesEvent::Manage(id.clone())),
             Request::Connect(id) => cx.emit(FilesEvent::Connect(id.clone())),
             Request::Menu(position) => {
                 let lines = self.context_menu(cx);
-                let close = |this: &mut Self, cx: &mut Context<Self>| {
-                    this.menu = None;
-                    cx.notify();
-                };
-                self.menu = Some(OpenMenu::new(lines, Some(*position), close, window, cx));
-                cx.notify();
+                self.open_menu(lines, *position, window, cx);
+            }
+            Request::Star(side, position) => {
+                let lines = self.star_menu(*side, cx);
+                self.open_menu(lines, *position, window, cx);
             }
         }
+    }
+
+    fn open_menu(
+        &mut self,
+        lines: Vec<MenuLine>,
+        position: Point<Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let close = |this: &mut Self, cx: &mut Context<Self>| {
+            this.menu = None;
+            cx.notify();
+        };
+        self.menu = Some(OpenMenu::new(lines, Some(position), close, window, cx));
+        cx.notify();
     }
 }

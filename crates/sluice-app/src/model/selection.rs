@@ -56,6 +56,21 @@ impl Selection {
             .retain(|name| entries.iter().any(|entry| entry.name == *name));
     }
 
+    /// Where in `shown` the last picked entry is.
+    #[must_use]
+    pub fn position(&self, shown: &[Entry]) -> Option<usize> {
+        position(shown, self.cursor.as_ref())
+    }
+
+    /// A selected entry has another name now.
+    pub fn renamed(&mut self, from: &str, to: &str) {
+        if self.names.remove(from) {
+            self.names.insert(to.to_owned());
+            self.anchor = Some(to.to_owned());
+            self.cursor = Some(to.to_owned());
+        }
+    }
+
     /// Applies a click on `name` in the list `shown`.
     pub fn pick(&mut self, name: &str, how: Pick, shown: &[Entry]) {
         let start = position(shown, self.anchor.as_ref());
@@ -129,6 +144,16 @@ mod tests {
         assert_eq!(names(&selection), "abc");
         selection.pick("d", Pick::Range, &shown);
         assert_eq!(names(&selection), "cd");
+    }
+
+    #[test]
+    fn a_renamed_entry_stays_selected() {
+        let (shown, mut selection) = (shown(), Selection::default());
+        selection.pick("b", Pick::Only, &shown);
+        selection.renamed("b", "z");
+        assert_eq!(names(&selection), "z");
+        selection.renamed("a", "y");
+        assert_eq!(names(&selection), "z");
     }
 
     #[test]

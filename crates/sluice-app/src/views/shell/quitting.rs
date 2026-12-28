@@ -5,9 +5,12 @@ use std::time::Duration;
 
 use gpui_kit::{Context, Window};
 
-use super::{Shell, closing::About};
+use super::{
+    Shell,
+    closing::{About, job_reason},
+};
 use crate::{
-    model::{Edit, Edits, Transfers},
+    model::{Archives, Edit, Edits, Runs, Transfers},
     strings,
     views::editor::EditorView,
 };
@@ -75,6 +78,15 @@ impl Shell {
         if !unsent.is_empty() {
             reasons.push(strings::quit_while_unsent(&unsent));
         }
+        let unsaved = self.edits.read(cx).unsaved_local();
+        if !unsaved.is_empty() {
+            reasons.push(strings::quit_while_unsaved(&unsaved));
+        }
+        let commands = self.running.runs.read(cx).running();
+        if commands > 0 {
+            reasons.push(strings::leave_while_running(commands));
+        }
+        reasons.extend(self.archives.read(cx).all().map(job_reason));
         reasons
     }
 
@@ -88,6 +100,8 @@ impl Shell {
         self.transfers.read(cx).active() > 0
             || self.edits.read(cx).is_copying()
             || self.is_changing(cx)
+            || self.running.runs.read(cx).running() > 0
+            || self.archives.read(cx).running() > 0
     }
 
     /// Cancels what runs and quits once it has ended.
@@ -95,6 +109,8 @@ impl Shell {
         self.quitting = Quitting::ClearingUp;
         self.transfers.update(cx, Transfers::cancel_all);
         self.edits.update(cx, Edits::cancel_copying);
+        self.running.runs.update(cx, Runs::stop_all);
+        self.archives.update(cx, Archives::stop_all);
         cx.spawn(async move |this, cx| {
             let steps = CLEAR_UP_LIMIT.as_millis() / CLEAR_UP_STEP.as_millis();
             for _ in 0..steps {

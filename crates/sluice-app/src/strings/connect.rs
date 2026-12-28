@@ -130,3 +130,38 @@ pub const PASSWORD: &str = "Passwort";
 pub const PASSPHRASE: &str = "Passphrase";
 /// Checkbox in the dialog.
 pub const REMEMBER: &str = "In der Windows-Anmeldeinformationsverwaltung speichern";
+
+/// Heading of the dialog with the server's own questions.
+#[must_use]
+pub fn login_title(name: &str) -> String {
+    format!("Anmeldung bei {name}")
+}
+/// First line of that dialog.
+pub const MORE_THAN_PASSWORD: &str = "Der Server fragt nach mehr als dem Passwort.";
+/// The same where the login is by key.
+pub const MORE_THAN_KEY: &str = "Der Server fragt nach mehr als dem Schlüssel.";
+/// Above the words of the server.
+pub const SERVER_SAYS: &str = "Nachricht vom Server";
+/// Note below the fields.
+pub const ANSWERS_NOT_SAVED: &str = "Sluice speichert deine Antwort nicht. Die Verbindung bleibt \
+     offen, solange sie hält, und wird für Dateien, Übertragungen und Terminal gemeinsam genutzt.";
+/// Dialog button.
+pub const LOG_IN: &str = "Anmelden";
+/// Label of a field the server gave no words for.
+pub const ANSWER: &str = "Antwort";
+/// Heading of the dialog about a server that did not wait.
+pub const LOGIN_ABORTED: &str = "Anmeldung abgebrochen";
+/// Explanation of that dialog.
+pub const HUNG_UP_BODY: &str = "Der Server hat die Verbindung beendet, während Sluice auf deine \
+     Antwort gewartet hat.";
+/// What stays on screen afterwards.
+pub const LOGIN_EXPIRED: &str = "Der Server hat die Anmeldung beendet, weil die Antwort zu lange \
+     gedauert hat.";
+/// The server refused what was answered.
+pub const ANSWER_REJECTED: &str = "Passwort oder Code stimmt nicht.";
+/// Starts the same login again.
+pub const TRY_AGAIN: &str = "Noch einmal";
+/// Asks for the password before the next try.
+pub const OTHER_PASSWORD: &str = "Anderes Passwort";
+/// The server limits the sessions of a connection.
+pub const NO_SESSION: &str = "Der Server erlaubt keine weitere Sitzung auf dieser Verbindung.";

@@ -1,13 +1,20 @@
 //! What the form on the right holds: a new connection, or changes to a saved one.
 
+mod loading;
+
 use std::path::PathBuf;
 
 use gpui_kit::{Context, Entity, Subscription, Window};
-use sluice_core::{Protocol, ServerIcon, ServerId, ServerProfile};
+use sluice_core::{AgentKey, Bookmark, CommandId, Protocol, ServerIcon, ServerId, ServerProfile};
 
 use super::{
     Servers,
-    draft::{Draft, LoginChoice},
+    after::after_choice,
+    agent::AgentKeys,
+    commands::CommandFields,
+    draft::{Draft, LoginChoice, Ticks},
+    folders::PairFields,
+    jump::jump_choice,
 };
 use crate::{
     components::{Choice, FieldEvent, FieldState, field_state},
@@ -17,11 +24,22 @@ use crate::{
 /// Fields and choices of the form.
 pub(super) struct Form {
     pub(super) name: Entity<FieldState>,
+    pub(super) group: Entity<FieldState>,
     pub(super) host: Entity<FieldState>,
     pub(super) port: Entity<FieldState>,
     pub(super) user: Entity<FieldState>,
     pub(super) password: Entity<FieldState>,
     pub(super) remote_dir: Entity<FieldState>,
+    pub(super) web_address: Entity<FieldState>,
+    /// The further pairs of the saved server.
+    pub(super) pairs: Vec<PairFields>,
+    /// Its bookmarks.
+    pub(super) marks: Vec<Bookmark>,
+    /// Its server commands.
+    pub(super) commands: Vec<CommandFields>,
+    /// The one of them that follows an upload, and the choice of it.
+    pub(super) after: Option<CommandId>,
+    pub(super) afters: Choice<Option<CommandId>>,
     pub(super) ignore: Entity<FieldState>,
     pub(super) icon: ServerIcon,
     /// Whether all icons are folded out.
@@ -32,9 +50,20 @@ pub(super) struct Form {
     pub(super) login: LoginChoice,
     pub(super) ask: bool,
     pub(super) key: Option<PathBuf>,
+    pub(super) agent_key: Option<AgentKey>,
+    /// What the SSH agents hold, and the choice of one of it.
+    pub(super) agent: AgentKeys,
+    pub(super) jump: Option<ServerId>,
+    /// The choice of the jump host among the saved servers.
+    pub(super) jumps: Choice<Option<ServerId>>,
     pub(super) local_dir: Option<PathBuf>,
+    pub(super) ticks: Ticks,
     /// The saved server being changed.
     pub(super) editing: Option<ServerId>,
+    /// That server as the form was filled with it.
+    pub(super) shown: Option<ServerProfile>,
+    /// The server a new one was duplicated from, whose password it may take over.
+    pub(super) copy_of: Option<ServerProfile>,
     pub(super) error: Option<&'static str>,
     /// The form as it was filled, to tell whether something would be lost.
     base: Draft,
@@ -43,34 +72,43 @@ pub(super) struct Form {
 
 impl Form {
     pub(super) fn new(window: &mut Window, cx: &mut Context<Servers>) -> Self {
-        let mut field = |hint, masked| field_state(hint, masked, window, cx);
+        let mut typing = Vec::new();
+        let mut field = |hint, masked| {
+            let state = field_state(hint, masked, window, cx);
+            typing.push(listen(&state, window, cx));
+            state
+        };
         let name = field(strings::NAME_HINT, false);
+        let group = field(strings::NO_GROUP, false);
         let host = field(strings::HOST_HINT, false);
         let port = field("22", false);
         let user = field("", false);
         let password = field("", true);
         let remote_dir = field(strings::REMOTE_DIR_HINT, false);
+        let web_address = field(strings::WEB_HINT, false);
         let ignore = field("", false);
         ignore.update(cx, |state, cx| {
             state.set_value(Draft::default().ignore, window, cx);
         });
-        let typing = [&name, &host, &port, &user, &password, &remote_dir, &ignore]
-            .map(|state| {
-                cx.subscribe_in(state, window, |this, _, event, window, cx| match event {
-                    FieldEvent::PressEnter { .. } => this.connect(window, cx),
-                    // Whether "save" is offered depends on what is typed.
-                    FieldEvent::Change => cx.notify(),
-                    _ => {}
-                })
-            })
-            .into();
         Self {
             name,
+            group,
             host,
             port,
             user,
             password,
             remote_dir,
+            web_address,
+            pairs: Vec::new(),
+            marks: Vec::new(),
+            commands: Vec::new(),
+            after: None,
+            afters: after_choice(
+                &[(None, strings::NOTHING_AFTER.to_owned())],
+                None,
+                window,
+                cx,
+            ),
             ignore,
             icon: ServerIcon::default(),
             all_icons: false,
@@ -80,8 +118,15 @@ impl Form {
             login: LoginChoice::default(),
             ask: false,
             key: None,
+            agent_key: None,
+            agent: AgentKeys::new(window, cx),
+            jump: None,
+            jumps: jump_choice(&[(None, strings::DIRECT.to_owned())], None, window, cx),
             local_dir: None,
+            ticks: Ticks::default(),
             editing: None,
+            shown: None,
+            copy_of: None,
             error: None,
             base: Draft::default(),
             _typing: typing,
@@ -90,7 +135,9 @@ impl Form {
 
     /// Whether the form holds something that is not saved.
     pub(super) fn dirty(&self, cx: &gpui_kit::App) -> bool {
-        self.draft(cx) != self.base || !self.password(cx).is_empty()
+        // A duplicate is only in the form until it is saved.
+        let unsaved = self.copy_of.is_some() || !self.password(cx).is_empty();
+        self.draft(cx) != self.base || unsaved
     }
 
     /// What is typed at the moment.
@@ -98,6 +145,8 @@ impl Form {
         let text = |state: &Entity<FieldState>| state.read(cx).value().to_string();
         Draft {
             name: text(&self.name),
+            group: text(&self.group),
+            ticks: self.ticks,
             icon: self.icon,
             color: self.color,
             protocol: self.protocol,
@@ -107,40 +156,21 @@ impl Form {
             login: self.login,
             ask: self.ask,
             key: self.key.clone(),
+            agent_key: self.agent_key.clone(),
+            jump: self.jump.clone(),
             local_dir: self.local_dir.clone(),
             remote_dir: text(&self.remote_dir),
+            web_address: text(&self.web_address),
+            more_pairs: self.pairs.iter().map(|pair| pair.pair(cx)).collect(),
+            bookmarks: self.marks.clone(),
+            commands: self.commands.iter().map(|one| one.command(cx)).collect(),
+            after_upload: self.after.clone(),
             ignore: text(&self.ignore),
         }
     }
 
     pub(super) fn password(&self, cx: &gpui_kit::App) -> String {
         self.password.read(cx).value().to_string()
-    }
-
-    fn fill(&mut self, draft: Draft, window: &mut Window, cx: &mut Context<Servers>) {
-        self.base = draft.clone();
-        let values = [
-            (&self.name, draft.name),
-            (&self.host, draft.host),
-            (&self.port, draft.port),
-            (&self.user, draft.user),
-            (&self.password, String::new()),
-            (&self.remote_dir, draft.remote_dir),
-            (&self.ignore, draft.ignore),
-        ];
-        for (state, value) in values {
-            state.update(cx, |state, cx| state.set_value(value, window, cx));
-        }
-        self.icon = draft.icon;
-        self.all_icons = false;
-        self.color = draft.color;
-        self.login = draft.login;
-        self.ask = draft.ask;
-        self.key = draft.key;
-        self.local_dir = draft.local_dir;
-        self.error = None;
-        self.protocols = protocol_choice(draft.protocol, window, cx);
-        self.hint_port(draft.protocol, window, cx);
     }
 
     /// Takes another protocol over from the choice.
@@ -156,6 +186,7 @@ impl Form {
                 .update(cx, |state, cx| state.set_value(port, window, cx));
         }
         self.login = draft.login;
+        self.jump = draft.jump;
         self.hint_port(protocol, window, cx);
     }
 
@@ -166,32 +197,20 @@ impl Form {
         self.port
             .update(cx, |state, cx| state.set_placeholder(hint, window, cx));
     }
+}
 
-    pub(super) fn load(
-        &mut self,
-        server: &ServerProfile,
-        saved_password: bool,
-        window: &mut Window,
-        cx: &mut Context<Servers>,
-    ) {
-        self.fill(Draft::of(server), window, cx);
-        self.editing = Some(server.id.clone());
-        self.hint_password(saved_password, window, cx);
-    }
-
-    /// Back to an empty form for a new connection.
-    pub(super) fn reset(&mut self, window: &mut Window, cx: &mut Context<Servers>) {
-        self.fill(Draft::default(), window, cx);
-        self.editing = None;
-        self.hint_password(false, window, cx);
-    }
-
-    /// An empty password field means "leave the saved one alone".
-    fn hint_password(&self, saved: bool, window: &mut Window, cx: &mut Context<Servers>) {
-        let hint = if saved { strings::PASSWORD_KEPT } else { "" };
-        self.password
-            .update(cx, |state, cx| state.set_placeholder(hint, window, cx));
-    }
+/// Keeps the dialog in step with what is typed into a field of the form.
+pub(super) fn listen(
+    state: &Entity<FieldState>,
+    window: &mut Window,
+    cx: &mut Context<Servers>,
+) -> Subscription {
+    cx.subscribe_in(state, window, |this, _, event, window, cx| match event {
+        FieldEvent::PressEnter { .. } => this.connect(window, cx),
+        // Whether "save" is offered depends on what is typed.
+        FieldEvent::Change => cx.notify(),
+        _ => {}
+    })
 }
 
 /// The select of the protocol, showing `chosen`.
@@ -202,6 +221,7 @@ fn protocol_choice(
 ) -> Choice<Protocol> {
     let pick = |this: &mut Servers, protocol, window: &mut Window, cx: &mut Context<Servers>| {
         this.form.pick_protocol(protocol, window, cx);
+        this.refresh_jump_choice(window, cx);
         cx.notify();
     };
     Choice::new(&strings::PROTOCOLS, &chosen, pick, window, cx)

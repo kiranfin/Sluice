@@ -3,9 +3,10 @@
 use gpui_kit::{
     App, ClickEvent, ElementId, FontWeight, InteractiveElement as _, IntoElement,
     ParentElement as _, RenderOnce, SharedString, StatefulInteractiveElement as _, Styled as _,
-    Window, base::Button, prelude::FluentBuilder as _, px,
+    Window, base::Button, div, prelude::FluentBuilder as _, px,
 };
 
+use super::{icon, icon::hint, live::live_edge};
 use crate::theme;
 
 /// How much a button draws the eye.
@@ -29,8 +30,13 @@ pub struct ActionButton {
     id: ElementId,
     label: SharedString,
     kind: ButtonKind,
+    icon: Option<&'static str>,
     small: bool,
     enabled: bool,
+    shrinking: bool,
+    /// How far from the left the mark of a live server sits, if it has one.
+    edge: Option<f32>,
+    tooltip: Option<SharedString>,
     on_click: Option<ClickHandler>,
 }
 
@@ -41,16 +47,48 @@ impl ActionButton {
             id: id.into(),
             label: label.into(),
             kind,
+            icon: None,
             small: false,
             enabled: true,
+            shrinking: false,
+            edge: None,
+            tooltip: None,
             on_click: None,
         }
+    }
+
+    /// For an action whose sign says something that its words should not have to.
+    #[must_use]
+    pub fn icon(mut self, name: &'static str) -> Self {
+        self.icon = Some(name);
+        self
     }
 
     /// For lines that are too low for the usual size.
     #[must_use]
     pub fn small(mut self) -> Self {
         self.small = true;
+        self
+    }
+
+    /// For a label of any length, such as a path: it is cut off where the room ends.
+    #[must_use]
+    pub fn shrinking(mut self) -> Self {
+        self.shrinking = true;
+        self
+    }
+
+    /// Marks an action that reaches a live server.
+    #[must_use]
+    pub fn live(mut self, live: bool) -> Self {
+        self.edge = live.then_some(7.);
+        self
+    }
+
+    /// Says more than the label has room for.
+    #[must_use]
+    pub fn tooltip(mut self, text: impl Into<SharedString>) -> Self {
+        self.tooltip = Some(text.into());
         self
     }
 
@@ -91,7 +129,13 @@ impl RenderOnce for ActionButton {
                     this.h(px(30.)).min_w(px(88.)).px(px(13.)).rounded(px(8.))
                 }
             })
-            .flex_shrink_0()
+            .map(|this| {
+                if self.shrinking {
+                    this.min_w_0().overflow_hidden()
+                } else {
+                    this.flex_shrink_0()
+                }
+            })
             .border_2()
             .border_color(gpui_kit::transparent_black())
             .focus_visible(move |style| style.border_color(c.accent))
@@ -113,6 +157,20 @@ impl RenderOnce for ActionButton {
             })
             .active(|style| style.opacity(0.8))
             .when_some(self.on_click, Button::on_click)
-            .child(self.label)
+            .when_some(self.tooltip, |this, text| this.tooltip(hint(text)))
+            .when_some(self.edge, |this, inset| {
+                this.relative().pl(px(19.)).child(live_edge(inset, cx))
+            })
+            .gap(px(6.))
+            .when_some(self.icon, |this, name| {
+                this.child(icon(name, text).size(px(14.)))
+            })
+            .map(|this| {
+                if self.shrinking {
+                    this.child(div().min_w_0().truncate().child(self.label))
+                } else {
+                    this.child(self.label)
+                }
+            })
     }
 }

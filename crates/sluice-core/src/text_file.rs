@@ -3,6 +3,8 @@
 
 use std::borrow::Cow;
 
+use serde::{Deserialize, Serialize};
+
 /// Files up to this many bytes are edited with colors; typing stays smooth that far.
 const COLORED_LIMIT: u64 = 1024 * 1024;
 /// Larger files than this are not opened in the built-in editor.
@@ -49,7 +51,7 @@ impl Opening {
 }
 
 /// How the characters of a file are stored.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Encoding {
     /// UTF-8 without a byte order mark.
     Utf8,
@@ -64,7 +66,7 @@ pub enum Encoding {
 }
 
 /// How the lines of a file end.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum LineEnding {
     /// Line feed, also for a file of one line.
     Lf,
@@ -105,7 +107,7 @@ impl LineEnding {
 }
 
 /// What it takes to write text back the way it was read.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TextFormat {
     /// How the characters are stored.
     pub encoding: Encoding,

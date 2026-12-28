@@ -36,8 +36,13 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Source: "..\target\release\sluice-app.exe"; DestDir: "{app}"; DestName: "Sluice.exe"; Flags: ignoreversion
 
 [Icons]
-Name: "{autoprograms}\Sluice"; Filename: "{app}\Sluice.exe"
-Name: "{autodesktop}\Sluice"; Filename: "{app}\Sluice.exe"; Tasks: desktopicon
+; The same AppUserModelID as in app.rs, otherwise the taskbar shows a pinned Sluice twice.
+Name: "{autoprograms}\Sluice"; Filename: "{app}\Sluice.exe"; AppUserModelID: "kiranfin.Sluice"
+Name: "{autodesktop}\Sluice"; Filename: "{app}\Sluice.exe"; AppUserModelID: "kiranfin.Sluice"; Tasks: desktopicon
+
+[Registry]
+; Sluice itself writes this key for its messages. Setup only takes it away again.
+Root: HKCU; Subkey: "Software\Classes\AppUserModelId\kiranfin.Sluice"; Flags: dontcreatekey uninsdeletekey
 
 [Run]
 Filename: "{app}\Sluice.exe"; Description: "{cm:LaunchProgram,Sluice}"; Flags: nowait postinstall skipifsilent

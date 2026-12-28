@@ -7,7 +7,7 @@ use gpui_kit::{
     WindowBounds, WindowId, WindowOptions, div, px, size,
 };
 
-use super::{Shell, surface};
+use super::{Shell, frame::surface};
 use crate::{
     components::{ActionButton, ButtonKind, window_bar},
     model::Session,

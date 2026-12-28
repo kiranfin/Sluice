@@ -27,6 +27,15 @@ impl Place {
         }
     }
 
+    /// As a person writes it.
+    #[must_use]
+    pub fn text(&self) -> String {
+        match self {
+            Self::Local(path) => path.display().to_string(),
+            Self::Remote(path) => path.as_str().to_owned(),
+        }
+    }
+
     /// The folder above.
     #[must_use]
     pub fn parent(&self) -> Option<Self> {

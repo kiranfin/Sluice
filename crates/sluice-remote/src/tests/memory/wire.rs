@@ -107,6 +107,9 @@ impl Wire for MemoryWire {
     async fn list(&self, folder: &RemotePath) -> Result<Vec<Entry>, RemoteError> {
         let state = self.state()?;
         let path = Self::real(&state, folder.as_str());
+        if state.locked.contains(&path) {
+            return Err(RemoteError::PermissionDenied);
+        }
         if !state.items.contains_key(&path) {
             return Err(RemoteError::NotFound);
         }
@@ -128,6 +131,7 @@ impl Wire for MemoryWire {
                     modified: target.node.modified,
                     hidden: name.starts_with('.'),
                     link: item.node.kind == NodeKind::Link && !state.hides_links,
+                    permissions: target.node.permissions,
                     name,
                 }
             })
@@ -232,16 +236,22 @@ impl Wire for MemoryWire {
         if state.refuses_attributes {
             return Err(RemoteError::PermissionDenied);
         }
-        let keeps_times = state.keeps_times;
-        let item = state
-            .items
-            .get_mut(path.as_str())
-            .ok_or(RemoteError::NotFound)?;
-        if keeps_times {
+        if permissions.is_some() && state.no_chmod {
+            return Err(RemoteError::ChmodUnsupported);
+        }
+        if permissions.is_some() && state.foreign.contains(path.as_str()) {
+            return Err(RemoteError::PermissionDenied);
+        }
+        // As real servers do, this changes what a link points to.
+        let real = Self::real(&state, path.as_str());
+        let (keeps_times, drops_bits) = (state.keeps_times, state.drops_bits);
+        let item = state.items.get_mut(&real).ok_or(RemoteError::NotFound)?;
+        if keeps_times && modified.is_some() {
             item.node.modified = modified;
         }
-        if permissions.is_some() {
-            item.node.permissions = permissions;
+        if let Some(mode) = permissions {
+            item.node.permissions = Some(mode & !drops_bits);
+            state.chmodded.push(path.as_str().to_owned());
         }
         Ok(())
     }
@@ -249,6 +259,9 @@ impl Wire for MemoryWire {
     async fn reader(&self, path: &RemotePath, offset: u64) -> Result<Reader, RemoteError> {
         let state = self.state()?;
         let real = Self::real(&state, path.as_str());
+        if state.secret.contains(&real) {
+            return Err(RemoteError::PermissionDenied);
+        }
         let data = &state.items.get(&real).ok_or(RemoteError::NotFound)?.data;
         let from = usize::try_from(offset).unwrap().min(data.len());
         Ok(Box::new(Stream {
@@ -257,6 +270,13 @@ impl Wire for MemoryWire {
             path: real.clone(),
             position: from,
         }))
+    }
+
+    async fn may_write(&self, path: &RemotePath) -> Result<bool, RemoteError> {
+        let state = self.state()?;
+        let there = state.items.get(&Self::real(&state, path.as_str()));
+        let mode = there.and_then(|item| item.node.permissions);
+        Ok(mode.is_none_or(|mode| mode & 0o200 != 0))
     }
 
     async fn writer(&self, path: &RemotePath, offset: u64) -> Result<Writer, RemoteError> {

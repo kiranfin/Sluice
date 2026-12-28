@@ -13,6 +13,10 @@ pub enum Status {
     Changed,
     /// The server copy was changed after this one.
     ServerNewer,
+    /// Only exists on the server.
+    ServerOnly,
+    /// An upload is working on it.
+    UnderWay,
 }
 
 /// The word in its color.
@@ -22,6 +26,8 @@ pub fn status_text(status: Status, cx: &App) -> AnyElement {
         Status::New => (strings::STATUS_NEW, c.status_new),
         Status::Changed => (strings::STATUS_CHANGED, c.status_changed),
         Status::ServerNewer => (strings::STATUS_SERVER_NEWER, c.kind_image),
+        Status::ServerOnly => (strings::STATUS_SERVER_ONLY, c.muted),
+        Status::UnderWay => (strings::STATUS_UNDER_WAY, c.accent),
     };
     div()
         .truncate()

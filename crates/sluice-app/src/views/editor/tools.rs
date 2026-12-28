@@ -14,7 +14,7 @@ use crate::{
 impl EditorView {
     /// The buttons for the text on screen; a page without text has none.
     pub(super) fn tools(&self, cx: &Context<Self>) -> Vec<AnyElement> {
-        let Some(open) = &self.open else {
+        let Some(open) = self.front() else {
             return Vec::new();
         };
         let Some(code) = &open.code else {
@@ -34,13 +34,12 @@ impl EditorView {
             IconButton::new("editor-wrap", "wrap", strings::WRAP_TIP, wrap)
                 .pressed(code.wrap)
                 .into_any_element(),
-            tool_separator(cx).into_any_element(),
         ]
     }
 
     /// The kit takes undo and redo only as actions, which go to what has the keyboard.
     fn history(&self, action: Box<dyn Action>, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(code) = self.open.as_ref().and_then(|open| open.code.as_ref()) else {
+        let Some(code) = self.front().and_then(|open| open.code.as_ref()) else {
             return;
         };
         code.state.update(cx, |state, cx| state.focus(window, cx));
@@ -48,7 +47,7 @@ impl EditorView {
     }
 
     fn toggle_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.open.as_ref().is_some_and(|open| open.search.is_some()) {
+        if self.front().is_some_and(|open| open.search.is_some()) {
             self.close_search(window, cx);
         } else {
             self.open_search(false, window, cx);

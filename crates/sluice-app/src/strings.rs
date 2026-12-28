@@ -1,26 +1,64 @@
 //! Every text the user can read, in one place.
 
+mod agent;
+mod archives;
+mod commands;
+mod compare;
 mod connect;
+mod diff;
 mod edit;
 mod editor;
 mod files;
+mod folders;
+mod import;
+mod jump;
+mod live;
+mod local_file;
+mod logs;
+mod permissions;
+mod plan;
+mod preview;
+mod queue;
+mod saves;
 mod search;
+mod server_search;
 mod servers;
 mod settings;
+mod sudo;
 mod tabs;
 mod terminal;
 mod transfer;
+mod versions;
 
+pub use agent::*;
+pub use archives::*;
+pub use commands::*;
+pub use compare::*;
 pub use connect::*;
+pub use diff::*;
 pub use edit::*;
 pub use editor::*;
 pub use files::*;
+pub use folders::*;
+pub use import::*;
+pub use jump::*;
+pub use live::*;
+pub use local_file::*;
+pub use logs::*;
+pub use permissions::*;
+pub use plan::*;
+pub use preview::*;
+pub use queue::*;
+pub use saves::*;
 pub use search::*;
+pub use server_search::*;
 pub use servers::*;
 pub use settings::*;
+pub use sudo::*;
 pub use tabs::*;
 pub use terminal::*;
 pub use transfer::*;
+pub use versions::*;
 
 /// Name of the app.
 pub const APP_NAME: &str = "Sluice";
@@ -71,3 +109,7 @@ pub const STATUS_NEW: &str = "Neu";
 pub const STATUS_CHANGED: &str = "Geändert";
 /// File status.
 pub const STATUS_SERVER_NEWER: &str = "Server neuer";
+/// File status.
+pub const STATUS_SERVER_ONLY: &str = "Nur auf dem Server";
+/// State of a file an upload is working on.
+pub const STATUS_UNDER_WAY: &str = "Wird übertragen";

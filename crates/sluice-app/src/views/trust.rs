@@ -9,7 +9,9 @@ use sluice_core::{HostKey, Previous};
 
 use super::prompt::Cancelled;
 use crate::{
-    components::{ActionButton, ButtonKind, CheckRow, Dialog, MessageKind, message, mono_box},
+    components::{
+        ActionButton, ButtonKind, CheckRow, Dialog, MessageKind, message, mono_box, way_note,
+    },
     format,
     model::{Phase, Session},
     strings, theme,
@@ -107,9 +109,13 @@ impl KeyQuestion {
 
     fn dialog(&self, title: &'static str, cx: &Context<Self>) -> Dialog {
         let view = cx.entity();
-        Dialog::new(title, &self.focus, move |_, cx| {
+        let dialog = Dialog::new(title, &self.focus, move |_, cx| {
             view.update(cx, |_, cx| cx.emit(Cancelled));
-        })
+        });
+        match self.session.read(cx).way_note() {
+            Some(note) => dialog.child(way_note(note, cx)),
+            None => dialog,
+        }
     }
 
     fn leave(label: &'static str, kind: ButtonKind, cx: &Context<Self>) -> ActionButton {
@@ -223,7 +229,7 @@ impl Render for KeyQuestion {
             window.defer(cx, move |window, cx| focus.focus(window, cx));
         }
         let session = self.session.read(cx);
-        let name = session.server(cx).map(|server| server.name.clone());
+        let name = session.asking().map(|server| server.name.clone());
         let Some(name) = name else {
             return div();
         };

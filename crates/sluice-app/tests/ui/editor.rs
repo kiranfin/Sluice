@@ -71,7 +71,7 @@ fn a_file_is_changed_and_saved_without_another_program(cx: &mut TestAppContext) 
     assert!(!app.has("editor-unsaved"));
     assert!(!app.has("submit"), "not the list of servers");
     assert_eq!(launches(&world), 0);
-    app.press("escape");
+    app.press("ctrl-w");
     assert!(!app.has("editor-save"));
     assert_eq!(copies(&world), 0, "nothing is left on this PC");
 }
@@ -164,13 +164,13 @@ fn a_failed_upload_keeps_the_editor_open_until_it_is_saved_again(cx: &mut TestAp
     let world = world(b"old");
     let mut app = connected(&world, cx);
     edit(&mut app, CONF);
-    let refused = &world.server().refused;
-    refused.lock().unwrap().insert("nginx.conf".into());
+    let lost = &world.server().lost;
+    lost.store(true, Ordering::Relaxed);
 
     retype_all(&mut app, "new");
     app.click("editor-end");
     assert!(app.has("editor-save"));
-    refused.lock().unwrap().clear();
+    lost.store(false, Ordering::Relaxed);
     app.click("editor-save");
 
     assert_eq!(world.server().content(REMOTE), b"new");
@@ -214,12 +214,12 @@ fn a_download_can_be_cancelled(cx: &mut TestAppContext) {
 fn a_failed_download_can_be_tried_again(cx: &mut TestAppContext) {
     let world = world(b"text");
     let mut app = connected(&world, cx);
-    let refused = &world.server().refused;
-    refused.lock().unwrap().insert("nginx.conf".into());
+    let lost = &world.server().lost;
+    lost.store(true, Ordering::Relaxed);
 
     edit(&mut app, CONF);
     assert!(app.has("editor-unloaded"));
-    refused.lock().unwrap().clear();
+    lost.store(false, Ordering::Relaxed);
     app.click("editor-retry");
 
     assert!(app.has("editor-save"));
@@ -265,6 +265,8 @@ fn a_file_above_the_limit_can_be_downloaded(cx: &mut TestAppContext) {
             folder: false,
             size: 11 * 1024 * 1024,
             modified: 1,
+            mode: 0o644,
+            link: false,
         },
     );
     let mut app = connected(&world, cx);

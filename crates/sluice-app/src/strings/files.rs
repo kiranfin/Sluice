@@ -57,6 +57,45 @@ pub fn folder_not_found(path: &str) -> String {
 }
 /// Menu entry that turns the path into a field.
 pub const TYPE_PATH: &str = "Pfad eingeben …";
+/// Menu entry that opens the field above the list.
+pub const FILTER_LIST: &str = "Liste filtern";
+/// Grey text in that field.
+pub const FILTER_HINT: &str = "Liste filtern";
+/// Button behind that field.
+pub const CLOSE_FILTER: &str = "Filter schließen (Esc)";
+/// Shown in place of a list the filter leaves nothing of.
+pub const NOTHING_MATCHES: &str = "Nichts passt zum Filter.";
+/// Button below that.
+pub const CLEAR_FILTER: &str = "Filter löschen";
+/// How many entries the filter found.
+#[must_use]
+pub fn filter_hits(found: usize, all: usize) -> String {
+    format!("{found} von {all}")
+}
+
+/// Menu entry.
+pub const COPY_PATH: &str = "Pfad kopieren";
+/// The same with several entries selected.
+pub const COPY_PATHS: &str = "Pfade kopieren";
+/// Menu entry.
+pub const COPY_SCP: &str = "scp-Befehl kopieren";
+/// Said after one path went to the clipboard.
+pub const PATH_COPIED: &str = "Pfad kopiert:";
+/// Said after the command went there.
+pub const SCP_COPIED: &str = "scp-Befehl kopiert:";
+/// Menu entry.
+pub const COPY_WEB: &str = "Webadresse kopieren";
+/// Said after the address went to the clipboard.
+pub const WEB_COPIED: &str = "Webadresse kopiert:";
+/// Said after several paths went there.
+#[must_use]
+pub fn paths_copied(count: usize) -> String {
+    format!("{count} Pfade kopiert")
+}
+/// Said instead for a name that could do something when pasted.
+pub const NOT_COPIED: &str =
+    "Nicht kopiert: Ein Name enthält Steuerzeichen und könnte beim Einfügen etwas ausführen.";
+
 /// Button next to an error.
 pub const RETRY: &str = "Erneut versuchen";
 /// Button after the connection dropped.
@@ -74,6 +113,14 @@ pub fn local_error(error: &io::Error) -> gpui_kit::SharedString {
     }
 }
 
+/// Why only writing into the file itself would work.
+fn direct_error(reason: DirectWrite) -> &'static str {
+    match reason {
+        DirectWrite::ClosedFolder => "Der Ordner erlaubt keine Zwischendatei.",
+        DirectWrite::Permissions => "Die Zugriffsrechte der Datei lassen sich nicht übernehmen.",
+    }
+}
+
 /// Why something on the server failed.
 #[must_use]
 pub fn remote_error(error: &RemoteError) -> gpui_kit::SharedString {
@@ -85,6 +132,17 @@ pub fn remote_error(error: &RemoteError) -> gpui_kit::SharedString {
             "Der Schlüssel des Servers konnte nicht geprüft werden.".into()
         }
         RemoteError::AuthRejected => "Der Server hat die Anmeldung abgelehnt.".into(),
+        RemoteError::AnswerRejected => super::ANSWER_REJECTED.into(),
+        RemoteError::NoAgent
+        | RemoteError::AgentEmpty
+        | RemoteError::AgentDeclined
+        | RemoteError::AgentKeyMissing(_)
+        | RemoteError::AgentKeysRejected { .. } => super::agent_error(error).into(),
+        RemoteError::HungUp => super::LOGIN_EXPIRED.into(),
+        RemoteError::NoChannel => super::NO_SESSION.into(),
+        RemoteError::NoForwarding => "Der Zwischenserver erlaubt keine Weiterleitung.".into(),
+        RemoteError::JumpUnreachable => "Der Zwischenserver erreicht den Server nicht.".into(),
+        RemoteError::ServerChanged => "Der Server wurde inzwischen geändert.".into(),
         RemoteError::PassphraseRequired | RemoteError::PassphraseRejected => {
             "Die Passphrase passt nicht zur Schlüsseldatei.".into()
         }
@@ -99,16 +157,15 @@ pub fn remote_error(error: &RemoteError) -> gpui_kit::SharedString {
              Öffne das Ziel selbst."
             .into(),
         RemoteError::NoShell => "Der Server bietet keine Shell an.".into(),
+        RemoteError::NeedsRootPassword { .. }
+        | RemoteError::NoRoot(_)
+        | RemoteError::BrokenSudoers(_) => super::sudo_error(error).into(),
         RemoteError::PermissionDenied => "Du hast keinen Zugriff auf diesen Ordner.".into(),
+        RemoteError::ChmodUnsupported => "Dieser Server kann keine Rechte ändern.".into(),
         RemoteError::NotFound => NO_SUCH_FOLDER.into(),
         RemoteError::Disconnected => "Die Verbindung wurde getrennt.".into(),
         RemoteError::AlreadyExists => "Dort gibt es schon etwas mit diesem Namen.".into(),
-        RemoteError::NeedsDirectWrite(DirectWrite::ClosedFolder) => {
-            "Der Ordner erlaubt keine Zwischendatei.".into()
-        }
-        RemoteError::NeedsDirectWrite(DirectWrite::Permissions) => {
-            "Die Zugriffsrechte der Datei lassen sich nicht übernehmen.".into()
-        }
+        RemoteError::NeedsDirectWrite(reason) => direct_error(*reason).into(),
         RemoteError::SetAside(path) => format!(
             "Die Verbindung ist beim Ersetzen abgebrochen. Die bisherige Datei kann auf dem \
              Server unter {path} liegen."
@@ -117,6 +174,9 @@ pub fn remote_error(error: &RemoteError) -> gpui_kit::SharedString {
         RemoteError::Changed(_) => "Die Datei auf dem Server hat sich geändert.".into(),
         RemoteError::Cancelled => "Abgebrochen.".into(),
         RemoteError::Incomplete { .. } => "Die Kopie ist unvollständig.".into(),
+        RemoteError::NoVersion(_) => "Nicht hochgeladen: Die frühere Version ließ sich auf \
+             diesem PC nicht speichern."
+            .into(),
         RemoteError::Local(message) => {
             format!("Die Datei auf diesem PC macht Probleme: {message}").into()
         }

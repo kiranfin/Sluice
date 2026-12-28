@@ -1,9 +1,12 @@
-//! The server files that are open in an editor, of every tab together.
+//! The files that are open in an editor, of every tab together. Those of this PC have their
+//! own rules in [`super::local_edits`].
 
 mod built_in;
+mod compare;
 mod download;
 mod end;
 mod item;
+mod root;
 mod upload;
 mod watch;
 mod workspace;
@@ -14,18 +17,31 @@ use gpui_kit::{Context, Entity, EventEmitter, SharedString};
 use sluice_core::{Launch, RemotePath, SaveWatch, ServerId};
 use sluice_remote::RemoteFs;
 
-use built_in::TooLarge;
-pub use built_in::{NotSaved, Page};
+pub(in crate::model) use built_in::TooLarge;
+pub use built_in::{NotSaved, Page, TooLargeFile};
+pub use download::MOST_AT_ONCE;
 pub use item::{Edit, EditState};
 
 use self::workspace::leftovers;
-use super::Catalog;
+pub(in crate::model) use self::workspace::{Record, Workspace};
+use super::{Catalog, LocalEdit, SavedHere, SudoAsk};
 use crate::{services::Services, strings};
 
 /// A save has arrived on a server.
 pub struct Uploaded {
     /// The server it is on.
     pub server: ServerId,
+}
+
+/// What the user asked the built-in editor for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EditorWish {
+    /// Put this edit in front.
+    Show(u64),
+    /// A save found that another program had written the file of this PC: ask what to do.
+    Changed(u64),
+    /// This many of the chosen files stayed closed, being too many at once.
+    LeftClosed(usize),
 }
 
 /// What the edits wait for the user to decide, by the id of the edit.
@@ -35,6 +51,8 @@ pub enum EditQuestion {
     Conflict(u64),
     /// The folder takes no temporary file.
     Direct(u64),
+    /// Only `sudo` could go on, with a file for another program.
+    Root(u64),
     /// Ending it would leave changes that are not on the server.
     Finish(u64),
     /// An earlier run left changes behind.
@@ -43,39 +61,53 @@ pub enum EditQuestion {
 
 /// All files that are edited.
 pub struct Edits {
-    services: Services,
-    catalog: Entity<Catalog>,
+    pub(in crate::model) services: Services,
+    pub(in crate::model) catalog: Entity<Catalog>,
     list: Vec<Edit>,
-    next_id: u64,
+    /// Edited files of this PC.
+    pub(in crate::model) local: Vec<LocalEdit>,
+    pub(in crate::model) watching_local: bool,
+    /// Numbers the edits of both kinds.
+    pub(in crate::model) next_id: u64,
     watching: bool,
-    /// The edit the user wants to end although it holds changes.
-    finishing: Option<u64>,
+    /// The edits the user wants to end although they hold changes, the next one first.
+    finishing: Vec<u64>,
     /// Something that went wrong, until the user closes it.
     notice: Option<SharedString>,
-    /// A file the built-in editor has just refused.
-    too_large: Option<TooLarge>,
+    /// The files the built-in editor has just refused, the next one first.
+    pub(in crate::model) too_large: Vec<TooLarge>,
 }
 
+impl EventEmitter<EditorWish> for Edits {}
 impl EventEmitter<Uploaded> for Edits {}
+impl EventEmitter<SavedHere> for Edits {}
+impl EventEmitter<SudoAsk> for Edits {}
 
 impl Edits {
     /// Starts with what an earlier run left behind.
     #[must_use]
     pub fn new(services: Services, catalog: Entity<Catalog>) -> Self {
-        let left = leftovers(services.store.folder());
-        let list: Vec<Edit> = (1..)
-            .zip(left)
-            .map(|(id, (workspace, record))| Edit::left(id, workspace, record))
-            .collect();
+        let (mut list, mut local) = (Vec::new(), Vec::new());
+        let mut next_id = 0;
+        for (workspace, record) in leftovers(services.store.folder()) {
+            next_id += 1;
+            if record.local.is_some() {
+                local.extend(Self::left_local(next_id, workspace, record));
+            } else {
+                list.push(Edit::left(next_id, workspace, record));
+            }
+        }
         Self {
-            next_id: list.len() as u64,
+            next_id,
             services,
             catalog,
             list,
+            local,
+            watching_local: false,
             watching: false,
-            finishing: None,
+            finishing: Vec::new(),
             notice: None,
-            too_large: None,
+            too_large: Vec::new(),
         }
     }
 
@@ -116,7 +148,11 @@ impl Edits {
         cx.notify();
     }
 
-    fn tell(&mut self, notice: impl Into<SharedString>, cx: &mut Context<Self>) {
+    pub(in crate::model) fn tell(
+        &mut self,
+        notice: impl Into<SharedString>,
+        cx: &mut Context<Self>,
+    ) {
         self.notice = Some(notice.into());
         cx.notify();
     }

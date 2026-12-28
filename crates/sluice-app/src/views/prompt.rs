@@ -9,6 +9,7 @@ use secrecy::SecretString;
 use crate::{
     components::{
         ActionButton, ButtonKind, CheckRow, Dialog, FieldEvent, FieldState, TextField, field_state,
+        way_note,
     },
     model::{Phase, SecretKind, SecretRequest, Session},
     strings, theme,
@@ -138,11 +139,11 @@ impl Render for Prompt {
             // After this frame, so that the field is there to take the keyboard.
             window.defer(cx, move |window, cx| field.focus(window, cx));
         }
-        let name = self
-            .session
-            .read(cx)
-            .server(cx)
+        let session = self.session.read(cx);
+        let name = session
+            .asking()
             .map_or_else(String::new, |server| server.name.clone());
+        let note = session.way_note().map(|note| way_note(note, cx));
         let title = match request.kind {
             SecretKind::Password => strings::password_title(&name),
             SecretKind::Passphrase => strings::passphrase_title(&name),
@@ -156,7 +157,7 @@ impl Render for Prompt {
         let mut dialog = Dialog::new(title, &self.focus, move |_, cx| {
             view.update(cx, |_, cx| cx.emit(Cancelled));
         });
-        for block in body {
+        for block in note.into_iter().chain(body) {
             dialog = dialog.child(block);
         }
         div()

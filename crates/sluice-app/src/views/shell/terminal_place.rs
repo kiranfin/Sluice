@@ -2,12 +2,12 @@
 //! the whole height. What shows, opens and closes it depends on that place.
 
 use gpui_kit::{AnyElement, App, Context, IntoElement as _, Window};
-use sluice_core::{Layout, Panes, Protocol, TerminalPlace};
+use sluice_core::{Layout, Panes, Protocol, RemotePath, TerminalPlace};
 
 use super::{Shell, dock::Lower};
 use crate::{
     components::{DockTab, IconButton, Limits, Split, dock},
-    model::Terminal,
+    model::{Terminal, Went},
     strings,
 };
 
@@ -99,6 +99,35 @@ impl Shell {
             TerminalPlace::Left | TerminalPlace::Right => self.terminal_dock.open = true,
         }
         cx.notify();
+    }
+
+    /// The terminal goes to a folder of the server and comes on screen, also one that has a
+    /// window of its own.
+    pub(super) fn terminal_here(
+        &mut self,
+        folder: RemotePath,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.can_terminal(cx) {
+            return;
+        }
+        let tab = self.tabs.front();
+        let (terminal, files) = (tab.terminal.clone(), tab.files.clone());
+        let said = match terminal.update(cx, |terminal, cx| terminal.go_to(folder, cx)) {
+            Went::Starts => None,
+            Went::Typed => Some(strings::CD_TYPED),
+            Went::Unwritable => Some(strings::CD_UNWRITABLE),
+        };
+        if let Some(said) = said {
+            files.update(cx, |files, cx| files.say(said, None, cx));
+        }
+        if self.front_detached() {
+            self.raise_terminal(cx);
+        } else {
+            self.open_terminal(cx);
+            self.focus_terminal(window, cx);
+        }
     }
 
     fn close_terminal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -199,7 +228,7 @@ impl Shell {
         );
         tools.push(close.into_any_element());
         let body = self.tabs.front().terminal.clone().into_any_element();
-        dock(vec![heading], tools, body, cx)
+        dock(vec![heading], Vec::new(), tools, body, cx)
     }
 
     /// The files and transfers in `page`, with the terminal beside them if it is there.

@@ -15,26 +15,97 @@ A fast, calm SFTP, FTPS and FTP client for Windows 11, written in Rust with
   changed or newer on the server.
 - **Upload what changed.** One button sends everything that is new or changed and never replaces a
   newer file on the server.
+- **Folders at hand.** A server links as many folder pairs as you need, the star in the path bar
+  keeps folders, and "Webadresse kopieren" gives you the address of a file on your website.
+- **Find and copy.** Strg+F filters a list, typing jumps to a name, and the right click menu copies
+  the path of a file or, under "Erweitert", the `scp` command that fetches it.
+- **Compare whole folders.** "Abgleichen" (F6) looks through both folders with everything inside
+  them and lists what is new, changed, newer on the server or only there. You tick what to upload,
+  and what only the server has is deleted only after a question.
+- **See what differs** between your version of a text file and the one on the server, side by side
+  or below each other.
+- **Earlier versions.** Before an upload replaces a server file, its old content is kept on this PC
+  and can be compared and restored.
+- **Rights on the server.** "Zugriffsrechte …" sets who may read, write and run, for one entry or
+  many, and after an extra tick for everything inside folders. Links are left alone.
 - **SFTP, FTPS and FTP,** several connections at once in tabs.
+- **Logins the way your server wants them.** A password, a key file or a key held by the Windows
+  OpenSSH agent or Pageant, also followed by a one-time code. After a code, files, transfers and
+  the terminal share that connection, so it is asked only once.
+- **Servers behind a server.** "Verbinden über" reaches an SFTP server through another saved one,
+  also through several in a row. Each one on the way is checked and logged in to on its own.
 - **Reliable transfers.** Files and folders in both directions, by button or drag and drop, with a
-  queue, retry and resume. An upload replaces its target only once it is complete.
-- **Edit server files** inside Sluice, with syntax colors, search and replace, and Strg+S to
-  upload. Sluice asks first if the file on the server has changed in the meantime, and unsaved
-  text survives a crash. An editor of your own works too.
+  queue, retry and resume. An upload replaces its target only once it is complete. Where getting
+  the connection back takes a new login, the transfers wait for it. Sluice shows speed and time
+  left, and Windows tells you when a long queue ends while you do something else.
+- **Edit files** inside Sluice, with syntax colors, search and replace, on the server and on
+  this PC. Strg+S uploads a server file or writes a local one, and a file of a linked folder can
+  be saved and uploaded at once. Sluice asks first if the file has changed in the meantime, and
+  unsaved text survives a crash. Several files open as tabs, and the editor can be put away
+  while you go on working. An editor of your own works too.
+- **Look at pictures** without downloading them by hand. A double click shows PNG, JPEG, GIF,
+  WebP, SVG and ICO, on this PC and on the server, and the arrow keys lead through the folder.
+  Very large pictures are refused instead of filling the memory.
 - **SSH terminal** for SFTP servers, below the files, beside them or in a window of its own.
+  "Terminal hier öffnen" starts it in the folder you are looking at.
+- **Server commands.** An SFTP server keeps commands of your own, such as a build or emptying a
+  cache. They start from the menu "Server" or the search (Strg+K), show their output below the
+  files and can be stopped. One of them can follow uploads, once all of them have arrived.
+- **Upload on save.** While a server is connected, a file saved in a linked folder goes up by
+  itself, whichever program saved it. It never replaces a file that is newer on the server, sends
+  nothing when more than 50 files change at once, and deletes nothing there.
+- **Follow logs.** "Log ansehen" shows a log file of an SFTP server live in a tab below the
+  files. Errors and warnings stand out, the lines can be filtered and held still.
+- **Work on files of root.** With `sudo`, a file that only root may read or write is opened,
+  saved and followed. The password is asked once per connection and kept in memory only.
+- **Search on the server.** Strg+Shift+F looks through a server folder by name or in the contents
+  of files, without downloading anything. Hits lead to the folder or open the file at the line.
+- **Archives on the server.** `.zip` and `.tar.gz` files are unpacked and packed where they are.
+  Sluice reads the list first, refuses an archive that would write outside its folder and never
+  replaces anything.
+- **Live servers stand out.** Mark a server as "Live-Server" and it gets a red edge. Sluice then
+  asks before "Alle hochladen", uploads from a comparison, deleting and every command. Such a
+  server has no upload on save, and a command after uploads only runs when you click it.
 - **Safe by default.** Passwords stay in the Windows Credential Manager, unknown or changed server
   keys and certificates have to be confirmed, and files deleted on this PC go to the recycle bin.
 - **Made to fit.** Nine color schemes plus your own, any accent color, changeable shortcuts and a
   search for files, servers and commands (Strg+K).
-- **Import from FileZilla.** Your saved servers come with you.
+- **Servers in order.** Put them into groups that fold away, or duplicate one that is almost
+  the same.
+- **Your servers come with you.** "Server übernehmen …" offers the saved servers of FileZilla and
+  the hosts of `~/.ssh/config`, with their key files and jump hosts. Both are only read.
+
+### Comparing whole folders
+
+![The comparison of two folders with a tick on every new and changed file](.github/screenshots/compare.png)
+
+### What differs
+
+![A style sheet with the server version on the left and the version of this PC on the right](.github/screenshots/diff.png)
 
 ### Built-in editor
 
-![A server configuration file open in the built-in editor](.github/screenshots/editor.png)
+![Several server files open as tabs in the built-in editor](.github/screenshots/editor.png)
+
+### A look at pictures
+
+![A picture on the server in the preview, without downloading it by hand](.github/screenshots/preview.png)
 
 ### SSH terminal
 
 ![The SSH terminal below the two file lists](.github/screenshots/terminal.png)
+
+### Server commands, here on a live server
+
+![The output of a build command below the file lists of a server marked as live](.github/screenshots/commands.png)
+
+### A live log
+
+![A server log below the file lists, with errors and warnings marked](.github/screenshots/log.png)
+
+### Search on the server
+
+![Hits for a word in the files of a server folder, grouped by file](.github/screenshots/server-search.png)
 
 ### Search, here in the light color scheme
 
@@ -67,7 +138,25 @@ Tests against servers need Docker, see [tests/servers/README.md](tests/servers/R
 Sluice keeps its server list, the trusted server keys and certificates, the settings, the open
 tabs, a record of past transfers, your color schemes, copies of the files being edited and a log in
 `%APPDATA%\Sluice`. Passwords are in the Windows Credential Manager under "Sluice". Set
-`SLUICE_DATA_DIR` to use another folder.
+`SLUICE_DATA_DIR` to use another folder. One-time codes are never saved, and for a login with the
+SSH agent Sluice keeps neither a key nor a password.
+
+Server commands are saved readable in the server list, so put no passwords into them. What they
+write is kept in memory only, never in a file or the log. The same goes for the lines of a
+followed log, the hits of a search on the server and the password of `sudo`.
+
+Following logs, `sudo`, searching in contents and archives need an SFTP server whose login runs
+commands. Sluice uses the programs that are there (`tail`, `find`, `grep`, `sudo`, `tar`, `zip`
+and `unzip`) and installs nothing. Over FTP and FTPS, names can still be searched.
+
+Before an upload replaces a file on a server, Sluice copies the old content to `versions` in that
+folder and lists it in `versions.json`. These are plain, unencrypted copies. Switch this off for a
+server whose files hold passwords or keys, or altogether in the settings, where "Alle löschen" also
+removes what has been kept.
+
+For its Windows messages Sluice writes one registry key,
+`HKCU\Software\Classes\AppUserModelId\kiranfin.Sluice`. Uninstalling removes it; the portable
+program leaves it.
 
 ## Color schemes of your own
 

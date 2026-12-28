@@ -7,19 +7,21 @@ use crate::test_server;
 use std::time::Duration;
 
 use secrecy::SecretString;
-use sluice_core::{Protocol, TerminalSize};
+use sluice_core::{Protocol, RemotePath, TerminalSize};
 use sluice_remote::ssh::Credential;
-use sluice_remote::{Connector, NetworkConnector, Shell, Target};
+use sluice_remote::{Connector, NetworkConnector, Questions, Shell, Target};
 use tokio::time::timeout;
 
-/// A shell of the test account, and the connector whose threads carry it.
-async fn shell() -> (Shell, NetworkConnector) {
+/// A shell of the test account, and the connector whose threads carry it. It starts in
+/// `folder` below the home folder, which is made first if `make` says so.
+async fn shell_in(folder: Option<&str>, make: bool) -> (Shell, NetworkConnector) {
     let connector = NetworkConnector::new().expect("network threads");
     let target = Target {
         protocol: Protocol::Sftp,
         host: test_server::HOST.into(),
         port: test_server::SSH_PORT,
         user: test_server::USER.into(),
+        via: None,
     };
     let key = connector
         .identify(target.clone(), None)
@@ -27,14 +29,21 @@ async fn shell() -> (Shell, NetworkConnector) {
         .expect("test server is running");
     let password = Credential::Password(SecretString::from(test_server::PASSWORD.to_owned()));
     let files = connector
-        .connect(target, key, password)
+        .connect(target, key, password, Questions::nobody())
         .await
         .expect("login");
     let size = TerminalSize {
         columns: 90,
         rows: 20,
     };
-    let shell = files.shell(size).await.expect("shell");
+    let folder = folder.map(|name| {
+        let home = format!("/home/{}", test_server::USER);
+        RemotePath::parse(&home).join(name).expect("name")
+    });
+    if let Some(folder) = folder.as_ref().filter(|_| make) {
+        files.make_folder(folder.clone()).await.expect("folder");
+    }
+    let shell = files.shell(size, folder).await.expect("shell");
     (shell, connector)
 }
 
@@ -58,7 +67,7 @@ async fn read_until(shell: &mut Shell, wanted: &str) -> String {
 #[tokio::test]
 #[ignore = "needs the Docker test servers"]
 async fn runs_what_is_typed_in_the_home_folder() {
-    let (mut shell, _connector) = shell().await;
+    let (mut shell, _connector) = shell_in(None, false).await;
 
     shell.input.write(b"echo \"$PWD\" $((6 * 7))\r".to_vec());
 
@@ -69,7 +78,7 @@ async fn runs_what_is_typed_in_the_home_folder() {
 #[tokio::test]
 #[ignore = "needs the Docker test servers"]
 async fn programs_learn_the_size_of_the_terminal() {
-    let (mut shell, _connector) = shell().await;
+    let (mut shell, _connector) = shell_in(None, false).await;
 
     shell.input.write(b"stty size\r".to_vec());
     read_until(&mut shell, "20 90").await;
@@ -85,7 +94,7 @@ async fn programs_learn_the_size_of_the_terminal() {
 #[tokio::test]
 #[ignore = "needs the Docker test servers"]
 async fn the_output_ends_with_the_shell() {
-    let (mut shell, _connector) = shell().await;
+    let (mut shell, _connector) = shell_in(None, false).await;
 
     shell.input.write(b"exit\r".to_vec());
 
@@ -94,4 +103,28 @@ async fn the_output_ends_with_the_shell() {
     })
     .await
     .expect("the end");
+}
+
+#[tokio::test]
+#[ignore = "needs the Docker test servers"]
+async fn starts_in_a_folder_with_quotes_and_spaces() {
+    let name = "sluice it's $(here) \\ now!";
+    let (mut shell, _connector) = shell_in(Some(name), true).await;
+
+    shell.input.write(b"echo \"at $PWD\" $((6 * 7))\r".to_vec());
+
+    let folder = format!("at /home/{}/{name} 42", test_server::USER);
+    read_until(&mut shell, &folder).await;
+    assert!(!shell.outside_folder);
+}
+
+#[tokio::test]
+#[ignore = "needs the Docker test servers"]
+async fn a_folder_that_is_gone_still_opens_a_shell_and_says_why() {
+    let (mut shell, _connector) = shell_in(Some("not-there"), false).await;
+
+    read_until(&mut shell, "cd: can't cd to /home/sluice/not-there").await;
+    shell.input.write(b"echo still $((6 * 7))\r".to_vec());
+
+    read_until(&mut shell, "still 42").await;
 }

@@ -3,7 +3,7 @@
 use std::{fs, path::PathBuf};
 
 use gpui_kit::{AppContext as _, Entity, TestAppContext};
-use sluice_core::{HostKey, ServerId, ServerProfile, Store, Trust};
+use sluice_core::{HostAddress, HostKey, ServerId, ServerProfile, Store, Trust};
 
 use super::*;
 
@@ -52,7 +52,7 @@ fn two_running_instances_keep_what_both_of_them_saved(cx: &mut TestAppContext) {
     for (catalog, name) in [(&first, "web"), (&second, "db")] {
         catalog.update(cx, |catalog, cx| {
             catalog.save_server(&server(name), cx);
-            catalog.trust(name, 22, key(name), 1, cx);
+            catalog.trust(&HostAddress::new(name, 22), key(name), 1, cx);
             catalog.change_settings(
                 |settings| match name {
                     "web" => settings.show_hidden = true,
@@ -68,7 +68,7 @@ fn two_running_instances_keep_what_both_of_them_saved(cx: &mut TestAppContext) {
         assert_eq!(names, ["web", "db"]);
         for name in names {
             assert_eq!(
-                catalog.check_key(name, 22, &key(name)),
+                catalog.check_key(&HostAddress::new(name, 22), &key(name)),
                 Some(Trust::Trusted)
             );
         }

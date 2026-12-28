@@ -1,15 +1,20 @@
 //! The way to a connected server: check the key, find the secret, log in.
 
 mod login;
+mod questions;
+mod way;
 
 use std::sync::Arc;
 
 use gpui_kit::{Context, Entity, SharedString};
-use sluice_core::{HostKey, Previous, ServerId, ServerProfile, Trust};
-use sluice_remote::{Identity, RemoteError, RemoteFs, Target};
+use sluice_core::{HostKey, Previous, ServerId, ServerProfile};
+use sluice_remote::{Gate, Identity, Question, RemoteFs, Reply};
 
-use super::{Catalog, now};
-use crate::{services::Services, strings};
+use super::Catalog;
+use crate::services::Services;
+
+use login::Typed;
+pub use questions::Setback;
 
 /// Which secret Sluice needs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -51,6 +56,19 @@ pub enum Phase {
     },
     /// A password or passphrase is missing.
     NeedsSecret(SecretRequest),
+    /// The server asks something that only the user knows.
+    Asks(Question),
+    /// A login that the user was asked about did not work.
+    Setback(Setback),
+    /// Something about how a server is set up, or about the SSH agent, is in the way.
+    Trouble {
+        /// Why.
+        message: SharedString,
+        /// The saved server whose settings could help.
+        edit: Option<ServerId>,
+        /// Another try could help.
+        again: bool,
+    },
     /// Files can be listed.
     Connected(Arc<dyn RemoteFs>),
     /// The message says why.
@@ -62,10 +80,22 @@ pub struct Session {
     services: Services,
     catalog: Entity<Catalog>,
     server: Option<ServerId>,
+    /// The jump hosts and the server, as they were saved when connecting started.
+    way: Vec<ServerProfile>,
+    /// The server of the way that is being dealt with.
+    step: usize,
+    /// The way through the jump hosts that are logged in to.
+    gate: Option<Gate>,
     phase: Phase,
     /// What the server has to prove to be before a password goes to it.
     trusted: Option<Identity>,
     attempt: u64,
+    /// Takes the answers to the question on screen; dropping it ends that login.
+    reply: Option<Reply>,
+    /// Counts the questions, so that views notice a new one.
+    round: u64,
+    /// What the user last typed, for another try at this login.
+    typed: Option<Typed>,
 }
 
 impl Session {
@@ -76,9 +106,15 @@ impl Session {
             services,
             catalog,
             server: None,
+            way: Vec::new(),
+            step: 0,
+            gate: None,
             phase: Phase::Idle,
             trusted: None,
             attempt: 0,
+            reply: None,
+            round: 0,
+            typed: None,
         }
     }
 
@@ -100,10 +136,23 @@ impl Session {
         self.server.as_ref()
     }
 
+    /// Whether the server can be reached. A shared connection that is gone cannot, although
+    /// its folders stay on screen.
+    #[must_use]
+    pub fn is_live(&self) -> bool {
+        matches!(&self.phase, Phase::Connected(files) if !files.login_is_lost())
+    }
+
     /// Whether it is connected or on the way there.
     #[must_use]
     pub fn is_busy(&self) -> bool {
-        !matches!(self.phase, Phase::Idle | Phase::Failed(_))
+        !matches!(
+            self.phase,
+            Phase::Idle
+                | Phase::Failed(_)
+                | Phase::Trouble { .. }
+                | Phase::Setback(Setback::Rejected | Setback::HungUp { noticed: true })
+        )
     }
 
     /// Whether the connection waits for an answer of the user.
@@ -111,7 +160,11 @@ impl Session {
     pub fn awaits_user(&self) -> bool {
         matches!(
             self.phase,
-            Phase::UnknownKey(_) | Phase::ChangedKey { .. } | Phase::NeedsSecret(_)
+            Phase::UnknownKey(_)
+                | Phase::ChangedKey { .. }
+                | Phase::NeedsSecret(_)
+                | Phase::Asks(_)
+                | Phase::Setback(Setback::HungUp { noticed: false })
         )
     }
 
@@ -132,6 +185,9 @@ impl Session {
     }
 
     fn enter(&mut self, phase: Phase, cx: &mut Context<Self>) {
+        if !matches!(phase, Phase::Asks(_)) {
+            self.reply = None;
+        }
         self.phase = phase;
         cx.notify();
     }
@@ -140,112 +196,30 @@ impl Session {
     pub fn connect(&mut self, id: ServerId, cx: &mut Context<Self>) {
         self.attempt += 1;
         self.server = Some(id);
-        self.trusted = None;
+        self.forget_way();
         let Some(server) = self.profile(cx) else {
             return self.enter(Phase::Idle, cx);
         };
-        self.enter(Phase::Connecting, cx);
-        let attempt = self.attempt;
-        let known = self.catalog.read(cx).known_key(&server.host, server.port);
-        let identity = self.services.connector.identify(target(&server), known);
-        cx.spawn(async move |this, cx| {
-            let identity = identity.await;
-            // The session is gone when the window closes; then nobody waits for this.
-            this.update(cx, |this, cx| this.judge(attempt, identity, cx))
-                .ok();
-        })
-        .detach();
-    }
-
-    /// Goes on if there is nothing to ask about who the server is.
-    fn judge(
-        &mut self,
-        attempt: u64,
-        identity: Result<Identity, RemoteError>,
-        cx: &mut Context<Self>,
-    ) {
-        let Some(server) = self.profile(cx).filter(|_| attempt == self.attempt) else {
-            return;
-        };
-        let key = match identity {
-            Ok(Identity::Key(key)) => key,
-            Ok(identity) => {
-                self.trusted = Some(identity);
-                return self.log_in(cx);
-            }
-            Err(error) => return self.fail(&error, cx),
-        };
-        let trust = self
-            .catalog
-            .read(cx)
-            .check_key(&server.host, server.port, &key);
-        match trust {
-            None => self.enter(Phase::Failed(strings::KEYS_UNREADABLE.into()), cx),
-            Some(Trust::Unknown) => self.enter(Phase::UnknownKey(key), cx),
-            Some(Trust::Changed(previous)) => {
-                let presented = key;
-                let phase = Phase::ChangedKey {
-                    previous,
-                    presented,
-                    confirmed: false,
-                };
-                self.enter(phase, cx);
-            }
-            Some(Trust::Trusted) => {
-                self.trusted = Some(Identity::Key(key));
-                self.log_in(cx);
-            }
-        }
-    }
-
-    /// Ticks or clears "I have checked the new key".
-    pub fn toggle_confirmed(&mut self, cx: &mut Context<Self>) {
-        if let Phase::ChangedKey { confirmed, .. } = &mut self.phase {
-            *confirmed = !*confirmed;
-            cx.notify();
-        }
-    }
-
-    /// The user accepts the key on screen: remember it and log in.
-    pub fn trust(&mut self, cx: &mut Context<Self>) {
-        let key = match &self.phase {
-            Phase::UnknownKey(key) => key.clone(),
-            Phase::ChangedKey {
-                presented,
-                confirmed: true,
-                ..
-            } => presented.clone(),
-            _ => return,
-        };
-        let Some(server) = self.profile(cx) else {
-            return;
-        };
-        self.catalog.update(cx, |catalog, cx| {
-            catalog.trust(&server.host, server.port, key.clone(), now(), cx);
-        });
-        self.trusted = Some(Identity::Key(key));
-        self.log_in(cx);
+        self.set_out(&server, cx);
     }
 
     /// Gives up on the current server. It stays chosen, so that it can be opened again.
     pub fn disconnect(&mut self, cx: &mut Context<Self>) {
         self.attempt += 1;
-        self.trusted = None;
+        self.forget_way();
         self.enter(Phase::Idle, cx);
     }
 
-    fn fail(&mut self, error: &RemoteError, cx: &mut Context<Self>) {
-        tracing::warn!(%error, "connection failed");
-        self.enter(Phase::Failed(strings::remote_error(error)), cx);
-    }
-}
-
-/// Where a saved server is.
-fn target(server: &ServerProfile) -> Target {
-    Target {
-        protocol: server.protocol,
-        host: server.host.clone(),
-        port: server.port,
-        user: server.user.clone(),
+    /// Drops what only counted for the login that is over.
+    fn forget_way(&mut self) {
+        // What still holds the old connection gets no root rights with it any more.
+        if let Phase::Connected(files) = &self.phase {
+            files.root_password(None);
+        }
+        self.way.clear();
+        self.step = 0;
+        self.gate = None;
+        self.trusted = None;
+        self.typed = None;
     }
 }

@@ -9,20 +9,21 @@ use gpui_kit::{
 };
 use sluice_core::Protocol;
 
-use super::{Servers, draft::LoginChoice, form::Form};
+use super::{Servers, advanced::about_advanced, draft::LoginChoice, form::Form};
 use crate::{
-    components::{ActionButton, ButtonKind, Segmented, TextField, form_row, path_box},
+    components::{ActionButton, ButtonKind, CheckRow, Segmented, TextField, form_row, path_box},
     strings, theme,
 };
 
 /// Width of the port field.
 const PORT_WIDTH: f32 = 72.;
 
-/// The three ways to log in as one choice; the draft keeps "ask" apart from the method.
+/// The ways to log in as one choice; the draft keeps "ask" apart from the method.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Way {
     Password,
     KeyFile,
+    Agent,
     Ask,
 }
 
@@ -84,33 +85,38 @@ impl Servers {
 
     fn login_row(&self, cx: &mut Context<Self>) -> AnyElement {
         let mut choices = vec![(Way::Password, strings::LOGIN_PASSWORD)];
-        // Key files belong to SSH.
+        // Keys belong to SSH.
         if self.form.protocol == Protocol::Sftp {
             choices.push((Way::KeyFile, strings::LOGIN_KEY));
+            choices.push((Way::Agent, strings::LOGIN_AGENT));
         }
         choices.push((Way::Ask, strings::LOGIN_ASK));
         let chosen = match (self.form.login, self.form.ask) {
             (LoginChoice::KeyFile, _) => Way::KeyFile,
+            (LoginChoice::Agent, _) => Way::Agent,
             (LoginChoice::Password, true) => Way::Ask,
             (LoginChoice::Password, false) => Way::Password,
         };
         let view = cx.entity();
-        let choose = Segmented::new("login", &choices, chosen, move |way, _, cx| {
+        let choose = Segmented::new("login", &choices, chosen, move |way, window, cx| {
             view.update(cx, |this, cx| {
                 this.form.login = match way {
                     Way::KeyFile => LoginChoice::KeyFile,
+                    Way::Agent => LoginChoice::Agent,
                     Way::Password | Way::Ask => LoginChoice::Password,
                 };
                 this.form.ask = way == Way::Ask;
+                this.refresh_agent_keys(window, cx);
                 cx.notify();
             });
         });
         form_row(strings::FIELD_LOGIN, div().flex().child(choose))
     }
 
-    /// The password or the key file, or nothing when it is asked for every time.
+    /// The password or the key, or nothing when the password is asked for every time.
     fn secret_row(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         match self.form.login {
+            LoginChoice::Agent => Some(self.agent_rows(cx)),
             LoginChoice::KeyFile => Some(chosen_path(
                 "choose-key",
                 strings::LOGIN_KEY,
@@ -122,7 +128,12 @@ impl Servers {
             LoginChoice::Password => {
                 let field =
                     TextField::new("password", strings::PASSWORD, &self.form.password).in_row();
-                Some(field.note(strings::PASSWORD_NOTE).into_any_element())
+                let note = if self.form.copy_of.is_some() {
+                    strings::PASSWORD_COPIED
+                } else {
+                    strings::PASSWORD_NOTE
+                };
+                Some(field.note(note).into_any_element())
             }
         }
     }
@@ -143,43 +154,84 @@ impl Servers {
         [local, remote.in_row().into_any_element()]
     }
 
-    pub(super) fn form_view(&self, cx: &mut Context<Self>) -> AnyElement {
-        let bad = theme::current(cx).colors.bad;
-        let form = &self.form;
-        let error = form
-            .error
-            .map(|error| form_row("", div().text_color(bad).child(error)));
-        let plain = (form.protocol == Protocol::Ftp).then(|| {
-            let warning = div().id("ftp-warning").test_support();
-            warning.text_color(bad).child(strings::FTP_WARNING)
+    /// A box that is ticked for this server, with what that means below it.
+    pub(super) fn ticked_rows(
+        (id, title, note): (&'static str, &'static str, &'static str),
+        checked: bool,
+        value: fn(&mut Form) -> &mut bool,
+        cx: &mut Context<Self>,
+    ) -> [AnyElement; 2] {
+        let flip = cx.listener(move |this, _, _, cx| {
+            let value = value(&mut this.form);
+            *value = !*value;
+            cx.notify();
         });
-        let ignore = TextField::new("ignore", strings::FIELD_IGNORE, &form.ignore)
-            .in_row()
-            .note(strings::IGNORE_NOTE);
+        let row = CheckRow::new(id, title, checked, flip);
+        let note = div()
+            .text_color(theme::current(cx).colors.muted)
+            .child(note);
+        [form_row("", row), form_row("", note)]
+    }
+
+    fn live_rows(&self, cx: &mut Context<Self>) -> [AnyElement; 2] {
+        Self::ticked_rows(
+            (
+                "live-server",
+                strings::LIVE_SERVER,
+                strings::LIVE_SERVER_NOTE,
+            ),
+            self.form.ticks.production,
+            |form| &mut form.ticks.production,
+            cx,
+        )
+    }
+
+    /// What every server needs, in the order it is filled in.
+    fn standard_rows(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let form = &self.form;
+        let bad = theme::current(cx).colors.bad;
+        let name = TextField::new("name", strings::FIELD_NAME, &form.name).in_row();
+        let mut rows = vec![name.into_any_element(), self.group_row(cx)];
+        rows.extend(self.look_rows(cx));
+        let protocols = form.protocols.element("protocol");
+        rows.push(form_row(strings::FIELD_PROTOCOL, protocols));
+        if form.protocol == Protocol::Ftp {
+            let warning = div().id("ftp-warning").test_support();
+            let warning = warning.text_color(bad).child(strings::FTP_WARNING);
+            rows.push(warning.into_any_element());
+        }
+        rows.extend(self.live_rows(cx));
+        rows.push(self.address_row());
+        let error = form.error.filter(|error| !about_advanced(error));
+        rows.extend(error.map(|error| form_row("", div().text_color(bad).child(error))));
+        let user = TextField::new("user", strings::FIELD_USER, &form.user);
+        rows.push(user.in_row().into_any_element());
+        rows.push(self.login_row(cx));
+        rows.extend(self.secret_row(cx));
+        rows.extend(self.folder_rows(cx));
+        rows
+    }
+
+    pub(super) fn form_view(&self, cx: &mut Context<Self>) -> AnyElement {
+        let mut rows = self.standard_rows(cx);
+        let heading = rows.len();
+        rows.push(self.advanced_heading(cx));
+        let (advanced, error) = self.advanced_rows(cx);
+        rows.extend(advanced);
+        self.advanced.scroll_to(heading, error);
         div()
             .id("server-form")
             .flex_1()
             .min_w_0()
             .min_h_0()
             .overflow_y_scroll()
+            .track_scroll(&self.advanced.scroll)
             .flex()
             .flex_col()
             .gap(px(9.))
             .py(px(1.))
-            .child(TextField::new("name", strings::FIELD_NAME, &form.name).in_row())
-            .children(self.look_rows(cx))
-            .child(form_row(
-                strings::FIELD_PROTOCOL,
-                form.protocols.element("protocol"),
-            ))
-            .children(plain)
-            .child(self.address_row())
-            .children(error)
-            .child(TextField::new("user", strings::FIELD_USER, &form.user).in_row())
-            .child(self.login_row(cx))
-            .children(self.secret_row(cx))
-            .children(self.folder_rows(cx))
-            .child(ignore)
+            .children(rows)
+            .test_support()
             .into_any_element()
     }
 }

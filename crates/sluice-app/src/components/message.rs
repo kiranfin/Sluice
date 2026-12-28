@@ -1,7 +1,8 @@
 //! A question that deserves a closer look: an icon beside a heading and what explains it.
 
 use gpui_kit::{
-    AnyElement, App, FontWeight, IntoElement as _, ParentElement as _, SharedString, Styled as _,
+    AnyElement, App, FontWeight, InteractiveElement as _, IntoElement as _, ParentElement as _,
+    Role, SharedString, StatefulInteractiveElement as _, Styled as _, base::TestSupportExt as _,
     div, px,
 };
 
@@ -17,6 +18,26 @@ pub enum MessageKind {
     Warning,
 }
 
+/// A line above a question that says where on the way to a server it stands.
+pub fn way_note(text: impl Into<SharedString>, cx: &App) -> AnyElement {
+    let muted = theme::current(cx).colors.muted;
+    let text = text.into();
+    div()
+        .id("way-note")
+        .test_support()
+        .role(Role::Label)
+        .aria_label(text.clone())
+        .flex()
+        .flex_shrink_0()
+        .items_center()
+        .gap(px(7.))
+        .text_size(px(12.))
+        .text_color(muted)
+        .child(icon("server", muted))
+        .child(text)
+        .into_any_element()
+}
+
 /// `heading` and `blocks` below it, with the icon of `kind` on the left.
 pub fn message(
     kind: MessageKind,
@@ -29,6 +50,7 @@ pub fn message(
         MessageKind::Question => ("ask", c.status_new),
         MessageKind::Warning => ("warn", c.status_changed),
     };
+    let heading: SharedString = heading.into();
     let text = div()
         .flex_1()
         .min_w_0()
@@ -37,9 +59,13 @@ pub fn message(
         .gap(px(8.))
         .child(
             div()
+                .id("message-heading")
+                .test_support()
+                .role(Role::Heading)
+                .aria_label(heading.clone())
                 .text_size(px(15.))
                 .font_weight(FontWeight::SEMIBOLD)
-                .child(heading.into()),
+                .child(heading),
         )
         .children(blocks);
     div()

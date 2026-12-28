@@ -37,6 +37,12 @@ const PIECE: Budget = Budget {
     longest: LONGEST_COLORED,
 };
 
+/// What a whole text may take, which happens in the background.
+const WHOLE: Budget = Budget {
+    time: Duration::from_millis(500),
+    longest: LONGEST_COLORED,
+};
+
 /// Hands the kit's editor our highlighter. A language is named like the syntax itself or
 /// like a file ending, and one syntect does not know stays plain.
 pub(crate) fn highlighter_factory() -> InputHighlighterFactory {
@@ -52,6 +58,25 @@ fn syntax(language: &str) -> Option<&'static SyntaxReference> {
         .find_syntax_by_name(language)
         .or_else(|| SYNTAXES.find_syntax_by_token(language))?;
     (syntax.name != SYNTAXES.find_syntax_plain_text().name).then_some(syntax)
+}
+
+/// The colored parts of a whole text by their places in it, for views that are not the
+/// editor. `language` is named as for the editor.
+pub(crate) fn spans_of(language: &str, text: &str) -> Vec<(Range<usize>, &'static str)> {
+    let Some(syntax) = syntax(language) else {
+        return Vec::new();
+    };
+    let text = Rope::from(text);
+    let mut document = Document::new(syntax);
+    document.fit(text.lines_len());
+    document.parse(&text, WHOLE);
+    let mut spans = Vec::new();
+    for row in 0..text.lines_len() {
+        let line = text.line_start_offset(row);
+        let parts = document.spans(row).iter();
+        spans.extend(parts.map(|span| (line + span.start..line + span.end, span.color)));
+    }
+    spans
 }
 
 struct Highlighter {

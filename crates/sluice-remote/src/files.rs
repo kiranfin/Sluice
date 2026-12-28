@@ -1,12 +1,15 @@
 //! [`RemoteFs`] for every protocol that offers [`Wire`]s.
 
-use std::sync::Arc;
+use std::{any::Any, sync::Arc, time::Duration};
 
-use sluice_core::{Entry, RemotePath, TerminalSize};
+use secrecy::SecretString;
+use sluice_core::{Entry, RemotePath, SearchQuestion, TerminalSize};
 use tokio::runtime::Handle;
 
 use crate::{
-    Control, Job, Pending, Receipt, RemoteError, RemoteFs, Shell, ops,
+    Archiving, Control, Execution, Job, Listed, ModeJob, ModeReport, ModeRun, PackJob, Pending,
+    Receipt, RemoteError, RemoteFs, Searching, Shell, UnpackJob, archive, chmod, ops, search,
+    ssh::root::{self, RootWord},
     transfer::{self, Pool},
     wire::{Dialer, Wire},
 };
@@ -23,11 +26,18 @@ pub(crate) fn run<T: Send + 'static>(
     })
 }
 
-/// A connected account: one connection for browsing, more for transfers.
+/// How often a session that found no room is tried again, and how long apart: closing
+/// another one takes a moment on the server.
+const ROOM_TRIES: u32 = 10;
+const ROOM_PAUSE: Duration = Duration::from_millis(100);
+
+/// A connected account: one session for browsing, more for transfers.
 pub(crate) struct Files<D: Dialer> {
     runtime: Handle,
     browse: Arc<D::Wire>,
     pool: Arc<Pool<D>>,
+    /// The password for sudo, once the user has typed it.
+    root: Arc<RootWord>,
 }
 
 impl<D: Dialer> Files<D> {
@@ -36,6 +46,7 @@ impl<D: Dialer> Files<D> {
             runtime,
             browse: Arc::new(browse),
             pool: Arc::new(Pool::new(dialer)),
+            root: Arc::default(),
         }
     }
 
@@ -73,17 +84,146 @@ impl<D: Dialer> RemoteFs for Files<D> {
         self.browsing(|wire| async move { ops::remove(wire.as_ref(), &path).await })
     }
 
+    fn set_permissions(&self, job: ModeJob, run: Arc<ModeRun>) -> Pending<ModeReport> {
+        self.browsing(|wire| async move { chmod::change_modes(wire.as_ref(), &job, &run).await })
+    }
+
     fn transfer(&self, job: Job, control: Arc<Control>) -> Pending<Receipt> {
         let pool = Arc::clone(&self.pool);
+        if !job.needs_root() {
+            return run(&self.runtime, async move {
+                transfer::transfer(&pool, job, &control).await
+            });
+        }
+        let word = Arc::clone(&self.root);
         run(&self.runtime, async move {
-            transfer::transfer(&pool, job, &control).await
+            let open = || {
+                let dialer = pool.dialer();
+                let (job, word, control) = (job.clone(), word.clone(), control.clone());
+                async move { root::transfer(dialer.ssh().await?, job, word, &control).await }
+            };
+            with_room(&pool, open).await
         })
     }
-    fn shell(&self, size: TerminalSize) -> Pending<Shell> {
-        let pool = Arc::clone(&self.pool);
-        run(
-            &self.runtime,
-            async move { pool.dialer().shell(size).await },
-        )
+
+    fn search(&self, folder: RemotePath, question: SearchQuestion) -> Searching {
+        let (searching, events) = Searching::pair();
+        let (pool, browse) = (Arc::clone(&self.pool), Arc::clone(&self.browse));
+        self.runtime.spawn(async move {
+            search::search(&pool, &browse, folder, question, events).await;
+        });
+        searching
     }
+
+    fn list_archive(&self, folder: RemotePath, name: String) -> Pending<Listed> {
+        let pool = Arc::clone(&self.pool);
+        run(&self.runtime, async move {
+            archive::list(&pool, folder, name).await
+        })
+    }
+
+    fn unpack(&self, job: UnpackJob) -> Archiving {
+        let (archiving, peer) = Archiving::pair();
+        let pool = Arc::clone(&self.pool);
+        self.runtime
+            .spawn(async move { archive::unpack(&pool, job, peer).await });
+        archiving
+    }
+
+    fn pack(&self, job: PackJob) -> Archiving {
+        let (archiving, peer) = Archiving::pair();
+        let pool = Arc::clone(&self.pool);
+        self.runtime
+            .spawn(async move { archive::pack(&pool, job, peer).await });
+        archiving
+    }
+
+    fn root_password(&self, password: Option<SecretString>) -> bool {
+        self.root.keep(password)
+    }
+
+    fn knows_root_password(&self) -> bool {
+        self.root.holds()
+    }
+
+    fn follow_as_root(&self, path: RemotePath) -> Pending<Execution> {
+        let pool = Arc::clone(&self.pool);
+        let word = Arc::clone(&self.root);
+        run(&self.runtime, async move {
+            let open = || {
+                let dialer = pool.dialer();
+                let (path, word) = (path.clone(), word.clone());
+                async move { dialer.ssh().await?.follow_as_root(&path, word).await }
+            };
+            with_room(&pool, open).await
+        })
+    }
+
+    fn login_is_lost(&self) -> bool {
+        self.pool.is_lost()
+    }
+
+    fn adopt(&self, newer: &dyn RemoteFs) {
+        let newer: &dyn Any = newer;
+        match newer.downcast_ref::<Self>() {
+            Some(newer) => self.pool.take_over(&newer.pool),
+            None => self.pool.leave(),
+        }
+    }
+
+    fn shell(&self, size: TerminalSize, folder: Option<RemotePath>) -> Pending<Shell> {
+        let pool = Arc::clone(&self.pool);
+        run(&self.runtime, async move {
+            let open = || {
+                // Asked for again each time: a new login brings another dialer.
+                let (dialer, folder) = (pool.dialer(), folder.clone());
+                async move { dialer.shell(size, folder).await }
+            };
+            with_room(&pool, open).await
+        })
+    }
+
+    fn execute(&self, line: String, folder: Option<RemotePath>) -> Pending<Execution> {
+        let pool = Arc::clone(&self.pool);
+        run(&self.runtime, async move {
+            let open = || {
+                let dialer = pool.dialer();
+                let (line, folder) = (line.clone(), folder.clone());
+                async move { dialer.execute(line, folder).await }
+            };
+            with_room(&pool, open).await
+        })
+    }
+
+    fn follow(&self, path: RemotePath) -> Pending<Execution> {
+        let pool = Arc::clone(&self.pool);
+        run(&self.runtime, async move {
+            let open = || {
+                let (dialer, path) = (pool.dialer(), path.clone());
+                async move { dialer.follow(path).await }
+            };
+            with_room(&pool, open).await
+        })
+    }
+}
+
+/// What needs a channel of its own, a shell or a command, for which sessions that only wait
+/// for the next transfer make room.
+pub(crate) async fn with_room<D: Dialer, T, F>(
+    pool: &Pool<D>,
+    open: impl Fn() -> F,
+) -> Result<T, RemoteError>
+where
+    F: Future<Output = Result<T, RemoteError>>,
+{
+    let mut started = open().await;
+    for _ in 0..ROOM_TRIES {
+        if !matches!(started, Err(RemoteError::NoChannel)) {
+            break;
+        }
+        pool.drop_idle();
+        tokio::time::sleep(ROOM_PAUSE).await;
+        started = open().await;
+    }
+    started
 }

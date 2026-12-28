@@ -5,11 +5,13 @@ use gpui_kit::{AppContext as _, Context, Entity, ScrollHandle, Subscription, Win
 use sluice_core::ServerId;
 
 use super::{Shell, terminal_window::Detached};
+use crate::views::diff::Opener;
 use crate::{
     model::{SavedTabs, Session, Terminal, front_after_close},
     views::{
         files::{Files, FilesEvent},
         prompt::{Cancelled, Prompt},
+        questions::LoginQuestion,
         terminal::{TerminalEvent, TerminalView},
         trust::KeyQuestion,
     },
@@ -23,6 +25,7 @@ pub(super) struct Tab {
     pub(super) files: Entity<Files>,
     pub(super) prompt: Entity<Prompt>,
     pub(super) keys: Entity<KeyQuestion>,
+    pub(super) questions: Entity<LoginQuestion>,
     pub(super) terminal: Entity<TerminalView>,
     /// Where that terminal is drawn.
     pub(super) detached: Detached,
@@ -67,11 +70,16 @@ impl Shell {
         }
         let files = cx.new(|cx| {
             let (services, catalog) = (self.services.clone(), self.catalog.clone());
-            let shared = (self.transfers.clone(), self.edits.clone());
+            let shared = (
+                self.transfers.clone(),
+                self.edits.clone(),
+                self.archives.clone(),
+            );
             Files::new(services, catalog, session.clone(), shared, window, cx)
         });
         let prompt = cx.new(|cx| Prompt::new(session.clone(), window, cx));
         let keys = cx.new(|cx| KeyQuestion::new(session.clone(), cx));
+        let questions = cx.new(|cx| LoginQuestion::new(session.clone(), window, cx));
         let catalog = self.catalog.clone();
         let terminal = cx.new(|cx| TerminalView::new(session.clone(), catalog, cx));
         let tab = Tab {
@@ -80,6 +88,7 @@ impl Shell {
             files,
             prompt,
             keys,
+            questions,
             terminal,
             detached: Detached::No,
             _subscriptions: Vec::new(),
@@ -97,7 +106,9 @@ impl Shell {
         vec![
             cx.observe_in(&tab.session, window, move |this, session, window, cx| {
                 this.attach_edits(&session, cx);
+                this.hand_over_login(&session, cx);
                 this.remember_tabs(cx);
+                this.watch_folders(cx);
                 this.leave_terminal(id, window, cx);
                 cx.notify();
             }),
@@ -119,12 +130,33 @@ impl Shell {
                 |this, _, event, window, cx| match event {
                     FilesEvent::NewServer => this.manage(None, window, cx),
                     FilesEvent::Connect(server) => this.connect(server.clone(), false, window, cx),
+                    FilesEvent::Manage(server) => this.manage(Some(server), window, cx),
+                    FilesEvent::ManageFolders(server) => this.manage_folders(server, window, cx),
+                    FilesEvent::Differences {
+                        versions,
+                        from_comparison,
+                    } => {
+                        let opener = if *from_comparison {
+                            Opener::Comparison
+                        } else {
+                            Opener::Files
+                        };
+                        this.show_differences(versions, opener, cx);
+                    }
+                    FilesEvent::Versions(subject) => this.show_versions(subject, cx),
+                    FilesEvent::TerminalHere(folder) => {
+                        this.terminal_here(folder.clone(), window, cx);
+                    }
+                    FilesEvent::FollowLog(path) => this.follow_log(path.clone(), cx),
                 },
             ),
             cx.subscribe(&tab.prompt, move |this, _, _: &Cancelled, cx| {
                 this.disconnect_tab(id, cx);
             }),
             cx.subscribe(&tab.keys, move |this, _, _: &Cancelled, cx| {
+                this.disconnect_tab(id, cx);
+            }),
+            cx.subscribe(&tab.questions, move |this, _, _: &Cancelled, cx| {
                 this.disconnect_tab(id, cx);
             }),
         ]
@@ -181,6 +213,7 @@ impl Shell {
     pub(super) fn drop_tab(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
         let was_front = index == self.tabs.front;
         self.tabs.list.remove(index).detached.close(cx);
+        self.watch_folders(cx);
         if self.tabs.list.is_empty() {
             let tab = self.new_tab(None, window, cx);
             self.tabs.list.push(tab);
@@ -222,8 +255,10 @@ impl Shell {
         });
         tab.prompt.update(cx, Prompt::bring_forward);
         tab.keys.update(cx, KeyQuestion::bring_forward);
+        tab.questions.update(cx, LoginQuestion::bring_forward);
         self.tabs.scroll.scroll_to_item(self.tabs.front);
         self.remember_tabs(cx);
+        self.watch_folders(cx);
         cx.notify();
     }
 
@@ -254,6 +289,9 @@ impl Shell {
             };
             self.edits
                 .update(cx, |edits, cx| edits.end_for(&server, cx));
+            self.following
+                .logs
+                .update(cx, |logs, cx| logs.close_for(&server, cx));
             self.drop_tab(index, window, cx);
         }
         cx.notify();

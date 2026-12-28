@@ -6,7 +6,7 @@ use gpui_kit::{
     Keystroke, ParentElement as _, Render, ScrollHandle, SharedString, Styled as _, Subscription,
     Window, div,
 };
-use sluice_core::{FileKind, ServerIcon, ServerId, search};
+use sluice_core::{Bookmark, FileKind, ServerCommand, ServerIcon, ServerId, search};
 
 use super::{
     files::{Command, Side},
@@ -28,8 +28,10 @@ const LIMIT: usize = 40;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Target {
     File(Side, String),
+    Mark(Bookmark),
     Server(ServerId),
     Command(Command),
+    ServerCommand(ServerCommand),
     Action(Action),
 }
 

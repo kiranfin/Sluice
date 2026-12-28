@@ -7,7 +7,7 @@
 use std::sync::Arc;
 
 use sluice_core::{Entry, EntryKind, RemotePath};
-use suppaftp::Status;
+use suppaftp::{FtpError, FtpResult, Status};
 
 use super::{
     ask::{Abilities, ask_about, exact_time, folder_node, long_list, places, refusal_is_nothing},
@@ -98,6 +98,7 @@ impl FtpWire {
             modified: node.modified,
             hidden: item.name.starts_with('.'),
             link,
+            permissions: node.permissions,
             name: item.name,
         })
     }
@@ -108,6 +109,12 @@ impl FtpWire {
         let moved = answer(ftp.rename(from.as_str(), to.as_str())).await;
         ftp.done(moved)
     }
+}
+
+/// Whether the server does not know the command at all.
+fn not_understood<T>(result: &FtpResult<T>) -> bool {
+    matches!(result, Err(FtpError::UnexpectedResponse(reply))
+        if matches!(reply.status.code(), 500 | 502 | 504))
 }
 
 impl Wire for FtpWire {
@@ -246,7 +253,13 @@ impl Wire for FtpWire {
                 let mut ftp = self.line.turn().await?;
                 let command = format!("CHMOD {mode:o} {}", path.as_str());
                 let set = answer(ftp.site(command)).await;
-                ftp.done(set).map(drop)
+                let unknown = not_understood(&set);
+                let set = ftp.done(set).map(drop);
+                if unknown {
+                    Err(RemoteError::ChmodUnsupported)
+                } else {
+                    set
+                }
             }
             None => Ok(()),
         };

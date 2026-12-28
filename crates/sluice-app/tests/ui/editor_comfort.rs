@@ -199,7 +199,7 @@ fn the_menu_of_a_file_also_leads_to_another_program(cx: &mut TestAppContext) {
     let mut app = connected(&world, cx);
 
     app.right_click(("remote-files", CONF));
-    app.choose(OUTSIDE);
+    app.choose_advanced(OUTSIDE);
 
     assert_eq!(launches(&world), 1);
     assert!(!app.has("editor-save"));
@@ -213,12 +213,9 @@ fn the_menu_does_not_offer_another_program_twice(cx: &mut TestAppContext) {
 
     app.right_click(("remote-files", CONF));
 
-    // The other entries of the menu are there, so it is open.
-    let offered = app.cx.update(|window, _| {
-        let menu = window.within("popup-menu");
-        menu.try_find_by_label(OUTSIDE).is_some()
-    });
-    assert!(!offered);
+    // The other entry is there, so the menu and "Erweitert" are open.
+    let offered = app.menu_offers([OUTSIDE, "Zugriffsrechte …"]);
+    assert_eq!(offered, [false, true]);
 }
 
 #[gpui_kit::test]
@@ -228,11 +225,11 @@ fn a_file_still_being_sent_can_move_to_another_program(cx: &mut TestAppContext) 
     world.server().held.store(true, Ordering::Relaxed);
     retype_all(&mut app, "new");
     app.press("ctrl-s");
-    app.press("escape");
+    app.press("ctrl-w");
     assert!(!app.has("editor-save"));
 
     app.right_click(("remote-files", CONF));
-    app.choose(OUTSIDE);
+    app.choose_advanced(OUTSIDE);
     world.server().release();
     app.wait();
 

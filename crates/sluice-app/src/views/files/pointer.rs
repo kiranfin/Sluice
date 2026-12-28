@@ -1,6 +1,8 @@
 //! What the mouse and the keys do in a column.
 
-use gpui_kit::{ClickEvent, Context, KeyDownEvent, KeyboardButton, Pixels, Point, Window};
+use gpui_kit::{
+    ClickEvent, Context, KeyDownEvent, KeyboardButton, Keystroke, Pixels, Point, Window,
+};
 use sluice_core::EntryKind;
 
 use super::{
@@ -11,6 +13,20 @@ use crate::{
     components::DropTarget,
     model::{Pick, Place},
 };
+
+/// What a key writes, if that is meant for finding a name. Space keeps selecting the row it
+/// is on, and with Ctrl or Alt a key is a shortcut.
+fn written(stroke: &Keystroke) -> Option<&str> {
+    let held = stroke.modifiers;
+    if held.control || held.alt || held.platform {
+        return None;
+    }
+    let blank = |character: char| character.is_whitespace() || character.is_control();
+    stroke
+        .key_char
+        .as_deref()
+        .filter(|text| !text.is_empty() && !text.contains(blank))
+}
 
 impl ColumnView {
     /// Takes what is dragged from the other side, and on the server also Explorer files,
@@ -59,7 +75,7 @@ impl ColumnView {
             .any(|entry| entry.name == name && entry.kind == EntryKind::Folder);
         let open = is_folder && (entered || event.click_count() > 1);
         // A server file opens in the editor the same way a folder opens.
-        let edit = !is_folder && self.side == Side::Remote && (entered || event.click_count() == 2);
+        let edit = !is_folder && (entered || event.click_count() == 2);
         // A mouse click hands the keyboard to the column, so that its keys work; so does
         // opening a folder, because the focused row goes away.
         if open || !event.is_keyboard() {
@@ -77,7 +93,10 @@ impl ColumnView {
             if open {
                 column.enter(name, cx);
             } else if edit {
-                column.pick(name, Pick::Only, cx);
+                // Enter on one of several selected files opens them all.
+                if !(entered && column.is_selected(name)) {
+                    column.pick(name, Pick::Only, cx);
+                }
             } else if event.click_count() <= 1 {
                 column.pick(name, how, cx);
             }
@@ -97,18 +116,27 @@ impl ColumnView {
         cx.emit(Request::Menu(position));
     }
 
-    pub(super) fn key(&mut self, event: &KeyDownEvent, window: &Window, cx: &mut Context<Self>) {
+    pub(super) fn key(
+        &mut self,
+        event: &KeyDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         // Keys that reach this far while a name or path is typed belong to the field.
         // Stopping them here would keep the letters from arriving in it.
         if self.is_typing(window, cx) {
             return;
         }
+        if let Some(text) = written(&event.keystroke) {
+            return self.jump_to(text, window, cx);
+        }
         let extend = event.keystroke.modifiers.shift;
         // A focused button reacts to Enter by itself.
         let here = self.focus.is_focused(window);
-        if event.keystroke.key == "enter" && here && self.side == Side::Remote {
+        if event.keystroke.key == "enter" && here {
             let selection = self.model.read(cx).selection();
-            if matches!(selection.as_slice(), [one] if one.kind == EntryKind::File) {
+            let files = selection.iter().all(|one| one.kind == EntryKind::File);
+            if files && !selection.is_empty() {
                 return cx.emit(Request::Edit);
             }
         }
@@ -124,6 +152,19 @@ impl ColumnView {
                 }
                 _ => {}
             });
+    }
+
+    /// Goes to the name that starts with what has been typed. The column takes the keyboard
+    /// from a focused row, so that Enter opens what was jumped to.
+    fn jump_to(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let now = cx.background_executor().now();
+        let ahead = &mut self.ahead;
+        let found = self
+            .model
+            .update(cx, |column, cx| column.jump(ahead, text, now, cx));
+        if found {
+            self.focus.focus(window, cx);
+        }
     }
 
     /// The column takes the keyboard and becomes the one menus apply to.

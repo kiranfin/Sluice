@@ -281,3 +281,88 @@ fn the_transfers_stay_one_click_away(cx: &mut TestAppContext) {
     assert!(app.has("terminal-grid"));
     assert_eq!(world.server().shells.count(), 1);
 }
+
+const HERE: &str = "Terminal hier öffnen";
+const ASSETS: (&str, usize) = ("remote-files", 0);
+const INDEX: (&str, usize) = ("remote-files", 1);
+
+/// Asks for the terminal in the folder of a server row, or for the folder on screen.
+fn open_here(app: &mut App, row: (&'static str, usize)) {
+    app.right_click(row);
+    app.choose_advanced(HERE);
+}
+
+#[gpui_kit::test]
+fn a_new_shell_starts_in_the_picked_folder_and_takes_the_keyboard(cx: &mut TestAppContext) {
+    let world = world();
+    let mut app = world.start(cx);
+    app.click(WEB);
+
+    open_here(&mut app, ASSETS);
+    type_text(&mut app, "ls");
+
+    let shells = &world.server().shells;
+    assert_eq!(shells.folder(0).as_deref(), Some("/srv/assets"));
+    assert_eq!(shells.typed(0), "ls");
+}
+
+#[gpui_kit::test]
+fn a_running_terminal_gets_the_line_without_enter(cx: &mut TestAppContext) {
+    let world = world();
+    let mut app = terminal(&world, cx);
+    assert_eq!(world.server().shells.folder(0), None);
+
+    open_here(&mut app, ASSETS);
+
+    let shells = &world.server().shells;
+    assert_eq!(shells.typed(0), "cd '/srv/assets'");
+    assert_eq!(shells.count(), 1);
+    assert!(app.has("said"), "it says that Enter is missing");
+}
+
+#[gpui_kit::test]
+fn a_file_means_the_folder_on_screen_also_from_the_search(cx: &mut TestAppContext) {
+    let world = world();
+    let mut app = world.start(cx);
+    app.click(WEB);
+
+    open_here(&mut app, INDEX);
+    assert_eq!(world.server().shells.folder(0).as_deref(), Some("/srv"));
+
+    app.click(ASSETS);
+    app.press("ctrl-k");
+    type_text(&mut app, "terminal hier");
+    app.press("enter");
+
+    assert_eq!(world.server().shells.typed(0), "cd '/srv/assets'");
+}
+
+#[gpui_kit::test]
+fn an_ended_shell_is_followed_by_one_in_the_folder(cx: &mut TestAppContext) {
+    let world = world();
+    let mut app = terminal(&world, cx);
+    world.server().shells.end(0);
+    app.settle();
+
+    open_here(&mut app, ASSETS);
+
+    let shells = &world.server().shells;
+    assert_eq!(shells.count(), 2);
+    assert_eq!(shells.folder(1).as_deref(), Some("/srv/assets"));
+}
+
+#[gpui_kit::test]
+fn a_shell_that_could_not_start_there_says_so(cx: &mut TestAppContext) {
+    let world = world();
+    world
+        .server()
+        .shells
+        .ignores_folders
+        .store(true, Ordering::Relaxed);
+    let mut app = world.start(cx);
+    app.click(WEB);
+
+    open_here(&mut app, ASSETS);
+
+    assert!(first_line_text(&mut app).starts_with("Der Ordner ließ sich nicht öffnen"));
+}

@@ -4,6 +4,7 @@ use gpui_kit::{
     AnyElement, Context, InteractiveElement as _, IntoElement as _, ParentElement as _,
     StatefulInteractiveElement as _, Styled as _, div, px,
 };
+use sluice_core::ServerProfile;
 
 use super::{
     Servers,
@@ -12,26 +13,40 @@ use super::{
 use crate::{
     components::{ActionButton, ButtonKind, NavEntry, server_icon},
     strings, theme,
+    views::grouped::{ServerLine, server_lines},
 };
 
 /// Width of the column.
 const WIDTH: f32 = 210.;
 
 impl Servers {
-    fn entries(&self, cx: &mut Context<Self>) -> Vec<NavEntry> {
-        let servers = self.catalog.read(cx).servers().to_vec();
-        servers
+    fn entries(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let editing = self.form.editing.as_ref();
+        // What the form shows never folds away.
+        let stays = |server: &ServerProfile| editing == Some(&server.id);
+        let lines = server_lines(&self.catalog, "manage-group", true, stays, cx);
+        lines
             .into_iter()
-            .enumerate()
-            .map(|(index, server)| {
-                let shown = self.form.editing.as_ref() == Some(&server.id);
-                let mark = server_icon(server.icon, server.color, cx);
-                let pick = cx.listener(move |this, _, window, cx| {
-                    this.go(Next::Show(Some(server.id.clone())), window, cx);
-                });
-                NavEntry::new(("manage-server", index), mark, server.name, pick).current(shown)
+            .map(|line| match line {
+                ServerLine::Group(heading) => heading.into_any_element(),
+                ServerLine::Divider => div().into_any_element(),
+                ServerLine::Server(index, server, indented) => {
+                    let entry = self.entry(index, *server, cx);
+                    entry.indented(indented).into_any_element()
+                }
             })
             .collect()
+    }
+
+    fn entry(&self, index: usize, server: ServerProfile, cx: &mut Context<Self>) -> NavEntry {
+        let shown = self.form.editing.as_ref() == Some(&server.id);
+        let mark = server_icon(server.icon, server.color, cx);
+        let pick = cx.listener(move |this, _, window, cx| {
+            this.go(Next::Show(Some(server.id.clone())), window, cx);
+        });
+        NavEntry::new(("manage-server", index), mark, server.name, pick)
+            .current(shown)
+            .production(server.production)
     }
 
     fn list_buttons(&self, cx: &mut Context<Self>) -> [AnyElement; 2] {

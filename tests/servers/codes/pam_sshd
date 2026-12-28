@@ -1,0 +1,8 @@
+# The password and then the one-time code. The account that logs in with a key has
+# proved itself already and is only asked for the code.
+auth    [success=1 default=ignore]  pam_succeed_if.so quiet user = sluice-key
+auth    required                    pam_unix.so
+auth    optional                    pam_echo.so Enter the code from your authenticator app.
+auth    required                    pam_google_authenticator.so
+account required                    pam_unix.so
+session required                    pam_permit.so
