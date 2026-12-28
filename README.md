@@ -186,4 +186,3 @@ names are those of `crates/sluice-app/themes/graphit.json`.
 ## More
 
 - [CHANGELOG.md](CHANGELOG.md): what changed in each version.
-- [AGENTS.md](AGENTS.md): rules and commands for working on the code.
