@@ -10,3 +10,4 @@ pub mod services;
 pub mod strings;
 pub mod theme;
 pub mod views;
+mod window_place;

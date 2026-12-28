@@ -12,7 +12,9 @@ mod tests;
 
 use gpui_kit::{Context, SharedString};
 use serde::{Serialize, de::DeserializeOwned};
-use sluice_core::{LanguageChoice, ServerProfile, Settings, Store, StoreError, Synced};
+use sluice_core::{
+    LanguageChoice, ServerProfile, Settings, Store, StoreError, Synced, WindowPlace,
+};
 
 use self::state::{Change, Recorded};
 use super::SavedTabs;
@@ -49,6 +51,13 @@ impl Catalog {
         // A file that cannot be read is logged and reported by `load`, which follows.
         let settings = store.load::<Settings>(SETTINGS);
         settings.map_or_default(|saved| saved.language)
+    }
+
+    /// Where the main window was, read before there is a window to show anything in.
+    #[must_use]
+    pub fn saved_window(store: &Store) -> Option<WindowPlace> {
+        // As with the language, `load` reports a file that cannot be read.
+        store.load::<Settings>(SETTINGS).ok()?.window
     }
 
     /// Reads the data folder.

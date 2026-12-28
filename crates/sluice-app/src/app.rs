@@ -2,12 +2,10 @@
 
 use std::{fs, io, path::Path, sync::Mutex};
 
-use gpui_kit::{
-    App, AppContext as _, Bounds, TitlebarOptions, WindowBounds, WindowOptions, px, size,
-};
+use gpui_kit::{App, AppContext as _, Bounds, TitlebarOptions, WindowOptions, px, size};
 use sluice_core::Appearance;
 
-use crate::{assets, services, strings, theme, views::Shell};
+use crate::{assets, model::Catalog, services, strings, theme, views::Shell, window_place};
 
 /// What Windows knows Sluice by, for its messages and the taskbar. The installer gives its
 /// shortcuts the same one.
@@ -99,9 +97,17 @@ pub fn init(cx: &mut App) {
 }
 
 fn open_main_window(services: services::Services, cx: &mut App) {
-    let bounds = Bounds::centered(None, size(px(DEFAULT_SIZE.0), px(DEFAULT_SIZE.1)), cx);
+    let saved = Catalog::saved_window(&services.store);
+    let fallback = Bounds::centered(None, size(px(DEFAULT_SIZE.0), px(DEFAULT_SIZE.1)), cx);
+    let screens: Vec<_> = cx
+        .displays()
+        .iter()
+        .map(|screen| (screen.id(), screen.bounds()))
+        .collect();
+    let (display_id, bounds) = window_place::opening(saved, &screens, fallback);
     let options = WindowOptions {
-        window_bounds: Some(WindowBounds::Windowed(bounds)),
+        window_bounds: Some(bounds),
+        display_id,
         window_min_size: Some(size(px(MINIMUM_SIZE.0), px(MINIMUM_SIZE.1))),
         titlebar: Some(TitlebarOptions {
             title: Some(strings::APP_NAME.into()),

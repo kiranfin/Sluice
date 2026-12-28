@@ -60,6 +60,7 @@ mod tree;
 mod ui_language;
 mod versions;
 mod web_address;
+mod window_place;
 
 pub use accent::{AccentColor, Hsv, READABLE};
 pub use aftermath::{Aftermath, Due, Uploads};
@@ -136,3 +137,4 @@ pub use tree::{CompareRules, Difference, State};
 pub use ui_language::{LanguageChoice, UiLanguage};
 pub use versions::{Draft, KeptVersion, Replaced, Vault, VersionList, VersionRules};
 pub use web_address::is_web_address;
+pub use window_place::WindowPlace;
